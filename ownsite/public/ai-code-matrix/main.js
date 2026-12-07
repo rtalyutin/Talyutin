@@ -2,7 +2,7 @@ import { enhanceFounders } from '/ai-code/founders.js';
 import { enhanceCases } from '/ai-code/cases.js';
 import { enhanceDetails } from '/ai-code/motion/studio.js';
 import { createMatrixCat } from './cat.js';
-import { createCatGaze } from '/ai-code/motion/cat-gaze.js';
+import { createHunt } from './hunt.js';
 import { createScheduler } from '/ai-code/motion/glyph-renderer.js';
 import { createRain, sampleInterface, clamp } from './particles.js';
 
@@ -88,6 +88,7 @@ function start(record) {
   }catch{stop();}
 }
 function prepare() {
+  gaze?.reset();
   for(const record of records) {record.state='pending';record.initial=false;record.element.classList.add('matrix-pending');record.element.dataset.matrixState='pending';observer.observe(record.element);}
   const visible=records.filter(r=>{const b=r.element.getBoundingClientRect();return b.bottom>0&&b.top<innerHeight;});
   visible.forEach(record=>{record.initial=true;start(record);});
@@ -106,7 +107,7 @@ async function boot() {
     scheduler.remove(waiting);
     if(disabled||window.matrixBootExpired){stop();return;}
     try{volume=createMatrixCat(cat);}catch{volume=null;}
-    if(volume)gaze=createCatGaze(cat,scheduler,()=>records[0].state==='ready',volume);
+    if(volume)gaze=createHunt(cat,scheduler,()=>records[0].state==='ready',volume);
     observer=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting)start(records.find(r=>r.element===entry.target));},{threshold:0});
     prepare();
     document.documentElement.classList.remove('matrix-boot');clearTimeout(window.matrixBootTimeout);

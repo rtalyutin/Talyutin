@@ -1,160 +1,187 @@
-// One sculpt supplies the live portrait and the server-rendered first frame.
-// Coordinates are model-space millimetres: x across, y down, z toward the viewer.
+// Both the server poster and the interactive portrait use this mirrored half-sculpt.
+// Model coordinates: x across the muzzle, y down, z towards the viewer.
 const vertices = {
-  crown:[0,-66,15], poll:[42,-61,10], temple:[77,-38,12], brow:[54,-37,39],
-  bridge:[0,-35,46], browIn:[20,-26,52], outerEye:[66,-24,36], innerEye:[19,-10,54],
-  cheek:[84,1,15], cheekRidge:[59,7,44], cheekTip:[89,18,4], ruff:[68,38,10],
-  jaw:[43,56,26], jawBack:[24,65,12], jawMid:[0,68,26], chin:[0,59,53],
-  padLower:[22,45,58], padEdge:[39,27,56], padTop:[24,17,64], noseTop:[0,12,66],
-  noseCorner:[12,15,67], noseTip:[0,24,72], lip:[0,40,65],
-  earTip:[79,-110,-5], earHeel:[84,-45,-11], earRim:[73,-92,1],
-  earRoot:[34,-55,17], earFold:[69,-51,12], earPit:[62,-61,1],
-  back:[0,-45,-47], sideBack:[74,-18,-24], nape:[45,42,-26], throat:[0,56,-18],
+  crown:[0,-69,12], crest:[0,-52,37], browCap:[30,-45,44], poll:[43,-59,17], temple:[74,-36,16], brow:[49,-34,48],
+  bridge:[0,-31,53], browIn:[20,-22,55], outerEye:[65,-24,37], innerEye:[18,-8,57],
+  cheek:[81,-2,21], cheekRidge:[55,6,54], cheekbone:[70,8,44], cheekTip:[85,13,6], ruff:[66,34,19],
+  jaw:[42,51,32], jawBack:[23,60,20], jawMid:[0,65,35], chin:[0,55,65],
+  chinWing:[16,49,59], underlip:[0,44,66],
+  padInner:[7,30,77], padFront:[18,32,78], padLower:[18,39,71], padEdge:[35,28,64], padTop:[22,15,70], padPeak:[17,25,80],
+  noseTop:[0,8,73], noseCorner:[12,13,77], noseTip:[0,21,81], lip:[0,35,72],
+  earTip:[73,-111,-6], earHeel:[80,-45,-15], earRim:[69,-95,0],
+  earRoot:[32,-55,18], earFold:[69,-50,16], earPit:[60,-65,-2],
+  back:[0,-45,-47], sideBack:[71,-17,-21], nape:[45,39,-24], throat:[0,56,-18],
 };
-const facets = [
-  'back poll crown','back earRoot poll','back temple sideBack','back sideBack nape','back nape throat',
-  'earHeel temple sideBack','earTip earHeel earRim','earTip earRim earRoot','earRoot earRim earPit','earRim earFold earPit',
-  'earRim earHeel earFold','earPit earFold earRoot','earRoot earFold temple','poll earRoot temple',
-  'crown poll bridge','poll brow bridge','poll temple brow','bridge brow browIn',
-  'brow temple outerEye','brow outerEye browIn','browIn outerEye innerEye',
-  'temple sideBack cheek','temple cheek outerEye','outerEye cheek cheekRidge',
-  'innerEye outerEye cheekRidge','browIn innerEye bridge','bridge innerEye noseTop',
-  'innerEye padTop noseTop','innerEye cheekRidge padTop','cheekRidge padEdge padTop',
-  'cheek cheekTip cheekRidge','cheekTip ruff cheekRidge','cheekRidge ruff padEdge',
-  'ruff jaw padEdge','jaw padLower padEdge','jaw jawBack padLower','jawBack chin padLower',
-  'jawBack jawMid chin','sideBack nape cheekTip','nape ruff cheekTip','nape jawBack ruff',
-  'nape throat jawBack','throat jawMid jawBack','noseTop padTop noseCorner',
-  'padTop padEdge noseCorner','noseCorner padEdge noseTip','padEdge padLower noseTip',
-  'noseTip padLower lip','lip padLower chin','noseTop noseCorner noseTip',
-];
-const tones = {};
-function tone(names, color) { for (const name of names.split('|')) tones[name] = color; }
-tone('earRoot earRim earPit|earRim earFold earPit|browIn outerEye innerEye', 'shadow');
-tone('earTip earRim earRoot|earRim earHeel earFold|outerEye cheek cheekRidge', 'edge');
-tone('noseTop noseCorner noseTip', 'nose');
-const mesh = [];
-const detail = [];
-const mirror = (p, side) => [p[0]*side,p[1],p[2]];
+const materials = {
+  jade: [[11,34,33],[132,175,151]],
+  temple: [[12,42,41],[100,157,143]],
+  ridge: [[23,50,47],[161,198,172]],
+  pad: [[53,80,70],[204,222,184]],
+  chin: [[47,73,63],[176,203,171]],
+  nose: [[11,26,28],[87,120,112]],
+  ear: [[14,35,36],[72,120,113]],
+  rim: [[39,67,60],[181,212,181]],
+};
+const panels = {
+  jade: [
+    'back poll crown','back earRoot poll','back temple sideBack','back sideBack nape','back nape throat',
+    'poll earRoot temple','crown poll crest','poll browCap crest','browCap brow bridge','poll temple brow','bridge brow browIn',
+    'brow outerEye browIn','browIn outerEye innerEye','browIn innerEye bridge',
+    'innerEye cheekRidge padTop','cheekRidge padEdge padTop','cheekRidge ruff padEdge',
+    'ruff jaw padEdge','jaw jawBack chinWing','sideBack nape cheekTip','nape ruff cheekTip',
+    'nape jawBack ruff','nape throat jawBack','throat jawMid jawBack',
+  ],
+  ridge: ['crest browCap bridge','poll brow browCap','brow temple outerEye','bridge innerEye noseTop','innerEye padTop noseTop',
+    'innerEye outerEye cheekRidge','cheek cheekTip cheekbone','cheekbone cheekTip ruff','cheekbone cheekRidge cheek','cheekbone ruff cheekRidge'],
+  temple: ['earHeel temple sideBack','temple sideBack cheek','temple cheek outerEye','outerEye cheek cheekRidge'],
+  ear: ['earTip earHeel earRim','earRoot earRim earPit','earRim earFold earPit','earPit earFold earRoot'],
+  rim: ['earTip earRim earRoot','earRim earHeel earFold','earRoot earFold temple'],
+  pad: ['noseTop padTop noseCorner','padTop padEdge padPeak','noseCorner padTop padPeak','noseTip noseCorner padPeak',
+    'padPeak padEdge padLower','noseTip padPeak padInner','padPeak padFront padInner','padInner padFront lip','lip padFront padLower','padPeak padLower padFront','jaw padLower padEdge'],
+  chin: ['jaw chinWing padLower','jawBack jawMid chin','jawBack chin chinWing','chinWing chin underlip',
+    'chinWing underlip padLower','underlip lip padLower'],
+  nose: ['noseTop noseCorner noseTip'],
+};
+const earWeights = {earTip:1, earRim:.72, earPit:.22, earHeel:.14};
+const mirrored = ([x,y,z], side) => [side*x,y,z];
 function normal([a,b,c]) {
-  const u=b.map((n,i)=>n-a[i]), v=c.map((n,i)=>n-a[i]);
-  const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
-  const len=Math.hypot(...n);
-  return n.map(k=>k/len*(n[2]<0?-1:1));
+  const [ux,uy,uz] = b.map((n,i) => n-a[i]);
+  const [vx,vy,vz] = c.map((n,i) => n-a[i]);
+  const n = [uy*vz-uz*vy, uz*vx-ux*vz, ux*vy-uy*vx];
+  const length = Math.hypot(...n) * (n[2] < 0 ? -1 : 1);
+  return n.map(value => value/length);
 }
+const mesh = [];
 for (const side of [-1,1]) {
-  for (const names of facets) {
-    const points=names.split(' ').map(key=>mirror(vertices[key],side));
-    mesh.push({points,normal:normal(points),material:tones[names]||'jade'});
-  }
-  const mark=(points,fill,stroke='none',width=.6) =>
-    detail.push({points:points.map(p=>mirror(p,side)),fill,stroke,width,open:fill==='none'});
-  // Almond-shaped eye set back under a raised brow plate.
-  mark([[17,-9,56],[24,-21,53],[44,-28,48],[67,-27,39],[60,-12,45],[39,-3,52],[24,-3,55]],'#071912');
-  mark([[21,-10,57],[28,-18,55],[44,-23,51],[61,-24,42],[53,-14,49],[37,-7,55],[27,-7,57]],'url(#iris)');
-  mark([[39,-21,53],[41,-23,53],[42,-15,54],[39,-8,56],[37,-14,55]],'#102016');
-  mark([[29,-17,56],[35,-19,55],[32,-16,56],[28,-15,56]],'#f1ffce');
-  mark([[20,-9,57],[31,-7,57],[48,-13,51],[60,-22,43]],'none','#aeeb7b',.65);
-  mark([[19,-19,54],[30,-29,51],[51,-34,43],[69,-30,36]],'none','#8ebda5',.8);
-  mark([[0,11,72],[13,12,69],[11,17,71],[0,24,74]],'#213c33','#83ae95',.55);
-  mark([[0,12,73],[11,12,70],[7,14,72],[0,15,74]],'#779587');
-  mark([[4,16,70],[9,16,69],[7,19,70]],'#081811');
-  mark([[0,24,73],[0,37,67],[9,40,65],[21,37,62]],'none','#10251d',1.6);
-  // Whisker roots and whiskers have independent depth; they stay anchored as the head turns.
-  for(const [x,y,z] of [[17,24,68],[22,29,65],[29,25,64],[15,31,67]]) {
-    mark([[x-1,y,z],[x,y-1,z],[x+1.2,y,z],[x,y+1.1,z]],'#355c50');
-  }
-  for(const [y,dy,len] of [[25,-13,119],[29,-3,130],[33,12,117],[36,21,101]]) {
-    mark([[26,y,65],[52,y-4,57],[83,y+dy*.38-5,39],[len,y+dy,22]],'none','#8ab9a2',.48);
+  for (const [material,triangles] of Object.entries(panels)) {
+    for (const triangle of triangles) {
+      const keys = triangle.split(' ');
+      const points = keys.map(key => mirrored(vertices[key],side));
+      mesh.push({material, points, weights:keys.map(key => earWeights[key] || 0), side, normal:normal(points)});
+    }
   }
 }
+const rest = {x:0, y:0, eyeX:0, eyeY:0, ear:0};
 const radians = Math.PI / 180;
-
-function cameraFor(gaze) {
-  const yaw = (-13 + gaze.x * 1.55) * radians;
-  const pitch = (2 - gaze.y) * radians;
-  const cosYaw = Math.cos(yaw), sinYaw = Math.sin(yaw);
-  const cosPitch = Math.cos(pitch), sinPitch = Math.sin(pitch);
-  function project([x, y, z]) {
-    const horizontal = x * cosYaw + z * sinYaw;
-    const forward = z * cosYaw - x * sinYaw;
-    const vertical = y * cosPitch - forward * sinPitch;
-    const depth = forward * cosPitch + y * sinPitch;
-    const scale = 1.79 * 600 / (600 - depth);
-    return [240 + horizontal * scale, 244 + vertical * scale, depth];
+function cameraFor(pose) {
+  const yaw = (-9 + pose.x*18)*radians, pitch = (3 - pose.y*9)*radians;
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  function project([x,y,z]) {
+    const horizontal = x*cy + z*sy;
+    const forward = z*cy - x*sy;
+    const depth = forward*cp + y*sp;
+    const scale = 1.82*600/(600-depth);
+    return [240 + horizontal*scale, 244 + (y*cp-forward*sp)*scale, depth];
   }
-  return { project, cosYaw, sinYaw };
+  return {project,cy,sy};
+}
+function shade(material,n,camera) {
+  const nx = n[0]*camera.cy+n[2]*camera.sy, nz = n[2]*camera.cy-n[0]*camera.sy;
+  const key = Math.max(0, -.54*nx-.61*n[1]+.51*nz);
+  const bounce = .12*Math.max(0,nx+.25*n[1]);
+  const glint = Math.pow(Math.max(0,-.36*nx-.35*n[1]+.86*nz),18);
+  const value = Math.min(1,.055+.78*key**1.7+.18*glint+bounce);
+  const [low,high] = materials[material];
+  return 'rgb('+low.map((v,i) => Math.round(v+(high[i]-v)*value)).join(',')+')';
+}
+const pointText = ([x,y]) => x.toFixed(2)+' '+y.toFixed(2);
+const polygon = points => 'M'+points.map(pointText).join('L')+'Z';
+const curve = points => 'M'+pointText(points[0])+'C'+points.slice(1).map(pointText).join(' ');
+
+function sculpt(pose,camera) {
+  return mesh.map(face => {
+    const ear = Math.max(0,pose.ear*face.side);
+    const projected = face.points.map((point,index) => {
+      const tilt = ear*face.weights[index];
+      return camera.project(tilt ? [point[0]+face.side*8*tilt,point[1]+4*tilt,point[2]-9*tilt] : point);
+    });
+    const depth = projected.reduce((sum,p) => sum+p[2],0);
+    return {d:polygon(projected),depth,fill:shade(face.material,face.normal,camera)};
+  }).sort((a,b) => a.depth-b.depth);
 }
 
-function shade(face, camera) {
-  if (face.material === 'nose') return '#547f71';
-  if (face.material === 'shadow') return '#163c32';
-  const [x, y, z] = face.normal;
-  const nx = x * camera.cosYaw + z * camera.sinYaw;
-  const light = Math.max(0, -.55 * nx - .63 * y + .47 * z);
-  const rim = Math.max(0, nx * .8 - y * .15);
-  const edge = face.material === 'edge' ? .13 : 0;
-  const value = Math.min(1, .09 + .83 * light * light + .18 * rim + edge);
-  const low = [2,17,19], high = [188,226,190];
-  const rgb = low.map((channel, i) => Math.round(channel + (high[i] - channel) * value));
-  return 'rgb(' + rgb.join(',') + ')';
+// Inlays sit on the surface. The pupil moves in the sloping plane of each eye.
+function inlays(pose,camera) {
+  const paths = [];
+  for (const side of [-1,1]) {
+    const project = p => camera.project(mirrored(p,side));
+    const patch = (points,fill,attributes) => paths.push({d:polygon(points.map(project)),fill,...attributes});
+    const line = (points,stroke,width) => paths.push({d:curve(points.map(project)),fill:'none',stroke,width});
+    const eyeSurface = (x,y) => [x,y,63-(x-18)*.45-(y+9)*.09];
+    const eye = (points,fill,attributes) => patch(points.map(([x,y]) => eyeSurface(x,y)),fill,attributes);
+    const id = side < 0 ? 'iris-left' : 'iris-right';
+    eye([[16,-9],[22,-20],[36,-27],[51,-29],[66,-26],[61,-15],[50,-7],[35,-3],[23,-4]],'#0b2422');
+    eye([[20,-9],[26,-17],[39,-23],[53,-25],[61,-24],[55,-16],[45,-10],[32,-6],[24,-6]],'url(#iris)',{iris:id});
+    const inside = {clip:id};
+    const px = 40+side*pose.eyeX*6.8, py = -15+pose.eyeY*2.7;
+    eye([[px,py-6.9],[px+2.3,py-3.2],[px+2.5,py+.7],[px,py+7.4],[px-2.5,py+2],[px-2.3,py-2.2]],'#0b2520',inside);
+    eye([[px-4,py-4],[px-1.5,py-5.3],[px-.3,py-4],[px-3,py-2.5]],'#f7ffdb',inside);
+    line([[20,-21,55],[33,-34,52],[48,-36,48],[65,-30,36]],'#9ebda6',.88);
+    line([[21,-6,60],[31,-1,54],[49,-6,49],[60,-18,41]],'#85a58c',.78);
+    patch([[52,-45,34],[62,-40,28],[58,-35,37],[49,-39,42]],'url(#engraving)');
+    // Small cut lines follow the temple; keep the muzzle and the eyes free of texture.
+    line([[62,3,48],[67,0,42],[72,-3,34],[77,-3,29]],'#799e8e',.70);
+    line([[65,6,43],[70,4,36],[73,2,31],[77,1,27]],'#6a9183',.54);
+    patch([[0,8,74],[12,12,78],[10,16,80],[0,21,82]],'#29413f');
+    patch([[0,9,75],[10.6,12.4,79],[6,13.5,80],[0,12,80]],'#829b88');
+    patch([[5.8,15,80],[9.9,14.2,79],[8.8,16.3,80],[6,17,80]],'#102422');
+    line([[0,21,82],[0,27,79],[0,32,75],[0,35,73]],'#273d36',1);
+    line([[0,35,73],[6,40,72],[15,42,70],[23,36,68]],'#29473e',1.45);
+    for (const [x,y,z] of [[14,24,80],[21,25,78],[27,27,74],[18,30,77],[24,32,74]]) {
+      patch([[x-1,y,z],[x,y-.7,z],[x+1.1,y,z],[x,y+.9,z]],'#486657');
+    }
+    for (const [x,y,z,dy,len] of [[21,25,78,-13,116],[27,27,74,-2,123],[24,32,74,9,114],[18,30,77,22,97]]) {
+      line([[x,y,z],[x+19,y-5,z+1],[len-22,y+dy*.52-4,49],[len,y+dy,27]],'#a5c9ac',.66);
+    }
+  }
+  return paths;
 }
-
-function pathData(points, open = false) {
-  const [start, ...rest] = points.map(([x, y]) => x.toFixed(2) + ' ' + y.toFixed(2));
-  if (open && rest.length === 3) return 'M' + start + 'C' + rest.join(' ');
-  return 'M' + start + 'L' + rest.join(' ') + (open ? '' : 'Z');
-}
-
-function contours(gaze = {x:0, y:0}) {
-  const camera = cameraFor(gaze);
-  const faces = mesh.map(face => {
-    const points = face.points.map(camera.project);
-    return {
-      d: pathData(points), depth: points[0][2] + points[1][2] + points[2][2],
-      material: face.material, fill: shade(face, camera), stroke: 'rgba(166,224,188,.25)', width: .42
-    };
-  });
-  faces.sort((a, b) => a.depth - b.depth);
-  return faces.concat(detail.map(mark => ({
-    ...mark, d: pathData(mark.points.map(camera.project), mark.open)
-  })));
-}
-
 const defs = `<defs>
-<linearGradient id="iris" x2=".8" y2="1" gradientUnits="objectBoundingBox">
-<stop stop-color="#f2ffa7"/>
-<stop offset=".47" stop-color="#d0ff68"/>
-<stop offset="1" stop-color="#80c770"/>
-</linearGradient>
-<pattern id="etch" width="28" height="17" patternUnits="userSpaceOnUse" patternTransform="rotate(-13)">
-<path d="M0 1H28M0 3H28" stroke="#042c22" stroke-width=".55" opacity=".45"/>
-<text x="1" y="11" font-family="monospace" font-size="5.6" letter-spacing=".55" fill="#d5ffd3" opacity=".29">01/&gt;:</text>
-<text x="10" y="16" font-family="monospace" font-size="4.5" fill="#052a1f" opacity=".52">{+}1</text>
+<radialGradient id="iris" cx=".48" cy=".36" r=".76">
+  <stop stop-color="#defa72"/><stop offset=".58" stop-color="#bfe959"/><stop offset=".9" stop-color="#79ac50"/><stop offset="1" stop-color="#578d4b"/>
+</radialGradient>
+<pattern id="engraving" width="14" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-14)">
+  <path d="M1 2h2v3H1z M6 2v3 M9 5l2-3" fill="none" stroke="#b6dbb3" stroke-width=".6" opacity=".48"/>
 </pattern>
 </defs>`;
-const path = f => '<path d="'+f.d+'" fill="'+f.fill+'" stroke="'+f.stroke+'" stroke-width="'+f.width+'" stroke-linecap="round" stroke-linejoin="round"/>';
-function markup(f) {
-  if(!f.material) return path(f);
-  return '<g>'+path(f)+'<path d="'+f.d+'" fill="url(#etch)"/></g>';
+function portrait(pose) {
+  const camera = cameraFor(pose);
+  return [...sculpt(pose,camera),...inlays(pose,camera)];
+}
+function markup(face) {
+  const stroke = face.stroke || (face.depth !== undefined ? face.fill : 'none');
+  const attributes = face.iris ? ' id="'+face.iris+'"' : face.clip ? ' clip-path="url(#clip-'+face.clip+')"' : '';
+  return '<path'+attributes+' d="'+face.d+'" fill="'+face.fill+'" stroke="'+stroke+'" stroke-width="'+(face.width || .5)+'" stroke-linecap="round" stroke-linejoin="round"/>';
 }
 export function catPoster() {
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 410" aria-hidden="true">'+defs+'<g>'+contours().map(markup).join('')+'</g></svg>';
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="410" viewBox="0 0 480 410" aria-hidden="true">'+defs+
+    '<defs><clipPath id="clip-iris-left"><use href="#iris-left"/></clipPath><clipPath id="clip-iris-right"><use href="#iris-right"/></clipPath></defs><g>'+portrait(rest).map(markup).join('')+'</g></svg>';
 }
 export function createMatrixCat(host) {
-  const svg=new DOMParser().parseFromString(catPoster(),'image/svg+xml').documentElement;
-  const layer=svg.lastElementChild;
+  const svg = new DOMParser().parseFromString(catPoster(),'image/svg+xml').documentElement;
+  const nodes = Array.from(svg.lastElementChild.children);
+  const glyph = document.createElementNS(svg.namespaceURI,'text');
+  glyph.setAttribute('class','matrix-prey');
+  glyph.setAttribute('opacity','0');
+  svg.append(glyph);
   svg.classList.add('matrix-portrait');
   host.append(svg);
   host.classList.add('volume-ready');
-  function render(gaze) {
-    contours(gaze).forEach((face,index)=>{
-      const node=layer.children[index];
-      if(face.material) {
-        node.firstElementChild.setAttribute('d',face.d);
-        node.firstElementChild.setAttribute('fill',face.fill);
-        node.lastElementChild.setAttribute('d',face.d);
-      } else node.setAttribute('d',face.d);
+  function render(pose) {
+    portrait(pose).forEach((face,index) => {
+      const node = nodes[index];
+      node.setAttribute('d',face.d);
+      if (face.depth !== undefined) {
+        node.setAttribute('fill',face.fill);
+        node.setAttribute('stroke',face.fill);
+      }
     });
+    if (pose.glyph) {
+      glyph.setAttribute('x',pose.glyph.x);
+      glyph.setAttribute('y',pose.glyph.y);
+      glyph.setAttribute('opacity',pose.glyph.opacity);
+      if (glyph.textContent !== pose.glyph.char) glyph.textContent = pose.glyph.char;
+    } else glyph.setAttribute('opacity','0');
   }
-  return {render,neutral:()=>render({x:0,y:0}),dispose(){svg.remove();host.classList.remove('volume-ready');}};
+  return {render,neutral:() => render(rest),dispose() { svg.remove(); host.classList.remove('volume-ready'); }};
 }
