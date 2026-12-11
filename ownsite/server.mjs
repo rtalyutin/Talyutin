@@ -22,7 +22,7 @@ const aiCodeFiles = new Set(['/ai-code/cat-static.svg', '/ai-code/rain.svg', '/a
 const matrixFiles = new Set([
   '/ai-code-matrix', '/ai-code-matrix/boot.js', '/ai-code-matrix/theme.js',
   '/ai-code-matrix/mark.svg', '/ai-code-matrix/trophy.svg', '/ai-code-matrix/calendar.svg',
-  '/ai-code-matrix/request.js', '/ai-code-matrix/main.js', '/ai-code-matrix/particles.js',
+  '/ai-code-matrix/request.js', '/ai-code-matrix/interface.js', '/ai-code-matrix/main.js', '/ai-code-matrix/particles.js',
   '/ai-code-matrix/cat.js', '/ai-code-matrix/hunt.js', '/ai-code-matrix/cat.svg', '/ai-code-matrix/styles.css',
 ]);
 const plannerFiles = new Set(['/tool.html', '/tool.js', '/tool.css']);
@@ -142,28 +142,43 @@ function send(res, code, type, body, extra = {}) {
   res.end(body);
 }
 
-// Keep the two landings on one template. Substitute each slot once, so content
-// cannot change the route, canonical URL or script paths.
+// Compose trusted HTML fragments first. Insert escaped case copy and metadata
+// last, so their contents cannot introduce more template substitutions.
 function renderAiCode(isMatrix, counter) {
   const variant = isMatrix ? 'ai-code-matrix' : 'ai-code';
+  const fragment = file => readFileSync(join(root, variant, file + '.html'), 'utf8');
+  const fragments = {
+    AI_CODE_NAV: fragment('nav'),
+    AI_CODE_OFFER: fragment('offer'),
+    AI_CODE_SECTIONS: fragment('sections'),
+  };
+  const page = readFileSync(join(root, 'ai-code/index.html'), 'utf8')
+    .replace(/{{(AI_CODE_(?:NAV|OFFER|SECTIONS))}}/g, (_, key) => fragments[key]);
   const content = {
+    AI_CODE_SKIP: isMatrix ? 'diagnosis' : 'cases',
+    AI_CODE_FOOTER_LINKS: fragment('footer-links'),
     AI_CODE_VARIANT: variant,
     AI_CODE_SUFFIX: isMatrix ? ' · Matrix' : '',
     AI_CODE_COLOR: isMatrix ? '#080e0c' : '#173e2e',
     AI_CODE_ICON: isMatrix ? '/ai-code-matrix/mark.svg' : '/favicon.svg',
-    AI_CODE_EXTRA_HEAD: isMatrix ? '<link rel="stylesheet" href="/ai-code-matrix/styles.css"><script defer src="/ai-code-matrix/theme.js"></script>\n' : '',
+    AI_CODE_EXTRA_HEAD: isMatrix ? [
+      '<link rel="stylesheet" href="/ai-code-matrix/styles.css">',
+      '<script defer src="/ai-code-matrix/theme.js"></script>',
+      '<script type="module" src="/ai-code-matrix/interface.js"></script>',
+    ].join('\n') + '\n' : '',
     AI_CODE_METRIKA_ID: counter,
-    AI_CODE_NAV: readFileSync(join(root, variant, 'nav.html'), 'utf8'),
-    AI_CODE_SECONDARY: isMatrix ? '<a class="view-cases" href="#cases" data-cta="cases">Смотреть кейсы <i aria-hidden="true"></i></a>' : '',
     AI_CODE_PORTRAIT: isMatrix
       ? 'src="/ai-code-matrix/cat.svg" width="480" height="410"'
       : 'src="/ai-code/cat-static.svg" width="640" height="590"',
-    AI_CODE_CASES: renderCases(),
-    AI_CODE_FOUNDERS: readFileSync(join(root, 'ai-code/founders.html'), 'utf8'),
+    AI_CODE_CASES: renderCases(isMatrix),
+    AI_CODE_FOUNDERS: readFileSync(join(root, 'ai-code/founders.html'), 'utf8')
+      .replace('{{AI_CODE_TEAM_LABEL}}', isMatrix ? 'КОМАНДА' : '04 / КОМАНДА')
+      .replace('{{AI_CODE_ROMAN_TASK}}', isMatrix
+        ? 'Помогает описать задачу и согласовать результат.'
+        : 'Разбирается в задаче и согласует ожидаемый результат.'),
     AI_CODE_ALTERNATE: isMatrix ? '<a href="/ai-code">Обычная версия ↗</a>' : '',
   };
-  return readFileSync(join(root, 'ai-code/index.html'), 'utf8')
-    .replace(/{{(AI_CODE_[A-Z_]+)}}/g, (_, key) => content[key]);
+  return page.replace(/{{(AI_CODE_[A-Z_]+)}}/g, (_, key) => content[key]);
 }
 
 // Compress the isolated landing without changing API or neighboring pages.

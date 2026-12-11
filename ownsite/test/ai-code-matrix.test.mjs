@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createHandler } from '../server.mjs';
 
-test('Matrix variant shares content but isolates its route, boot and motion assets', async t => {
+test('Matrix keeps nine distinct sections while sharing contacts, founders, chapters and assets', async t => {
  const server=createServer(createHandler({publicWorks(){throw new Error('offline');}}));
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  t.after(()=>new Promise(resolve=>server.close(resolve)));
@@ -20,7 +20,7 @@ test('Matrix variant shares content but isolates its route, boot and motion asse
  assert.match(html, /Еремин Илья Алексеевич/);
  assert.equal((html.match(/class="case-card"/g)||[]).length,2);
  assert.match(html, /content="https:\/\/talyutin.ru\/ai-code\/social-preview.png"/);
- for(const asset of ['boot.js','theme.js','main.js','request.js','mark.svg','calendar.svg','trophy.svg','particles.js','styles.css','cat.js','hunt.js','cat.svg']) assert.equal((await fetch(origin+'/ai-code-matrix/'+asset)).status,200);
+ for(const asset of ['boot.js','theme.js','main.js','interface.js','request.js','mark.svg','calendar.svg','trophy.svg','particles.js','styles.css','cat.js','hunt.js','cat.svg']) assert.equal((await fetch(origin+'/ai-code-matrix/'+asset)).status,200);
  for(const path of ['/ai-code-matrix/','/ai-code-matrix/index.html']) {
   const redirect=await fetch(origin+path,{redirect:'manual'});assert.equal(redirect.status,308);assert.equal(redirect.headers.get('location'),'/ai-code-matrix');
  }
@@ -44,30 +44,55 @@ test('Matrix variant shares content but isolates its route, boot and motion asse
  assert.match(team,/Senior-разработчик · 15 лет в ИТ/);
  assert.match(team,/Продакт-менеджер · 20 лет в ИТ/);
  assert.match(team,/Отвечает за изменения в коде и их проверку\./);
- assert.match(team,/Разбирается в задаче и согласует ожидаемый результат\./);
+ assert.match(team,/Помогает описать задачу и согласовать результат\./);
  assert.match(team,/стартапы, финтех, крупные компании, легалтех, смарт-контракты/);
  assert.match(team,/стартапы, фарма, финтех, спорттех, металлургия, логистика, маркетплейсы, CRM, криптофинтех, мобильные приложения и мессенджеры/);
  assert.doesNotMatch(normal,/Опыт основателей|ai-code-matrix/);
- assert.equal(normal.match(/<section id="team"[\s\S]*?<\/section>/)[0],team);
+ assert.equal(normal.match(/<section id="team"[\s\S]*?<\/section>/)[0],
+   team.replace('>КОМАНДА<','>04 / КОМАНДА<')
+     .replace('Помогает описать задачу и согласовать результат.', 'Разбирается в задаче и согласует ожидаемый результат.'));
  assert.equal((await fetch(origin+'/ai-code/founders.js')).status,200);
- const sections=markup=>[...markup.matchAll(/<section id="(?!team")[^" ]+"[\s\S]*?<\/section>/g)].map(match=>match[0]);
+ const sections = markup => [...markup.matchAll(/<section id="([^"]+)"/g)].map(match => match[1]);
+ assert.deepEqual(sections(html), ['intro','dialogue','diagnosis','outcomes','cases','process','team','pricing','faq','request']);
+ assert.deepEqual(sections(normal), ['intro','cases','process','team','pricing','request']);
+ assert.match(html, /<section id="process"(?:(?!<\/section>)[\s\S])*<section id="team"/);
+ assert.doesNotMatch(normal, /diagnosis|Показать результат|Мои ответы|Черновик для Telegram/);
+ assert.match(normal, /Доработаем код, который ты собрал с ИИ\./);
+ assert.match(normal, /id="request-title" data-glyph>Что хочешь<br>исправить/);
  const matrixCat = 'src="/ai-code-matrix/cat.svg" width="480" height="410"';
  const originalCat = 'src="/ai-code/cat-static.svg" width="640" height="590"';
  assert.ok(html.includes(matrixCat));
  assert.ok(normal.includes(originalCat));
- // Only navigation, the secondary CTA and the portrait differ inside the sections.
+
  const fragment = variant => readFile(new URL(`../public/${variant}/nav.html`, import.meta.url), 'utf8');
- const matrixNav = await fragment('ai-code-matrix');
+ const links = await readFile(new URL('../public/ai-code-matrix/footer-links.html', import.meta.url), 'utf8');
+ const matrixNav = (await fragment('ai-code-matrix')).replace('{{AI_CODE_FOOTER_LINKS}}', links);
  const normalNav = await fragment('ai-code');
  assert.ok(html.includes(matrixNav) && normal.includes(normalNav));
- for (const id of ['cases', 'team', 'process', 'pricing']) assert.ok(matrixNav.includes(`href="#${id}"`));
+ for (const id of ['diagnosis','cases','team','process','pricing','faq','request']) assert.ok(matrixNav.includes(`href="#${id}"`));
  assert.match(html, /class="view-cases" href="#cases"/);
  assert.match(html, /href="\/ai-code">Обычная версия/);
  assert.doesNotMatch(html, /{{AI_CODE_/);
  assert.doesNotMatch(normal, /view-cases|matrix-theme-toggle|{{AI_CODE_/);
- const shared = html.replace(matrixCat, originalCat).replace(matrixNav, normalNav)
-   .replace(/<a class="view-cases"[^>]*>.*?<\/a>/, '');
- assert.deepEqual(sections(shared), sections(normal));
+ assert.ok(html.includes(links, html.indexOf('<footer')));
+ assert.equal((html.match(/<h1 /g) || []).length, 1);
+ assert.match(html, /href="#diagnosis" data-cta="diagnosis">Понять, что происходит с моим продуктом/);
+ assert.equal((html.match(/data-detail="faq-/g) || []).length, 7);
+ assert.equal((html.split('</main>')[0].match(/<dt>/g) || []).length, 5);
+ assert.equal((html.match(/<p><strong>Первый шаг/g) || []).length, 6);
+ assert.match(html, /id="diagnosis-controls" hidden/);
+ assert.match(html, /id="composer" hidden/);
+ assert.match(html, /<div id="diagnosis-result" role="region"/);
+ assert.match(html, /<details id="result"/);
+ assert.match(html, /Я продолжил развивать платформу с ИИ сам\.[\s\S]*?id="case-1-story"/);
+ assert.match(html, /data-case-cta="yarkiberseason">У меня тоже ломается после обновлений/);
+ assert.match(html, /data-case-cta="talyutin-online">Хочу передать код разработчику/);
+ for (const id of ['situations','case-1','case-2','contact','access']) assert.ok(html.includes('id="' + id + '"'));
+ const chapters = markup => [...markup.matchAll(/<div class="case-chapter">.*?<\/div>/g)].map(match => match[0]);
+ assert.equal(chapters(html).length, 8);
+ assert.deepEqual(chapters(html), chapters(normal));
+ assert.equal(html.split('<div class="footer-legal">')[1].split('<div class="footer-bottom">')[0],
+   normal.split('<div class="footer-legal">')[1].split('<div class="footer-bottom">')[0]);
  const poster = await fetch(origin+'/ai-code-matrix/cat.svg');
  const {catPoster} = await import('../public/ai-code-matrix/cat.js');
  assert.equal(await poster.text(),catPoster(), 'static and interactive portraits share their geometry');
@@ -134,4 +159,35 @@ test('each case opens an appropriate, editable Telegram draft for the same recip
     assert.deepEqual([...url.searchParams], [['text', text]]);
     assert.ok(!text.includes('old'));
   }
+});
+
+test('all 63 confirmed combinations use the exact static situations and only those, in page order', async () => {
+  const { telegramDraft } = await import('../public/ai-code-matrix/request.js');
+  const sections = await readFile(new URL('../public/ai-code-matrix/sections.html', import.meta.url), 'utf8');
+  const choices = [...sections.matchAll(/<article>\s*<h4>([^<]+)<\/h4>/g)].map(match => match[1]);
+  assert.equal(choices.length, 6);
+  const contact = 'https://t.me/evieer';
+  assert.deepEqual(telegramDraft(contact, 'personal', []), telegramDraft(contact));
+  for (let mask = 1; mask < 64; mask++) {
+    const answers = choices.filter((_, i) => mask & (1 << i));
+    const { text, href } = telegramDraft(contact, 'personal', answers);
+    assert.deepEqual(text.split('\n'), [
+      'Здравствуйте! Я с сайта ИИКОТ.',
+      'Я собрал продукт с ИИ. Вот что меня беспокоит.',
+      ...answers.map(answer => '• ' + answer),
+      'С чего лучше начать и как оценить стоимость работы?',
+    ]);
+    const url = new URL(href);
+    assert.equal(url.origin + url.pathname, contact);
+    assert.deepEqual([...url.searchParams], [['text', text]]);
+    for (const key of ['general', 'yarkiberseason', 'talyutin-online']) {
+      assert.deepEqual(telegramDraft(contact, key, answers), telegramDraft(contact, key));
+    }
+  }
+  assert.equal(telegramDraft(contact, 'personal', [choices[0], choices[2]]).text,
+    `Здравствуйте! Я с сайта ИИКОТ.
+Я собрал продукт с ИИ. Вот что меня беспокоит.
+• После обновления ломается то, что раньше работало.
+• Я откладываю новую функцию, потому что боюсь что-нибудь сломать.
+С чего лучше начать и как оценить стоимость работы?`);
 });

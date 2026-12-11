@@ -1,5 +1,3 @@
-import { trackGoal } from './events.js';
-
 export function enhanceCases(reduced) {
   const grid = document.querySelector('.cases-grid');
   if (!grid) return;
@@ -35,7 +33,7 @@ export function enhanceCases(reduced) {
       // Compensate for a preceding card collapsing, especially on mobile.
       const delta = button.getBoundingClientRect().top - before;
       if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: 'instant' });
-      if (open) trackGoal('case_open', { code: card.dataset.case, source: 'user' });
+      if (open) card.dispatchEvent(new Event('case_open', { bubbles: true }));
     });
   }
   // Share natural preview row heights without constraining expanded stories.

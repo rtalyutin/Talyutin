@@ -15,6 +15,14 @@ if (Number.isSafeInteger(counter) && counter > 0) {
   window.ym(counter, 'hit', location.origin + (location.pathname === '/ai-code-matrix' ? '/ai-code-matrix' : '/ai-code'));
   document.head.append(script);
 }
+const matrix = location.pathname === '/ai-code-matrix';
+if (matrix) {
+  document.addEventListener('diagnosis_start', () => trackGoal('diagnosis_start'));
+  document.addEventListener('diagnosis_result', () => trackGoal('diagnosis_result'));
+}
+document.addEventListener('case_open', event => {
+  trackGoal('case_open', { code: event.target.dataset.case, source: 'user' });
+});
 const directOpening = new WeakSet();
 function openAnchor() {
   let id;
@@ -27,8 +35,12 @@ function openAnchor() {
 document.addEventListener('click', event => {
   const link = event.target.closest?.('a[href]');
   if (!link) return;
-  const block = link.closest('section')?.id || 'navigation';
-  if ('telegram' in link.dataset) trackGoal('tg_click', { block });
+  const block = link.closest('section')?.id || (matrix && link.closest('footer') ? 'footer' : 'navigation');
+  if ('telegram' in link.dataset) {
+    // Never inspect the destination URL or send any draft/answer data.
+    const mode = ['standard', 'personal'].includes(link.dataset.telegram) ? link.dataset.telegram : 'direct';
+    trackGoal('tg_click', matrix ? { block, mode } : { block });
+  }
   if (link.dataset.cta) trackGoal('cta_click', { block, target: link.dataset.cta, ...(link.dataset.caseCta ? { code: link.dataset.caseCta } : {}) });
 });
 document.querySelectorAll('details').forEach(details => details.addEventListener('toggle', () => {

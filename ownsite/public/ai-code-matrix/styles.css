@@ -1,4 +1,4 @@
-/* The copy, font and disclosure layouts come from the standard landing. */
+/* Shared font and disclosure layouts come from the standard landing. */
 :root {
   color-scheme: dark;
   --paper: #080e0c;
@@ -44,6 +44,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible,
   outline-offset: 4px;
 }
 .skip-link { background: var(--green); color: var(--paper); }
+
+.skip-link:not(:focus) { clip-path: inset(50%); }
 
 /* Navigation */
 .hero {
@@ -289,6 +291,173 @@ h1 {
 .code-rain { pointer-events: none; }
 .matrix-piece { opacity: 0; }
 
+/* The long action wraps as a unit. The secondary link shares the hint row
+   on narrower screens and stays within the copy column. */
+main [hidden]:not(#matrix-theme-toggle) { display: none; }
+.button { max-width: 100%; text-align: center; text-wrap: balance; cursor: pointer; }
+.hero-service { color: var(--ink); font-weight: 500; }
+.hero-result { margin-top: 8px; }
+.hero-copy { min-width: 0; }
+.hero-copy > .button { gap: 14px; padding-inline: 18px; }
+@media (max-width: 1399px) {
+  .hero-copy > .view-cases {
+    display: flex;
+    float: right;
+    width: auto;
+    border: 0;
+    min-height: 44px;
+    margin: 2px 0 0 8px;
+    padding: 0;
+    gap: 7px;
+    font-size: 14px;
+    color: var(--green);
+    background: transparent;
+  }
+  .hero-copy > .hint { margin-top: 2px; min-height: 44px; display: flex; align-items: center; }
+  .hero-copy > .button { display: flex; width: 100%; }
+}
+@media (min-width: 1400px) {
+  .hero-copy > .view-cases { gap: 10px; padding-inline: 17px; }
+}
+
+/* The reading order is title, conversation, then the bridge to the form. */
+.section-note, .dialogue-bridge {
+  margin-top: 20px;
+  max-width: 46ch;
+  color: var(--muted);
+  font-size: clamp(17px, 1.4vw, 21px);
+  line-height: 1.5;
+  letter-spacing: -.02em;
+}
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 12px;
+  color: var(--green);
+  font-size: 16px;
+  font-weight: 550;
+  text-decoration: none;
+}
+.text-link:hover { text-decoration: underline; }
+#dialogue { grid-template-rows: auto 1fr; }
+.dialogue-bridge { grid-column: 1; }
+.dialogue-bridge a { margin-top: 18px; }
+.conversation {
+  grid-area: 1/2/3/3;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.conversation figcaption {
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 18px 24px;
+  color: var(--muted);
+  font: 13px/1.5 var(--mono);
+}
+.conversation figcaption::before { content: '>_'; font-weight: bold; color: var(--green); }
+.conversation ol {
+  margin: 0;
+  padding: clamp(16px, 2vw, 32px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  list-style: none;
+  gap: 14px;
+}
+.conversation li {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 10px 16px;
+  border-radius: 14px 14px 14px 2px;
+  max-width: 90%;
+  font-size: clamp(15px, 1.2vw, 18px);
+}
+.conversation li:nth-child(odd) {
+  align-self: flex-end;
+  background: var(--wash);
+  border-color: transparent;
+  border-radius: 14px 14px 2px 14px;
+}
+.conversation b { display: block; font: bold 13px/1.6 var(--mono); color: var(--green); }
+
+/* Checkboxes and the static, readable fallback share their wording. */
+#diagnosis { background: var(--panel); }
+section #diagnosis-title { text-wrap: pretty; }
+#diagnosis-controls { min-width: 0; }
+#diagnosis fieldset { display: grid; gap: 10px; min-width: 0; margin: 0; border: 0; padding: 0; }
+#diagnosis label {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 17px 19px;
+  background: var(--paper);
+  font-weight: 500;
+  letter-spacing: -.018em;
+  line-height: 1.4;
+}
+#diagnosis input { flex: 0 0 auto; width: 21px; height: 21px; margin: 0; accent-color: var(--green); cursor: pointer; }
+#diagnosis label:hover { border-color: var(--quiet); }
+#diagnosis label:has(:checked) { background: var(--wash); border-color: var(--green); }
+#diagnosis label:has(:focus-visible), .draft-text:focus-visible, #diagnosis fieldset:focus,
+#result-title:focus-visible, #request-title:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+#diagnosis-error:not(:empty) { margin-top: 18px; font-weight: 550; color: var(--ink); }
+.diagnosis-actions { margin-top: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.reset {
+  cursor: pointer;
+  color: var(--muted);
+  background: transparent;
+  font: 500 15px/1.4 Onest, Arial, sans-serif;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+}
+.reset:hover { color: var(--ink); text-decoration: underline; }
+.diagnosis-actions a { margin-left: auto; }
+#diagnosis-result { grid-column: 1/-1; border-top: 1px solid var(--line); padding-top: 36px; }
+#result-title { font-weight: 600; font-size: clamp(30px, 3vw, 46px); line-height: 1.12; letter-spacing: -.04em; }
+.advice-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 18px; margin-top: 28px; }
+.advice-list article {
+  padding: clamp(19px, 2vw, 30px);
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.advice-list h4 { margin: 0 0 14px; color: var(--ink); font-size: clamp(19px, 1.5vw, 23px); font-weight: 600; letter-spacing: -.025em; line-height: 1.28; }
+.advice-list p + p { padding-top: 16px; border-top: 1px solid var(--line); color: var(--ink); }
+.advice-list strong { display: block; margin-bottom: 6px; color: var(--green); font-weight: 600; }
+#diagnosis-result .section-note { font-size: 16px; max-width: 68ch; margin: 25px 0; }
+
+/* Keep each symptom and its check together at every width. */
+#outcomes { display: block; }
+#outcomes .section-note { max-width: 66ch; }
+.checks { margin: 36px 0 0; }
+.checks > div {
+  display: grid;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  gap: clamp(32px, 6vw, 90px);
+  padding-block: 25px;
+  border-top: 1px solid var(--line);
+}
+.checks > div:last-child { padding-bottom: 0; }
+.checks dt { font-weight: 550; font-size: clamp(19px,1.55vw,24px); letter-spacing: -.025em; line-height: 1.32; }
+.checks dd { margin: 0; display: flex; gap: 15px; color: var(--muted); }
+.checks dd::before { content: ''; flex: 0 0 13px; height: 8px; border: solid var(--green); border-width: 0 0 2px 2px; transform: translateY(7px) rotate(-45deg); }
+
 /* Stories */
 section:not(.hero), #cases {
   padding-block: clamp(62px, 6vw, 92px);
@@ -396,7 +565,7 @@ section:not(.hero) h2, #cases h2, #request h2 {
 .case-contact .button { font-size: 16px; }
 
 /* Process and terms */
-#process, #pricing, #request {
+.process-grid, #pricing, #request, #dialogue, #diagnosis, #faq {
   display: grid;
   grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
   gap: clamp(36px, 6vw, 90px);
@@ -436,12 +605,25 @@ section:not(.hero) h2, #cases h2, #request h2 {
 .steps li:last-child::after { display: none; }
 .steps b { grid-column: 2; margin: 0; font-size: clamp(20px,1.6vw,24px); font-weight: 610; line-height: 1.28; }
 .step-description { grid-column: 2; color: var(--muted); }
-#process .section-body > p + p { margin-top: 4px; }
+
 .section-body > details > summary { font-size: 16px; min-height: 66px; }
 .section-body > details > summary:hover, details[open] summary { color: var(--green); }
 .plus { border-color: var(--quiet); }
 .section-body > details > summary:hover .plus { color: #080e0c; }
 .large, #request .large { font-size: clamp(22px,2vw,29px); line-height: 1.36; letter-spacing: -.03em; }
+
+#dialogue { row-gap: 0; }
+#process { display: block; padding: 0; }
+.process-grid { padding: clamp(62px, 6vw, 92px) var(--edge); }
+#team .section-head { margin-bottom: 32px; }
+#pricing .button { margin-top: 26px; }
+#faq details { margin: 0; border-top: 0; }
+#faq details:first-child { border-top: 1px solid var(--line); }
+#faq summary { font-size: clamp(17px, 1.4vw, 21px); letter-spacing: -.025em; }
+#faq a { color: var(--green); }
+.detail-body { color: var(--muted); }
+.case-description span { display: block; margin-top: 12px; }
+.case-result p + p { color: var(--ink); font-weight: 550; }
 
 /* Founders */
 #team.founders {
@@ -578,10 +760,10 @@ section:not(.hero) h2, #cases h2, #request h2 {
   background: radial-gradient(ellipse at 8% 100%, var(--glow), transparent 50%), var(--panel);
 }
 #request .eyebrow { color: var(--green); }
-#request .hint, #request .request-grid p:not(.hint) { color: var(--muted); max-width: none; }
+#request .hint { color: var(--muted); max-width: none; }
 #request .hint a { color: var(--ink); }
 #request .button { min-height: 56px; gap: 30px; }
-.request-grid { margin-top: 24px; }
+
 .request-topics { display: flex; padding: 0; gap: 8px; margin: 0; border: 0; flex-wrap: wrap; min-width: 0; }
 .request-topics legend { padding: 0 0 10px; font-size: 15px; font-weight: 550; }
 .request-topics label {
@@ -595,7 +777,7 @@ section:not(.hero) h2, #cases h2, #request h2 {
   border: 1px solid var(--line);
   border-radius: 22px;
 }
-.request-topics input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.request-topics input { accent-color: var(--green); margin: 0 7px 0 0; width: 16px; height: 16px; }
 .request-topics label:has(:checked) { border-color: var(--green); color: var(--green); background: var(--wash); }
 .request-topics label:hover { border-color: var(--green); }
 .request-topics label:focus-within { outline: 2px solid var(--green); outline-offset: 3px; }
@@ -612,7 +794,13 @@ section:not(.hero) h2, #cases h2, #request h2 {
 .copy-draft { padding: 0; border: 0; min-height: 44px; color: var(--green); background: transparent; cursor: pointer; }
 .copy-draft svg { width: 17px; }
 .copy-draft:hover { text-decoration: underline; text-underline-offset: 3px; }
-.draft-text { margin-top: 4px; font-size: 16px; }
+.draft-text { margin-top: 4px; font-size: 16px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.draft-heading { flex-wrap: wrap; gap: 0 8px; }
+.copy-status:not(:empty) { color: var(--green); font-size: 14px; margin-top: 12px; }
+#request .draft + p { font-size: 17px; }
+#request .button { margin-top: 18px; }
+#edit-answers { font-size: 14px; margin-bottom: -10px; }
+.safety-note { padding-left: 14px; border-left: 2px solid var(--quiet); font-size: 15px; color: var(--muted); }
 .site-footer { background: var(--paper); color: var(--ink); }
 .site-footer .footer-brand, .site-footer .footer-telegram { color: var(--ink); }
 .site-footer .footer-heading, .site-footer .footer-legal, .site-footer .footer-legal dt,
@@ -624,10 +812,10 @@ section:not(.hero) h2, #cases h2, #request h2 {
 
 @media (max-width: 1080px) {
   :root { --gutter: 5vw; }
-  .hero .button, .view-cases { font-size: 15px; min-height: 50px; gap: 12px; padding-inline: 16px; }
+  .hero .button { font-size: 15px; min-height: 50px; gap: 12px; padding-inline: 16px; }
   .hero .eyebrow { letter-spacing: .04em; font-size: 11px; }
   .hero-service, .hero-result { font-size: clamp(16px,1.8vw,18px); }
-  #process, #pricing, #request { gap: 32px; }
+  .process-grid, #pricing, #request, #dialogue, #diagnosis, #faq { column-gap: 32px; }
 }
 @media (max-width: 900px) {
   .hero header { min-height: 72px; gap: 12px; }
@@ -645,6 +833,8 @@ section:not(.hero) h2, #cases h2, #request h2 {
     top: 64px;
     right: 0;
     width: min(360px, 100vw - 2 * var(--gutter));
+    max-height: calc(100dvh - 92px);
+    overflow-y: auto;
     padding: 10px 20px;
     background: var(--panel);
     border: 1px solid var(--line);
@@ -655,17 +845,17 @@ section:not(.hero) h2, #cases h2, #request h2 {
   .mobile-menu nav a + a { border-top: 1px solid var(--line); }
   .hero-grid { padding-block: 50px; }
   #matrix-control { bottom: -7%; }
-  .hero .button, .view-cases { font-size: 14px; gap: 8px; padding-inline: 11px; }
-  .view-cases { margin-left: 8px; }
+  .hero .button { font-size: 14px; gap: 8px; padding-inline: 11px; }
   .hero .eyebrow { font-size: 10px; }
-  #process, #pricing, #request { grid-template-columns: minmax(0,.82fr) minmax(0,1.18fr); }
+  .process-grid, #pricing, #request, #dialogue, #diagnosis, #faq { grid-template-columns: minmax(0,.82fr) minmax(0,1.18fr); }
   .steps li { gap: 6px 12px; }
+  .diagnosis-actions a { margin-left: 0; }
   .draft { padding: 8px 14px 16px; }
   .footer-bottom { flex-wrap: wrap; gap: 4px 20px; }
   .footer-bottom p { order: 2; flex-basis: 100%; }
 }
 @media (min-width: 701px) and (max-width: 760px) {
-  .hero .button, .view-cases { padding-inline: 8px; gap: 6px; }
+  .hero .button { padding-inline: 8px; gap: 6px; }
   .hero-service, .hero-result { font-size: 15.5px; }
 }
 @media (max-width: 700px) {
@@ -676,25 +866,39 @@ section:not(.hero) h2, #cases h2, #request h2 {
   .brand span { font-size: 22px; }
   .header-actions { gap: 4px; }
   .header-telegram { min-height: 42px; padding-inline: 12px; gap: 7px; font-size: 13px; }
-  .hero-grid { display: flex; flex-direction: column; padding: 36px 0 44px; gap: 24px; }
+  .hero-grid { display: flex; flex-direction: column; padding: 24px 0 40px; gap: 8px; }
   .hero-copy { width: 100%; }
   .hero .eyebrow { max-width: none; letter-spacing: .045em; }
-  h1 { font-size: clamp(39px, 12.35vw, 71px); margin: 18px 0 20px; line-height: 1.01; }
+  h1 { font-size: clamp(39px, 12.35vw, 71px); margin: 16px 0; line-height: 1.01; }
   .hero-service, .hero-result { font-size: clamp(15px, 4.15vw, 19px); line-height: 1.4; }
   .hero-result { margin-bottom: 22px; }
-  .hero .button, .view-cases { width: min(50% - 4px, 200px); padding: 8px 4px; }
+  .hero .button { width: 100%; padding: 12px 16px; }
   .hint { margin-top: 10px; font-size: 13px; }
-  .cat-stage { width: min(100%, 412px); margin: 0; order: 0; }
+  .cat-stage { width: min(94%, 412px); margin: 0; order: 0; }
   .cat-frame { inset: 3% 3% 8%; }
   .frame-corner { width: 10px; height: 10px; }
   .hero-grid::before { mask-image: radial-gradient(ellipse 42% 42% at 50% 77%, black, transparent); }
   .code-rain { height: 120%; top: -6%; mask-image: radial-gradient(ellipse 56% 59%, #000 45%, transparent 98%); }
-  #matrix-control { bottom: -10%; font-size: 12px; }
+  #matrix-control { bottom: -8%; font-size: 12px; }
   section:not(.hero), section:not(.hero):not(#cases), #cases { padding-block: 50px; }
   section:not(.hero) h2, #cases h2, #request h2 { margin-top: 14px; font-size: clamp(32px, 8.6vw, 44px); }
-  #process, #pricing, #request { display: block; }
+  .process-grid, #pricing, #request, #dialogue, #diagnosis, #faq { display: block; }
   section:not(.hero) .section-head, #cases .section-head, #team .section-head { margin-bottom: 26px; }
   .section-head > .eyebrow, #cases .eyebrow { font-size: 11px; }
+  .section-note, .dialogue-bridge { font-size: 16px; margin-top: 16px; }
+  .conversation figcaption { padding: 15px 16px; }
+  .conversation li { padding: 8px 12px; }
+  .conversation ol { gap: 10px; }
+  #diagnosis label { padding: 14px; font-size: 15px; gap: 12px; }
+  .diagnosis-actions { gap: 6px 16px; }
+  .diagnosis-actions .button { font-size: 15px; padding-inline: 16px; gap: 10px; }
+  #diagnosis-result { margin-top: 36px; }
+  .checks { margin-top: 24px; }
+  .checks > div { grid-template-columns: 1fr; gap: 10px; padding-block: 20px; }
+  .checks dd { font-size: 16px; gap: 11px; }
+  .section-body > details .detail-body { font-size: 16px; }
+  #process:not(.hero):not(#cases) { padding: 0; }
+  .process-grid { padding-block: 50px; }
   #cases .case-card { --pad: 20px; }
   .case-preview { gap: 16px; }
   .case-project { column-gap: 12px; grid-template-columns: 44px auto; font-size: 11px; }
@@ -702,7 +906,6 @@ section:not(.hero) h2, #cases h2, #request h2 {
   .case-result { padding-top: 16px; }
   .case-description, .case-result, .case-story { font-size: 15px; }
   .step-description { font-size: 15px; }
-  .request-grid > div { align-items: stretch; }
   .draft-heading, .copy-draft { font-size: 13px; }
   .draft-text { font-size: 15px; }
   .request-topics { gap: 7px; }
@@ -719,6 +922,11 @@ section:not(.hero) h2, #cases h2, #request h2 {
 }
 @media (max-width: 359px) {
   .hero .button > .arrow, .view-cases i { display: none; }
+  .hero-copy > .view-cases, .hero-copy > .hint { font-size: 12px; }
+  .diagnosis-actions .button { width: 100%; }
+  .diagnosis-actions a { font-size: 14px; margin-left: auto; }
+  .draft-heading { font-size: 12px; }
+  .copy-draft { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   #code-layer, #matrix-control { display: none; }

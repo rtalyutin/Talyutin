@@ -1,0 +1,227 @@
+<section id="dialogue" aria-labelledby="dialogue-title">
+  <div class="section-head">
+    <p class="eyebrow">02 / ДИАЛОГ</p>
+    <h2 id="dialogue-title">Знакомо?</h2>
+  </div>
+  <figure class="conversation">
+    <figcaption>Пример разговора с ИИ</figcaption>
+    <ol>
+      <li><b>Ты</b>Добавь промокод при оплате.</li>
+      <li><b>ИИ</b>Готово! Всё работает.</li>
+      <li><b>Ты</b>А почему теперь нельзя зарегистрироваться?</li>
+      <li><b>ИИ</b>Исправил! Теперь всё должно работать корректно.</li>
+      <li><b>Ты</b>Блин. Верни как было.</li>
+    </ol>
+  </figure>
+  <div class="dialogue-bridge">
+    <p>Иногда одна правка задевает другую часть продукта. Мы выясняем, что связано между собой, и заранее договариваемся, какие действия клиентов проверим после изменений.</p>
+    <a class="text-link" href="#diagnosis" data-cta="diagnosis">У меня похоже <span aria-hidden="true">↓</span></a>
+  </div>
+</section>
+<section id="diagnosis" aria-labelledby="diagnosis-title">
+  <div class="section-head">
+    <p class="eyebrow">03 / САМОДИАГНОСТИКА</p>
+    <h2 id="diagnosis-title">Что мешает тебе выпустить следующее обновление?</h2>
+    <p id="diagnosis-hint" class="section-note"><span hidden>Отметь всё, что знакомо. Покажем, с чего можно начать. </span>Мы не видим твой код, поэтому точную причину по ответам определить нельзя.</p>
+  </div>
+  <div id="diagnosis-controls" hidden>
+    <fieldset aria-labelledby="diagnosis-title" aria-describedby="diagnosis-hint diagnosis-error" tabindex="-1"></fieldset>
+    <p id="diagnosis-error" role="alert"></p>
+    <div class="diagnosis-actions">
+      <button class="button" type="button" id="show-result" aria-controls="diagnosis-result" aria-expanded="false">Показать результат <span aria-hidden="true">↓</span></button>
+      <button class="reset" type="button">Сбросить</button>
+      <a class="text-link" href="#request" data-topic="general">Написать без анкеты</a>
+    </div>
+  </div>
+  <div id="diagnosis-result" role="region" aria-labelledby="result-title">
+    <h3 id="result-title" tabindex="-1">С чего начать</h3>
+    <div class="advice-list">
+      <article>
+        <h4>После обновления ломается то, что раньше работало.</h4>
+        <p>Изменение может затрагивать сразу несколько функций.</p>
+        <p><strong>Первый шаг</strong> Выбрать одну сломавшуюся функцию и показать, как она работала до правки.</p>
+      </article>
+      <article>
+        <h4>ИИ уже несколько раз исправлял одну и ту же ошибку.</h4>
+        <p>Исправление могло затронуть только одно из условий, при которых возникает ошибка.</p>
+        <p><strong>Первый шаг</strong> Описать одно действие, после которого ошибка возвращается.</p>
+      </article>
+      <article>
+        <h4>Я откладываю новую функцию, потому что боюсь что-нибудь сломать.</h4>
+        <p>Может быть непонятно, какие действия клиентов зависят от этой части продукта.</p>
+        <p><strong>Первый шаг</strong> Назвать желаемую правку и одно действие клиента, которое должно сохраниться.</p>
+      </article>
+      <article>
+        <h4>Боюсь потерять данные клиентов при следующей правке.</h4>
+        <p>Может быть неясно, какие записи изменятся вместе с функцией.</p>
+        <p><strong>Первый шаг</strong> Назвать тип данных, который важно сохранить. Обсудить проверку на вымышленном примере.</p>
+      </article>
+      <article>
+        <h4>Разработчики предлагают переписать всё с нуля.</h4>
+        <p>Им может быть трудно оценить отдельную доработку в существующем коде.</p>
+        <p><strong>Первый шаг</strong> Выбрать небольшую задачу и обсудить, можно ли ограничить работу одной частью проекта.</p>
+      </article>
+      <article>
+        <h4>Я уже не понимаю, как устроен мой продукт.</h4>
+        <p>Логика одного действия может быть разбросана по разным частям проекта.</p>
+        <p><strong>Первый шаг</strong> Описать путь одного клиента от первого действия до результата.</p>
+      </article>
+    </div>
+    <p class="section-note" hidden>Это ориентир по твоим ответам. Чтобы установить причину, нужно отдельно разобраться в проекте.</p>
+    <a class="button" href="#request" data-topic="personal" data-cta="request" hidden>Подготовить сообщение в Telegram <i class="arrow" aria-hidden="true"></i></a>
+  </div>
+</section>
+<section id="outcomes" aria-labelledby="outcomes-title">
+  <div class="section-head">
+    <p class="eyebrow">04 / РЕЗУЛЬТАТ</p>
+    <h2 id="outcomes-title">Что изменится после нашей работы</h2>
+    <p class="section-note">Выберем конкретную часть продукта и договоримся, как ты проверишь результат.</p>
+  </div>
+  <dl class="checks">
+    <div>
+      <dt>После обновления что-то перестаёт работать</dt>
+      <dd>Повторяем заранее выбранные действия клиента на исправленной версии и сравниваем с ожидаемым результатом.</dd>
+    </div>
+    <div>
+      <dt>ИИ каждый раз переделывает всё по-своему</dt>
+      <dd>Если договорились о правилах для ИИ, показываем, как применить их к следующей правке.</dd>
+    </div>
+    <div>
+      <dt>Ошибка возвращается</dt>
+      <dd>На согласованном примере повторяем действия, которые вызывали ошибку, и показываем, что изменилось.</dd>
+    </div>
+    <div>
+      <dt>Другой разработчик не берётся за код</dt>
+      <dd>Если такая проверка входит в заказ, второй разработчик вносит заранее выбранное изменение.</dd>
+    </div>
+    <div>
+      <dt>Небольшая правка задевает полпродукта</dt>
+      <dd>На примере одной задачи показываем, какую часть изменили и какие соседние функции проверили.</dd>
+    </div>
+  </dl>
+</section>
+<section id="cases" aria-labelledby="cases-title">
+  <span id="situations" class="anchor"></span>
+  <div class="section-head">
+    <p class="eyebrow">05 / КЕЙСЫ</p>
+    <h2 id="cases-title">Я сам через это прошёл</h2>
+    <p class="section-note">Роман Талютин, сооснователь ИИКота</p>
+  </div>
+  <div class="cases-grid">
+{{AI_CODE_CASES}}
+  </div>
+</section>
+<section id="process" aria-labelledby="process-title">
+  <div class="process-grid">
+    <div class="section-head">
+      <p class="eyebrow">06 / КАК РАБОТАЕМ</p>
+      <h2 id="process-title">Как поймём, что стало лучше?</h2>
+      <p class="section-note">На примере промокода при оплате</p>
+    </div>
+    <div class="section-body">
+      <ol class="steps">
+        <li><b>Ты называешь правку и то, что нельзя сломать.</b>
+          <span class="step-description">Например, покупателю нужен промокод, а новые клиенты должны по-прежнему регистрироваться.</span></li>
+        <li><b>Вместе определяем границы работы.</b>
+          <span class="step-description">Что именно будем менять, как проверим, какие доступы потребуются, сколько это будет стоить и когда передадим результат.</span></li>
+        <li><b>Показываем исправленную версию.</b>
+          <span class="step-description">Повторяем выбранные действия. В примере проверяем регистрацию и применение промокода. Если включили в заказ проверку передачи, другой разработчик вносит согласованную типовую правку.</span></li>
+      </ol>
+      <details id="result" data-detail="result">
+        <summary>Как проверяем результат<i class="plus" aria-hidden="true"></i></summary>
+        <div class="detail-body">
+          <p>До начала согласуем границы, проверочные данные, доступ, проверяющего и порядок исправлений. Уже работающие функции в согласованном участке проверяем на заранее выбранных примерах.</p>
+          <p>Результат передаём ссылкой на исправленную версию. Условия проверки нагрузки согласуем отдельно, если она входит в заказ.</p>
+        </div>
+      </details>
+      <a class="button" href="#request" data-cta="request">Рассказать о своей задаче <i class="arrow" aria-hidden="true"></i></a>
+    </div>
+  </div>
+{{AI_CODE_FOUNDERS}}
+</section>
+<section id="pricing" aria-labelledby="pricing-title">
+  <span id="access" class="anchor"></span>
+  <div class="section-head">
+    <p class="eyebrow">07 / ЦЕНА И ДОСТУП</p>
+    <h2 id="pricing-title">Сколько стоит привести код в порядок?</h2>
+  </div>
+  <div class="section-body">
+    <p class="large">Для начала расскажи, что хочешь изменить и что важно сохранить.</p>
+    <p>Объём, цену и способ проверки согласуем до начала работ. На первом шаге доступ к коду не нужен.</p>
+    <details data-detail="terms">
+      <summary>Условия работы<i class="plus" aria-hidden="true"></i></summary>
+      <div class="detail-body">
+        <p>На первом обсуждении разберём задачу, границы оплачиваемой работы и порядок изменения объёма. До начала согласуем права доступа, использование ИИ-сервисов, хранение рабочих копий, отзыв доступа и передачу результата. Возможность NDA обсудим отдельно.</p>
+      </div>
+    </details>
+    <a class="button" href="#request" data-cta="request">Обсудить стоимость <i class="arrow" aria-hidden="true"></i></a>
+  </div>
+</section>
+<section id="faq" aria-labelledby="faq-title">
+  <div class="section-head">
+    <p class="eyebrow">08 / ВОПРОСЫ</p>
+    <h2 id="faq-title">Частые вопросы</h2>
+  </div>
+  <div class="section-body">
+    <details data-detail="faq-1">
+      <summary>Я смогу дальше вайбкодить сам?<i class="plus" aria-hidden="true"></i></summary>
+      <div class="detail-body"><p>Если это твоя цель, выберем следующую правку и договоримся, как проверить, что ты сможешь продолжить с ИИ. Так Роман продолжил развивать ЯрКиберСезон.</p></div>
+    </details>
+    <details data-detail="faq-2">
+      <summary>Придётся ли переписывать всё?<i class="plus" aria-hidden="true"></i></summary>
+      <div class="detail-body"><p>Сначала посмотрим, можно ли ограничиться той частью, которую ты хочешь изменить. Без знакомства с проектом обещать это нельзя.</p></div>
+    </details>
+    <details data-detail="faq-3">
+      <summary>Почему бы мне ещё раз не попросить ИИ всё исправить?<i class="plus" aria-hidden="true"></i></summary>
+      <div class="detail-body"><p>Ты можешь попробовать. Если ошибка возвращается, мы поможем определить, что проверять после исправления. За работу отвечает разработчик.</p></div>
+    </details>
+    <details data-detail="faq-4">
+      <summary>Как я пойму, за что плачу?<i class="plus" aria-hidden="true"></i></summary>
+      <div class="detail-body"><p>Заранее выберем действия клиента и ожидаемый результат. После правок повторим их на исправленной версии.</p></div>
+    </details>
+    <details data-detail="faq-5">
+      <summary>А если вы сами что-нибудь сломаете?<i class="plus" aria-hidden="true"></i></summary>
+      <div class="detail-body"><p>До работы согласуем, что должно продолжить работать, как это проверим и как будем исправлять обнаруженные расхождения.</p></div>
+    </details>
+    <details data-detail="faq-6">
+      <summary>Придётся ли потом платить постоянно?<i class="plus" aria-hidden="true"></i></summary>
+      <div class="detail-body"><p>Условия дальнейшей поддержки обсудим до начала работ. Объём работ, стоимость и сроки согласуем в договоре.</p></div>
+    </details>
+    <details data-detail="faq-7">
+      <summary>С каким бюджетом к вам обращаться?<i class="plus" aria-hidden="true"></i></summary>
+      <div class="detail-body"><p>Опиши одну желаемую правку и что при этом должно продолжить работать. Так мы поймём, что нужно для оценки. <a href="#pricing">Стоимость и условия</a></p></div>
+    </details>
+  </div>
+</section>
+<section id="request" aria-labelledby="request-title">
+  <span id="contact" class="anchor"></span>
+  <div class="section-head">
+    <p class="eyebrow">09 / СВЯЗЬ</p>
+    <h2 id="request-title" tabindex="-1">Расскажи, что боишься сломать</h2>
+    <p class="section-note">Можно начать с одной фразы. Например, «Хочу добавить промокод, но боюсь снова сломать регистрацию».</p>
+  </div>
+  <div class="section-body">
+    <div id="composer" hidden>
+      <fieldset class="request-topics">
+        <legend>Тема сообщения</legend>
+      </fieldset>
+      <a class="text-link" href="#diagnosis" id="edit-answers" hidden>Изменить ответы</a>
+      <div class="draft">
+        <div class="draft-heading">Черновик для Telegram
+          <button type="button" class="copy-draft">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+              <rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2"/>
+            </svg>Скопировать
+          </button>
+        </div>
+        <div class="draft-text" tabindex="0" aria-live="polite" aria-atomic="true"></div>
+        <div class="copy-status" role="status"></div>
+      </div>
+      <p>Проверь черновик. В Telegram его можно изменить перед отправкой.</p>
+      <p class="hint" id="transfer-hint">При открытии Telegram туда передаётся текст черновика. Сообщение отправляешь ты.</p>
+      <a class="button" href="https://t.me/evieer" data-telegram="standard" rel="noreferrer nofollow" aria-describedby="transfer-hint">Открыть Telegram <i class="arrow" aria-hidden="true"></i></a>
+    </div>
+    <p class="hint"><span id="direct-note" hidden>Если текст не появился, напиши </span><a href="https://t.me/evieer" data-telegram><span id="direct-label">Написать в Telegram </span>@evieer</a></p>
+    <p class="safety-note">Не отправляй код, ключи, закрытые ссылки и данные клиентов.</p>
+  </div>
+</section>

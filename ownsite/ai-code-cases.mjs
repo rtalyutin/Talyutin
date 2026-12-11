@@ -35,14 +35,31 @@ export function renderCaseCard(item) {
 <div class="case-preview">
 <div class="case-project"><p>${escape(item.project)}</p><a class="case-site" href="${escape(item.site.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escape(item.site.label)} — открыть в новой вкладке">${escape(item.site.label)} <span aria-hidden="true">↗</span></a></div>
 <h3 id="${escape(item.id)}-title">${escape(item.title)}</h3>
-<p class="case-description">${escape(item.description)}</p>
+<p class="case-description">${escape(item.description)}${item.solution ? `<span>${escape(item.solution)}</span>` : ''}</p>
 <div class="case-result"><p class="case-label">Результат</p><p>${escape(item.result)}</p></div>
 <button type="button" class="case-toggle" aria-expanded="true" aria-controls="${escape(item.id)}-story" hidden>Свернуть −</button>
 </div>
 <div id="${escape(item.id)}-story" class="case-story">
 ${item.story.map(([heading, paragraphs]) => `<div class="case-chapter"><h4>${escape(heading)}</h4>${paragraphs.map(p => `<p>${escape(p)}</p>`).join('')}</div>`).join('\n')}
-<div class="case-contact"><p>Столкнулись с похожей проблемой?</p><a class="button" href="#request" data-cta="discuss" data-case-cta="${escape(item.code)}">Обсудить задачу</a></div>
+<div class="case-contact"><p>Столкнулись с похожей проблемой?</p><a class="button" href="#request" data-cta="discuss" data-case-cta="${escape(item.code)}">${escape(item.cta ?? 'Обсудить задачу')}</a></div>
 </div>
 </article>`;
 }
-export const renderCases = () => cases.map(renderCaseCard).join('\n');
+// Only the preview and the action change. Links and full chapters stay shared.
+const matrixPreviews = {
+  yarkiberseason: {
+    description: 'Я собрал платформу для киберспортивных турниров с помощью ИИ. После обновлений у капитанов периодически ломалось согласование времени матча в Telegram. Приходилось снова договариваться в личке.',
+    solution: 'Мы с Ильёй привели код в порядок и задали ИИ правила для следующих изменений.',
+    result: 'Я продолжил развивать платформу с ИИ сам.',
+    cta: 'У меня тоже ломается после обновлений',
+  },
+  'talyutin-online': {
+    description: 'Разработчикам было трудно взять на поддержку сервис записи через VK-бота. Весь код находился в одном файле.',
+    result: 'После доработки Илья передал сервис обратно основателю, и тот продолжил им пользоваться.',
+    cta: 'Хочу передать код разработчику',
+  },
+};
+
+export function renderCases(isMatrix = false) {
+  return cases.map(item => renderCaseCard(isMatrix ? { ...item, ...matrixPreviews[item.code] } : item)).join('\n');
+}
