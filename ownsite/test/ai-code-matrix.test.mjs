@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
 import { createHandler } from '../server.mjs';
 
 test('Matrix variant shares content but isolates its route, boot and motion assets', async t => {
@@ -19,7 +20,7 @@ test('Matrix variant shares content but isolates its route, boot and motion asse
  assert.match(html, /Еремин Илья Алексеевич/);
  assert.equal((html.match(/class="case-card"/g)||[]).length,2);
  assert.match(html, /content="https:\/\/talyutin.ru\/ai-code\/social-preview.png"/);
- for(const asset of ['boot.js','theme.js','main.js','particles.js','styles.css','cat.js','hunt.js','cat.svg']) assert.equal((await fetch(origin+'/ai-code-matrix/'+asset)).status,200);
+ for(const asset of ['boot.js','theme.js','main.js','request.js','mark.svg','calendar.svg','trophy.svg','particles.js','styles.css','cat.js','hunt.js','cat.svg']) assert.equal((await fetch(origin+'/ai-code-matrix/'+asset)).status,200);
  for(const path of ['/ai-code-matrix/','/ai-code-matrix/index.html']) {
   const redirect=await fetch(origin+path,{redirect:'manual'});assert.equal(redirect.status,308);assert.equal(redirect.headers.get('location'),'/ai-code-matrix');
  }
@@ -54,7 +55,19 @@ test('Matrix variant shares content but isolates its route, boot and motion asse
  const originalCat = 'src="/ai-code/cat-static.svg" width="640" height="590"';
  assert.ok(html.includes(matrixCat));
  assert.ok(normal.includes(originalCat));
- assert.deepEqual(sections(html.replace(matrixCat,originalCat)),sections(normal));
+ // Only navigation, the secondary CTA and the portrait differ inside the sections.
+ const fragment = variant => readFile(new URL(`../public/${variant}/nav.html`, import.meta.url), 'utf8');
+ const matrixNav = await fragment('ai-code-matrix');
+ const normalNav = await fragment('ai-code');
+ assert.ok(html.includes(matrixNav) && normal.includes(normalNav));
+ for (const id of ['cases', 'team', 'process', 'pricing']) assert.ok(matrixNav.includes(`href="#${id}"`));
+ assert.match(html, /class="view-cases" href="#cases"/);
+ assert.match(html, /href="\/ai-code">Обычная версия/);
+ assert.doesNotMatch(html, /{{AI_CODE_/);
+ assert.doesNotMatch(normal, /view-cases|matrix-theme-toggle|{{AI_CODE_/);
+ const shared = html.replace(matrixCat, originalCat).replace(matrixNav, normalNav)
+   .replace(/<a class="view-cases"[^>]*>.*?<\/a>/, '');
+ assert.deepEqual(sections(shared), sections(normal));
  const poster = await fetch(origin+'/ai-code-matrix/cat.svg');
  const {catPoster} = await import('../public/ai-code-matrix/cat.js');
  assert.equal(await poster.text(),catPoster(), 'static and interactive portraits share their geometry');
@@ -93,5 +106,32 @@ test('a rain head advances on one column and the whole tail leaves before re-ent
       assert.ok(end.row - stream.length > stream.rows, 'a tail wrapped to the top while still visible');
       assert.deepEqual(streamHead(stream, time), first, 'frame history changed the stream');
     }
+  }
+});
+
+test('replay completes even when the last frame arrives late', async () => {
+  const { replayOpacity } = await import('../public/ai-code-matrix/particles.js');
+  assert.equal(replayOpacity(0), 1);
+  assert.equal(replayOpacity(.9), 1);
+  assert.ok(Math.abs(replayOpacity(.96) - .5) < 1e-10);
+  assert.equal(replayOpacity(1), 0);
+  assert.equal(replayOpacity(1.25), 0);
+});
+
+test('each case opens an appropriate, editable Telegram draft for the same recipient', async () => {
+  const { telegramDraft } = await import('../public/ai-code-matrix/request.js');
+  const { cases } = await import('../ai-code-cases.mjs');
+  const contact = 'https://t.me/evieer?text=old';
+  const fallback = telegramDraft(contact);
+  assert.match(fallback.text, /доработать/);
+  assert.deepEqual(telegramDraft(contact, 'unknown'), fallback);
+  const drafts = cases.map(item => telegramDraft(contact, item.code));
+  assert.match(drafts[0].text, /обновлений/);
+  assert.match(drafts[1].text, /передать продукт/);
+  for (const { href, text } of [...drafts, fallback]) {
+    const url = new URL(href);
+    assert.equal(url.origin + url.pathname, 'https://t.me/evieer');
+    assert.deepEqual([...url.searchParams], [['text', text]]);
+    assert.ok(!text.includes('old'));
   }
 });

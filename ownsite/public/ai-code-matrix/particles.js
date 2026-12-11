@@ -1,7 +1,7 @@
 // Perspective code streams and a sampled silhouette of the real, laid-out UI.
 // No screenshot service, duplicated copy, external library or remote font.
 const letters = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン012345789:<>+=';
-export const clamp = value => Math.max(0, Math.min(1, value));
+const clamp = value => Math.max(0, Math.min(1, value));
 const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const visible = el => {
   const r = el.getBoundingClientRect();
@@ -14,57 +14,25 @@ export function sampleInterface(root) {
   mask.width = Math.ceil(box.width); mask.height = Math.ceil(box.height);
   const ink = mask.getContext('2d', { willReadFrequently: true });
   if (!ink) throw new Error('2D canvas unavailable');
-  const all = [...root.querySelectorAll('*')].filter(el => !el.closest('#cat') && visible(el));
-  const atomSelector = 'h1,h2,h3,h4,p,a,button,summary,dt,dd,.number,.frame-corner';
-  const atoms = all.filter(el => el.matches(atomSelector) && !el.parentElement.closest(atomSelector));
-  const surfaces = [];
-  // Border lines, underlines, button fills, menu bars, frames and CSS icons.
-  for (const el of [root, ...all]) {
-    if (el.closest('#cat')) continue;
-    const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+  const atoms = [...root.querySelectorAll('.hero-copy > *, .frame-corner')].filter(visible);
+  for (const el of atoms) {
+    const r = el.getBoundingClientRect();
     const x = r.left - box.left, y = r.top - box.top;
-    if (el.matches('.button,.mobile-menu summary span')) {
-      ink.fillStyle = s.backgroundColor;
+    const style = getComputedStyle(el);
+    if (el.matches('.button')) {
+      ink.fillStyle = style.backgroundColor;
       ink.fillRect(x, y, r.width, r.height);
-    }
-    const borders = [['Top',x,y,r.width,0],['Right',x+r.width,y,0,r.height],['Bottom',x,y+r.height,r.width,0],['Left',x,y,0,r.height]];
-    let hasBorder = false;
-    for (const [side,bx,by,bw,bh] of borders) {
-      const size = parseFloat(s[`border${side}Width`]);
-      if (!size || s[`border${side}Style`] === 'none') continue;
-      ink.fillStyle = s[`border${side}Color`];
-      ink.fillRect(bx-(side==='Right'?size:0),by-(side==='Bottom'?size:0),bw||size,bh||size);
-      hasBorder = true;
-    }
-    if (hasBorder && !atoms.some(atom=>atom===el||atom.contains(el))) surfaces.push(el);
-    if (el.matches('.steps li')) {
-      if (!surfaces.includes(el)) surfaces.push(el);
-      ink.font='11px monospace';ink.fillStyle=s.color;
-      ink.fillText(String([...el.parentElement.children].indexOf(el)+1).padStart(2,'0'),x,y+31);
-    }
-    if (el.matches('.arrow')) {
-      ink.strokeStyle = s.color; ink.lineWidth = 1.5;
-      ink.beginPath();ink.moveTo(x+2,y+r.height-3);ink.lineTo(x+r.width-2,y+3);
-      ink.moveTo(x+r.width*.35,y+3);ink.lineTo(x+r.width-2,y+3);ink.lineTo(x+r.width-2,y+r.height*.65);ink.stroke();
-    }
-    if (el.matches('.plus')) {
-      ink.strokeStyle = s.color;ink.lineWidth=1;ink.beginPath();
-      ink.arc(x+r.width/2,y+r.height/2,11,0,Math.PI*2);ink.moveTo(x+8,y+12);ink.lineTo(x+16,y+12);
-      if (!el.closest('details[open]')) { ink.moveTo(x+12,y+8);ink.lineTo(x+12,y+16); }
-      ink.stroke();
-    }
-    if (el.matches('.headline-key')) {
-      ink.fillStyle = s.textDecorationColor;
-      ink.fillRect(x,y+r.height-2,r.width,Math.max(3,parseFloat(s.fontSize)*.12));
+    } else if (el.matches('.view-cases, .frame-corner')) {
+      ink.strokeStyle = style.color;
+      ink.strokeRect(x, y, r.width, r.height);
     }
   }
   // Actual character ranges preserve wrapping, Cyrillic, type size and alignment.
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const walker = document.createTreeWalker(root.querySelector('.hero-copy'), NodeFilter.SHOW_TEXT);
   let node;
   while ((node = walker.nextNode())) {
     const parent = node.parentElement;
-    if (!node.data.trim() || !visible(parent) || parent.closest('#cat,script,style,canvas')) continue;
-    if (!atoms.some(atom => atom === parent || atom.contains(parent))) atoms.push(parent);
+    if (!node.data.trim() || !visible(parent)) continue;
     const style = getComputedStyle(parent), size = parseFloat(style.fontSize);
     ink.font = `${style.fontWeight} ${size}px ${style.fontFamily}`;
     ink.textBaseline = 'alphabetic'; ink.fillStyle = style.color;
@@ -116,7 +84,7 @@ export function sampleInterface(root) {
       }
     }
   }
-  return {points, atoms, surfaces};
+  return {points, atoms};
 }
 // A drop is emitted above the viewport, falls in its column, then is captured.
 // There is no second particle system moving toward silhouettes from the side.
@@ -168,7 +136,7 @@ export function streamHead(stream, time) {
 function makeAtlas(dpr) {
   const tile = 32;
   const sheet = document.createElement('canvas');
-  const colors = ['#007346', '#d1ffb8', '#39e86a', '#e1ffe6'];
+  const colors = ['#007346', '#d1ffb8', '#39f586', '#acffc1'];
   const cell = Math.ceil(tile * dpr);
   sheet.width = cell * letters.length;
   sheet.height = cell * colors.length;
@@ -203,11 +171,7 @@ function paintGlyph(ctx, atlas, index, band, x, y, size) {
     x - extent / 2, y - extent / 2, extent, extent);
 }
 
-function inDarkArea(areas, x, y) {
-  return areas.some(rect => x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom);
-}
-
-function paintStreams(ctx, atlas, streams, time, opacity, dark, areas) {
+function paintStreams(ctx, atlas, streams, time, opacity, dark) {
   for (const stream of streams) {
     const {row: head, cycle} = streamHead(stream, time);
     const first = Math.max(0, head - stream.length + 1);
@@ -220,8 +184,7 @@ function paintStreams(ctx, atlas, streams, time, opacity, dark, areas) {
       const clock = charged ? Math.floor(time / 80) : address % 9 === 0 ? Math.floor(time / 480) : 0;
       const index = ((address * 31 + clock * 17) >>> 0) % letters.length;
       const y = (row + .5) * stream.step;
-      const onDark = dark || inDarkArea(areas, stream.x, y);
-      const band = (onDark ? 2 : 0) + Number(charged);
+      const band = (dark ? 2 : 0) + Number(charged);
       const strength = charged ? 1 : .86 * (1 - age / stream.length) ** 1.5;
       ctx.globalAlpha = opacity * stream.opacity * strength;
       paintGlyph(ctx, atlas, index, band, stream.x, y, stream.size);
@@ -239,11 +202,11 @@ function planCapture(points, box, height, cell) {
   }
   const drops = [];
   for (const [column, targets] of lanes) {
-    const speed = Math.max(.38, height / 1450) * (.88 + hash(column + 23) * .47);
+    const speed = Math.max(.52, height / 860) * (.88 + hash(column + 23) * .47);
     const run = 7 + Math.floor(hash(column + 11) * 9);
     const x = (column + .5) * cell - box.left;
     const from = -box.top - cell;
-    let born = hash(column + 71) * 260;
+    let born = hash(column + 71) * 180;
     let index = 0;
     for (const target of targets) {
       const landing = born + (target.y - from) / speed;
@@ -256,27 +219,59 @@ function planCapture(points, box, height, cell) {
   return drops.sort((a,b) => a.landing - b.landing);
 }
 
+// The final frame must return exactly zero so the scheduler can go idle.
+export function replayOpacity(progress) {
+  return clamp((1 - progress) / .08);
+}
+
 export function createRain(canvas) {
   // Keep the sprite atlas, captured silhouettes and output on the same CPU
   // raster backend. Hundreds of tiny GPU texture copies stall software GPUs.
   const ctx = canvas.getContext('2d', {willReadFrequently: true});
   if (!ctx) throw new Error('Canvas unavailable');
   let streams, atlas, density;
-  const darkPanels = [...document.querySelectorAll('.cat-stage,#team,#request')];
+  const backdrop = document.createElement('canvas');
+  backdrop.className = 'code-rain';
+  backdrop.setAttribute('aria-hidden', 'true');
+  document.querySelector('.cat-stage').prepend(backdrop);
+  const background = backdrop.getContext('2d');
+  const dark = () => document.documentElement.dataset.matrixTheme !== 'light';
+  let ribbons;
+  function paintBackdrop(time) {
+    background.clearRect(0, 0, backdrop.width, backdrop.height);
+    paintStreams(background, atlas, ribbons, time, dark() ? .74 : .46, dark());
+  }
   function resize() {
     const dpr = Math.min(devicePixelRatio || 1, 1.5);
-    canvas.width = Math.ceil(innerWidth * dpr);
-    canvas.height = Math.ceil(innerHeight * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (density !== dpr) atlas = makeAtlas(dpr);
     density = dpr;
-    streams = makeStreams(innerWidth, innerHeight);
+    const {width, height} = backdrop.getBoundingClientRect();
+    backdrop.width = Math.ceil(width * dpr);
+    backdrop.height = Math.ceil(height * dpr);
+    background.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ribbons = makeStreams(width, height);
+    paintBackdrop(0);
   }
   resize();
-  function clear() { ctx.clearRect(0, 0, innerWidth, innerHeight); }
 
-  function attach(record) {
+  // Allocate the full-screen buffer only for an explicitly requested replay.
+  function release() {
+    canvas.width = canvas.height = 0;
+    streams = null;
+  }
+
+  function attach(record, control) {
+    canvas.width = Math.ceil(innerWidth * density);
+    canvas.height = Math.ceil(innerHeight * density);
+    ctx.setTransform(density, 0, 0, density, 0, 0);
+    streams = makeStreams(innerWidth, innerHeight);
     const box = record.element.getBoundingClientRect();
+    const button = control.getBoundingClientRect();
+    // The overlay never paints over the header, skip control or following section.
+    ctx.beginPath();
+    ctx.rect(0, box.top, innerWidth, box.height);
+    ctx.roundRect(button.left, button.top, button.width, button.height, 12);
+    ctx.clip('evenodd');
     const cell = innerWidth < 700 ? 11 : 13;
     record.drops = planCapture(record.points, box, innerHeight, cell);
     const lastLanding = record.drops.at(-1)?.landing || 0;
@@ -292,12 +287,16 @@ export function createRain(canvas) {
     record.capture = {sheet, pen, top, count: 0, cell};
   }
 
-  function drawCapture(record, time, dark, areas) {
+  function draw(record, time) {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
     const box = record.element.getBoundingClientRect();
-    const elapsed = time - record.start - record.lead;
+    const elapsed = time - record.start;
     const progress = clamp(elapsed / record.duration);
-    const fade = 1 - clamp((progress - .92) / .08);
+    const fade = replayOpacity(progress);
     const {drops, capture} = record;
+    const strength = 1 - clamp((progress - .46) / .45);
+    const night = dark();
+    if (strength > 0) paintStreams(ctx, atlas, streams, time, strength, night);
     while (capture.count < drops.length && drops[capture.count].landing <= elapsed) {
       const target = drops[capture.count++].target;
       capture.pen.fillStyle = target.color;
@@ -316,24 +315,12 @@ export function createRain(canvas) {
       const x = box.left + p.x, y = box.top + p.y;
       if (y < -capture.cell || y > innerHeight + capture.cell) continue;
       const head = drop.age === 0;
-      const band = (dark || inDarkArea(areas, x, y) ? 2 : 0) + Number(head);
+      const band = (night ? 2 : 0) + Number(head);
       ctx.globalAlpha = fade * (head ? .97 : .16 + .5 * (1 - drop.age / drop.run));
       paintGlyph(ctx, atlas, drop.glyph, band, x, y, capture.cell * .82);
     }
-    record.element.dataset.matrixCaptured = String(capture.count);
-  }
-
-  function draw(time, records) {
-    const dark = document.documentElement.dataset.matrixTheme === 'dark';
-    const areas = dark ? [] : darkPanels.map(el => el.getBoundingClientRect())
-      .filter(rect => rect.bottom > 0 && rect.top < innerHeight);
-    const strength = records.reduce((max, r) => {
-      const progress = clamp((time - r.start - r.lead) / r.duration);
-      return Math.max(max, 1 - clamp((progress - .46) / .45));
-    }, records.length ? 0 : 1);
-    if (strength > 0) paintStreams(ctx, atlas, streams, time, strength, dark, areas);
-    for (const record of records) drawCapture(record, time, dark, areas);
     ctx.globalAlpha = 1;
+    return fade;
   }
-  return {resize, clear, attach, draw};
+  return {resize, paintBackdrop, attach, draw, release};
 }
