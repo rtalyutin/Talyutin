@@ -11,6 +11,7 @@ import { renderCatalogue, renderCase } from './public/registry.js';
 import { offlineWorks } from './public/offline-works.js';
 import { renderCases } from './ai-code-cases.mjs';
 import { catPoster } from './public/ai-code-matrix/cat.js';
+import { renderStudio } from './studio.mjs';
 
 const matrixPortrait = catPoster();
 
@@ -26,6 +27,10 @@ const matrixFiles = new Set([
   '/ai-code-matrix/cat.js', '/ai-code-matrix/hunt.js', '/ai-code-matrix/cat.svg', '/ai-code-matrix/styles.css',
 ]);
 const plannerFiles = new Set(['/tool.html', '/tool.js', '/tool.css']);
+const studioFiles = new Set([
+  '/studio/styles.css', '/studio/model.js', '/studio/examples.js', '/studio/request.js',
+  '/studio/events.js', '/studio/motion.js', '/studio/navigation.js', '/studio/social-preview.png',
+]);
 const tochkiFiles = new Set([
   '/tochki/', '/tochki/index.html', '/tochki/app.js', '/tochki/game.css',
   '/tochki/worker.js', '/tochki/core.js', '/tochki/bot.js', '/tochki/capture.js',
@@ -78,7 +83,7 @@ const offlineContacts = [
   { label: 'ВКонтакте', href: 'https://vk.com/talyutin' }
 ];
 
-async function renderIndex(url, database) {
+async function renderIndex(url, database, studioHome) {
   const [worksResult, contactsResult] = await Promise.allSettled([
     getWorks(database), getContacts(database)
   ]);
@@ -97,13 +102,14 @@ async function renderIndex(url, database) {
   }).join('') || '<p class="contact-p">Контакты скоро появятся.</p>';
   const primary = contacts.find(link => link.href.startsWith('mailto:')) ?? contacts[0];
   const values = {
+    PORTFOLIO_CANONICAL: studioHome ? '/portfolio' : '/',
     PAGE_TITLE: escapeHtml(chosen ? `${chosen.title} · Роман Талютин` : 'Задача → решение · Роман Талютин'),
     CATALOGUE: renderCatalogue(works, chosen?.slug, { direct: worksUnavailable }) || `<p class="catalogue-empty">${worksUnavailable ? 'Портфолио временно недоступно. Попробуйте зайти позже.' : 'Работы скоро появятся.'}</p>`,
     CATALOGUE_HINT: worksUnavailable ? 'Проекты откроются в новой вкладке.' : 'У каждого проекта — свой разбор.',
     CASE_COUNT: String(works.length).padStart(2, '0'),
     WORKS_UNAVAILABLE: String(worksUnavailable),
     FILTER_STATUS: worksUnavailable ? `Избранные проекты: ${works.length}` : `Показано работ: ${works.length}`,
-    SELECTED_CASE: chosen ? `<section class="case-fallback" id="selected-case" aria-labelledby="selected-case-title">${renderCase(chosen, { titleId: 'selected-case-title' })}<a class="case-fallback-close" href="/#works">← Все работы</a></section>` : '',
+    SELECTED_CASE: chosen ? `<section class="case-fallback" id="selected-case" aria-labelledby="selected-case-title">${renderCase(chosen, { titleId: 'selected-case-title' })}<a class="case-fallback-close" href="/portfolio#works">← Все работы</a></section>` : '',
     CONTACT_CTA: primary ? `<a class="email-cta" href="${escapeHtml(primary.href)}">${primary.href.startsWith('tel:') ? 'Позвонить' : 'Написать о задаче'} <b aria-hidden="true">↗</b></a>` : '',
     CONTACT_OUTLETS: outlets,
     WORKS_JSON: escapeHtml(JSON.stringify(works))
@@ -132,7 +138,7 @@ const portfolioCsp = defaultCsp
 
 function send(res, code, type, body, extra = {}) {
   res.writeHead(code, {
-    'Content-Type': ((type === 'model/gltf-binary' || type === 'font/woff2') ? type : `${type}; charset=utf-8`),
+    'Content-Type': (type.startsWith('image/') || type === 'model/gltf-binary' || type === 'font/woff2') ? type : `${type}; charset=utf-8`,
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -181,40 +187,102 @@ function renderAiCode(isMatrix, counter) {
   return page.replace(/{{(AI_CODE_[A-Z_]+)}}/g, (_, key) => content[key]);
 }
 
-// Compress the isolated landing without changing API or neighboring pages.
+// Compress static landing pages without changing the API or data-backed catalogue.
 // A bounded entry per allowlisted path keeps repeated requests inexpensive.
-const aiCodeCompression = new Map();
-function sendAiCode(req, res, type, body, extra = {}) {
+const landingCompression = new Map();
+function sendLanding(req, res, type, body, extra = {}) {
   const bytes = Buffer.isBuffer(body) ? body : Buffer.from(body);
   const headers = { Vary: 'Accept-Encoding', ...extra };
   const acceptsGzip = /(?:^|,)\s*gzip\s*(?:,|$|;)/i.test(req.headers['accept-encoding'] || '')
     && !/(?:^|,)\s*gzip\s*;\s*q=0(?:\.0*)?\s*(?:,|$)/i.test(req.headers['accept-encoding'] || '');
-  if (acceptsGzip && bytes.length > 1024 && !type.startsWith('font/') && !type.startsWith('image/')) {
+  if (acceptsGzip && bytes.length > 1024 && (type.startsWith('text/') || type === mime['.svg'])) {
     const key = new URL(req.url, 'http://localhost').pathname;
-    let cached = aiCodeCompression.get(key);
+    let cached = landingCompression.get(key);
     if (!cached || !cached.source.equals(bytes)) {
       cached = { source: bytes, compressed: gzipSync(bytes) };
-      aiCodeCompression.set(key, cached);
+      landingCompression.set(key, cached);
     }
     return send(res, 200, type, cached.compressed, { ...headers, 'Content-Encoding': 'gzip' });
   }
   return send(res, 200, type, bytes, headers);
 }
 
-export function createHandler(database) {
+function studioCsp(counter) {
+  const frames = counter ? "'self'" : "'none'";
+  return "default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; " +
+    `script-src 'self'; frame-src ${frames}`;
+}
+
+// Keep the vendor script and automatic DOM tracking out of the studio document.
+function counterCsp(id) {
+  const destinations = ['ru', 'com'].flatMap(zone => {
+    const watch = `https://mc.yandex.${zone}/watch/${Number(id)}`;
+    return [watch, watch + '/'];
+  }).join(' ');
+  return "sandbox allow-scripts; default-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; " +
+    "script-src 'self' https://mc.yandex.ru/metrika/tag.js; " +
+    `connect-src ${destinations}; img-src ${destinations}`;
+}
+
+function sitemap(studioHome) {
+  const paths = ['/', ...(studioHome ? ['/portfolio'] : []), '/ai-code', '/ai-code-matrix', '/php2shell', '/tochki/'];
+  return ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...paths.map(path => `  <url><loc>https://talyutin.ru${path}</loc></url>`), '</urlset>', ''].join('\n');
+}
+
+export function createHandler(database, env = process.env) {
+  const settings = {
+    studioHome: env.STUDIO_HOME === '1',
+    indexable: env.ALLOW_INDEXING === '1',
+    counter: /^\d{1,12}$/.test(env.AI_CODE_METRIKA_ID || '') ? env.AI_CODE_METRIKA_ID : '',
+  };
   return (req, res) => {
-    void handle(req, res, database).catch(() => {
+    if (!settings.indexable) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    void handle(req, res, database, settings).catch(() => {
       if (!res.headersSent) send(res, 503, 'text/plain', 'Service unavailable');
       else res.destroy();
     });
   };
 }
 
-async function handle(req, res, database) {
+async function handle(req, res, database, { studioHome, indexable, counter }) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'text/plain', 'Method not allowed');
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/healthz') {
     return send(res, 200, 'text/plain', 'OK');
+  }
+  if (url.pathname === '/robots.txt') {
+    return send(res, 200, 'text/plain', indexable
+      ? 'User-agent: *\nAllow: /\nSitemap: https://talyutin.ru/sitemap.xml\n'
+      : 'User-agent: *\nDisallow: /\n');
+  }
+  if (url.pathname === '/sitemap.xml') return send(res, 200, 'application/xml', sitemap(studioHome));
+
+  // Never take a redirect destination from the query. Leave the fragment to the browser.
+  const home = url.pathname === '/' || url.pathname === '/index.html';
+  if ((home && url.searchParams.has('work')) || url.pathname === '/portfolio/') {
+    return send(res, 302, 'text/plain', 'Found', { Location: '/portfolio' + url.search });
+  }
+  if (url.pathname === '/index.html') return send(res, 302, 'text/plain', 'Found', { Location: '/' + url.search });
+  const studioCounter = studioHome && Number(counter) > 0 ? counter : '';
+  if (home && studioHome) {
+    return sendLanding(req, res, 'text/html', renderStudio(studioCounter), {
+      'Content-Security-Policy': studioCsp(studioCounter),
+      'Referrer-Policy': 'no-referrer',
+    });
+  }
+  if (home || url.pathname === '/portfolio') {
+    return send(res, 200, 'text/html', await renderIndex(url, database, studioHome), { 'Content-Security-Policy': portfolioCsp });
+  }
+  if (studioCounter && (url.pathname === '/studio/counter.html' || url.pathname === '/studio/counter.js')) {
+    return sendLanding(req, res, mime[extname(url.pathname)], readFileSync(join(root, url.pathname)), {
+      'Content-Security-Policy': counterCsp(studioCounter),
+      'Referrer-Policy': 'no-referrer',
+      'X-Robots-Tag': 'noindex, nofollow',
+    });
+  }
+  if (studioFiles.has(url.pathname)) {
+    return sendLanding(req, res, mime[extname(url.pathname)], readFileSync(join(root, url.pathname)));
   }
   if (url.pathname === '/ai-code/' || url.pathname === '/ai-code/index.html') return send(res, 308, 'text/plain', 'Moved', { Location: '/ai-code' });
   if (url.pathname === '/ai-code-matrix/' || url.pathname === '/ai-code-matrix/index.html') return send(res, 308, 'text/plain', 'Moved', { Location: '/ai-code-matrix' });
@@ -223,15 +291,13 @@ async function handle(req, res, database) {
     const path = url.pathname;
     try {
       if (url.pathname === '/ai-code' || isMatrix) {
-        const counter = /^\d{1,12}$/.test(process.env.AI_CODE_METRIKA_ID || '') ? process.env.AI_CODE_METRIKA_ID : '';
         const html = renderAiCode(isMatrix, counter);
-        return sendAiCode(req, res, 'text/html', html, {
+        return sendLanding(req, res, 'text/html', html, {
           ...(counter ? { 'Content-Security-Policy': portfolioCsp } : {}),
-          ...(process.env.ALLOW_INDEXING === '1' ? {} : { 'X-Robots-Tag': 'noindex, nofollow' })
         });
       }
-      if (path === '/ai-code-matrix/cat.svg') return sendAiCode(req, res, mime['.svg'], matrixPortrait);
-      return sendAiCode(req, res, mime[extname(path)], readFileSync(resolve(root, '.' + path)));
+      if (path === '/ai-code-matrix/cat.svg') return sendLanding(req, res, mime['.svg'], matrixPortrait);
+      return sendLanding(req, res, mime[extname(path)], readFileSync(resolve(root, '.' + path)));
     }
     catch { return send(res, 404, 'text/plain', 'Not found'); }
   }
@@ -259,8 +325,6 @@ async function handle(req, res, database) {
     const work = await getWork(database, slug);
     return work ? send(res, 200, 'application/json', JSON.stringify(work)) : send(res, 404, 'application/json', '{"error":"Not found"}');
   }
-  if (url.pathname === '/robots.txt') return send(res, 200, 'text/plain', process.env.ALLOW_INDEXING === '1' ? 'User-agent: *\nAllow: /\n' : 'User-agent: *\nDisallow: /\n');
-  if (url.pathname === '/' || url.pathname === '/index.html') return send(res, 200, 'text/html', await renderIndex(url, database), { 'Content-Security-Policy': portfolioCsp });
   if (staticFiles.has(url.pathname) || url.pathname.startsWith('/assets/')) {
     if (plannerFiles.has(url.pathname) && !(await getWorks(database)).some(work => work.slug === 'ycs')) {
       return send(res, 404, 'text/plain', 'Not found');

@@ -83,7 +83,7 @@ test('hiding the YCS case revokes its poster URL along with every public project
     db.prepare('UPDATE works SET show = 0 WHERE slug = ?').run('ycs');
     assert.equal((await fetch(origin + poster)).status, 404);
     assert.equal((await fetch(origin + '/api/works/ycs')).status, 404);
-    assert.equal((await (await fetch(origin + '/')).text()).includes(poster), false);
+    assert.equal((await (await fetch(origin + '/portfolio')).text()).includes(poster), false);
     db.prepare('UPDATE works SET show = 1 WHERE slug = ?').run('ycs');
     assert.equal((await fetch(origin + poster)).status, 200);
   });

@@ -32,7 +32,7 @@ export function renderCatalogue(works, selectedSlug = '', { direct = false } = {
   return works.map((work, index) => {
     const slug = String(work.slug ?? '');
     const projectUrl = direct ? liveUrlFor(work) : null;
-    const href = projectUrl || `/?work=${encodeURIComponent(slug)}&mode=reveal#works`;
+    const href = projectUrl || `/portfolio?work=${encodeURIComponent(slug)}&mode=reveal#works`;
     const target = projectUrl ? ' target="_blank" rel="noopener noreferrer" data-direct="true"' : '';
     return `<a class="project" href="${escapeHtml(href)}"${target} data-project="${escapeHtml(slug)}" data-category="${categoryFor(work)}"${slug === selectedSlug ? ' aria-current="true"' : ''}><span class="num">${String(index + 1).padStart(2, '0')}</span><span class="project-title">${escapeHtml(work.title)}</span><span class="desc">${escapeHtml(work.summary || work.category)}</span><span class="open"><span class="open-label">Открыть</span><span class="arrow" aria-hidden="true">↗</span></span></a>`;
   }).join('');

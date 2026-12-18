@@ -52,6 +52,7 @@ function message(title, text) {
 
 function setAddress(slug, push) {
   const url = new URL(location.href);
+  url.pathname = '/portfolio';
   if (slug) { url.searchParams.set('work', slug); url.searchParams.set('mode', 'reveal'); }
   else { url.searchParams.delete('work'); url.searchParams.delete('mode'); url.searchParams.delete('tool'); }
   url.hash = 'works';

@@ -39,7 +39,7 @@ test('PHP2Shell landing and its assets work without the portfolio backend under 
   assert.equal((await fetch(origin + '/php2shell', { method: 'POST', body: 'site=example.ru' })).status, 405);
   assert.equal((await fetch(origin + '/php2shell', { method: 'HEAD' })).status, 200);
   assert.equal((await fetch(origin + '/healthz')).status, 200);
-  const home = await fetch(origin + '/');
+  const home = await fetch(origin + '/portfolio');
   assert.equal(home.status, 200);
   assert.match(await home.text(), /ТАЛЮТИН/);
   assert.equal((await fetch(origin + '/readyz')).status, 503);

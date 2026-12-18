@@ -65,7 +65,7 @@ test('failed upstream shows three approved projects while data routes report 503
     assert.equal(result.status, 503); assert.equal(await result.text(), 'Service unavailable');
   }
   assert.equal((await fetch(url + '/healthz')).status, 200);
-  for (const path of ['/', '/index.html', '/?work=ycs&mode=reveal']) {
+  for (const path of ['/portfolio', '/portfolio/', '/index.html?work=ycs', '/?work=ycs&mode=reveal']) {
     const page = await fetch(url + path);
     assert.equal(page.status, 200);
     assert.match(page.headers.get('content-type'), /text\/html/);
@@ -85,7 +85,7 @@ test('failed upstream shows three approved projects while data routes report 503
   assert.equal((await fetch(url + '/offline-works.js')).status, 200);
 });
 
-test('homepage isolates dependency failures, recovers and respects successful empty responses', async t => {
+test('portfolio isolates dependency failures, recovers and respects successful empty responses', async t => {
   const rows = fixture();
   const contacts = [{ label: 'Связаться', href: 'mailto:current@example.test' }];
   let state;
@@ -105,7 +105,7 @@ test('homepage isolates dependency failures, recovers and respects successful em
     { works: rows, contacts },
     { works: [], contacts: [] }
   ]) {
-    const page = await fetch(url);
+    const page = await fetch(url + '/portfolio');
     assert.equal(page.status, 200);
     const html = await page.text();
     assert.equal(html.includes('data-unavailable="true"'), state.works === null);

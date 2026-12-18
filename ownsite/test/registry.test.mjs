@@ -12,7 +12,7 @@ test('catalogue keeps hostile editorial text inside one non-executable link', ()
   assert.equal((html.match(/aria-current="true"/g) ?? []).length, 1);
   assert.doesNotMatch(html, /<script|<img| onclick="/);
   assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
-  assert.ok(html.includes(`/?work=${encodeURIComponent(slug)}&amp;mode=reveal#works`));
+  assert.ok(html.includes(`/portfolio?work=${encodeURIComponent(slug)}&amp;mode=reveal#works`));
   assert.equal(renderCatalogue([]), '');
 });
 

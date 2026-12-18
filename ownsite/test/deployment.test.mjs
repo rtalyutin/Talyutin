@@ -75,7 +75,7 @@ test('hiding YCS removes both tool posters and the case from public routes', asy
     assert.equal((await fetch(origin + '/api/works/ycs')).status, 404);
     assert.equal((await fetch(origin + '/tool.html')).status, 404);
     assert.equal((await fetch(origin + '/tool.js')).status, 404);
-    const html = await (await fetch(origin + '/')).text();
+    const html = await (await fetch(origin + '/portfolio')).text();
     for (const poster of posters) assert.equal(html.includes(poster), false);
     db.prepare('UPDATE works SET show = 1 WHERE slug = ?').run('ycs');
     for (const poster of posters) assert.equal((await fetch(origin + poster)).status, 200);

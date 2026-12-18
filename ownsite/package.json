@@ -6,12 +6,33 @@
   "scripts": {
     "dev": "node server.mjs",
     "start": "node server.mjs",
-    "test": "node --test"
+    "test": "node --test --test-concurrency=2",
+    "test:browser": "node --test scripts/studio-browser.mjs",
+    "card": "node scripts/studio-card.mjs",
+    "docs": "node scripts/studio-docs.mjs --write",
+    "screenshots": "node scripts/studio-screenshots.mjs",
+    "lint": "eslint --max-warnings=0 server.mjs studio.mjs public/app.js public/registry.js public/studio scripts/studio-*.mjs test/studio*.mjs && prettier --check studio.mjs public/studio/*.js scripts/studio-*.mjs test/studio*.mjs eslint.config.mjs",
+    "check": "npm run lint && npm test && node scripts/studio-docs.mjs && node scripts/studio-card.mjs --check && npm run test:browser && npm --prefix ../tochki test"
+  },
+  "prettier": {
+    "singleQuote": true,
+    "printWidth": 110,
+    "trailingComma": "es5"
   },
   "engines": {
     "node": ">=22.13"
   },
   "dependencies": {
     "pg": "8.23.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "axe-core": "4.14.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "html-validate": "10.9.0",
+    "marked": "17.0.1",
+    "playwright": "1.62.1",
+    "prettier": "3.10.3"
   }
 }

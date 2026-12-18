@@ -1,0 +1,675 @@
+import { after, before, test } from 'node:test';
+import { readFile } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import axe from 'axe-core';
+import { startLocalStudio } from './studio-fixture.mjs';
+
+let browser, server, origin;
+before(async () => {
+  server = await startLocalStudio({ AI_CODE_METRIKA_ID: '12345' });
+  origin = server.origin;
+  browser = await chromium.launch();
+});
+after(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
+// Intercept all external destinations. No test can submit to Telegram or hit a production counter.
+async function session(t, { block = [], base = origin, counterScript, ...options } = {}) {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    locale: 'ru-RU',
+    reducedMotion: 'reduce',
+    ...options,
+  });
+  const errors = [];
+  const requests = [];
+  context.setDefaultTimeout(15000);
+  context.on('request', (request) =>
+    requests.push({ url: request.url(), data: request.postData(), headers: request.headers() })
+  );
+  context.on('weberror', (event) => errors.push(event.error().message));
+  await context.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (block.includes(url.pathname)) return route.abort();
+    if (url.origin === base) return route.continue();
+    if (url.origin === 'https://t.me')
+      return route.fulfill({ contentType: 'text/plain', body: 'Intercepted' });
+    if (counterScript && url.href === 'https://mc.yandex.ru/metrika/tag.js') {
+      return route.fulfill({ contentType: 'text/javascript', body: counterScript });
+    }
+    if (counterScript && url.pathname.startsWith('/watch/')) {
+      return route.fulfill({
+        contentType: 'application/json',
+        headers: { 'Access-Control-Allow-Origin': 'null', 'Access-Control-Allow-Credentials': 'true' },
+        json: { settings: {} },
+      });
+    }
+    return route.fulfill({ contentType: 'text/javascript', body: '' });
+  });
+  t.after(async () => {
+    await context.close();
+    assert.deepEqual(errors, []);
+  });
+  const page = await context.newPage();
+  async function metrics() {
+    const element = await page.waitForSelector('iframe[src="/studio/counter.html"]', { state: 'attached' });
+    const frame = await element.contentFrame();
+    await frame.waitForFunction(() => window.ym?.a?.length >= 2, null, { polling: 25 });
+    return frame.evaluate(() => window.ym.a.map((args) => Array.from(args)));
+  }
+  const goals = async (name) =>
+    (await metrics()).filter((args) => args[1] === 'reachGoal' && args[2] === name);
+  return { page, context, requests, metrics, goals };
+}
+
+async function chat(page, selector) {
+  const request = page.context().waitForEvent('request', (req) => req.url().startsWith('https://t.me/'));
+  const popup = page.context().waitForEvent('page');
+  await page.click(selector);
+  const target = new URL((await request).url());
+  await (await popup).close();
+  assert.equal(target.origin + target.pathname, 'https://t.me/evieer');
+  return target;
+}
+
+test('all local links resolve and a broken brief with no counter retains direct contact and the examples', async (t) => {
+  const clean = await startLocalStudio();
+  t.after(() => clean.close());
+  const { page, requests } = await session(t, { base: clean.origin, block: ['/studio/request.js'] });
+  await page.goto(clean.origin);
+  assert.equal(await page.locator('iframe, #brief:visible').count(), 0);
+  assert.ok(requests.every((request) => new URL(request.url).origin === clean.origin));
+  assert.ok(requests.every((request) => !request.url.includes('/api/')));
+  const errors = await page.evaluate(async () => {
+    const problems = [];
+    const targets = new Map([['/', document]]);
+    for (const link of document.links) {
+      if (link.origin !== location.origin) continue;
+      if (!targets.has(link.pathname)) {
+        const response = await fetch(link.pathname, { redirect: 'manual' });
+        if (response.status !== 200) problems.push(link.href);
+        const html = await response.text();
+        targets.set(link.pathname, new DOMParser().parseFromString(html, 'text/html'));
+      }
+      if (link.hash && !targets.get(link.pathname).getElementById(link.hash.slice(1)))
+        problems.push(link.href);
+    }
+    return problems;
+  });
+  assert.deepEqual(errors, []);
+  await page.click('[data-choice="shelves"]');
+  await page.click('#show-order');
+  assert.match(await page.textContent('#order p'), /83 × 27 см/);
+  await page.click('[data-cta="demo"]');
+  assert.equal((await chat(page, '#contact [data-telegram]')).search, '');
+});
+
+test('three independent examples update their open summary and pass only the niche to the brief', async (t) => {
+  const { page, goals, requests } = await session(t);
+  await page.goto(origin);
+  assert.deepEqual(await goals('studio_example'), []);
+  assert.equal(await page.inputValue('#niche'), '');
+  assert.equal(await page.textContent('#total'), '6 200 ₽');
+  await page.click('#show-order');
+  assert.equal(await page.textContent('#order p'), 'Уборка после ремонта, 50 м², 3 окна, ориентир 6 200 ₽');
+  await page.uncheck('#windows');
+  assert.equal(await page.textContent('#total'), '5 000 ₽');
+  assert.match(await page.textContent('#order p'), /без мойки окон.*5 000 ₽/);
+  await page.click('[data-choice="rental"]');
+  assert.match(await page.textContent('#order p'), /15–17 января 2027, 2 ночи.*\?$/);
+  await page.check('[name="departure"][value="18"]');
+  assert.match(await page.textContent('#order p'), /15–18 января 2027, 3 ночи.*\?$/);
+  await page.click('[data-choice="shelves"]');
+  assert.match(await page.textContent('#order p'), /из дуба.*83 × 27 см/);
+  await page.check('[name="wood"][value="ash"]');
+  assert.match(await page.textContent('#order p'), /из ясеня.*83 × 27 см.*\?$/);
+  for (const [choice, check] of [
+    ['cleaning', /5 000 ₽/],
+    ['rental', /3 ночи/],
+    ['shelves', /из ясеня/],
+  ]) {
+    await page.click('[data-choice="' + choice + '"]');
+    assert.match(await page.textContent('#order p'), check);
+  }
+  assert.equal(await page.inputValue('#niche'), '');
+  assert.equal(
+    requests.some((req) => req.data || req.url.includes('t.me/')),
+    false
+  );
+  await page.click('[data-cta="demo"]');
+  await page.waitForSelector('#answers input[value="launch"]:focus', { state: 'attached' });
+  assert.equal(await page.inputValue('#niche'), 'shelves');
+  assert.deepEqual(await goals('studio_brief_start'), []);
+  await page.fill('#city', 'Казань');
+  await page.fill('#task', 'Хочу запросы на расчёт');
+  await page.click('#answers [type="submit"]');
+  const message = await page.inputValue('#message');
+  assert.match(message, /запуск сайта за 19 900 ₽/);
+  assert.match(message, /производство полок/);
+  assert.doesNotMatch(message, /83|27|января|ясеня|6 200|5 000/);
+  assert.deepEqual(
+    (await goals('studio_example')).map((item) => item[3].niche),
+    ['cleaning', 'rental', 'shelves']
+  );
+  assert.equal((await goals('studio_brief_start')).length, 1);
+});
+
+test('only an explicit chat action shares the exact draft, analytics receives one clean hit and six closed goals', async (t) => {
+  const { page, metrics, requests, goals } = await session(t);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          window.copied = text;
+        },
+      },
+    });
+  });
+  await page.goto(origin + '/?campaign=PRIVATE_STRING#top');
+  const calls = await metrics();
+  assert.deepEqual(
+    calls.map((c) => c.slice(0, 2)),
+    [
+      [12345, 'init'],
+      [12345, 'hit'],
+    ]
+  );
+  assert.equal(await page.evaluate(() => typeof window.ym), 'undefined');
+  const frame = page.frame({ url: origin + '/studio/counter.html' });
+  assert.equal(await frame.evaluate(() => window.origin), 'null');
+  await assert.rejects(
+    frame.evaluate(() => parent.document.getElementById('task')),
+    /SecurityError|Blocked a frame/
+  );
+  assert.equal(await frame.evaluate(() => document.referrer), '');
+  assert.equal(calls[0][2].url, origin + '/');
+  assert.equal(calls[0][2].defer, true);
+  assert.equal(calls[0][2].disableFormAnalytics, true);
+  assert.equal(calls[1][2], origin + '/');
+  for (const key of ['webvisor', 'clickmap', 'trackLinks', 'trackHash'])
+    assert.equal(calls[0][2][key], false);
+  await page.click('[data-cta="examples"]');
+  await page.click('[data-choice="cleaning"]');
+  await page.click('[data-cta="hero"]');
+  await page.selectOption('#niche', 'cleaning');
+  await page.fill('#city', 'Ярославль');
+  const link = 'https://пример.рф/мойка?запрос=STUDIO_PRIVATE_78&три=окна#ответ';
+  await page.fill('#link', link);
+  await page.click('[data-cta="support"]');
+  assert.equal(await page.inputValue('#link'), link);
+  assert.equal(await page.inputValue('#city'), 'Ярославль');
+  assert.equal(await page.isChecked('[name="topic"][value="support"]'), true);
+  await page.click('#answers [type="submit"]');
+  const draft = await page.inputValue('#message');
+  assert.equal(
+    draft.split('\n')[0],
+    'Здравствуйте! Хочу уточнить условия сопровождения сайта от 9 900 ₽/мес.'
+  );
+  assert.ok(draft.includes(link));
+  const edited = draft + '\n& # <i>мои правки</i>';
+  await page.fill('#message', edited);
+  await page.click('#edit');
+  await page.click('#answers [type="submit"]');
+  assert.equal(await page.inputValue('#message'), edited);
+  assert.equal((await goals('studio_draft_ready')).length, 1);
+  await page.click('#copy');
+  assert.equal(await page.evaluate(() => window.copied), edited);
+  assert.equal(await page.textContent('#copy-status'), 'Скопировано');
+  assert.doesNotMatch(JSON.stringify(requests), /STUDIO_PRIVATE_78|пример\.рф|t\.me\//);
+  assert.ok(!page.url().includes('STUDIO_PRIVATE_78'));
+  assert.doesNotMatch(
+    await page.evaluate(() => JSON.stringify([localStorage, sessionStorage])),
+    /STUDIO_PRIVATE_78/
+  );
+  assert.deepEqual([...(await chat(page, '#open-chat')).searchParams], [['text', edited]]);
+  assert.equal((await chat(page, '.header-chat')).search, '');
+  assert.deepEqual(
+    (await goals('studio_tg')).map((args) => args[3]),
+    [{ mode: 'draft' }, { mode: 'direct' }]
+  );
+  assert.equal((await goals('studio_copy')).length, 1);
+  await page.click('[data-cta="launch"]');
+  await page.click('#answers [type="submit"]');
+  assert.equal(await page.isVisible('#replace-warning'), true);
+  await page.click('#keep');
+  assert.equal(await page.inputValue('#message'), edited);
+  await page.click('#edit');
+  await page.click('#answers [type="submit"]');
+  await page.click('#replace');
+  assert.match(await page.inputValue('#message'), /запуск сайта за 19 900 ₽/);
+  assert.equal((await goals('studio_draft_ready')).length, 2);
+  assert.equal((await goals('studio_brief_start')).length, 1);
+  assert.deepEqual(
+    (await goals('studio_cta')).map((args) => args[3]),
+    [
+      { place: 'hero', target: 'examples' },
+      { place: 'hero', target: 'contact' },
+      { place: 'pricing', target: 'support' },
+      { place: 'pricing', target: 'launch' },
+    ]
+  );
+  await page.evaluate(() => {
+    for (const key of ['example', 'telegram'])
+      document.dispatchEvent(new CustomEvent('studio:' + key, { detail: 'STUDIO_PRIVATE_78' }));
+  });
+  const all = await metrics();
+  assert.equal(all.filter((args) => args[1] === 'hit').length, 1);
+  assert.deepEqual(
+    [...new Set(all.filter((args) => args[1] === 'reachGoal').map((args) => args[2]))].sort(),
+    ['studio_brief_start', 'studio_copy', 'studio_cta', 'studio_draft_ready', 'studio_example', 'studio_tg']
+  );
+  assert.doesNotMatch(
+    JSON.stringify(all),
+    /STUDIO_PRIVATE_78|PRIVATE_STRING|Ярославль|пример|правки|окна|contact#|https:\/\/t.me/
+  );
+});
+
+test(
+  'real Metrica tag in isolation sends one view, six goal types and no form data',
+  {
+    skip:
+      !process.env.METRIKA_TAG_FILE && 'Supply a local tag.js snapshot to exercise the provider SDK offline',
+  },
+  async (t) => {
+    const { page, context, requests } = await session(t, {
+      counterScript: await readFile(process.env.METRIKA_TAG_FILE),
+    });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: async () => {} },
+      });
+    });
+    const pageUrl = (request) => new URL(request).searchParams.get('page-url');
+    const goal = (name) => 'goal://127.0.0.1/' + name;
+    const view = context.waitForEvent(
+      'request',
+      (req) => pageUrl(req.url()) === origin + '/' && !new URL(req.url()).searchParams.has('nohit')
+    );
+    await page.goto(origin + '/?campaign=PRIVATE_STRING#top');
+    await view;
+    await page.click('[data-cta="examples"]');
+    await page.click('[data-choice="shelves"]');
+    await page.click('[data-cta="demo"]');
+    await page.fill('#city', 'CITY_AUDIT_1288');
+    await page.fill('#link', 'https://example.test/путь?x=STUDIO_AUDIT_456&b=7#контакт');
+    await page.fill('#task', 'TASK_AUDIT_755');
+    await page.click('#answers [type="submit"]');
+    await page.fill('#message', (await page.inputValue('#message')) + '\nMESSAGE_AUDIT_899');
+    await page.click('#copy');
+    const telegram = context.waitForEvent('request', (req) => pageUrl(req.url()) === goal('studio_tg'));
+    const target = await chat(page, '#open-chat');
+    await telegram;
+    assert.equal(target.searchParams.get('text'), await page.inputValue('#message'));
+    for (const token of ['CITY_AUDIT_1288', 'STUDIO_AUDIT_456', 'TASK_AUDIT_755', 'MESSAGE_AUDIT_899']) {
+      assert.ok(target.searchParams.get('text').includes(token));
+    }
+    const external = requests.filter((req) => new URL(req.url).hostname.startsWith('mc.yandex.'));
+    assert.doesNotMatch(JSON.stringify(external), /PRIVATE_STRING|_AUDIT_|t\.me|webvisor|clickmap/);
+    const watched = external.filter((req) => new URL(req.url).pathname.startsWith('/watch/'));
+    const hits = watched.filter((req) => !new URL(req.url).searchParams.has('nohit'));
+    assert.deepEqual(
+      hits.map((req) => pageUrl(req.url)).sort(),
+      [
+        origin + '/',
+        goal('studio_cta'),
+        goal('studio_example'),
+        goal('studio_cta'),
+        goal('studio_brief_start'),
+        goal('studio_draft_ready'),
+        goal('studio_copy'),
+        goal('studio_tg'),
+      ].sort()
+    );
+  }
+);
+
+test('mobile validation preserves full input, failed copy selects text, long links open an empty chat', async (t) => {
+  const { page, goals } = await session(t, {
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async () => {
+          throw Error('denied');
+        },
+      },
+    });
+  });
+  await page.goto(origin);
+  const submit = () => page.click('#answers [type="submit"]');
+  await page.tap('[data-cta="hero"]');
+  await submit();
+  assert.equal(await page.textContent('#link-error'), 'Добавьте ссылку или коротко опишите задачу');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'link');
+  await page.fill('#city', 'я'.repeat(81));
+  await page.fill('#link', 'javascript:void(0)');
+  await page.fill('#task', 'т'.repeat(301));
+  await submit();
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'city');
+  assert.match(await page.textContent('#city-error'), /80/);
+  assert.match(await page.textContent('#task-error'), /300/);
+  assert.match(await page.textContent('#link-error'), /https:\/\/ или http:\/\//);
+  assert.equal((await page.inputValue('#task')).length, 301);
+  await page.fill('#link', 'https://example.test/' + 'a'.repeat(500));
+  await submit();
+  assert.match(await page.textContent('#link-error'), /500/);
+  assert.deepEqual(await goals('studio_draft_ready'), []);
+  await page.fill('#city', '');
+  await page.fill('#link', '');
+  await page.fill('#task', 'Запрос на доставку');
+  await submit();
+  await page.click('#copy');
+  const selection = await page
+    .locator('#message')
+    .evaluate((el) => el.value.slice(el.selectionStart, el.selectionEnd));
+  assert.equal(selection, await page.inputValue('#message'));
+  assert.match(await page.textContent('#copy-status'), /вручную/);
+  assert.deepEqual(await goals('studio_copy'), []);
+  const long = 'ю'.repeat(320);
+  await page.fill('#message', long);
+  assert.equal(await page.isVisible('#long-draft'), true);
+  assert.equal((await chat(page, '#open-chat')).search, '');
+  assert.equal(await page.inputValue('#message'), long);
+  assert.deepEqual(
+    (await goals('studio_tg')).map((args) => args[3]),
+    [{ mode: 'direct' }]
+  );
+  await page.fill('#message', '');
+  assert.ok(await page.isDisabled('#copy'));
+  assert.ok(await page.isDisabled('#open-chat'));
+});
+
+test('duplicate or late clipboard completions do not overwrite new edits', async (t) => {
+  const { page, goals } = await session(t);
+  await page.addInitScript(() => {
+    window.writes = 0;
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: () =>
+          new Promise((resolve) => {
+            window.writes++;
+            window.releaseWrite = resolve;
+          }),
+      },
+    });
+  });
+  await page.goto(origin);
+  await page.fill('#task', 'Первый текст');
+  await page.click('#answers [type="submit"]');
+  await page.locator('#copy').evaluate((el) => {
+    el.click();
+    el.click();
+  });
+  assert.equal(await page.evaluate(() => window.writes), 1);
+  assert.deepEqual(await goals('studio_copy'), []);
+  await page.fill('#message', 'Новый текст');
+  await page.evaluate(() => window.releaseWrite());
+  assert.equal(await page.textContent('#copy-status'), '');
+  assert.equal((await goals('studio_copy')).length, 1);
+});
+
+test('JS disabled, blocked storage, missing modules, forced colors and reduced motion preserve meaningful content', async (t) => {
+  const { page: plain } = await session(t, { javaScriptEnabled: false });
+  await plain.goto(origin);
+  assert.equal(await plain.locator('[data-example]:visible').count(), 3);
+  assert.equal(await plain.locator('#brief:visible, .choices:visible, #show-order:visible').count(), 0);
+  assert.equal(await plain.locator('#contact [data-telegram]').getAttribute('href'), 'https://t.me/evieer');
+  assert.ok(await plain.locator('#cat img').isVisible());
+  await plain.locator('#faq-ai summary').click();
+  assert.ok(await plain.locator('#faq-ai p').isVisible());
+  const { page } = await session(t, {
+    block: ['/ai-code-matrix/cat.js', '/metrika/tag.js'],
+    reducedMotion: 'no-preference',
+  });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw Error('Denied');
+      },
+    });
+  });
+  await page.goto(origin + '/#faq-ai');
+  assert.equal(await page.locator('#faq-ai').getAttribute('open'), '');
+  await page.evaluate(() => {
+    location.hash = 'faq-site';
+  });
+  await page.waitForSelector('#faq-site[open]');
+  await page.click('#matrix-theme-toggle');
+  assert.equal(await page.getAttribute('html', 'data-matrix-theme'), 'light');
+  assert.equal(await page.getAttribute('meta[name="theme-color"]', 'content'), '#f6f9f5');
+  assert.ok(await page.locator('#cat img').isVisible());
+  await page.fill('#task', 'Доставка');
+  await page.click('#answers [type="submit"]');
+  assert.ok((await chat(page, '#open-chat')).searchParams.has('text'));
+  const { page: staticPage } = await session(t);
+  await staticPage.goto(origin);
+  assert.equal(await staticPage.locator('.matrix-portrait, canvas').count(), 0);
+  await staticPage.emulateMedia({ reducedMotion: 'no-preference', forcedColors: 'active' });
+  assert.equal(await staticPage.locator('.matrix-portrait, canvas').count(), 0);
+  assert.ok(await staticPage.locator('#cat img').isVisible());
+});
+
+test('motion is confined to the portrait and stops when the stage is out of view', async (t) => {
+  const { page } = await session(t, { reducedMotion: 'no-preference' });
+  await page.goto(origin);
+  await page.waitForSelector('.cat-stage .code-rain');
+  await page.mouse.move(1100, 360);
+  await page.waitForSelector('.cat-stage .matrix-portrait');
+  const initial = await page.getAttribute('#iris-left', 'd');
+  await page.mouse.move(80, 175);
+  await page.waitForFunction((d) => document.querySelector('#iris-left').getAttribute('d') !== d, initial);
+  assert.equal(await page.locator('canvas').count(), 1);
+  assert.deepEqual(
+    await page.locator('.cat-stage').boundingBox(),
+    await page.locator('.code-rain').boundingBox()
+  );
+  await page.click('[data-cta="examples"]');
+  await page.waitForSelector('.matrix-portrait', { state: 'detached' });
+  assert.equal(await page.locator('canvas').count(), 0);
+  await page.click('[data-choice="shelves"]');
+  await page.click('[data-choice="rental"]');
+  assert.equal(
+    await page.locator('#shelves').evaluate((panel) => panel.getAnimations({ subtree: true }).length),
+    0
+  );
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForSelector('.code-rain');
+  await page.mouse.move(800, 360);
+  await page.waitForSelector('.matrix-portrait');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.waitForSelector('.matrix-portrait', { state: 'detached' });
+  assert.ok(await page.locator('#cat img').isVisible());
+});
+
+test('a touchscreen scroll leaves the cat still, a deliberate tap wakes it, and forced colors stop it', async (t) => {
+  const { page, context } = await session(t, {
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'no-preference',
+    isMobile: true,
+    hasTouch: true,
+  });
+  await page.goto(origin);
+  await page.waitForSelector('.cat-stage .code-rain');
+  const touch = await context.newCDPSession(page);
+  const drag = (type, y) =>
+    touch.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: y ? [{ x: 190, y }] : [],
+    });
+  await drag('touchStart', 783);
+  await drag('touchMove', 757);
+  await drag('touchMove', 721);
+  await drag('touchEnd');
+  await page.waitForFunction(() => window.scrollY > 0);
+  assert.equal(await page.locator('.matrix-portrait').count(), 0);
+  await page.tap('#cat');
+  await page.waitForSelector('.matrix-portrait');
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.waitForSelector('.code-rain, .matrix-portrait', { state: 'detached' });
+  assert.ok(await page.locator('#cat img').isVisible());
+});
+
+test('legacy Dashboard links retain the fragment, serve without JavaScript and keep filter and Back navigation', async (t) => {
+  const path = '/?work=dashboard&mode=reveal#works';
+  const { page } = await session(t);
+  await page.goto(origin + path);
+  await page.waitForSelector('#case-dialog[open] #case-title');
+  assert.equal(page.url(), origin + '/portfolio' + path.slice(1));
+  assert.equal(await page.textContent('#case-title'), 'Dashboard');
+  await page.click('#close-case');
+  assert.equal(page.url(), origin + '/portfolio#works');
+  await page.click('[data-filter="systems"]');
+  assert.equal(await page.locator('[data-project]:visible').count(), 1);
+  await page.click('[data-project="dashboard"]');
+  await page.waitForSelector('#case-title');
+  await page.goBack();
+  assert.equal(await page.isVisible('#case-dialog'), false);
+  assert.equal(page.url(), origin + '/portfolio#works');
+  await page.click('[data-filter="all"]');
+  assert.equal(await page.locator('[data-project]:visible').count(), 2);
+  const { page: noJs } = await session(t, { javaScriptEnabled: false });
+  await noJs.goto(origin + '/index.html' + path.slice(1));
+  assert.equal(noJs.url(), origin + '/portfolio' + path.slice(1));
+  assert.equal(await noJs.textContent('#selected-case-title'), 'Dashboard');
+  await noJs.click('.case-fallback-close');
+  assert.equal(noJs.url(), origin + '/portfolio#works');
+  assert.equal(await noJs.isVisible('#selected-case'), false);
+});
+
+test('the previous code service and Matrix keep their cases, diagnosis, Telegram drafts and independent hits', async (t) => {
+  const { page } = await session(t);
+  for (const path of ['/ai-code', '/ai-code-matrix']) {
+    await page.goto(origin + path);
+    assert.ok(await page.locator('#cases').isVisible());
+    assert.equal(await page.getAttribute('link[rel="canonical"]', 'href'), 'https://talyutin.ru' + path);
+    const hits = await page.evaluate(() =>
+      (window.ym.a ?? []).filter((call) => call[1] === 'hit').map((call) => call[2])
+    );
+    assert.deepEqual(hits, [origin + path]);
+    assert.equal(await page.locator('[src^="/studio/"]').count(), 0);
+    if (path === '/ai-code-matrix') {
+      await page.locator('#diagnosis-controls label').first().click();
+      await page.click('#show-result');
+      await page.click('#diagnosis-result [data-topic="personal"]');
+      const link = new URL(await page.getAttribute('#composer [data-telegram="personal"]', 'href'));
+      assert.equal(link.searchParams.get('text'), await page.textContent('#composer .draft-text'));
+      assert.equal(link.origin + link.pathname, 'https://t.me/evieer');
+    } else {
+      const direct = new URL(await page.getAttribute('#request .button[data-telegram]', 'href'));
+      assert.equal(direct.origin + direct.pathname, 'https://t.me/evieer');
+      assert.ok(direct.searchParams.get('text'));
+    }
+  }
+});
+
+test('two themes reflow at the specified widths, including 200% desktop zoom equivalents, and support keyboard use', async (t) => {
+  const { page } = await session(t);
+  await page.goto(origin);
+  await page.evaluate(() => document.fonts.ready);
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'skip');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.cta), 'hero');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#answers input:focus', { state: 'attached' });
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.isChecked('input[value="support"]'), true);
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'niche');
+  await page.fill('#city', 'город');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  for (const theme of ['dark', 'light']) {
+    if (theme === 'light') await page.click('#matrix-theme-toggle');
+    assert.equal(await page.inputValue('#city'), 'город');
+    assert.equal(await page.getAttribute('html', 'data-matrix-theme'), theme);
+    // Browser zoom at 200% halves the CSS viewport. Also cover points adjacent to layout changes.
+    for (const [width, height] of [
+      [320, 640],
+      [390, 844],
+      [512, 384],
+      [640, 400],
+      [700, 920],
+      [701, 920],
+      [720, 450],
+      [768, 1024],
+      [821, 880],
+      [1024, 768],
+      [1181, 820],
+      [1440, 900],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const issues = await page.evaluate(() => {
+        const issues = [];
+        if (document.documentElement.scrollWidth > innerWidth) issues.push('horizontal overflow');
+        for (const el of document.querySelectorAll('a,button,summary,select,textarea,input')) {
+          if (!el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') continue;
+          const target = el.closest('label') || el;
+          const { width, height, left, right } = target.getBoundingClientRect();
+          if (width < 44 || height < 44 || left < -1 || right > innerWidth + 1)
+            issues.push(target.outerHTML.slice(0, 100));
+        }
+        for (const el of document.querySelectorAll(
+          'h1,h2,h3,p,label,button,.button,summary,nav,.hero-actions'
+        )) {
+          if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)
+            issues.push('clipped ' + el.outerHTML.slice(0, 100));
+        }
+        return issues;
+      });
+      assert.deepEqual(issues, [], theme + ' ' + width + ' ' + issues.join(' '));
+      if (width === 390 || width === 1440) {
+        const cta = await page.locator('[data-cta="hero"]').boundingBox();
+        assert.ok(cta.y + cta.height <= height);
+        assert.equal(
+          await page
+            .locator('#headline')
+            .evaluate((el) => Math.round(el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight))),
+          3
+        );
+        if (width === 390) assert.ok((await page.locator('#cat').boundingBox()).y > cta.y + cta.height);
+      }
+    }
+  }
+  await page.reload();
+  assert.equal(await page.getAttribute('html', 'data-matrix-theme'), 'light');
+  assert.equal(await page.inputValue('#city'), '');
+  assert.equal(await page.inputValue('#niche'), '');
+  assert.equal(await page.isChecked('[name="topic"][value="launch"]'), true);
+});
+
+test('automated WCAG checks cover dark and light content and the draft', async (t) => {
+  const { page } = await session(t);
+  await page.goto(origin);
+  await page.evaluate(axe.source);
+  async function check() {
+    const results = await page.evaluate(async () => {
+      const report = await window.axe.run(document, {
+        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+      });
+      return report.violations.map(({ id, nodes }) => [
+        id,
+        nodes.map((node) => [node.target, node.failureSummary]),
+      ]);
+    });
+    assert.deepEqual(results, []);
+  }
+  await check();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.click('#matrix-theme-toggle');
+  await page.click('[data-choice="rental"]');
+  await page.click('#show-order');
+  await page.fill('#task', 'Нужны заявки');
+  await page.click('#answers [type="submit"]');
+  await check();
+});

@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict';
+import { readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { dirname, relative, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { HtmlValidate } from 'html-validate';
+import { marked } from 'marked';
+import { renderStudio } from '../studio.mjs';
+import {
+  cleaning,
+  departures,
+  draftText,
+  launchPrice,
+  limits,
+  niches,
+  rental,
+  shelves,
+  supportPrice,
+  telegram,
+  telegramUrlLimit,
+  validateBrief,
+} from '../public/studio/model.js';
+
+const root = resolve(import.meta.dirname, '..');
+const reference = resolve(root, 'docs/studio-contract.md');
+
+function contract() {
+  const demos = [cleaning(true), cleaning(false), ...departures.map(rental), shelves('oak'), shelves('ash')];
+  return [
+    '# Условия и расчёты ИИ-КОТа',
+    '',
+    'Справочник создаёт `npm run docs` из [модели](../public/studio/model.js). Правки вносите в исходник.',
+    '',
+    '| Параметр | Значение |',
+    '| --- | --- |',
+    `| Запуск | ${launchPrice} разово |`,
+    `| Сопровождение | ${supportPrice} |`,
+    `| Получатель | ${telegram} |`,
+    `| Сценарии | ${Object.values(niches).join(', ')} |`,
+    ...Object.entries(limits).map(([field, size]) => `| Лимит поля \`${field}\` | ${size} символов |`),
+    `| Предел длины полного URL после кодирования | ${telegramUrlLimit} символов |`,
+    '',
+    '## Варианты демонстраций',
+    '',
+    ...demos.map((item) => '- ' + item.summary),
+    '',
+    '## Примеры сообщений без ссылки',
+    '',
+    ...['launch', 'support'].flatMap((topic) => [
+      '```text',
+      draftText({
+        topic,
+        niche: 'cleaning',
+        city: 'Ярославль',
+        link: '',
+        task: 'Заявки на уборку после ремонта',
+      }),
+      '```',
+      '',
+    ]),
+  ].join('\n');
+}
+
+async function checkPage() {
+  const validator = new HtmlValidate({ extends: ['html-validate:recommended'] });
+  const counter = await readFile(resolve(root, 'public/studio/counter.html'), 'utf8');
+  for (const page of [renderStudio(''), renderStudio('12345'), counter]) {
+    const report = await validator.validateString(page);
+    for (const result of report.results) {
+      for (const { line, column, message } of result.messages) console.error(line, column, message);
+    }
+    assert.ok(report.valid, 'Invalid studio HTML');
+  }
+}
+
+async function checkDocumentation() {
+  const docs = (await readdir(resolve(root, 'docs'), { recursive: true }))
+    .filter((path) => path.endsWith('.md'))
+    .map((path) => resolve(root, 'docs', path));
+  const links = [];
+  let examples = 0;
+  for (const file of [resolve(root, '../README.md'), resolve(root, 'README.md'), ...docs]) {
+    const tokens = marked.lexer(await readFile(file, 'utf8'));
+    const titles = tokens.filter((token) => token.type === 'heading' && token.depth === 1);
+    assert.equal(titles.length, 1, file);
+    marked.walkTokens(tokens, (token) => {
+      if (token.type === 'link' || token.type === 'image') {
+        if (/^(https?:|mailto:)/.test(token.href)) return;
+        assert.ok(token.href && !token.href.startsWith('/'), file);
+        const [path, fragment] = decodeURIComponent(token.href).split('#');
+        const target = path ? resolve(dirname(file), path) : file;
+        assert.ok(!relative(resolve(root, '..'), target).startsWith('..'), token.href);
+        links.push({ target, fragment, file });
+      }
+      if (token.type !== 'code') return;
+      if (token.lang === 'bash') {
+        const check = spawnSync('bash', ['-n'], { input: token.text, encoding: 'utf8' });
+        assert.equal(check.status, 0, file + ' ' + check.stderr);
+      }
+      // Execute only data examples via the public model, never arbitrary Markdown as JS or shell.
+      if (token.lang === 'json' && file === resolve(root, 'docs/studio.md')) {
+        const { answers, expected } = JSON.parse(token.text);
+        assert.deepEqual(validateBrief(answers), {});
+        assert.equal(draftText(answers), expected, file);
+        examples++;
+      }
+    });
+  }
+  assert.ok(examples > 0, 'Missing executable brief example');
+  for (const { target, fragment, file } of links) {
+    await stat(target);
+    if (!fragment) continue;
+    const tokens = marked.lexer(await readFile(target, 'utf8'));
+    const ids = tokens
+      .filter((token) => token.type === 'heading')
+      .map((heading) =>
+        heading.text
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}_ -]/gu, '')
+          .replaceAll(' ', '-')
+      );
+    assert.ok(ids.includes(fragment), file + ': unknown #' + fragment);
+  }
+  console.log(
+    `Verified studio HTML, ${docs.length + 2} documents, ${links.length} local links and ${examples} brief example(s).`
+  );
+}
+
+if (process.argv.includes('--write')) {
+  await writeFile(reference, contract());
+} else {
+  assert.equal(await readFile(reference, 'utf8'), contract(), 'Regenerate the reference with npm run docs');
+  await checkPage();
+  await checkDocumentation();
+}
