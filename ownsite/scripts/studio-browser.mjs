@@ -54,14 +54,32 @@ async function session(t, { block = [], base = origin, counterScript, ...options
     assert.deepEqual(errors, []);
   });
   const page = await context.newPage();
-  async function metrics() {
+  async function metrics(goal, minimum = 0) {
     const element = await page.waitForSelector('iframe[src="/studio/counter.html"]', { state: 'attached' });
     const frame = await element.contentFrame();
-    await frame.waitForFunction(() => window.ym?.a?.length >= 2, null, { polling: 25 });
-    return frame.evaluate(() => window.ym.a.map((args) => Array.from(args)));
+    // The sandbox receives goals asynchronously via MessagePort. The initial
+    // page view can be present while the last click is still in transit.
+    const snapshot = await frame.waitForFunction(
+      ({ goal, minimum }) => {
+        const queue = window.ym?.a;
+        if (!queue || queue.length < 2) return false;
+        const calls = goal ? queue.filter((args) => args[1] === 'reachGoal' && args[2] === goal) : queue;
+        return calls.length >= minimum && calls.map((args) => Array.from(args));
+      },
+      { goal, minimum },
+      { polling: 25 }
+    );
+    try {
+      return await snapshot.jsonValue();
+    } finally {
+      await snapshot.dispose();
+    }
   }
-  const goals = async (name) =>
-    (await metrics()).filter((args) => args[1] === 'reachGoal' && args[2] === name);
+  async function goals(name, expected) {
+    const calls = await metrics(name, expected);
+    assert.equal(calls.length, expected, name);
+    return calls;
+  }
   return { page, context, requests, metrics, goals };
 }
 
@@ -110,7 +128,7 @@ test('all local links resolve and a broken brief with no counter retains direct 
 test('three independent examples update their open summary and pass only the niche to the brief', async (t) => {
   const { page, goals, requests } = await session(t);
   await page.goto(origin);
-  assert.deepEqual(await goals('studio_example'), []);
+  await goals('studio_example', 0);
   assert.equal(await page.inputValue('#niche'), '');
   assert.equal(await page.textContent('#total'), '6 200 ₽');
   await page.click('#show-order');
@@ -142,7 +160,7 @@ test('three independent examples update their open summary and pass only the nic
   await page.click('[data-cta="demo"]');
   await page.waitForSelector('#answers input[value="launch"]:focus', { state: 'attached' });
   assert.equal(await page.inputValue('#niche'), 'shelves');
-  assert.deepEqual(await goals('studio_brief_start'), []);
+  await goals('studio_brief_start', 0);
   await page.fill('#city', 'Казань');
   await page.fill('#task', 'Хочу запросы на расчёт');
   await page.click('#answers [type="submit"]');
@@ -151,10 +169,10 @@ test('three independent examples update their open summary and pass only the nic
   assert.match(message, /производство полок/);
   assert.doesNotMatch(message, /83|27|января|ясеня|6 200|5 000/);
   assert.deepEqual(
-    (await goals('studio_example')).map((item) => item[3].niche),
+    (await goals('studio_example', 3)).map((item) => item[3].niche),
     ['cleaning', 'rental', 'shelves']
   );
-  assert.equal((await goals('studio_brief_start')).length, 1);
+  await goals('studio_brief_start', 1);
 });
 
 test('only an explicit chat action shares the exact draft, analytics receives one clean hit and six closed goals', async (t) => {
@@ -215,7 +233,7 @@ test('only an explicit chat action shares the exact draft, analytics receives on
   await page.click('#edit');
   await page.click('#answers [type="submit"]');
   assert.equal(await page.inputValue('#message'), edited);
-  assert.equal((await goals('studio_draft_ready')).length, 1);
+  await goals('studio_draft_ready', 1);
   await page.click('#copy');
   assert.equal(await page.evaluate(() => window.copied), edited);
   assert.equal(await page.textContent('#copy-status'), 'Скопировано');
@@ -228,10 +246,10 @@ test('only an explicit chat action shares the exact draft, analytics receives on
   assert.deepEqual([...(await chat(page, '#open-chat')).searchParams], [['text', edited]]);
   assert.equal((await chat(page, '.header-chat')).search, '');
   assert.deepEqual(
-    (await goals('studio_tg')).map((args) => args[3]),
+    (await goals('studio_tg', 2)).map((args) => args[3]),
     [{ mode: 'draft' }, { mode: 'direct' }]
   );
-  assert.equal((await goals('studio_copy')).length, 1);
+  await goals('studio_copy', 1);
   await page.click('[data-cta="launch"]');
   await page.click('#answers [type="submit"]');
   assert.equal(await page.isVisible('#replace-warning'), true);
@@ -241,10 +259,10 @@ test('only an explicit chat action shares the exact draft, analytics receives on
   await page.click('#answers [type="submit"]');
   await page.click('#replace');
   assert.match(await page.inputValue('#message'), /запуск сайта за 19 900 ₽/);
-  assert.equal((await goals('studio_draft_ready')).length, 2);
-  assert.equal((await goals('studio_brief_start')).length, 1);
+  await goals('studio_draft_ready', 2);
+  await goals('studio_brief_start', 1);
   assert.deepEqual(
-    (await goals('studio_cta')).map((args) => args[3]),
+    (await goals('studio_cta', 4)).map((args) => args[3]),
     [
       { place: 'hero', target: 'examples' },
       { place: 'hero', target: 'contact' },
@@ -362,7 +380,7 @@ test('mobile validation preserves full input, failed copy selects text, long lin
   await page.fill('#link', 'https://example.test/' + 'a'.repeat(500));
   await submit();
   assert.match(await page.textContent('#link-error'), /500/);
-  assert.deepEqual(await goals('studio_draft_ready'), []);
+  await goals('studio_draft_ready', 0);
   await page.fill('#city', '');
   await page.fill('#link', '');
   await page.fill('#task', 'Запрос на доставку');
@@ -373,14 +391,14 @@ test('mobile validation preserves full input, failed copy selects text, long lin
     .evaluate((el) => el.value.slice(el.selectionStart, el.selectionEnd));
   assert.equal(selection, await page.inputValue('#message'));
   assert.match(await page.textContent('#copy-status'), /вручную/);
-  assert.deepEqual(await goals('studio_copy'), []);
+  await goals('studio_copy', 0);
   const long = 'ю'.repeat(320);
   await page.fill('#message', long);
   assert.equal(await page.isVisible('#long-draft'), true);
   assert.equal((await chat(page, '#open-chat')).search, '');
   assert.equal(await page.inputValue('#message'), long);
   assert.deepEqual(
-    (await goals('studio_tg')).map((args) => args[3]),
+    (await goals('studio_tg', 1)).map((args) => args[3]),
     [{ mode: 'direct' }]
   );
   await page.fill('#message', '');
@@ -411,11 +429,11 @@ test('duplicate or late clipboard completions do not overwrite new edits', async
     el.click();
   });
   assert.equal(await page.evaluate(() => window.writes), 1);
-  assert.deepEqual(await goals('studio_copy'), []);
+  await goals('studio_copy', 0);
   await page.fill('#message', 'Новый текст');
   await page.evaluate(() => window.releaseWrite());
   assert.equal(await page.textContent('#copy-status'), '');
-  assert.equal((await goals('studio_copy')).length, 1);
+  await goals('studio_copy', 1);
 });
 
 test('JS disabled, blocked storage, missing modules, forced colors and reduced motion preserve meaningful content', async (t) => {
