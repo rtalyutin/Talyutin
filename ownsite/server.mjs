@@ -232,7 +232,7 @@ function sitemap(studioHome) {
 
 export function createHandler(database, env = process.env) {
   const settings = {
-    studioHome: env.STUDIO_HOME === '1',
+    studioHome: env.STUDIO_HOME === undefined || env.STUDIO_HOME === '1',
     indexable: env.ALLOW_INDEXING === '1',
     counter: /^\d{1,12}$/.test(env.AI_CODE_METRIKA_ID || '') ? env.AI_CODE_METRIKA_ID : '',
   };

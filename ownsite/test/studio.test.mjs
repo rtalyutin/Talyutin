@@ -5,7 +5,7 @@ import { createHandler } from '../server.mjs';
 import { openDatabase } from '../db.mjs';
 
 async function serve(t, env = {}, database = {}) {
-  const server = createServer(createHandler(database, { STUDIO_HOME: '1', ...env }));
+  const server = createServer(createHandler(database, env));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const origin = 'http://127.0.0.1:' + server.address().port;
@@ -13,7 +13,7 @@ async function serve(t, env = {}, database = {}) {
     fetch(origin + path, { method, headers, redirect: 'manual' });
 }
 
-test('studio renders its complete HTML and HEAD without a single portfolio read', async (t) => {
+test('without STUDIO_HOME the studio serves HTML and HEAD without a single portfolio read', async (t) => {
   let calls = 0;
   function offline() {
     calls++;
@@ -86,9 +86,9 @@ test('studio renders its complete HTML and HEAD without a single portfolio read'
   assert.equal((await get('/healthz')).status, 200);
 });
 
-for (const mode of ['1', '0']) {
+for (const mode of [undefined, '1', '0']) {
   test(
-    'studio flag ' + mode + ' keeps legacy links, query bytes, filters and the SSR return path',
+    'studio flag ' + (mode ?? 'unset') + ' keeps legacy links, query bytes, filters and the SSR return path',
     async (t) => {
       const db = openDatabase(':memory:');
       t.after(() => db.close());
@@ -112,6 +112,7 @@ for (const mode of ['1', '0']) {
       assert.equal((await get('/', 'HEAD')).status, 200);
       const root = await (await get('/')).text();
       assert.equal(root.includes('id="works-data"'), mode === '0');
+      assert.equal(root.includes('id="headline"'), mode !== '0');
       const page = await get('/portfolio' + query);
       assert.equal(page.status, 200);
       const html = await page.text();
@@ -148,12 +149,14 @@ for (const mode of ['1', '0']) {
         '/tochki/',
         '/api/works',
         '/api/works/dashboard',
-        '/tool.html',
         '/healthz',
         '/readyz',
       ]) {
         assert.equal((await get(path)).status, 200, path);
       }
+      const planner = await get('/tool.html');
+      assert.equal(planner.status, 200);
+      assert.ok((await planner.text()).includes('href="/portfolio?work=ycs&amp;mode=reveal#works"'));
       db.prepare('UPDATE works SET show = 0 WHERE slug = ?').run('ycs');
       assert.equal((await get('/tool.html')).status, 404);
       assert.doesNotMatch(await (await get('/portfolio?work=ycs')).text(), /id="selected-case"/);
@@ -161,8 +164,8 @@ for (const mode of ['1', '0']) {
   );
 }
 
-test('default and invalid switches preserve the portfolio fallback without hiding empty responses', async (t) => {
-  for (const mode of [undefined, 'true', '01']) {
+test('explicit rollback and invalid switches preserve the portfolio fallback without hiding empty responses', async (t) => {
+  for (const mode of ['0', '', 'true', '01']) {
     let calls = 0;
     const unavailable = () => {
       calls++;
@@ -214,8 +217,9 @@ test('studio assets and social image are allowlisted, compressed where useful an
 });
 
 test('robots, sitemap and canonical URLs agree before and after the switch', async (t) => {
-  for (const enabled of [false, true]) {
-    const env = { STUDIO_HOME: enabled ? '1' : '0' };
+  for (const mode of [undefined, '1', '0']) {
+    const env = { STUDIO_HOME: mode };
+    const enabled = mode !== '0';
     const get = await serve(
       t,
       { ...env, ALLOW_INDEXING: '1' },

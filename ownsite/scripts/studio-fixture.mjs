@@ -6,7 +6,7 @@ import { createHandler } from '../server.mjs';
 // Test and capture the actual entry point without using deployment configuration or persistent data.
 export async function startLocalStudio(env = {}) {
   const database = openDatabase(':memory:');
-  const server = createServer(createHandler(database, { STUDIO_HOME: '1', ...env }));
+  const server = createServer(createHandler(database, env));
   try {
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
