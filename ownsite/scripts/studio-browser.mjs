@@ -684,7 +684,18 @@ test('automated WCAG checks cover dark and light content and the draft', async (
   }
   await check();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.click('#matrix-theme-toggle');
+  // Inspect the same turn as the switch. A later axe scan can miss brief
+  // low-contrast colors on a fast machine or when the runner is busy.
+  const transitions = await page.locator('#matrix-theme-toggle').evaluate((toggle) => {
+    toggle.click();
+    return document
+      .getAnimations()
+      .filter((animation) => animation instanceof CSSTransition)
+      .map((animation) => animation.transitionProperty)
+      .filter((property) => property === 'color' || property === 'background-color');
+  });
+  assert.deepEqual(transitions, [], 'Switch foregrounds and backgrounds together');
+  assert.equal(await page.getAttribute('html', 'data-matrix-theme'), 'light');
   await page.click('[data-choice="rental"]');
   await page.click('#show-order');
   await page.fill('#task', 'Нужны заявки');

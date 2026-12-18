@@ -78,9 +78,7 @@ button, select, input, textarea {
 button, summary, select, input:is([type="checkbox"], [type="radio"]) { cursor: pointer; }
 button:disabled { opacity: .6; cursor: default; }
 a, button, summary { touch-action: manipulation; }
-button, a {
-  transition: background-color .18s, border-color .18s, color .18s;
-}
+/* Keep link and button colors in sync with the surface on a theme change. */
 a:hover, summary:hover { color: var(--green); }
 .wrap { width: min(1260px, 100% - 2 * var(--gutter)); margin-inline: auto; }
 .skip {
