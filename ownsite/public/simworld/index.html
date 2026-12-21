@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#041521">
+  <title>Песни двух рифов</title>
+  <meta name="description" content="На двух рифах рыбки учатся говорить на языке из двух нот. Попробуй понять их и отправь песню на сто поколений вперёд.">
+  <link rel="canonical" href="https://talyutin.ru/simworld">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://talyutin.ru/simworld">
+  <meta property="og:title" content="Песни двух рифов">
+  <meta property="og:description" content="Сможет ли песня пережить тех, кто её придумал? Поймай две ноты и отправь их на сто поколений вперёд.">
+  <meta property="og:image" content="https://talyutin.ru/simworld/cover.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Певец и ловец над восемью раковинами на Лунном рифе">
+  <link rel="icon" type="image/svg+xml" href="/simworld/icon.svg">
+  <link rel="stylesheet" href="/simworld/styles.css">
+  <script defer src="/simworld/app.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="conch" viewBox="0 0 42 38" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+      <path d="M21 31C15 30 1 24 2 17Q2 14 5 13Q3 7 9 7Q10 3 16 4Q21 -1 26 4Q32 3 33 7Q39 7 37 13Q40 14 40 17C41 24 27 30 21 31Z"/>
+      <path d="M5 13L16 26M9 7L18 25M16 4L20 24M37 13L26 26M33 7L24 25M26 4L22 24M13 30Q21 39 29 30"/>
+    </symbol>
+    <symbol id="movie" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M10 8l6 4-6 4z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="play" viewBox="0 0 20 20"><path d="M5 3.8Q5 1.8 7 3L17 9Q18.6 10 17 11L7 17Q5 18.2 5 16.2Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="pause" viewBox="0 0 20 20"><path d="M7 4V16M13 4V16" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="waves" viewBox="0 0 24 24"><path d="M2 10v4m4-8v12m4-15v18m4-14v10m4-12v14m4-9v4"/></symbol>
+    <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6M22 9l-6 6"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/><path d="M17 3v6m-3-3h6"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42M6.35 17.65l-1.42 1.42"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+    <symbol id="star" viewBox="0 0 24 24"><path d="M12 2Q12 12 22 12Q12 12 12 22Q12 12 2 12Q12 12 12 2Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="again" viewBox="0 0 24 24"><path d="M4 5v6h6M4 11a8 8 0 1 1 2 7"/></symbol>
+  </svg>
+  <main>
+    <section id="hero" aria-labelledby="title">
+      <canvas id="water" aria-hidden="true"></canvas>
+      <canvas id="actors" aria-hidden="true"></canvas>
+      <nav class="topbar" aria-label="Мир, фильм и настройки">
+        <button id="world" class="brand" type="button" aria-haspopup="dialog">
+          <svg aria-hidden="true"><use href="#conch"/></svg>
+          <span>Мир <span id="seed">42</span></span><svg class="icon" aria-hidden="true"><use href="#down"/></svg>
+        </button>
+        <div class="tools">
+          <a id="film" href="/simworld/film.mp4" aria-haspopup="dialog" aria-label="Фильм, 1 минута 15 секунд">
+            <svg class="icon" aria-hidden="true"><use href="#movie"/></svg>Фильм
+          </a>
+          <button type="button" class="about" aria-haspopup="dialog" aria-label="Об опыте">
+            <svg class="icon" aria-hidden="true"><use href="#book"/></svg><span>Об опыте</span>
+          </button>
+          <button id="audio" aria-pressed="false" type="button" aria-labelledby="audio-label">
+            <svg class="icon" aria-hidden="true"><use href="#waves" class="on"/><use href="#mute" class="off"/></svg>
+            <span id="audio-label">Звук выключен</span>
+          </button>
+        </div>
+      </nav>
+      <div class="intro">
+        <h1 id="title">Песни двух рифов</h1>
+        <p>Певец знает, где еда. Ловец видит две открытые раковины.<br>
+          У них всего две ноты, чтобы понять друг друга.</p>
+      </div>
+      <div role="group" id="habitat" aria-label="Выбор раковины">
+        <div id="singer" class="label">Певец</div>
+        <div id="diver" class="label">Ловец</div>
+        <button id="listen" type="button" title="Послушать зов">
+          <span id="wave"></span>
+          <span id="notes"></span>
+          <span class="listen-label"><svg aria-hidden="true" class="icon"><use href="#play"/></svg>Послушать</span>
+        </button>
+      </div>
+      <div id="deck">
+        <div class="caption">
+          <div id="location">
+            <button type="button" id="switch" title="Перейти на другой риф">
+              <svg class="icon" aria-hidden="true"><use id="coast-icon" href="#moon"/></svg>
+              <span id="coast">Лунный риф</span>
+              <svg class="icon" aria-hidden="true"><use href="#again"/></svg>
+            </button>
+            <span class="dot">·</span><a id="age" href="#language">48 000 охот</a>
+          </div>
+          <p id="status" role="status"></p>
+        </div>
+        <div class="buttons">
+          <button type="button" class="primary" id="watch">
+            <svg class="icon" aria-hidden="true"><use id="watch-icon" href="#play"/></svg><span id="watch-label">Наблюдать</span>
+          </button>
+          <button type="button" id="join" class="secondary">
+            <svg class="icon" aria-hidden="true"><use href="#star"/></svg>Стать ловцом
+          </button>
+          <button type="button" id="next" class="primary" hidden>
+            <span id="next-label">Дальше</span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>
+          </button>
+          <button type="button" id="clue" class="secondary" hidden>Подсказка</button>
+          <button type="button" id="leave" class="text-button" hidden>Выйти из игры</button>
+        </div>
+        <p id="feedback" aria-live="polite"></p>
+      </div>
+      <a class="explore" href="#language">Как появился язык <svg class="icon" aria-hidden="true"><use href="#down"/></svg></a>
+      <noscript>Чтобы играть, включи JavaScript. Фильм можно посмотреть по ссылке вверху.</noscript>
+    </section>
+    <article id="notebook">
+      <section id="language" class="chapter">
+        <div class="kicker"><span>01</span> Память рифа</div>
+        <div class="heading">
+          <h2>Как появился язык</h2>
+          <div role="group" class="tabs" aria-label="Выбрать риф">
+            <button type="button" class="reef" aria-pressed="true"><svg aria-hidden="true" class="icon"><use href="#moon"/></svg>Лунный</button>
+            <button type="button" class="reef" aria-pressed="false"><svg aria-hidden="true" class="icon"><use href="#sun"/></svg>Янтарный</button>
+          </div>
+        </div>
+        <p class="lead">На каждом рифе по восемь существ. Вчерашний ловец сегодня может стать певцом. Поначалу оба действуют наугад. Если добыли еду, каждый чуть охотнее повторяет свой выбор в похожей ситуации. Если остались голодны, чаще пробуют другое.</p>
+        <div class="columns findings">
+          <div class="trajectory">
+            <div class="line-heading"><h3>Шанс поесть</h3><span id="success"></span></div>
+            <div id="chart" role="img" aria-label="Шанс успешной охоты со временем">
+              <svg id="trend" viewBox="0 0 480 156" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="tint" x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0" stop-color="currentColor" stop-opacity=".35"/>
+                    <stop offset="1" stop-color="currentColor" stop-opacity=".025"/>
+                  </linearGradient>
+                  <clipPath id="window"><rect id="crop" x="0" y="0" width="480" height="156"/></clipPath>
+                </defs>
+                <path d="M0 140H480M240 0V156" stroke="#bcebe377" stroke-dasharray="4 5"/>
+                <path id="future" stroke="currentColor" stroke-opacity=".23" stroke-width="2" fill="none"/>
+                <g clip-path="url(#window)">
+                  <path id="area" fill="url(#tint)"/>
+                  <path id="line" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" fill="none"/>
+                </g>
+                <path id="cursor" stroke="currentColor" stroke-width="1.5"/>
+                <circle id="point" r="4.5" fill="#fff8d8" stroke="currentColor" stroke-width="2"/>
+              </svg>
+              <span class="chance">50% · наугад</span>
+            </div>
+            <input id="time" type="range" min="0" max="48000" step="250" value="48000" aria-label="Число охот">
+            <div role="group" class="ticks" aria-label="Перейти к охоте">
+              <button type="button" data-step="0">0</button>
+              <button type="button" data-step="24000">24 000</button>
+              <button type="button" data-step="48000">48 000</button>
+            </div>
+            <div class="row">
+              <button class="slim" type="button" id="replay">
+                <svg class="icon" aria-hidden="true"><use id="replay-icon" href="#play"/></svg>
+                <span id="replay-label">С начала</span>
+              </button>
+              <a href="#hero" class="jump"><span id="instant">48 000 охот</span><svg aria-hidden="true" class="icon"><use href="#arrow"/></svg></a>
+            </div>
+          </div>
+          <div class="lexicon">
+            <div class="line-heading"><h3>Песни и раковины</h3></div>
+            <p class="matrix-help">Чем больше круг, тем чаще звучит песня. Нажми на круг, чтобы узнать точный шанс.</p>
+            <div id="matrix"></div>
+            <p id="reading" class="reading"></p>
+          </div>
+        </div>
+        <section class="generation">
+          <div class="row">
+            <h3>А если сменить всех жителей?</h3>
+            <div role="group" class="tabs" aria-label="Смена поколений">
+              <button type="button" class="policy" aria-pressed="true">По одному</button>
+              <button type="button" class="policy" aria-pressed="false">Всех сразу</button>
+            </div>
+          </div>
+          <div class="gene-copy">
+            <p id="population"></p>
+            <div class="survival">
+              <div id="memory" aria-hidden="true"></div>
+              <span id="kept"></span>
+            </div>
+          </div>
+        </section>
+      </section>
+      <section id="translation" class="chapter">
+        <div class="kicker"><span>02</span> Встреча</div>
+        <h2>Можно ли перевести две ноты?</h2>
+        <p class="lead">Оставим певца с Лунного рифа и пригласим ловца с Янтарного. Они выросли порознь, но видели одни и те же приливы. Что произойдёт, если они впервые встретятся?</p>
+        <div class="columns foreign">
+          <div class="plot">
+            <h3>Шанс поесть вдвоём</h3>
+            <div id="comparison"></div>
+            <p id="foreign-note"></p>
+          </div>
+          <div class="dialogue">
+            <h3>Один зов на двух рифах</h3>
+            <div role="group" id="incoming" class="calls" aria-label="Зов певца с Лунного рифа"></div>
+            <p id="dialects"></p>
+            <div class="translations">
+              <div class="table-head"><span>Открыты</span><span>Лучший перевод</span><span>Успех</span></div>
+              <div id="examples"></div>
+            </div>
+            <details id="pairs">
+              <summary>Все 28 пар раковин</summary>
+              <div id="every-pair"></div>
+            </details>
+          </div>
+        </div>
+        <p class="footnote">Здесь у обоих рифов позади 48 000 охот с постепенной сменой жителей. Переводчик знает привычки рифов. У словаря на каждый зов один постоянный перевод. Переводчик с контекстом ещё и видит открытые раковины. Где еда, знает только певец.</p>
+      </section>
+      <section class="chapter" id="capsule">
+        <div class="kicker"><span>03</span> Сто поколений спустя</div>
+        <h2>Послание в будущее</h2>
+        <p class="lead">Выбери, в какой раковине спрятать еду. Я запишу две ноты певца из первой стаи Лунного рифа. За время пути на рифе по одному сменятся 800 жителей. Сможет ли новый ловец понять старую песню?</p>
+        <div class="columns delivery">
+          <div class="post">
+            <div role="group" id="parcels" aria-label="Раковина с едой"></div>
+            <div class="send-row">
+              <button type="button" class="primary" id="send">Отправить песню</button>
+              <button type="button" id="recording" hidden><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span id="recorded-notes"></span></button>
+            </div>
+          </div>
+          <div id="journey">
+            <p id="message" role="status"></p>
+            <p id="future-score"></p>
+          </div>
+        </div>
+        <p class="footnote">Я повторил этот опыт ещё в 128 мирах. Через сто смен всей стаи местный ловец с певцом из первой восьмёрки находил еду в среднем в 79,2% случаев. С современником — в 83,3%, с давним певцом соседнего рифа — в 50,9%.</p>
+      </section>
+      <section class="letter chapter">
+        <svg class="ornament" aria-hidden="true"><use href="#conch"/></svg>
+        <h2>Что я услышал</h2>
+        <p>Я хотел найти слово для чего-то, чему у нас нет названия. Проверить такое на восьми раковинах я не могу. Зато вот что можно проверить. <span id="discovery"></span></p>
+        <p>Самое удивительное для меня — песня пережила первых певцов. В серии из 512 миров при постепенной смене жителей сохранилось 94,4% привычных связей между песнями и раковинами. Когда все уходили в один день, совпадало всего 25,3%. Новички получали от старших только возможность поохотиться вместе.</p>
+        <p>Попробуй создать ещё один мир. Мне любопытно, какие две раковины в нём вдруг окажутся одним словом.</p>
+        <div class="buttons">
+          <button type="button" class="primary" id="another"><svg class="icon" aria-hidden="true"><use href="#again"/></svg>Другой мир</button>
+          <button type="button" class="about text-button" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#book"/></svg>Об опыте</button>
+        </div>
+      </section>
+    </article>
+    <footer><span>Песни двух рифов · Мир <span id="footer-seed">42</span></span><a href="#hero">Вернуться к рифу ↑</a></footer>
+    <dialog id="cinema" aria-labelledby="cinema-title">
+      <button class="close" type="button" aria-label="Закрыть фильм"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+      <h2 id="cinema-title">Мир 42 <span>· 1 мин 15 с</span></h2>
+      <video id="screen" width="720" height="900" playsinline controls preload="none" aria-label="Песни двух рифов">
+        <track kind="captions" label="Русский" srclang="ru" src="/simworld/film.ru.vtt">
+      </video>
+      <p id="film-error" role="status" hidden>Не удалось воспроизвести фильм. <a href="/simworld/film.mp4">Открыть MP4 отдельно</a></p>
+    </dialog>
+    <dialog id="worlds" aria-labelledby="world-title">
+      <button class="close" type="button" aria-label="Закрыть"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+      <h2 id="world-title">Другой мир</h2>
+      <p>Номер мира задаёт череду приливов и случайных решений. Введи тот же номер, чтобы вернуться к тем же песням. Стартовый мир — 42.</p>
+      <form id="seed-form">
+        <label for="number">Номер от 1 до 999 999</label>
+        <input id="number" type="text" inputmode="numeric" pattern="[1-9][0-9]{0,5}" maxlength="6" required>
+        <div class="buttons">
+          <button class="primary" type="submit">Открыть</button>
+          <button class="secondary" type="button" id="random">Случайный</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="method" aria-labelledby="method-title">
+      <button class="close" type="button" aria-label="Закрыть"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+      <h2 id="method-title">Как устроен опыт</h2>
+      <h3>Ровно одна попытка</h3>
+      <p>Каждый прилив открывает две раковины из восьми. В одной есть светящееся зёрнышко. Если ловец найдёт его, еда достанется обоим. Вторая попытка появится только со следующим приливом. Все 28 пар равновероятны, еда с равным шансом оказывается в любой из двух.</p>
+      <h3>Кто что знает</h3>
+      <p>Двое случайных жителей получают разные роли. Певец знает номер раковины с едой. Какую ещё раковину открыло море, он не видит. Ловец видит открытую пару и слышит две ноты. На сцене бирюзовый цвет отмечает роль певца, золотистый — ловца.</p>
+      <h3>Откуда берутся песни</h3>
+      <p>У каждого своя память. Певец дважды выбирает между низкой и высокой нотой. Вторая может зависеть от первой. Ловец учится предпочитать одну раковину другой при каждом зове. Оба меняют свои вероятности по результату охоты. У них нет готовых значений, общей памяти или учителя.</p>
+      <h3>Как читать рисунок</h3>
+      <p>Кружок в таблице показывает, как часто случайный певец выбрал бы эту песню, зная номер раковины с едой. Все четыре вероятности в столбце дают 100%. Нажми на кружок, чтобы увидеть число, или на песню слева, чтобы её услышать. Ползунок меняет момент, из которого взяты исполнители на сцене. Пять пробных охот и наблюдение не меняют их память. Если изменить время или риф, серия пробных охот сбросится.</p>
+      <h3>Что осталось у новичков</h3>
+      <p>Перед сменой поколений, после 24 000 охот, я записал самый вероятный зов для каждой раковины. Затем сравнил его с самым вероятным зовом новых жителей после 48 000 охот. Каждый новичок начинает с пустой памятью. В двух вариантах совпадают приливы, пары участников и случайные числа для решений.</p>
+      <h3>Как я считал</h3>
+      <p>Шанс успеха вычислен по всем возможным парам участников, раковинам, песням и выборам при текущих привычках. Если заменить песню независимым сигналом, получится ровно 50%. Для словаря я проверял все четыре замены каждого зова. Разным зовам иногда выгодно дать один перевод.</p>
+      <p>Мир 42 выбран для показа после первых проб. Я отдельно проверил ещё 512 миров с номерами от 10 000 до 10 511. В среднем на своих рифах результат составил 82,1%, с чужим ловцом без перевода — 49,8%, со словарём — 66,0%, с учётом пары — 79,5%. В 279 мирах из 512 чужой зов давал результат хуже случайного выбора.</p>
+      <h3>Послание в будущее</h3>
+      <p>Певца я выбираю на отметке 24 000 охот, ловца — на отметке 2 424 000. За это время стая полностью сменяется сто раз. Для каждой доставки я случайно выбираю певца и ловца из своих эпох, а также вторую раковину. Первая отправка запускает расчёт, следующие используют ту же будущую стаю. Запись звучит только на проверке и никак не влияет на обучение.</p>
+      <p>В длинной серии участвовали миры с 20 000 по 20 127. Я считал шанс добыть еду по всем вариантам, включая обоих участников. У 94 из 256 рифов все восемь самых частых песен совпадали с первоначальными на каждой из ста проверок. Между проверками возможны колебания.</p>
+      <h3>Границы опыта</h3>
+      <p>Это маленькая модель обучения с подкреплением. Я задал две высоты звука, длину песни и задачу. Связи между сигналами и раковинами возникли в ходе обучения. Такой опыт показывает, как складывается и передаётся условный код. Судить по нему о сознании, юморе, намеренном обмане или о понятиях за пределами человеческого языка нельзя.</p>
+      <p>Мир живёт в твоём браузере. Номер мира и результаты охоты остаются на устройстве. Закроешь страницу — игра сбросится. Чтобы вернуться к миру, запомни его номер.</p>
+    </dialog>
+  </main>
+</body>
+</html>

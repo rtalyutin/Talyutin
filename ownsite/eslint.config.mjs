@@ -12,6 +12,8 @@ export default [
       'public/**/*.js',
       'scripts/studio-browser.mjs',
       'scripts/cat-modeler-browser.mjs',
+      'scripts/simworld-browser.mjs',
+      'scripts/simworld-card.mjs',
       'scripts/studio-card.mjs',
       'scripts/studio-screenshots.mjs',
     ],

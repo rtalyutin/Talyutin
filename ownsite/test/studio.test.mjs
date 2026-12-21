@@ -239,6 +239,7 @@ test('robots, sitemap and canonical URLs agree before and after the switch', asy
         '/ai-code',
         '/ai-code-matrix',
         '/php2shell',
+        '/simworld',
         '/tochki/',
       ].sort()
     );

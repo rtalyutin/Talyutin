@@ -30,6 +30,7 @@ npm run check
 - [Приёмка новой главной и снимки двух тем](ownsite/docs/studio-acceptance.md)
 - [Лаборатория поведения ИИКота](ownsite/docs/cat-modeler.md)
 - [Портфолио, Tg-mcp, PHP2Shell и обе версии услуги по коду](ownsite/README.md)
+- [«Песни двух рифов» на /simworld](ownsite/docs/simworld.md)
 - [Игра «Точки»](ownsite/public/tochki/)
 
 Для Timeweb рабочий каталог — `ownsite`, порт — `4173`. [Dockerfile](ownsite/Dockerfile) требует `PORTFOLIO_API_URL` публичного API Tg-mcp. Новая главная работает при временном отказе этого API.

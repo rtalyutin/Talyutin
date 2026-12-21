@@ -1,6 +1,8 @@
 import { gzipSync } from 'node:zlib';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
+import { open } from 'node:fs/promises';
+import { pipeline } from 'node:stream/promises';
 import { createHash } from 'node:crypto';
 import { extname, join, resolve, relative, isAbsolute } from 'node:path';
 import { openDatabase, publicWorks, publicWork, publicContacts } from './db.mjs';
@@ -16,9 +18,16 @@ import { renderStudio } from './studio.mjs';
 const matrixPortrait = catPoster();
 
 const root = resolve(import.meta.dirname, 'public');
-const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.txt': 'text/plain', '.woff2': 'font/woff2' };
+const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.txt': 'text/plain', '.vtt': 'text/vtt', '.woff2': 'font/woff2' };
 const staticFiles = new Set(['/favicon.svg', '/app.js', '/registry.js', '/offline-works.js', '/motion.js', '/metrika.js', '/styles.css', '/tool.html', '/tool.js', '/tool.css']);
 const php2shellFiles = new Set(['/php2shell', '/php2shell/styles.css', '/php2shell/app.js']);
+const simworldFiles = new Set([
+  '/simworld', '/simworld/app.js', '/simworld/styles.css', '/simworld/icon.svg', '/simworld/cover.jpg', '/simworld/film.ru.vtt',
+  '/simworld/fonts/lora-cyrillic.woff2', '/simworld/fonts/lora-latin.woff2', '/simworld/fonts/lora-OFL.txt',
+  '/simworld/fonts/manrope-cyrillic.woff2', '/simworld/fonts/manrope-latin.woff2', '/simworld/fonts/manrope-OFL.txt',
+]);
+const simworldCsp = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; " +
+  "img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const aiCodeFiles = new Set(['/ai-code/cat-static.svg', '/ai-code/rain.svg', '/ai-code/social-preview.png', '/ai-code', '/ai-code/styles.css', '/ai-code/boot.js', '/ai-code/main.js', '/ai-code/cases.js', '/ai-code/events.js', '/ai-code/founders.js', '/ai-code/ilya.jpg', '/ai-code/roman.jpg', '/ai-code/motion/studio.js', '/ai-code/fonts/onest-latin-cyrillic.woff2', '/ai-code/fonts/OFL.txt', '/ai-code/motion/config.js', '/ai-code/motion/cat-model.js', '/ai-code/motion/cat-volume.js', '/ai-code/motion/cat-gaze.js', '/ai-code/motion/glyph-renderer.js', '/ai-code/motion/sections.js']);
 const matrixFiles = new Set([
   '/ai-code-matrix', '/ai-code-matrix/boot.js', '/ai-code-matrix/theme.js',
@@ -228,8 +237,37 @@ function counterCsp(id) {
     `connect-src ${destinations}; img-src ${destinations}`;
 }
 
+// The native video player probes the first bytes and seeks before downloading the whole film.
+// Ignore unsupported multipart requests and If-Range without a matching validator (RFC 9110).
+async function sendFilm(req, res) {
+  const file = await open(join(root, 'simworld/film.mp4'), 'r');
+  try {
+    const { size } = await file.stat();
+    const range = req.method === 'GET' && !req.headers['if-range']
+      ? /^bytes=(\d+)-(\d*)$|^bytes=-(\d+)$/i.exec(req.headers.range || '') : null;
+    const start = range?.[3] ? Math.max(0, size - Number(range[3])) : Number(range?.[1] || 0);
+    const end = range?.[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    if (start > end || start >= size) {
+      return send(res, 416, 'text/plain', 'Range not satisfiable', { 'Content-Range': 'bytes */' + size });
+    }
+    res.writeHead(range ? 206 : 200, {
+      'Content-Type': 'video/mp4',
+      'Accept-Ranges': 'bytes',
+      'Content-Length': end - start + 1,
+      ...(range ? { 'Content-Range': `bytes ${start}-${end}/${size}` } : {}),
+      'Cache-Control': 'no-cache',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': simworldCsp,
+    });
+    if (req.method === 'HEAD') return res.end();
+    await pipeline(file.createReadStream({ start, end, autoClose: false }), res);
+  } finally {
+    await file.close();
+  }
+}
+
 function sitemap(studioHome) {
-  const paths = ['/', ...(studioHome ? ['/portfolio'] : []), '/ai-code', '/ai-code-matrix', '/php2shell', '/tochki/'];
+  const paths = ['/', ...(studioHome ? ['/portfolio'] : []), '/ai-code', '/ai-code-matrix', '/php2shell', '/simworld', '/tochki/'];
   return ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     ...paths.map(path => `  <url><loc>https://talyutin.ru${path}</loc></url>`), '</urlset>', ''].join('\n');
 }
@@ -321,6 +359,17 @@ async function handle(req, res, database, { studioHome, indexable, counter }) {
     const path = url.pathname === '/php2shell' ? '/php2shell/index.html' : url.pathname;
     try { return send(res, 200, mime[extname(path)], readFileSync(resolve(root, '.' + path))); }
     catch { return send(res, 404, 'text/plain', 'Not found'); }
+  }
+  if (url.pathname === '/simworld/' || url.pathname === '/simworld/index.html') {
+    return send(res, 308, 'text/plain', 'Moved', { Location: '/simworld' + url.search });
+  }
+  if (url.pathname === '/simworld/film.mp4') return sendFilm(req, res);
+  if (simworldFiles.has(url.pathname)) {
+    const path = url.pathname === '/simworld' ? '/simworld/index.html' : url.pathname;
+    return sendLanding(req, res, mime[extname(path)], readFileSync(join(root, path)), {
+      'Content-Security-Policy': simworldCsp,
+      'Referrer-Policy': 'no-referrer',
+    });
   }
   if (url.pathname === '/tochki') return send(res, 308, 'text/plain', 'Moved', { Location: '/tochki/' });
   if (tochkiFiles.has(url.pathname)) {
