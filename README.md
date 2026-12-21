@@ -32,5 +32,6 @@ npm run check
 - [Портфолио, Tg-mcp, PHP2Shell и обе версии услуги по коду](ownsite/README.md)
 - [«Песни двух рифов» на /simworld](ownsite/docs/simworld.md)
 - [Игра «Точки»](ownsite/public/tochki/)
+- [Атлас Переславля, публикация и проверка](ownsite/docs/pereslavl.md)
 
 Для Timeweb рабочий каталог — `ownsite`, порт — `4173`. [Dockerfile](ownsite/Dockerfile) требует `PORTFOLIO_API_URL` публичного API Tg-mcp. Новая главная работает при временном отказе этого API.

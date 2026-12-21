@@ -11,7 +11,7 @@
     "card": "node scripts/studio-card.mjs",
     "docs": "node scripts/studio-docs.mjs --write",
     "screenshots": "node scripts/studio-screenshots.mjs",
-    "lint": "eslint --max-warnings=0 server.mjs studio.mjs public/app.js public/registry.js public/studio scripts/studio-*.mjs test/studio*.mjs public/cat-modeler scripts/cat-modeler*.mjs test/cat-modeler*.mjs test/simworld.test.mjs scripts/simworld*.mjs && prettier --check studio.mjs public/studio/*.js scripts/studio-*.mjs test/studio*.mjs eslint.config.mjs public/cat-modeler/*.js scripts/cat-modeler*.mjs test/cat-modeler*.mjs test/simworld.test.mjs scripts/simworld*.mjs simworld public/simworld/styles.css",
+    "lint": "eslint --max-warnings=0 server.mjs studio.mjs public/app.js public/registry.js public/studio public/pereslavl/atlas.js scripts/studio-*.mjs test/studio*.mjs public/cat-modeler scripts/cat-modeler*.mjs test/cat-modeler*.mjs test/simworld.test.mjs scripts/simworld*.mjs && prettier --check studio.mjs public/studio/*.js scripts/studio-*.mjs test/studio*.mjs eslint.config.mjs public/cat-modeler/*.js scripts/cat-modeler*.mjs test/cat-modeler*.mjs test/simworld.test.mjs scripts/simworld*.mjs simworld public/simworld/styles.css",
     "check": "npm run lint && npm run simworld:check && npm test && node scripts/studio-docs.mjs && node scripts/studio-card.mjs --check && node scripts/simworld-card.mjs --check && npm run test:browser && npm --prefix ../tochki test",
     "simworld:build": "tsc -p simworld && node scripts/simworld.mjs --write",
     "simworld:check": "tsc -p simworld && node scripts/simworld.mjs && node --experimental-strip-types --test simworld/spec/*.ts",

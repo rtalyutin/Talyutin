@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
+import { readFile, readdir } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
 import { createHandler } from '../server.mjs';
 import { openDatabase } from '../db.mjs';
 
@@ -216,6 +219,89 @@ test('studio assets and social image are allowlisted, compressed where useful an
   assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1200, 630]);
 });
 
+test('the atlas release has one verified frame per date and matching object data', async () => {
+  const dir = new URL('../public/pereslavl/', import.meta.url);
+  const read = (file) => readFile(new URL(file, dir));
+  const { files, source } = JSON.parse(await read('manifest.json'));
+  assert.match(source, /^[a-f0-9]{64}$/);
+  const years = Array.from({ length: 180 }, (_, i) => Math.min(1132 + i * 5, 2026));
+  const names = [
+    'index.html',
+    'atlas.js',
+    'atlas.css',
+    'profiles.bin',
+    'visibility.bin',
+    ...years.map((year) => year + '.webp'),
+  ];
+  assert.deepEqual((await readdir(dir)).sort(), [...names, 'manifest.json'].sort());
+  assert.deepEqual(Object.keys(files).sort(), names.sort());
+  for (const name of names) {
+    const bytes = await read(name);
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), files[name], name);
+  }
+  const html = (await read('index.html')).toString();
+  const entries = JSON.parse(html.match(/<script id="data" type="application\/json">(.*?)<\/script>/s)[1]);
+  assert.deepEqual(
+    entries.map(({ year }) => year),
+    years
+  );
+  const profiles = JSON.parse(gunzipSync(await read('profiles.bin')));
+  // The renderer samples the first movie frame in each labeled year, up to 0.434 years later.
+  assert.equal(profiles.calendar.length, years.length);
+  for (const [i, year] of years.entries()) {
+    const delta = profiles.calendar[i] - year;
+    assert.ok(delta >= 0 && delta < 0.434, 'Frame time for ' + year);
+  }
+  assert.equal(Object.keys(profiles.objects).length, 92474);
+});
+
+test('the atlas serves only the public release without calls to the portfolio', async (t) => {
+  let calls = 0;
+  const offline = () => {
+    calls++;
+    throw Error('unavailable');
+  };
+  const get = await serve(
+    t,
+    { AI_CODE_METRIKA_ID: '12345' },
+    { publicWorks: offline, publicContacts: offline }
+  );
+  const result = await get('/pereslavl');
+  assert.equal(result.status, 200);
+  assert.match(result.headers.get('content-type'), /text\/html/);
+  assert.equal(result.headers.get('content-encoding'), 'gzip');
+  const csp = result.headers.get('content-security-policy');
+  assert.match(csp, /default-src 'none'/);
+  assert.match(csp, /script-src 'self'/);
+  assert.doesNotMatch(csp, /unsafe-|yandex/);
+  const html = await result.text();
+  assert.match(html, /Переславль-Залесский · Атлас 1132–2026/);
+  assert.doesNotMatch(html, /application\/octet-stream|unsafe-inline|метрика|без сети/i);
+  assert.ok(html.length < 150000);
+  for (const suffix of ['/', '/index.html']) {
+    const r = await get('/pereslavl' + suffix + '?from=map');
+    assert.equal(r.status, 308);
+    assert.equal(r.headers.get('location'), '/pereslavl?from=map');
+  }
+  for (const path of ['manifest.json', '2027.webp', 'atlas.js.map', '%2e%2e%2fserver.mjs', 'profiles.bin/']) {
+    assert.equal((await get('/pereslavl/' + path)).status, 404, path);
+  }
+  assert.equal((await get('/pereslavl', 'POST')).status, 405);
+  const head = await get('/pereslavl', 'HEAD');
+  assert.equal(head.status, 200);
+  assert.equal(await head.text(), '');
+  const photo = await get('/pereslavl/2026.webp');
+  assert.equal(photo.headers.get('content-type'), 'image/webp');
+  const bytes = Buffer.from(await photo.arrayBuffer());
+  assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+  const etag = photo.headers.get('etag');
+  assert.ok(etag);
+  const cached = await get('/pereslavl/2026.webp', 'GET', { 'If-None-Match': etag });
+  assert.equal(cached.status, 304);
+  assert.equal(await cached.text(), '');
+  assert.equal(calls, 0);
+});
+
 test('robots, sitemap and canonical URLs agree before and after the switch', async (t) => {
   for (const mode of [undefined, '1', '0']) {
     const env = { STUDIO_HOME: mode };
@@ -238,6 +324,7 @@ test('robots, sitemap and canonical URLs agree before and after the switch', asy
         ...(enabled ? ['/portfolio'] : []),
         '/ai-code',
         '/ai-code-matrix',
+        '/pereslavl',
         '/php2shell',
         '/simworld',
         '/tochki/',

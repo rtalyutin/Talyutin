@@ -1,7 +1,7 @@
 import { gzipSync } from 'node:zlib';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
-import { open } from 'node:fs/promises';
+import { open, readFile } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 import { createHash } from 'node:crypto';
 import { extname, join, resolve, relative, isAbsolute } from 'node:path';
@@ -220,6 +220,40 @@ function sendLanding(req, res, type, body, extra = {}) {
   return send(res, 200, type, bytes, headers);
 }
 
+// A release contains only its published views, two compressed data sets, HTML, CSS and JS.
+// Load the allowlist on first use so a missing release cannot take the main site down.
+let atlasFiles;
+async function sendAtlas(req, res, path) {
+  const directory = join(root, 'pereslavl');
+  atlasFiles ??= JSON.parse(readFileSync(join(directory, 'manifest.json'), 'utf8')).files;
+  const name = path === '/pereslavl' ? 'index.html' : path.slice('/pereslavl/'.length);
+  if (!Object.hasOwn(atlasFiles, name)) return send(res, 404, 'text/plain', 'Not found');
+  const type = name.endsWith('.bin') ? 'application/gzip' : mime[extname(name)];
+  const etag = 'W/"' + atlasFiles[name] + '"';
+  const headers = {
+    'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src data:; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'",
+    'Referrer-Policy': 'no-referrer',
+    'Cache-Control': 'public, no-cache',
+    ETag: etag,
+    Vary: 'Accept-Encoding',
+  };
+  const text = type.startsWith('text/');
+  if (!text) headers['Content-Type'] = type;
+  const tags = (req.headers['if-none-match'] || '').split(',').map(tag => tag.trim().replace(/^W\//, ''));
+  if (tags.includes('*') || tags.includes(etag.slice(2))) return send(res, 304, type, '', headers);
+  const source = join(directory, name);
+  if (text) return sendLanding(req, res, type, await readFile(source), headers);
+  const file = await open(source, 'r');
+  try {
+    const { size } = await file.stat();
+    res.writeHead(200, { ...headers, 'Content-Length': size, 'X-Content-Type-Options': 'nosniff' });
+    if (req.method === 'HEAD') return res.end();
+    await pipeline(file.createReadStream({ autoClose: false }), res);
+  } finally {
+    await file.close();
+  }
+}
+
 function studioCsp(counter) {
   const frames = counter ? "'self'" : "'none'";
   return "default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; " +
@@ -267,7 +301,7 @@ async function sendFilm(req, res) {
 }
 
 function sitemap(studioHome) {
-  const paths = ['/', ...(studioHome ? ['/portfolio'] : []), '/ai-code', '/ai-code-matrix', '/php2shell', '/simworld', '/tochki/'];
+  const paths = ['/', ...(studioHome ? ['/portfolio'] : []), '/ai-code', '/ai-code-matrix', '/pereslavl', '/php2shell', '/simworld', '/tochki/'];
   return ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     ...paths.map(path => `  <url><loc>https://talyutin.ru${path}</loc></url>`), '</urlset>', ''].join('\n');
 }
@@ -353,6 +387,12 @@ async function handle(req, res, database, { studioHome, indexable, counter }) {
       return sendLanding(req, res, mime[extname(path)], readFileSync(resolve(root, '.' + path)));
     }
     catch { return send(res, 404, 'text/plain', 'Not found'); }
+  }
+  if (url.pathname === '/pereslavl/' || url.pathname === '/pereslavl/index.html') {
+    return send(res, 308, 'text/plain', 'Moved', { Location: '/pereslavl' + url.search });
+  }
+  if (url.pathname === '/pereslavl' || url.pathname.startsWith('/pereslavl/')) {
+    return sendAtlas(req, res, url.pathname);
   }
   if (url.pathname === '/php2shell/' || url.pathname === '/php2shell/index.html') return send(res, 308, 'text/plain', 'Moved', { Location: '/php2shell' });
   if (php2shellFiles.has(url.pathname)) {

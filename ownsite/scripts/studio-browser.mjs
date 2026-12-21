@@ -83,6 +83,67 @@ async function session(t, { block = [], base = origin, counterScript, ...options
   return { page, context, requests, metrics, goals };
 }
 
+for (const mobile of [false, true]) {
+  test(`Pereslavl opens just two views and follows the cathedral through time (mobile=${mobile})`, async (t) => {
+    const { page, requests } = await session(
+      t,
+      mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {}
+    );
+    const violations = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error') violations.push(m.text().slice(0, 160));
+    });
+    await page.goto(origin + '/pereslavl');
+    await page.waitForSelector('#explore:enabled');
+    await page.waitForSelector('#left[data-year="1132"]');
+    await page.waitForSelector('#right[data-year="2026"]');
+    const shots = new Set(
+      requests.filter(({ url }) => url.endsWith('.webp')).map(({ url }) => new URL(url).pathname)
+    );
+    assert.deepEqual([...shots].sort(), ['/pereslavl/1132.webp', '/pereslavl/2026.webp']);
+    if (mobile) {
+      // Reference pixel on the cathedral in the published 810 × 1440 view, right of the curtain.
+      const { x, y, width, height } = await page.locator('#right').boundingBox();
+      const scale = Math.min(width / 810, height / 1440);
+      await page.touchscreen.tap(x + width / 2 + 182.5 * scale, y + height / 2 + 49.5 * scale);
+    } else {
+      await page.click('#explore');
+      await page.fill('#find-object', 'spas20');
+      await page.click('#catalog [data-id="spas20"]');
+    }
+    await page.waitForSelector('#biography[open] #bio-image[data-year="2026"]');
+    assert.equal(await page.textContent('#object-id'), 'spas20');
+    assert.equal(await page.locator('#phases button').count(), 5);
+    await page.click('#phases [data-id="spas12"]');
+    await page.waitForSelector('#bio-image[data-year="1162"]');
+    assert.equal(await page.textContent('#object-id'), 'spas12');
+    assert.match(await page.textContent('#fact'), /1155–1157/);
+    assert.ok(requests.every(({ url }) => new URL(url).origin === origin));
+    assert.deepEqual(violations, []);
+  });
+}
+
+test('a failed superseded frame cannot undo a later year on the atlas', async (t) => {
+  const { page } = await session(t);
+  const { promise: waiting, resolve } = Promise.withResolvers();
+  await page.route('**/pereslavl/1137.webp', resolve);
+  await page.goto(origin + '/pereslavl');
+  await page.waitForSelector('#right[data-year="2026"]');
+  const seek = (index) =>
+    page.locator('#timeline').evaluate((slider, value) => {
+      slider.valueAsNumber = value;
+      slider.dispatchEvent(new Event('input'));
+    }, index);
+  await seek(1);
+  const request = await waiting;
+  await seek(2);
+  await request.abort();
+  await page.waitForSelector('#right-picture[aria-busy="false"]');
+  assert.equal(await page.getAttribute('#right', 'data-year'), '1142');
+  assert.equal(await page.textContent('#year-right'), '1142');
+  assert.ok(await page.isHidden('#error'));
+});
+
 async function chat(page, selector) {
   const request = page.context().waitForEvent('request', (req) => req.url().startsWith('https://t.me/'));
   const popup = page.context().waitForEvent('page');

@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="ru" data-view="side">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <link rel="canonical" href="https://talyutin.ru/pereslavl">
+  <link rel="preload" as="image" href="/pereslavl/1132.webp">
+  <link rel="preload" as="image" href="/pereslavl/2026.webp">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="description" content="Сравните Переславль-Залесский в разные годы с 1132 по 2026. Выберите здание, дерево или судно на снимке, чтобы узнать его историю.">
+  <meta property="og:title" content="Переславль-Залесский · Атлас 1132–2026">
+  <meta property="og:description" content="Сравните Переславль-Залесский в разные годы с 1132 по 2026. Выберите здание, дерево или судно на снимке, чтобы узнать его историю.">
+  <meta property="og:url" content="https://talyutin.ru/pereslavl">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://talyutin.ru/pereslavl/2026.webp">
+  <title>Переславль-Залесский · Атлас 1132–2026</title>
+  <link rel="stylesheet" href="/pereslavl/atlas.css">
+</head>
+<body>
+<svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></symbol>
+  <symbol id="i-side" viewBox="0 0 24 24"><rect x="2" y="4" width="8" height="16" rx="1"/><rect x="14" y="4" width="8" height="16" rx="1"/></symbol>
+  <symbol id="i-curtain" viewBox="0 0 24 24"><path d="M12 2v20M8 5H3v14h5m8-14h5v14h-5"/></symbol>
+  <symbol id="i-arrows" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4m8-8 4 4-4 4"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+  <symbol id="i-focus" viewBox="0 0 24 24"><path d="M3 10V3h7m4 0h7v7M3 14v7h7m4 0h7v-7"/></symbol>
+  <symbol id="i-watch" viewBox="0 0 24 24"><path d="M10 8l6 4-6 4Z"/><rect x="2" y="4" width="20" height="16" rx="3"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+</svg>
+<header class="wrap mast">
+  <div class="brand">
+    <svg class="stamp" viewBox="0 0 52 52" aria-hidden="true">
+      <circle cx="26" cy="26" r="24"/>
+      <path d="M8 28h36M14 28a12 12 0 0 1 24 0M26 8v5M11 18l3 2m24 0 3-2M17 11l2 4m14 0 2-4"/>
+      <path d="M10 32q4.5-2 8 0t8 0 8 0 8 0M14 37q4 2 8 0t8 0 8 0m-17 5q5-2 10 0"/>
+    </svg>
+    <div><p class="eyebrow">Исторический атлас&nbsp; · &nbsp;1132–2026</p><h1>Переславль-Залесский</h1></div>
+  </div>
+  <div class="view-tools">
+    <nav class="switch" aria-label="Расположение снимков">
+      <button id="side" type="button" aria-pressed="true"><svg aria-hidden="true"><use href="#i-side"/></svg>Рядом</button>
+      <button id="curtain" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-curtain"/></svg>Шторка</button>
+    </nav>
+    <button id="explore" type="button" class="together" aria-haspopup="dialog" disabled><svg aria-hidden="true"><use href="#i-pin"/></svg>Объекты</button>
+  </div>
+  <button class="info" id="about" type="button" aria-label="Об атласе"><svg aria-hidden="true"><use href="#i-info"/></svg><span class="about-text">Об атласе</span></button>
+</header>
+<noscript><p class="wrap">Чтобы открыть атлас, включите JavaScript в браузере.</p></noscript>
+<main class="wrap layout">
+  <div class="stage">
+    <div id="pictures" class="pictures" role="group" aria-label="Два снимка с одной точки">
+      <button id="left-picture" class="photo left" type="button" aria-label="Выбрать левый вид"><img id="left" alt="Вид слева"></button>
+      <button id="right-picture" class="photo right" type="button" aria-label="Выбрать правый вид"><img id="right" alt="Вид справа"></button>
+      <div class="divide" aria-hidden="true"><span class="grip"><svg><use href="#i-arrows"/></svg></span></div>
+      <input id="seam" type="range" min="0" max="100" step="1" value="50" aria-label="Граница между двумя видами">
+      <span id="object-label" aria-hidden="true" hidden></span>
+    </div>
+  </div>
+  <section class="panel" aria-label="Выбор года">
+    <div class="years">
+      <button type="button" data-slot="left" id="select-left" aria-pressed="false"><span>Слева</span><strong id="year-left">1132</strong></button>
+      <button type="button" id="swap" class="glyph" aria-label="Поменять годы местами" title="Поменять годы местами"><svg aria-hidden="true"><use href="#i-swap"/></svg></button>
+      <button type="button" data-slot="right" id="select-right" aria-pressed="true"><span>Справа</span><strong id="year-right">2026</strong></button>
+    </div>
+    <div class="track">
+      <div class="line"><i id="progress"></i><b id="mark"></b></div>
+      <input type="range" id="timeline" step="1" min="0" max="179" value="179" aria-label="Год справа">
+      <div id="ticks" aria-hidden="true"></div>
+    </div>
+    <div class="steps">
+      <button type="button" id="before" class="round" aria-label="Предыдущий год на шкале"><svg aria-hidden="true"><use href="#i-prev"/></svg></button>
+      <button type="button" id="chapters" class="together"><svg aria-hidden="true"><use href="#i-list"/></svg>Ключевые даты</button>
+      <button type="button" id="after" class="round" aria-label="Следующий год на шкале"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+    </div>
+    <article aria-live="polite">
+      <div class="eyebrow" id="period"></div>
+      <h2 id="heading"></h2>
+      <p id="note"></p>
+    </article>
+    <div class="actions">
+      <button type="button" id="enlarge" class="together"><svg aria-hidden="true"><use href="#i-focus"/></svg><span>Увеличить кадр</span></button>
+      <span class="time" title="Минута и секунда в фильме"><svg aria-hidden="true"><use href="#i-watch"/></svg><span id="elapsed"></span></span>
+    </div>
+    <p id="pick-hint" role="status">Загружаем истории объектов…</p>
+    <p id="error" role="alert" hidden>Не удалось прочитать кадр. Проверьте соединение и обновите страницу.</p>
+  </section>
+</main>
+<footer class="wrap">
+  <span>Художественная реконструкция <em>·</em> Переходы условны</span>
+  <span>Берег озера © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> <em>·</em> ODbL</span>
+</footer>
+<dialog id="events" aria-labelledby="event-title">
+  <div class="dialog-top">
+    <div><p class="eyebrow" id="chosen-side"></p><h2 id="event-title">Ключевые даты</h2></div>
+    <button type="button" class="round close" aria-label="Закрыть"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="choices" id="choices"></div>
+</dialog>
+<dialog id="details" aria-labelledby="info-title">
+  <div class="dialog-top">
+    <div><p class="eyebrow">Переславль-Залесский</p><h2 id="info-title">Как читать атлас</h2></div>
+    <button type="button" class="round close" aria-label="Закрыть"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="text">
+    <p>Перед вами 180 кадров из 90-секундного фильма, снятых в одной трёхмерной сцене до наложения титров. Камера смотрит почти на запад. За валом Трубеж течёт вверх по кадру к Плещееву озеру.</p>
+    <h3>Сравнение</h3>
+    <p>Нажмите на один из двух годов. Золотой цвет показывает, какой из них меняет шкала. Второй год остаётся на месте. Стрелки переключают даты. В режиме «Шторка» тяните разделитель поперёк снимка.</p>
+    <p>Выберите «Увеличить», чтобы рассмотреть только один вид. На компьютере работают клавиши ← и →, Home, End и Esc. Время под заметкой указывает место кадра в фильме.</p>
+    <h3>Истории объектов</h3>
+    <p>Нажмите на видимую часть здания, дерева или судна. В режиме «Шторка» короткое касание выбирает объект, перетаскивание двигает границу. Для мелких деталей увеличьте снимок или откройте «Объекты». Список доступен и с клавиатуры.</p>
+    <p>Кольцо отмечает объект в выбранном году. На шкале золотым показан период выбранной модели, зелёным — других построек на том же месте. Меняйте год ползунком или нажимайте на миниатюры. Крупный вид показывает исходную модель без окружения. Цвет, масштаб и ориентация в городе могут отличаться.</p>
+    <p>Период в сцене задаёт сценарий. Во время строительства или за деревьями объект иногда скрыт. Рельеф, дороги на поверхности земли, вода, отражения и дым не имеют отдельных карточек. Статьи по ссылкам открываются при наличии сети.</p>
+    <h3>Годы на шкале</h3>
+    <p>Для даты взят первый кадр с такой подписью. Расхождение с расчётным временем сцены меньше половины года. Последний вид взят в конце фильма. Между 2022 и 2026 годами четыре года, остальные деления идут через пять лет.</p>
+    <h3>Границы реконструкции</h3>
+    <p>Год снимка и дата события могут различаться. Заметки описывают период. Спорные датировки даны диапазонами. Старые русла, границы лесов и болот, просёлки и отдельные дворы восстановлены приблизительно. Современный вид собран по данным разных лет.</p>
+    <p>События сверены с «Православной энциклопедией». Для географии использованы архивная линия берега OpenStreetMap, путевые точки и треки. Подробный перечень источников, планы и сравнение сеток собора приведены в путеводителе.</p>
+    <p class="credits">Берег озера © OpenStreetMap contributors. Данные доступны на условиях <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL 1.0</a>.</p>
+    <details><summary>Источники</summary><ol><li id="ref-1"><a href="https://github.com/slavonic/pravenc-md/blob/84a01c6489874a52279d8ef0a8f718a2e8ff36ce/articles/2875791.md" target="_blank" rel="noopener noreferrer">Спасо-Преображенский собор</a></li>
+<li id="ref-2"><a href="https://github.com/slavonic/pravenc-md/blob/84a01c6489874a52279d8ef0a8f718a2e8ff36ce/articles/2580000.md" target="_blank" rel="noopener noreferrer">Никольский монастырь в Переславле-Залесском</a></li>
+<li id="ref-3"><a href="https://github.com/slavonic/pravenc-md/blob/84a01c6489874a52279d8ef0a8f718a2e8ff36ce/articles/2580008.md" target="_blank" rel="noopener noreferrer">Переславская и Угличская епархия</a></li>
+<li id="ref-4"><a href="https://github.com/slavonic/pravenc-md/blob/84a01c6489874a52279d8ef0a8f718a2e8ff36ce/articles/2580092.md" target="_blank" rel="noopener noreferrer">Пётр, митрополит</a></li>
+<li id="ref-5"><a href="https://github.com/slavonic/pravenc-md/blob/84a01c6489874a52279d8ef0a8f718a2e8ff36ce/articles/2580356.md" target="_blank" rel="noopener noreferrer">Пётр I Алексеевич</a></li>
+<li id="ref-6"><a href="https://github.com/slavonic/pravenc-md/blob/84a01c6489874a52279d8ef0a8f718a2e8ff36ce/articles/2662208.md" target="_blank" rel="noopener noreferrer">Севастийские мученики, 40</a></li>
+<li id="ref-7"><a href="https://github.com/slavonic/pravenc-md/blob/84a01c6489874a52279d8ef0a8f718a2e8ff36ce/articles/186935.md" target="_blank" rel="noopener noreferrer">Евгений Елховский</a></li>
+<li id="ref-8"><a href="https://github.com/artyomvorobiov/goals/blob/ffb4dbf8f6332b6bd10b08924d0a7d9c81ab63dc/Shared/Catalog/city-pereslavl.json" target="_blank" rel="noopener noreferrer">Город и земляные валы</a></li>
+<li id="ref-9"><a href="https://github.com/missinglink/osm-boundaries/blob/4b9b610f25ec3477683c8a203ed486ecdb8c9f9f/data/000/912/501/000912501.geojson" target="_blank" rel="noopener noreferrer">Линия берега</a></li>
+<li id="ref-10"><a href="https://github.com/1d10t/velotrex-ru-gpx-tacks-dump/blob/699299e266879b69a54bb3c5fb82d2e8a91a2c57/velotrex_tracks/8475.gpx" target="_blank" rel="noopener noreferrer">Собор, монастырь и дороги</a></li>
+<li id="ref-11"><a href="https://github.com/levinandrey/bike-routs/blob/ff9ebc944c244a5e35472f1ed05b5388061aa87c/map.html" target="_blank" rel="noopener noreferrer">Улицы и вал</a></li>
+<li id="ref-12"><a href="https://github.com/gemaps/plesch4/blob/e345cc9b4f6b10a30f062b8c55d5faa928142b58/data/Points_1.js" target="_blank" rel="noopener noreferrer">Устье Трубежа и малые водотоки</a></li>
+<li id="ref-13"><a href="https://github.com/vitaliylysenko-7777777/gold-ring-russia/tree/2fb081b6357e9b44f30cf4c4417988bbb52832c9/pereslavl-zaleskiy/img" target="_blank" rel="noopener noreferrer">Виды старого и современного города</a></li></ol></details>
+    <details><summary>Шрифты Golos Text и Prata</summary><pre>Copyright 2019 The Golos Text Project Authors (https://github.com/googlefonts/golos-text)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+&quot;Font Software&quot; refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+&quot;Reserved Font Name&quot; refers to any names specified as such after the
+copyright statement(s).
+
+&quot;Original Version&quot; refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+&quot;Modified Version&quot; refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+&quot;Author&quot; refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION &amp; CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+Copyright 2011 The Prata Project Authors (https://github.com/cyrealtype/Prata)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://openfontlicense.org
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+&quot;Font Software&quot; refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+&quot;Reserved Font Name&quot; refers to any names specified as such after the
+copyright statement(s).
+
+&quot;Original Version&quot; refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+&quot;Modified Version&quot; refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+&quot;Author&quot; refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION &amp; CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+</pre></details>
+  </div>
+</dialog>
+<dialog id="directory" aria-labelledby="directory-title">
+  <div class="dialog-top">
+    <div><p class="eyebrow">Истории объектов</p><h2 id="directory-title">Найти в городе</h2></div>
+    <button type="button" class="round close" aria-label="Закрыть список"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <label class="search-label" for="find-object">Название или код экземпляра</label>
+  <input id="find-object" type="search" placeholder="Собор или spas20" autocomplete="off">
+  <div class="catalog-filter">
+    <button type="button" id="examples" aria-pressed="true">По видам</button>
+    <button type="button" id="in-frame" aria-pressed="false">На снимке</button>
+  </div>
+  <p id="results" role="status"></p>
+  <div id="catalog"></div>
+  <button type="button" class="together" id="more-results">Показать ещё</button>
+</dialog>
+<dialog id="biography" aria-labelledby="object-title">
+  <div class="bio-toolbar">
+    <div class="bio-controls">
+      <button type="button" class="together" id="change-object" aria-haspopup="dialog" aria-label="Объекты"><svg aria-hidden="true"><use href="#i-list"/></svg><span>Объекты</span></button>
+      <div class="bio-date">
+        <button type="button" class="round" id="bio-prev" aria-label="Предыдущий год"><svg aria-hidden="true"><use href="#i-prev"/></svg></button>
+        <strong id="bio-year"></strong>
+        <button type="button" class="round" id="bio-next" aria-label="Следующий год"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+      </div>
+      <div class="bio-actions">
+        <button type="button" id="bio-zoom" class="together" aria-label="Увеличить снимок" aria-pressed="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6"/><path class="plus" d="M10 7v6"/></svg>
+          <span id="bio-scale">Ближе</span>
+        </button>
+        <button type="button" class="round close" aria-label="Закрыть историю"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+    </div>
+    <div class="bio-track"><span>1132</span><input type="range" id="bio-range" aria-label="Год в истории объекта" title="Золотым отмечена выбранная модель, зелёным — другие постройки на том же месте" min="0" max="179" step="1"><span>2026</span></div>
+  </div>
+  <div id="bio-layout">
+    <div class="map-window">
+      <div id="bio-scroll">
+        <div id="bio-map">
+          <img id="bio-image" alt="Место на снимке" draggable="false">
+          <span id="pin" hidden></span>
+        </div>
+      </div>
+    </div>
+    <section id="bio-info" aria-label="История и источники">
+      <div id="bio-status" role="status"></div>
+      <h2 id="object-title"></h2>
+      <p id="lifespan"></p>
+      <div id="sightings">
+        <button type="button" id="first-seen"></button>
+        <button type="button" id="last-seen"></button>
+      </div>
+      <figure class="specimen">
+        <img id="portrait" width="432" height="288" alt="">
+        <figcaption>Модель из коллекции «Залесье»</figcaption>
+      </figure>
+      <div id="history">
+        <h3 id="history-title"></h3>
+        <div id="phases"></div>
+      </div>
+      <div class="evidence">
+        <h3 id="fact-label">Что известно</h3>
+        <p id="fact"></p>
+        <ol id="sources"></ol>
+        <h3>Что выбрано для фильма</h3>
+        <p id="choice"></p>
+      </div>
+      <details id="implementation">
+        <summary>Где найти в проекте</summary>
+        <dl>
+          <dt>Экземпляр</dt><dd id="object-id"></dd>
+          <dt>Размещение и даты</dt><dd id="rule"></dd>
+          <dt>Геометрия</dt><dd id="mesh"></dd>
+        </dl>
+      </details>
+    </section>
+  </div>
+</dialog>
+<dialog id="large" aria-label="Просмотр одного кадра">
+  <div class="large-bar">
+    <button type="button" id="prev-large" class="round" aria-label="Предыдущий год"><svg aria-hidden="true"><use href="#i-prev"/></svg></button>
+    <strong id="large-year"></strong>
+    <button type="button" id="next-large" class="round" aria-label="Следующий год"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+    <button type="button" id="zoom" class="together" aria-label="Переключить масштаб">100%</button>
+    <button type="button" class="round close" aria-label="Закрыть"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <div id="scroll"><img id="large-view" width="810" height="1440" alt="Увеличенный вид"></div>
+</dialog>
+<script id="data" type="application/json">[{"year": 1132, "period": "До основания города", "heading": "Пойма Трубежа", "note": "Там, где появится кремль, видны поляны и редколесье. Ближе к озеру лежат сырые луга. Положение троп и кромок болот восстановлено условно.", "link": "За двадцать лет до основания", "elapsed": "00:00"}, {"year": 1137, "period": "До основания города", "heading": "Пойма Трубежа", "note": "Там, где появится кремль, видны поляны и редколесье. Ближе к озеру лежат сырые луга. Положение троп и кромок болот восстановлено условно.", "link": "", "elapsed": "00:01"}, {"year": 1142, "period": "До основания города", "heading": "Пойма Трубежа", "note": "Там, где появится кремль, видны поляны и редколесье. Ближе к озеру лежат сырые луга. Положение троп и кромок болот восстановлено условно.", "link": "", "elapsed": "00:02"}, {"year": 1147, "period": "До основания города", "heading": "Пойма Трубежа", "note": "Там, где появится кремль, видны поляны и редколесье. Ближе к озеру лежат сырые луга. Положение троп и кромок болот восстановлено условно.", "link": "", "elapsed": "00:02"}, {"year": 1152, "period": "Середина XII века", "heading": "Начало города", "note": "В 1152 году Юрий Долгорукий основывает город на Трубеже. Для строительства белокаменного собора исследователи обсуждают 1152 год и период с 1155 по 1157 год.", "link": "Основание города", "elapsed": "00:03"}, {"year": 1157, "period": "Середина XII века", "heading": "Начало города", "note": "В 1152 году Юрий Долгорукий основывает город на Трубеже. Для строительства белокаменного собора исследователи обсуждают 1152 год и период с 1155 по 1157 год.", "link": "", "elapsed": "00:03"}, {"year": 1162, "period": "XII–XIII века", "heading": "Внутри вала", "note": "Найдите белокаменный собор у северной части вала, справа в кадре. Деревянные дворы тянутся вдоль путей к воротам. Длина гребня в модели близка к 2,5 км.", "link": "Земляной вал и собор", "elapsed": "00:04"}, {"year": 1167, "period": "XII–XIII века", "heading": "Внутри вала", "note": "Найдите белокаменный собор у северной части вала, справа в кадре. Деревянные дворы тянутся вдоль путей к воротам. Длина гребня в модели близка к 2,5 км.", "link": "", "elapsed": "00:04"}, {"year": 1172, "period": "XII–XIII века", "heading": "Внутри вала", "note": "Найдите белокаменный собор у северной части вала, справа в кадре. Деревянные дворы тянутся вдоль путей к воротам. Длина гребня в модели близка к 2,5 км.", "link": "", "elapsed": "00:05"}, {"year": 1177, "period": "XII–XIII века", "heading": "Внутри вала", "note": "Найдите белокаменный собор у северной части вала, справа в кадре. Деревянные дворы тянутся вдоль путей к воротам. Длина гребня в модели близка к 2,5 км.", "link": "", "elapsed": "00:05"}, {"year": 1182, "period": "XII–XIII века", "heading": "Внутри вала", "note": "Найдите белокаменный собор у северной части вала, справа в кадре. Деревянные дворы тянутся вдоль путей к воротам. Длина гребня в модели близка к 2,5 км.", "link": "", "elapsed": "00:06"}, {"year": 1187, "period": "XII–XIII века", "heading": "Внутри вала", "note": "Найдите белокаменный собор у северной части вала, справа в кадре. Деревянные дворы тянутся вдоль путей к воротам. Длина гребня в модели близка к 2,5 км.", "link": "", "elapsed": "00:06"}, {"year": 1192, "period": "XII–XIII века", "heading": "Внутри вала", "note": "Найдите белокаменный собор у северной части вала, справа в кадре. Деревянные дворы тянутся вдоль путей к воротам. Длина гребня в модели близка к 2,5 км.", "link": "", "elapsed": "00:07"}, {"year": 1197, "period": "XII–XIII века", "heading": "Внутри вала", "note": "Найдите белокаменный собор у северной части вала, справа в кадре. Деревянные дворы тянутся вдоль путей к воротам. Длина гребня в модели близка к 2,5 км.", "link": "", "elapsed": "00:07"}, {"year": 1202, "period": "XII–XIII века", "heading": "Внутри вала", "note": "Найдите белокаменный собор у северной части вала, справа в кадре. Деревянные дворы тянутся вдоль путей к воротам. Длина гребня в модели близка к 2,5 км.", "link": "", "elapsed": "00:08"}, {"year": 1207, "period": "XII–XIII века", "heading": "Внутри вала", "note": "Найдите белокаменный собор у северной части вала, справа в кадре. Деревянные дворы тянутся вдоль путей к воротам. Длина гребня в модели близка к 2,5 км.", "link": "", "elapsed": "00:08"}, {"year": 1212, "period": "XII–XIII века", "heading": "Внутри вала", "note": "Найдите белокаменный собор у северной части вала, справа в кадре. Деревянные дворы тянутся вдоль путей к воротам. Длина гребня в модели близка к 2,5 км.", "link": "", "elapsed": "00:08"}, {"year": 1217, "period": "XII–XIII века", "heading": "Внутри вала", "note": "Найдите белокаменный собор у северной части вала, справа в кадре. Деревянные дворы тянутся вдоль путей к воротам. Длина гребня в модели близка к 2,5 км.", "link": "", "elapsed": "00:09"}, {"year": 1222, "period": "XII–XIII века", "heading": "Внутри вала", "note": "Найдите белокаменный собор у северной части вала, справа в кадре. Деревянные дворы тянутся вдоль путей к воротам. Длина гребня в модели близка к 2,5 км.", "link": "", "elapsed": "00:09"}, {"year": 1227, "period": "XII–XIII века", "heading": "Внутри вала", "note": "Найдите белокаменный собор у северной части вала, справа в кадре. Деревянные дворы тянутся вдоль путей к воротам. Длина гребня в модели близка к 2,5 км.", "link": "", "elapsed": "00:10"}, {"year": 1232, "period": "XII–XIII века", "heading": "Внутри вала", "note": "Найдите белокаменный собор у северной части вала, справа в кадре. Деревянные дворы тянутся вдоль путей к воротам. Длина гребня в модели близка к 2,5 км.", "link": "", "elapsed": "00:10"}, {"year": 1237, "period": "XII–XIII века", "heading": "Внутри вала", "note": "Найдите белокаменный собор у северной части вала, справа в кадре. Деревянные дворы тянутся вдоль путей к воротам. Длина гребня в модели близка к 2,5 км.", "link": "", "elapsed": "00:11"}, {"year": 1242, "period": "Середина XIII века", "heading": "После разорений", "note": "Город пострадал в 1238 и 1252 годах. Спасо-Преображенский собор уцелел. Дым и исчезающие дворы показывают возможный масштаб разрушений. Точные места пожаров неизвестны.", "link": "Разорения XIII века", "elapsed": "00:11"}, {"year": 1247, "period": "Середина XIII века", "heading": "После разорений", "note": "Город пострадал в 1238 и 1252 годах. Спасо-Преображенский собор уцелел. Дым и исчезающие дворы показывают возможный масштаб разрушений. Точные места пожаров неизвестны.", "link": "", "elapsed": "00:12"}, {"year": 1252, "period": "Середина XIII века", "heading": "После разорений", "note": "Город пострадал в 1238 и 1252 годах. Спасо-Преображенский собор уцелел. Дым и исчезающие дворы показывают возможный масштаб разрушений. Точные места пожаров неизвестны.", "link": "", "elapsed": "00:12"}, {"year": 1257, "period": "Середина XIII века", "heading": "После разорений", "note": "Город пострадал в 1238 и 1252 годах. Спасо-Преображенский собор уцелел. Дым и исчезающие дворы показывают возможный масштаб разрушений. Точные места пожаров неизвестны.", "link": "", "elapsed": "00:13"}, {"year": 1262, "period": "Середина XIII века", "heading": "После разорений", "note": "Город пострадал в 1238 и 1252 годах. Спасо-Преображенский собор уцелел. Дым и исчезающие дворы показывают возможный масштаб разрушений. Точные места пожаров неизвестны.", "link": "", "elapsed": "00:13"}, {"year": 1267, "period": "XIII–XIV века", "heading": "Дворы у ворот", "note": "Застройка восстанавливается. Улицы внутри вала продолжаются за воротами. По внешнему краю укреплений проходит ров. Облик деревянных дворов предположительный.", "link": "", "elapsed": "00:14"}, {"year": 1272, "period": "XIII–XIV века", "heading": "Дворы у ворот", "note": "Застройка восстанавливается. Улицы внутри вала продолжаются за воротами. По внешнему краю укреплений проходит ров. Облик деревянных дворов предположительный.", "link": "", "elapsed": "00:14"}, {"year": 1277, "period": "XIII–XIV века", "heading": "Дворы у ворот", "note": "Застройка восстанавливается. Улицы внутри вала продолжаются за воротами. По внешнему краю укреплений проходит ров. Облик деревянных дворов предположительный.", "link": "", "elapsed": "00:15"}, {"year": 1282, "period": "XIII–XIV века", "heading": "Дворы у ворот", "note": "Застройка восстанавливается. Улицы внутри вала продолжаются за воротами. По внешнему краю укреплений проходит ров. Облик деревянных дворов предположительный.", "link": "", "elapsed": "00:15"}, {"year": 1287, "period": "XIII–XIV века", "heading": "Дворы у ворот", "note": "Застройка восстанавливается. Улицы внутри вала продолжаются за воротами. По внешнему краю укреплений проходит ров. Облик деревянных дворов предположительный.", "link": "", "elapsed": "00:16"}, {"year": 1292, "period": "XIII–XIV века", "heading": "Дворы у ворот", "note": "Застройка восстанавливается. Улицы внутри вала продолжаются за воротами. По внешнему краю укреплений проходит ров. Облик деревянных дворов предположительный.", "link": "", "elapsed": "00:16"}, {"year": 1297, "period": "XIII–XIV века", "heading": "Дворы у ворот", "note": "Застройка восстанавливается. Улицы внутри вала продолжаются за воротами. По внешнему краю укреплений проходит ров. Облик деревянных дворов предположительный.", "link": "", "elapsed": "00:17"}, {"year": 1302, "period": "XIII–XIV века", "heading": "Дворы у ворот", "note": "Застройка восстанавливается. Улицы внутри вала продолжаются за воротами. По внешнему краю укреплений проходит ров. Облик деревянных дворов предположительный.", "link": "", "elapsed": "00:17"}, {"year": 1307, "period": "XIII–XIV века", "heading": "Дворы у ворот", "note": "Застройка восстанавливается. Улицы внутри вала продолжаются за воротами. По внешнему краю укреплений проходит ров. Облик деревянных дворов предположительный.", "link": "", "elapsed": "00:18"}, {"year": 1312, "period": "XIII–XIV века", "heading": "Дворы у ворот", "note": "Застройка восстанавливается. Улицы внутри вала продолжаются за воротами. По внешнему краю укреплений проходит ров. Облик деревянных дворов предположительный.", "link": "", "elapsed": "00:18"}, {"year": 1317, "period": "XIII–XIV века", "heading": "Дворы у ворот", "note": "Застройка восстанавливается. Улицы внутри вала продолжаются за воротами. По внешнему краю укреплений проходит ров. Облик деревянных дворов предположительный.", "link": "", "elapsed": "00:19"}, {"year": 1322, "period": "XIII–XIV века", "heading": "Дворы у ворот", "note": "Застройка восстанавливается. Улицы внутри вала продолжаются за воротами. По внешнему краю укреплений проходит ров. Облик деревянных дворов предположительный.", "link": "", "elapsed": "00:19"}, {"year": 1327, "period": "XIII–XIV века", "heading": "Дворы у ворот", "note": "Застройка восстанавливается. Улицы внутри вала продолжаются за воротами. По внешнему краю укреплений проходит ров. Облик деревянных дворов предположительный.", "link": "", "elapsed": "00:19"}, {"year": 1332, "period": "XIII–XIV века", "heading": "Дворы у ворот", "note": "Застройка восстанавливается. Улицы внутри вала продолжаются за воротами. По внешнему краю укреплений проходит ров. Облик деревянных дворов предположительный.", "link": "", "elapsed": "00:20"}, {"year": 1337, "period": "XIII–XIV века", "heading": "Дворы у ворот", "note": "Застройка восстанавливается. Улицы внутри вала продолжаются за воротами. По внешнему краю укреплений проходит ров. Облик деревянных дворов предположительный.", "link": "", "elapsed": "00:20"}, {"year": 1342, "period": "XIII–XIV века", "heading": "Дворы у ворот", "note": "Застройка восстанавливается. Улицы внутри вала продолжаются за воротами. По внешнему краю укреплений проходит ров. Облик деревянных дворов предположительный.", "link": "", "elapsed": "00:21"}, {"year": 1347, "period": "XIII–XIV века", "heading": "Дворы у ворот", "note": "Застройка восстанавливается. Улицы внутри вала продолжаются за воротами. По внешнему краю укреплений проходит ров. Облик деревянных дворов предположительный.", "link": "", "elapsed": "00:21"}, {"year": 1352, "period": "XIII–XIV века", "heading": "Дворы у ворот", "note": "Застройка восстанавливается. Улицы внутри вала продолжаются за воротами. По внешнему краю укреплений проходит ров. Облик деревянных дворов предположительный.", "link": "", "elapsed": "00:22"}, {"year": 1357, "period": "XIV век", "heading": "Монастырь на Болоте", "note": "На низком участке между южными воротами и озером начинается история Никольского монастыря. Сырой грунт дал обители одно из её названий. Точный год основания неизвестен.", "link": "Никольский монастырь", "elapsed": "00:22"}, {"year": 1362, "period": "XIV век", "heading": "Монастырь на Болоте", "note": "На низком участке между южными воротами и озером начинается история Никольского монастыря. Сырой грунт дал обители одно из её названий. Точный год основания неизвестен.", "link": "", "elapsed": "00:23"}, {"year": 1367, "period": "XIV век", "heading": "Монастырь на Болоте", "note": "На низком участке между южными воротами и озером начинается история Никольского монастыря. Сырой грунт дал обители одно из её названий. Точный год основания неизвестен.", "link": "", "elapsed": "00:23"}, {"year": 1372, "period": "XIV век", "heading": "Монастырь на Болоте", "note": "На низком участке между южными воротами и озером начинается история Никольского монастыря. Сырой грунт дал обители одно из её названий. Точный год основания неизвестен.", "link": "", "elapsed": "00:24"}, {"year": 1377, "period": "XIV век", "heading": "Монастырь на Болоте", "note": "На низком участке между южными воротами и озером начинается история Никольского монастыря. Сырой грунт дал обители одно из её названий. Точный год основания неизвестен.", "link": "", "elapsed": "00:24"}, {"year": 1382, "period": "XIV век", "heading": "Монастырь на Болоте", "note": "На низком участке между южными воротами и озером начинается история Никольского монастыря. Сырой грунт дал обители одно из её названий. Точный год основания неизвестен.", "link": "", "elapsed": "00:25"}, {"year": 1387, "period": "XIV век", "heading": "Монастырь на Болоте", "note": "На низком участке между южными воротами и озером начинается история Никольского монастыря. Сырой грунт дал обители одно из её названий. Точный год основания неизвестен.", "link": "", "elapsed": "00:25"}, {"year": 1392, "period": "XIV век", "heading": "Монастырь на Болоте", "note": "На низком участке между южными воротами и озером начинается история Никольского монастыря. Сырой грунт дал обители одно из её названий. Точный год основания неизвестен.", "link": "", "elapsed": "00:26"}, {"year": 1397, "period": "XIV век", "heading": "Монастырь на Болоте", "note": "На низком участке между южными воротами и озером начинается история Никольского монастыря. Сырой грунт дал обители одно из её названий. Точный год основания неизвестен.", "link": "", "elapsed": "00:26"}, {"year": 1402, "period": "XV век", "heading": "Поля за валом", "note": "У дорог остаётся меньше леса, появляются полосы пашни. На низких берегах Трубежа меняются протоки и отмели. Так мог выглядеть этот переход, точных карт поймы за XV век нет.", "link": "Луга и пашни", "elapsed": "00:27"}, {"year": 1407, "period": "XV век", "heading": "Поля за валом", "note": "У дорог остаётся меньше леса, появляются полосы пашни. На низких берегах Трубежа меняются протоки и отмели. Так мог выглядеть этот переход, точных карт поймы за XV век нет.", "link": "", "elapsed": "00:27"}, {"year": 1412, "period": "XV век", "heading": "Поля за валом", "note": "У дорог остаётся меньше леса, появляются полосы пашни. На низких берегах Трубежа меняются протоки и отмели. Так мог выглядеть этот переход, точных карт поймы за XV век нет.", "link": "", "elapsed": "00:28"}, {"year": 1417, "period": "XV век", "heading": "Поля за валом", "note": "У дорог остаётся меньше леса, появляются полосы пашни. На низких берегах Трубежа меняются протоки и отмели. Так мог выглядеть этот переход, точных карт поймы за XV век нет.", "link": "", "elapsed": "00:28"}, {"year": 1422, "period": "XV век", "heading": "Поля за валом", "note": "У дорог остаётся меньше леса, появляются полосы пашни. На низких берегах Трубежа меняются протоки и отмели. Так мог выглядеть этот переход, точных карт поймы за XV век нет.", "link": "", "elapsed": "00:29"}, {"year": 1427, "period": "XV век", "heading": "Поля за валом", "note": "У дорог остаётся меньше леса, появляются полосы пашни. На низких берегах Трубежа меняются протоки и отмели. Так мог выглядеть этот переход, точных карт поймы за XV век нет.", "link": "", "elapsed": "00:29"}, {"year": 1432, "period": "XV век", "heading": "Поля за валом", "note": "У дорог остаётся меньше леса, появляются полосы пашни. На низких берегах Трубежа меняются протоки и отмели. Так мог выглядеть этот переход, точных карт поймы за XV век нет.", "link": "", "elapsed": "00:30"}, {"year": 1437, "period": "XV век", "heading": "Поля за валом", "note": "У дорог остаётся меньше леса, появляются полосы пашни. На низких берегах Трубежа меняются протоки и отмели. Так мог выглядеть этот переход, точных карт поймы за XV век нет.", "link": "", "elapsed": "00:30"}, {"year": 1442, "period": "XV век", "heading": "Поля за валом", "note": "У дорог остаётся меньше леса, появляются полосы пашни. На низких берегах Трубежа меняются протоки и отмели. Так мог выглядеть этот переход, точных карт поймы за XV век нет.", "link": "", "elapsed": "00:31"}, {"year": 1447, "period": "XV век", "heading": "Поля за валом", "note": "У дорог остаётся меньше леса, появляются полосы пашни. На низких берегах Трубежа меняются протоки и отмели. Так мог выглядеть этот переход, точных карт поймы за XV век нет.", "link": "", "elapsed": "00:31"}, {"year": 1452, "period": "XV век", "heading": "Поля за валом", "note": "У дорог остаётся меньше леса, появляются полосы пашни. На низких берегах Трубежа меняются протоки и отмели. Так мог выглядеть этот переход, точных карт поймы за XV век нет.", "link": "", "elapsed": "00:31"}, {"year": 1457, "period": "XV век", "heading": "Поля за валом", "note": "У дорог остаётся меньше леса, появляются полосы пашни. На низких берегах Трубежа меняются протоки и отмели. Так мог выглядеть этот переход, точных карт поймы за XV век нет.", "link": "", "elapsed": "00:32"}, {"year": 1462, "period": "XV век", "heading": "Поля за валом", "note": "У дорог остаётся меньше леса, появляются полосы пашни. На низких берегах Трубежа меняются протоки и отмели. Так мог выглядеть этот переход, точных карт поймы за XV век нет.", "link": "", "elapsed": "00:32"}, {"year": 1467, "period": "XV век", "heading": "Поля за валом", "note": "У дорог остаётся меньше леса, появляются полосы пашни. На низких берегах Трубежа меняются протоки и отмели. Так мог выглядеть этот переход, точных карт поймы за XV век нет.", "link": "", "elapsed": "00:33"}, {"year": 1472, "period": "XV век", "heading": "Поля за валом", "note": "У дорог остаётся меньше леса, появляются полосы пашни. На низких берегах Трубежа меняются протоки и отмели. Так мог выглядеть этот переход, точных карт поймы за XV век нет.", "link": "", "elapsed": "00:33"}, {"year": 1477, "period": "XV век", "heading": "Поля за валом", "note": "У дорог остаётся меньше леса, появляются полосы пашни. На низких берегах Трубежа меняются протоки и отмели. Так мог выглядеть этот переход, точных карт поймы за XV век нет.", "link": "", "elapsed": "00:34"}, {"year": 1482, "period": "XV век", "heading": "Поля за валом", "note": "У дорог остаётся меньше леса, появляются полосы пашни. На низких берегах Трубежа меняются протоки и отмели. Так мог выглядеть этот переход, точных карт поймы за XV век нет.", "link": "", "elapsed": "00:34"}, {"year": 1487, "period": "XV век", "heading": "Поля за валом", "note": "У дорог остаётся меньше леса, появляются полосы пашни. На низких берегах Трубежа меняются протоки и отмели. Так мог выглядеть этот переход, точных карт поймы за XV век нет.", "link": "", "elapsed": "00:35"}, {"year": 1492, "period": "XV век", "heading": "Поля за валом", "note": "У дорог остаётся меньше леса, появляются полосы пашни. На низких берегах Трубежа меняются протоки и отмели. Так мог выглядеть этот переход, точных карт поймы за XV век нет.", "link": "", "elapsed": "00:35"}, {"year": 1497, "period": "XV век", "heading": "Поля за валом", "note": "У дорог остаётся меньше леса, появляются полосы пашни. На низких берегах Трубежа меняются протоки и отмели. Так мог выглядеть этот переход, точных карт поймы за XV век нет.", "link": "", "elapsed": "00:36"}, {"year": 1502, "period": "XVI век", "heading": "Берега и переправы", "note": "Проследите, как улицы подходят к реке. Вдоль берега тянутся дворы Рыбной слободы, а главные пути сходятся у переправ. Положение ранних мостов приблизительно.", "link": "Рыбная слобода", "elapsed": "00:36"}, {"year": 1507, "period": "XVI век", "heading": "Берега и переправы", "note": "Проследите, как улицы подходят к реке. Вдоль берега тянутся дворы Рыбной слободы, а главные пути сходятся у переправ. Положение ранних мостов приблизительно.", "link": "", "elapsed": "00:37"}, {"year": 1512, "period": "XVI век", "heading": "Берега и переправы", "note": "Проследите, как улицы подходят к реке. Вдоль берега тянутся дворы Рыбной слободы, а главные пути сходятся у переправ. Положение ранних мостов приблизительно.", "link": "", "elapsed": "00:37"}, {"year": 1517, "period": "XVI век", "heading": "Берега и переправы", "note": "Проследите, как улицы подходят к реке. Вдоль берега тянутся дворы Рыбной слободы, а главные пути сходятся у переправ. Положение ранних мостов приблизительно.", "link": "", "elapsed": "00:38"}, {"year": 1522, "period": "XVI век", "heading": "Берега и переправы", "note": "Проследите, как улицы подходят к реке. Вдоль берега тянутся дворы Рыбной слободы, а главные пути сходятся у переправ. Положение ранних мостов приблизительно.", "link": "", "elapsed": "00:38"}, {"year": 1527, "period": "XVI век", "heading": "Берега и переправы", "note": "Проследите, как улицы подходят к реке. Вдоль берега тянутся дворы Рыбной слободы, а главные пути сходятся у переправ. Положение ранних мостов приблизительно.", "link": "", "elapsed": "00:39"}, {"year": 1532, "period": "XVI век", "heading": "Берега и переправы", "note": "Проследите, как улицы подходят к реке. Вдоль берега тянутся дворы Рыбной слободы, а главные пути сходятся у переправ. Положение ранних мостов приблизительно.", "link": "", "elapsed": "00:39"}, {"year": 1537, "period": "XVI век", "heading": "Берега и переправы", "note": "Проследите, как улицы подходят к реке. Вдоль берега тянутся дворы Рыбной слободы, а главные пути сходятся у переправ. Положение ранних мостов приблизительно.", "link": "", "elapsed": "00:40"}, {"year": 1542, "period": "XVI век", "heading": "Берега и переправы", "note": "Проследите, как улицы подходят к реке. Вдоль берега тянутся дворы Рыбной слободы, а главные пути сходятся у переправ. Положение ранних мостов приблизительно.", "link": "", "elapsed": "00:40"}, {"year": 1547, "period": "XVI век", "heading": "Берега и переправы", "note": "Проследите, как улицы подходят к реке. Вдоль берега тянутся дворы Рыбной слободы, а главные пути сходятся у переправ. Положение ранних мостов приблизительно.", "link": "", "elapsed": "00:41"}, {"year": 1552, "period": "XVI век", "heading": "Берега и переправы", "note": "Проследите, как улицы подходят к реке. Вдоль берега тянутся дворы Рыбной слободы, а главные пути сходятся у переправ. Положение ранних мостов приблизительно.", "link": "", "elapsed": "00:41"}, {"year": 1557, "period": "XVI век", "heading": "Берега и переправы", "note": "Проследите, как улицы подходят к реке. Вдоль берега тянутся дворы Рыбной слободы, а главные пути сходятся у переправ. Положение ранних мостов приблизительно.", "link": "", "elapsed": "00:42"}, {"year": 1562, "period": "XVI век", "heading": "Берега и переправы", "note": "Проследите, как улицы подходят к реке. Вдоль берега тянутся дворы Рыбной слободы, а главные пути сходятся у переправ. Положение ранних мостов приблизительно.", "link": "", "elapsed": "00:42"}, {"year": 1567, "period": "XVI век", "heading": "Берега и переправы", "note": "Проследите, как улицы подходят к реке. Вдоль берега тянутся дворы Рыбной слободы, а главные пути сходятся у переправ. Положение ранних мостов приблизительно.", "link": "", "elapsed": "00:43"}, {"year": 1572, "period": "XVI век", "heading": "Берега и переправы", "note": "Проследите, как улицы подходят к реке. Вдоль берега тянутся дворы Рыбной слободы, а главные пути сходятся у переправ. Положение ранних мостов приблизительно.", "link": "", "elapsed": "00:43"}, {"year": 1577, "period": "XVI век", "heading": "Берега и переправы", "note": "Проследите, как улицы подходят к реке. Вдоль берега тянутся дворы Рыбной слободы, а главные пути сходятся у переправ. Положение ранних мостов приблизительно.", "link": "", "elapsed": "00:43"}, {"year": 1582, "period": "XVI век", "heading": "Берега и переправы", "note": "Проследите, как улицы подходят к реке. Вдоль берега тянутся дворы Рыбной слободы, а главные пути сходятся у переправ. Положение ранних мостов приблизительно.", "link": "", "elapsed": "00:44"}, {"year": 1587, "period": "Конец XVI века", "heading": "Каменный шатёр", "note": "Поблизости от старого собора появляется церковь Петра Митрополита. Её шатёр отличает храм от соседних деревянных построек. Колокольня возникнет позже.", "link": "Церковь Петра Митрополита", "elapsed": "00:44"}, {"year": 1592, "period": "Конец XVI века", "heading": "Каменный шатёр", "note": "Поблизости от старого собора появляется церковь Петра Митрополита. Её шатёр отличает храм от соседних деревянных построек. Колокольня возникнет позже.", "link": "", "elapsed": "00:45"}, {"year": 1597, "period": "Конец XVI века", "heading": "Каменный шатёр", "note": "Поблизости от старого собора появляется церковь Петра Митрополита. Её шатёр отличает храм от соседних деревянных построек. Колокольня возникнет позже.", "link": "", "elapsed": "00:45"}, {"year": 1602, "period": "Конец XVI века", "heading": "Каменный шатёр", "note": "Поблизости от старого собора появляется церковь Петра Митрополита. Её шатёр отличает храм от соседних деревянных построек. Колокольня возникнет позже.", "link": "", "elapsed": "00:46"}, {"year": 1607, "period": "Начало XVII века", "heading": "Смутное время", "note": "В годы Смуты застройка города пострадала. В фильме сокращается число деревянных дворов. Какие именно дома исчезли на каждом участке, неизвестно.", "link": "", "elapsed": "00:46"}, {"year": 1612, "period": "Начало XVII века", "heading": "Смутное время", "note": "В годы Смуты застройка города пострадала. В фильме сокращается число деревянных дворов. Какие именно дома исчезли на каждом участке, неизвестно.", "link": "", "elapsed": "00:47"}, {"year": 1617, "period": "XVII век", "heading": "Жизнь обители", "note": "Возрождение Никольского монастыря связывают с игуменом Дионисием. Он возглавил обитель в 1613 году. Точная дата начала работ неизвестна.", "link": "После Смуты", "elapsed": "00:47"}, {"year": 1622, "period": "XVII век", "heading": "Жизнь обители", "note": "Возрождение Никольского монастыря связывают с игуменом Дионисием. Он возглавил обитель в 1613 году. Точная дата начала работ неизвестна.", "link": "", "elapsed": "00:48"}, {"year": 1627, "period": "XVII век", "heading": "Жизнь обители", "note": "Возрождение Никольского монастыря связывают с игуменом Дионисием. Он возглавил обитель в 1613 году. Точная дата начала работ неизвестна.", "link": "", "elapsed": "00:48"}, {"year": 1632, "period": "XVII век", "heading": "Жизнь обители", "note": "Возрождение Никольского монастыря связывают с игуменом Дионисием. Он возглавил обитель в 1613 году. Точная дата начала работ неизвестна.", "link": "", "elapsed": "00:49"}, {"year": 1637, "period": "XVII век", "heading": "Жизнь обители", "note": "Возрождение Никольского монастыря связывают с игуменом Дионисием. Он возглавил обитель в 1613 году. Точная дата начала работ неизвестна.", "link": "", "elapsed": "00:49"}, {"year": 1642, "period": "XVII век", "heading": "Жизнь обители", "note": "Возрождение Никольского монастыря связывают с игуменом Дионисием. Он возглавил обитель в 1613 году. Точная дата начала работ неизвестна.", "link": "", "elapsed": "00:50"}, {"year": 1647, "period": "XVII век", "heading": "Жизнь обители", "note": "Возрождение Никольского монастыря связывают с игуменом Дионисием. Он возглавил обитель в 1613 году. Точная дата начала работ неизвестна.", "link": "", "elapsed": "00:50"}, {"year": 1652, "period": "XVII век", "heading": "Жизнь обители", "note": "Возрождение Никольского монастыря связывают с игуменом Дионисием. Он возглавил обитель в 1613 году. Точная дата начала работ неизвестна.", "link": "", "elapsed": "00:51"}, {"year": 1657, "period": "XVII век", "heading": "Жизнь обители", "note": "Возрождение Никольского монастыря связывают с игуменом Дионисием. Он возглавил обитель в 1613 году. Точная дата начала работ неизвестна.", "link": "", "elapsed": "00:51"}, {"year": 1662, "period": "XVII век", "heading": "Жизнь обители", "note": "Возрождение Никольского монастыря связывают с игуменом Дионисием. Он возглавил обитель в 1613 году. Точная дата начала работ неизвестна.", "link": "", "elapsed": "00:52"}, {"year": 1667, "period": "Вторая половина XVII века", "heading": "Кровля собора", "note": "При перестройке Спасо-Преображенского собора появляется прямой карниз. Сравните силуэт белого храма с ранним видом. Момент смены кровли в фильме выбран условно.", "link": "", "elapsed": "00:52"}, {"year": 1672, "period": "Вторая половина XVII века", "heading": "Кровля собора", "note": "При перестройке Спасо-Преображенского собора появляется прямой карниз. Сравните силуэт белого храма с ранним видом. Момент смены кровли в фильме выбран условно.", "link": "", "elapsed": "00:53"}, {"year": 1677, "period": "Вторая половина XVII века", "heading": "Кровля собора", "note": "При перестройке Спасо-Преображенского собора появляется прямой карниз. Сравните силуэт белого храма с ранним видом. Момент смены кровли в фильме выбран условно.", "link": "", "elapsed": "00:53"}, {"year": 1682, "period": "Вторая половина XVII века", "heading": "Кровля собора", "note": "При перестройке Спасо-Преображенского собора появляется прямой карниз. Сравните силуэт белого храма с ранним видом. Момент смены кровли в фильме выбран условно.", "link": "", "elapsed": "00:54"}, {"year": 1687, "period": "Вторая половина XVII века", "heading": "Кровля собора", "note": "При перестройке Спасо-Преображенского собора появляется прямой карниз. Сравните силуэт белого храма с ранним видом. Момент смены кровли в фильме выбран условно.", "link": "", "elapsed": "00:54"}, {"year": 1692, "period": "Конец XVII века", "heading": "Паруса на озере", "note": "В 1691–1692 годах Пётр I и нидерландские мастера строили на Плещеевом озере суда потешной флотилии. В кадре видны паруса. Число судов и их курс условны.", "link": "Потешная флотилия", "elapsed": "00:55"}, {"year": 1697, "period": "Конец XVII — начало XVIII века", "heading": "Каменная обитель", "note": "Присмотритесь к южному берегу Трубежа слева в кадре. Светлые стены старого Никольского собора постепенно поднимаются над деревянными крышами. Строительство длилось до 1721 года.", "link": "", "elapsed": "00:55"}, {"year": 1702, "period": "Конец XVII — начало XVIII века", "heading": "Каменная обитель", "note": "Присмотритесь к южному берегу Трубежа слева в кадре. Светлые стены старого Никольского собора постепенно поднимаются над деревянными крышами. Строительство длилось до 1721 года.", "link": "", "elapsed": "00:55"}, {"year": 1707, "period": "Конец XVII — начало XVIII века", "heading": "Каменная обитель", "note": "Присмотритесь к южному берегу Трубежа слева в кадре. Светлые стены старого Никольского собора постепенно поднимаются над деревянными крышами. Строительство длилось до 1721 года.", "link": "", "elapsed": "00:56"}, {"year": 1712, "period": "Конец XVII — начало XVIII века", "heading": "Каменная обитель", "note": "Присмотритесь к южному берегу Трубежа слева в кадре. Светлые стены старого Никольского собора постепенно поднимаются над деревянными крышами. Строительство длилось до 1721 года.", "link": "", "elapsed": "00:56"}, {"year": 1717, "period": "Конец XVII — начало XVIII века", "heading": "Каменная обитель", "note": "Присмотритесь к южному берегу Трубежа слева в кадре. Светлые стены старого Никольского собора постепенно поднимаются над деревянными крышами. Строительство длилось до 1721 года.", "link": "", "elapsed": "00:57"}, {"year": 1722, "period": "Конец XVII — начало XVIII века", "heading": "Каменная обитель", "note": "Присмотритесь к южному берегу Трубежа слева в кадре. Светлые стены старого Никольского собора постепенно поднимаются над деревянными крышами. Строительство длилось до 1721 года.", "link": "", "elapsed": "00:57"}, {"year": 1727, "period": "Конец XVII — начало XVIII века", "heading": "Каменная обитель", "note": "Присмотритесь к южному берегу Трубежа слева в кадре. Светлые стены старого Никольского собора постепенно поднимаются над деревянными крышами. Строительство длилось до 1721 года.", "link": "", "elapsed": "00:58"}, {"year": 1732, "period": "Конец XVII — начало XVIII века", "heading": "Каменная обитель", "note": "Присмотритесь к южному берегу Трубежа слева в кадре. Светлые стены старого Никольского собора постепенно поднимаются над деревянными крышами. Строительство длилось до 1721 года.", "link": "", "elapsed": "00:58"}, {"year": 1737, "period": "Конец XVII — начало XVIII века", "heading": "Каменная обитель", "note": "Присмотритесь к южному берегу Трубежа слева в кадре. Светлые стены старого Никольского собора постепенно поднимаются над деревянными крышами. Строительство длилось до 1721 года.", "link": "", "elapsed": "00:59"}, {"year": 1742, "period": "Середина XVIII века", "heading": "Храмы в кремле", "note": "В 1740-е годы рядом с церковью Петра Митрополита строят Владимирский собор. Внутри вала меняется силуэт площади и облик древнего Спасо-Преображенского собора.", "link": "Владимирский собор", "elapsed": "00:59"}, {"year": 1747, "period": "Середина XVIII века", "heading": "Храмы в кремле", "note": "В 1740-е годы рядом с церковью Петра Митрополита строят Владимирский собор. Внутри вала меняется силуэт площади и облик древнего Спасо-Преображенского собора.", "link": "", "elapsed": "01:00"}, {"year": 1752, "period": "Середина XVIII века", "heading": "Храмы в кремле", "note": "В 1740-е годы рядом с церковью Петра Митрополита строят Владимирский собор. Внутри вала меняется силуэт площади и облик древнего Спасо-Преображенского собора.", "link": "", "elapsed": "01:00"}, {"year": 1757, "period": "Середина XVIII века", "heading": "Храм у устья", "note": "В 1755 году в устье Трубежа возвели каменную церковь Сорока мучеников. В окладных книгах 1626 года упомянут престол раннего храма. Его вид в фильме условен.", "link": "Сорокосвятский храм", "elapsed": "01:01"}, {"year": 1762, "period": "Вторая половина XVIII века", "heading": "Что осталось от стен", "note": "Деревянные стены разбирают, но высокий земляной вал сохраняется. Вдоль него ещё видны следы рва. В фильме демонтаж отнесён приблизительно к 1759–1763 годам.", "link": "Разборка деревянных стен", "elapsed": "01:01"}, {"year": 1767, "period": "Вторая половина XVIII века", "heading": "Что осталось от стен", "note": "Деревянные стены разбирают, но высокий земляной вал сохраняется. Вдоль него ещё видны следы рва. В фильме демонтаж отнесён приблизительно к 1759–1763 годам.", "link": "", "elapsed": "01:02"}, {"year": 1772, "period": "Вторая половина XVIII века", "heading": "Что осталось от стен", "note": "Деревянные стены разбирают, но высокий земляной вал сохраняется. Вдоль него ещё видны следы рва. В фильме демонтаж отнесён приблизительно к 1759–1763 годам.", "link": "", "elapsed": "01:02"}, {"year": 1777, "period": "Вторая половина XVIII века", "heading": "Что осталось от стен", "note": "Деревянные стены разбирают, но высокий земляной вал сохраняется. Вдоль него ещё видны следы рва. В фильме демонтаж отнесён приблизительно к 1759–1763 годам.", "link": "", "elapsed": "01:03"}, {"year": 1782, "period": "Вторая половина XVIII века", "heading": "Что осталось от стен", "note": "Деревянные стены разбирают, но высокий земляной вал сохраняется. Вдоль него ещё видны следы рва. В фильме демонтаж отнесён приблизительно к 1759–1763 годам.", "link": "", "elapsed": "01:03"}, {"year": 1787, "period": "Вторая половина XVIII века", "heading": "Что осталось от стен", "note": "Деревянные стены разбирают, но высокий земляной вал сохраняется. Вдоль него ещё видны следы рва. В фильме демонтаж отнесён приблизительно к 1759–1763 годам.", "link": "", "elapsed": "01:04"}, {"year": 1792, "period": "Рубеж XVIII и XIX веков", "heading": "От троп к улицам", "note": "По сторонам дороги из Москвы заметны ряды строений. Улицы постепенно выпрямляются, участки принимают более регулярную форму. Линии отдельных проездов восстановлены приблизительно.", "link": "Дорога из Москвы", "elapsed": "01:04"}, {"year": 1797, "period": "Рубеж XVIII и XIX веков", "heading": "От троп к улицам", "note": "По сторонам дороги из Москвы заметны ряды строений. Улицы постепенно выпрямляются, участки принимают более регулярную форму. Линии отдельных проездов восстановлены приблизительно.", "link": "", "elapsed": "01:05"}, {"year": 1802, "period": "Рубеж XVIII и XIX веков", "heading": "От троп к улицам", "note": "По сторонам дороги из Москвы заметны ряды строений. Улицы постепенно выпрямляются, участки принимают более регулярную форму. Линии отдельных проездов восстановлены приблизительно.", "link": "", "elapsed": "01:05"}, {"year": 1807, "period": "Рубеж XVIII и XIX веков", "heading": "От троп к улицам", "note": "По сторонам дороги из Москвы заметны ряды строений. Улицы постепенно выпрямляются, участки принимают более регулярную форму. Линии отдельных проездов восстановлены приблизительно.", "link": "", "elapsed": "01:06"}, {"year": 1812, "period": "Рубеж XVIII и XIX веков", "heading": "От троп к улицам", "note": "По сторонам дороги из Москвы заметны ряды строений. Улицы постепенно выпрямляются, участки принимают более регулярную форму. Линии отдельных проездов восстановлены приблизительно.", "link": "", "elapsed": "01:06"}, {"year": 1817, "period": "Рубеж XVIII и XIX веков", "heading": "От троп к улицам", "note": "По сторонам дороги из Москвы заметны ряды строений. Улицы постепенно выпрямляются, участки принимают более регулярную форму. Линии отдельных проездов восстановлены приблизительно.", "link": "", "elapsed": "01:06"}, {"year": 1822, "period": "Рубеж XVIII и XIX веков", "heading": "От троп к улицам", "note": "По сторонам дороги из Москвы заметны ряды строений. Улицы постепенно выпрямляются, участки принимают более регулярную форму. Линии отдельных проездов восстановлены приблизительно.", "link": "", "elapsed": "01:07"}, {"year": 1827, "period": "Рубеж XVIII и XIX веков", "heading": "От троп к улицам", "note": "По сторонам дороги из Москвы заметны ряды строений. Улицы постепенно выпрямляются, участки принимают более регулярную форму. Линии отдельных проездов восстановлены приблизительно.", "link": "", "elapsed": "01:07"}, {"year": 1832, "period": "Рубеж XVIII и XIX веков", "heading": "От троп к улицам", "note": "По сторонам дороги из Москвы заметны ряды строений. Улицы постепенно выпрямляются, участки принимают более регулярную форму. Линии отдельных проездов восстановлены приблизительно.", "link": "", "elapsed": "01:08"}, {"year": 1837, "period": "XIX век", "heading": "Торговый город", "note": "У тракта соседствуют деревянные усадьбы и более крупные каменные дома. Рисунок улиц по обеим сторонам вала становится чётче. Берега реки меняются, низины частично осушают.", "link": "Торговые кварталы", "elapsed": "01:08"}, {"year": 1842, "period": "XIX век", "heading": "Торговый город", "note": "У тракта соседствуют деревянные усадьбы и более крупные каменные дома. Рисунок улиц по обеим сторонам вала становится чётче. Берега реки меняются, низины частично осушают.", "link": "", "elapsed": "01:09"}, {"year": 1847, "period": "XIX век", "heading": "Торговый город", "note": "У тракта соседствуют деревянные усадьбы и более крупные каменные дома. Рисунок улиц по обеим сторонам вала становится чётче. Берега реки меняются, низины частично осушают.", "link": "", "elapsed": "01:09"}, {"year": 1852, "period": "XIX век", "heading": "Торговый город", "note": "У тракта соседствуют деревянные усадьбы и более крупные каменные дома. Рисунок улиц по обеим сторонам вала становится чётче. Берега реки меняются, низины частично осушают.", "link": "", "elapsed": "01:10"}, {"year": 1857, "period": "XIX век", "heading": "Торговый город", "note": "У тракта соседствуют деревянные усадьбы и более крупные каменные дома. Рисунок улиц по обеим сторонам вала становится чётче. Берега реки меняются, низины частично осушают.", "link": "", "elapsed": "01:10"}, {"year": 1862, "period": "Вторая половина XIX века", "heading": "Старинный силуэт", "note": "В 1862 году у Спасо-Преображенского собора восстановили боковые закомары — полукруглые завершения стен. Сравните очертания кровли до и после ремонта.", "link": "Реставрация собора", "elapsed": "01:11"}, {"year": 1867, "period": "Вторая половина XIX века", "heading": "Старинный силуэт", "note": "В 1862 году у Спасо-Преображенского собора восстановили боковые закомары — полукруглые завершения стен. Сравните очертания кровли до и после ремонта.", "link": "", "elapsed": "01:11"}, {"year": 1872, "period": "Вторая половина XIX века", "heading": "Старинный силуэт", "note": "В 1862 году у Спасо-Преображенского собора восстановили боковые закомары — полукруглые завершения стен. Сравните очертания кровли до и после ремонта.", "link": "", "elapsed": "01:12"}, {"year": 1877, "period": "Вторая половина XIX века", "heading": "Старинный силуэт", "note": "В 1862 году у Спасо-Преображенского собора восстановили боковые закомары — полукруглые завершения стен. Сравните очертания кровли до и после ремонта.", "link": "", "elapsed": "01:12"}, {"year": 1882, "period": "Вторая половина XIX века", "heading": "Старинный силуэт", "note": "В 1862 году у Спасо-Преображенского собора восстановили боковые закомары — полукруглые завершения стен. Сравните очертания кровли до и после ремонта.", "link": "", "elapsed": "01:13"}, {"year": 1887, "period": "Вторая половина XIX века", "heading": "Старинный силуэт", "note": "В 1862 году у Спасо-Преображенского собора восстановили боковые закомары — полукруглые завершения стен. Сравните очертания кровли до и после ремонта.", "link": "", "elapsed": "01:13"}, {"year": 1892, "period": "Вторая половина XIX века", "heading": "Старинный силуэт", "note": "В 1862 году у Спасо-Преображенского собора восстановили боковые закомары — полукруглые завершения стен. Сравните очертания кровли до и после ремонта.", "link": "", "elapsed": "01:14"}, {"year": 1897, "period": "Рубеж XIX и XX веков", "heading": "Два храма у воды", "note": "В описании событий 1895 года названы два храма по сторонам устья Трубежа. Сорокосвятская церковь сохранилась. Облик утраченной Введенской церкви в фильме предположительный.", "link": "Два берега устья", "elapsed": "01:14"}, {"year": 1902, "period": "Рубеж XIX и XX веков", "heading": "Два храма у воды", "note": "В описании событий 1895 года названы два храма по сторонам устья Трубежа. Сорокосвятская церковь сохранилась. Облик утраченной Введенской церкви в фильме предположительный.", "link": "", "elapsed": "01:15"}, {"year": 1907, "period": "Рубеж XIX и XX веков", "heading": "Два храма у воды", "note": "В описании событий 1895 года названы два храма по сторонам устья Трубежа. Сорокосвятская церковь сохранилась. Облик утраченной Введенской церкви в фильме предположительный.", "link": "", "elapsed": "01:15"}, {"year": 1912, "period": "Рубеж XIX и XX веков", "heading": "Два храма у воды", "note": "В описании событий 1895 года названы два храма по сторонам устья Трубежа. Сорокосвятская церковь сохранилась. Облик утраченной Введенской церкви в фильме предположительный.", "link": "", "elapsed": "01:16"}, {"year": 1917, "period": "Рубеж XIX и XX веков", "heading": "Два храма у воды", "note": "В описании событий 1895 года названы два храма по сторонам устья Трубежа. Сорокосвятская церковь сохранилась. Облик утраченной Введенской церкви в фильме предположительный.", "link": "", "elapsed": "01:16"}, {"year": 1922, "period": "Рубеж XIX и XX веков", "heading": "Два храма у воды", "note": "В описании событий 1895 года названы два храма по сторонам устья Трубежа. Сорокосвятская церковь сохранилась. Облик утраченной Введенской церкви в фильме предположительный.", "link": "", "elapsed": "01:17"}, {"year": 1927, "period": "Рубеж XIX и XX веков", "heading": "Два храма у воды", "note": "В описании событий 1895 года названы два храма по сторонам устья Трубежа. Сорокосвятская церковь сохранилась. Облик утраченной Введенской церкви в фильме предположительный.", "link": "", "elapsed": "01:17"}, {"year": 1932, "period": "Первая половина XX века", "heading": "Утраченный собор", "note": "В 1932 году старый Никольский собор разобрали. Сравните южную часть города перед этой датой и после неё. В те же десятилетия на улицах появляются новые покрытия и крупные здания.", "link": "Старый Никольский собор", "elapsed": "01:18"}, {"year": 1937, "period": "Первая половина XX века", "heading": "Утраченный собор", "note": "В 1932 году старый Никольский собор разобрали. Сравните южную часть города перед этой датой и после неё. В те же десятилетия на улицах появляются новые покрытия и крупные здания.", "link": "", "elapsed": "01:18"}, {"year": 1942, "period": "Первая половина XX века", "heading": "Утраченный собор", "note": "В 1932 году старый Никольский собор разобрали. Сравните южную часть города перед этой датой и после неё. В те же десятилетия на улицах появляются новые покрытия и крупные здания.", "link": "", "elapsed": "01:18"}, {"year": 1947, "period": "Первая половина XX века", "heading": "Утраченный собор", "note": "В 1932 году старый Никольский собор разобрали. Сравните южную часть города перед этой датой и после неё. В те же десятилетия на улицах появляются новые покрытия и крупные здания.", "link": "", "elapsed": "01:19"}, {"year": 1952, "period": "Первая половина XX века", "heading": "Утраченный собор", "note": "В 1932 году старый Никольский собор разобрали. Сравните южную часть города перед этой датой и после неё. В те же десятилетия на улицах появляются новые покрытия и крупные здания.", "link": "", "elapsed": "01:19"}, {"year": 1957, "period": "Вторая половина XX века", "heading": "Новые кварталы", "note": "На месте части сырых лугов появляются участки и проезды. По дорогам движутся автомобили. Сроки осушения, границы кварталов и перестройка каждого двора показаны приблизительно.", "link": "Застройка низин", "elapsed": "01:20"}, {"year": 1962, "period": "Вторая половина XX века", "heading": "Новые кварталы", "note": "На месте части сырых лугов появляются участки и проезды. По дорогам движутся автомобили. Сроки осушения, границы кварталов и перестройка каждого двора показаны приблизительно.", "link": "", "elapsed": "01:20"}, {"year": 1967, "period": "Вторая половина XX века", "heading": "Новые кварталы", "note": "На месте части сырых лугов появляются участки и проезды. По дорогам движутся автомобили. Сроки осушения, границы кварталов и перестройка каждого двора показаны приблизительно.", "link": "", "elapsed": "01:21"}, {"year": 1972, "period": "Вторая половина XX века", "heading": "Новые кварталы", "note": "На месте части сырых лугов появляются участки и проезды. По дорогам движутся автомобили. Сроки осушения, границы кварталов и перестройка каждого двора показаны приблизительно.", "link": "", "elapsed": "01:21"}, {"year": 1977, "period": "Вторая половина XX века", "heading": "Новые кварталы", "note": "На месте части сырых лугов появляются участки и проезды. По дорогам движутся автомобили. Сроки осушения, границы кварталов и перестройка каждого двора показаны приблизительно.", "link": "", "elapsed": "01:22"}, {"year": 1982, "period": "Вторая половина XX века", "heading": "Новые кварталы", "note": "На месте части сырых лугов появляются участки и проезды. По дорогам движутся автомобили. Сроки осушения, границы кварталов и перестройка каждого двора показаны приблизительно.", "link": "", "elapsed": "01:22"}, {"year": 1987, "period": "Вторая половина XX века", "heading": "Новые кварталы", "note": "На месте части сырых лугов появляются участки и проезды. По дорогам движутся автомобили. Сроки осушения, границы кварталов и перестройка каждого двора показаны приблизительно.", "link": "", "elapsed": "01:23"}, {"year": 1992, "period": "Вторая половина XX века", "heading": "Новые кварталы", "note": "На месте части сырых лугов появляются участки и проезды. По дорогам движутся автомобили. Сроки осушения, границы кварталов и перестройка каждого двора показаны приблизительно.", "link": "", "elapsed": "01:23"}, {"year": 1997, "period": "Вторая половина XX века", "heading": "Новые кварталы", "note": "На месте части сырых лугов появляются участки и проезды. По дорогам движутся автомобили. Сроки осушения, границы кварталов и перестройка каждого двора показаны приблизительно.", "link": "", "elapsed": "01:24"}, {"year": 2002, "period": "Начало XXI века", "heading": "Новый храм", "note": "На территории Никольского монастыря строят новый собор. Его освятили в 2003 году. В следующем году появилась звонница. Сравните обитель с её дореволюционным видом.", "link": "", "elapsed": "01:24"}, {"year": 2007, "period": "XXI век", "heading": "Возвращение обители", "note": "Новый Никольский собор и звонница видны в южной части города. Сравните их размеры и силуэт с прежними постройками. Знакомые изгибы реки помогают найти тот же участок в ранних кадрах.", "link": "Новый собор и звонница", "elapsed": "01:25"}, {"year": 2012, "period": "XXI век", "heading": "Возвращение обители", "note": "Новый Никольский собор и звонница видны в южной части города. Сравните их размеры и силуэт с прежними постройками. Знакомые изгибы реки помогают найти тот же участок в ранних кадрах.", "link": "", "elapsed": "01:25"}, {"year": 2017, "period": "XXI век", "heading": "Возвращение обители", "note": "Новый Никольский собор и звонница видны в южной части города. Сравните их размеры и силуэт с прежними постройками. Знакомые изгибы реки помогают найти тот же участок в ранних кадрах.", "link": "", "elapsed": "01:26"}, {"year": 2022, "period": "XXI век", "heading": "Возвращение обители", "note": "Новый Никольский собор и звонница видны в южной части города. Сравните их размеры и силуэт с прежними постройками. Знакомые изгибы реки помогают найти тот же участок в ранних кадрах.", "link": "", "elapsed": "01:26"}, {"year": 2026, "period": "Современный вид", "heading": "Город у озера", "note": "Земляной вал по-прежнему очерчивает кремль. Проследите путь Трубежа от нижнего края кадра до Плещеева озера. Современная застройка восстановлена по данным разных лет.", "link": "Переславль сегодня", "elapsed": "01:29"}]</script>
+
+<script src="/pereslavl/atlas.js"></script>
+</body>
+</html>

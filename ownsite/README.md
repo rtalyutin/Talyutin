@@ -8,6 +8,7 @@
 - [Протокол приёмки и снимки](docs/studio-acceptance.md)
 - [Лаборатория поведения ИИКота на /cat-modeler](docs/cat-modeler.md)
 - [Симуляция «Песни двух рифов» и фильм на /simworld](docs/simworld.md)
+- [Атлас Переславля на /pereslavl](docs/pereslavl.md)
 
 ## Портфолио
 
