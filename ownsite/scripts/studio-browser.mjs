@@ -127,9 +127,10 @@ for (const mobile of [false, true]) {
     assert.equal(await page.locator('#archive').evaluate((img) => img.naturalWidth), 1153);
     await page.click('#toggle-plan');
     await page.click('[data-water-year="1956"]');
+    await page.waitForSelector('#chart[data-year="1956"]');
     await page.locator('#chart').evaluate((photo) => photo.decode());
     assert.match(await page.textContent('#chart-note'), /неизвестна/);
-    for (const text of ['Угличское', 'Рыбинское', 'Костромское', 'Горьковское'])
+    for (const text of ['Иваньковское', 'Угличское', 'Рыбинское', 'Костромское', 'Горьковское'])
       assert.ok((await page.textContent('#cascade-list')).includes(text));
     await page.click('[data-compare="1911,1957"]');
     await page.waitForFunction(
@@ -141,6 +142,17 @@ for (const mobile of [false, true]) {
     assert.match(page.url(), /#compare=1911,1957&view=curtain/);
     await page.press('#seam', 'ArrowLeft');
     assert.equal(await page.getAttribute('#seam', 'aria-valuenow'), '47');
+    await page.click('#water');
+    await page.click('[data-water-year="1960"]');
+    await page.waitForSelector('#chart[data-year="1960"]');
+    assert.match(await page.textContent('#chart-note'), /выпрямили/);
+    await page.click('[data-compare="1957,1960"]');
+    await page.waitForFunction(
+      () =>
+        document.getElementById('stamp-a').textContent === '1957' &&
+        document.getElementById('stamp-b').textContent === '1960'
+    );
+    assert.match(page.url(), /#compare=1957,1960&view=curtain/);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     assert.ok(
       requests.every(
@@ -188,14 +200,22 @@ for (const mobile of [false, true]) {
   });
 }
 
-test('the Yaroslavl deep links open accessible views of the original plan and the cathedral', async (t) => {
+test('Yaroslavl deep links open accessible plans and historical models', async (t) => {
   const { page } = await session(t);
   for (const [fragment, selector] of [
     ['rivers=1911&plan=50', '#underlay:not([hidden])'],
     ['uspensky', '#story[open] #marker:not([hidden])'],
+    ['tikhon-19', '#story[open] #model[data-key="tikhon-19"][data-angle]'],
   ]) {
     await page.goto(origin + '/yaroslavl#' + fragment);
     await page.waitForSelector(selector);
+    if (fragment === 'tikhon-19') {
+      assert.deepEqual(await page.locator('#phases button').allTextContents(), ['1831', '1924', '2010']);
+      await page.locator('#phases button', { hasText: '1924' }).click();
+      await page.waitForSelector('#model[data-key="tikhon-20"][data-angle]');
+      assert.equal(await page.textContent('#story-title'), 'Ильинско-Тихоновская церковь без главы');
+      assert.equal(await page.textContent('#loc-year'), '1924');
+    }
     await page.evaluate(axe.source);
     const violations = await page.evaluate(async () =>
       (

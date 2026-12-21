@@ -1620,7 +1620,8 @@ void main(){
     chrysostom: "Златоустовская",
     "river-clock": "вокзал часы",
     airliner: "самолет СССР 42398 Ту104 Ту 104",
-    damansky: "Даманский парк"
+    damansky: "Даманский парк",
+    "island-bridge": "Даманский парк Подзеленье"
   };
   function facts(p) {
     const key = p[0], district = indexData.houses[key];
@@ -1791,13 +1792,39 @@ void main(){
   }
 
   // rivers.ts
-  function riverPage(year = 1911) {
+  var chartRevision = 0;
+  async function riverPage(year = 1911) {
     const entry = edition.rivers.find((item2) => item2[0] === year) ?? edition.rivers[1];
     const [date, title, description, refs] = entry;
+    const request = ++chartRevision;
+    const frame = element("chart-frame");
+    const status = element("chart-status");
+    const compare2 = button("toggle-plan");
     const chart = picture("chart");
-    setPlan(date);
-    chart.alt = `${title} · схема берегов в ${date} году`;
-    chart.src = asset(`water-${date}.webp`);
+    status.hidden = true;
+    frame.setAttribute("aria-busy", "true");
+    compare2.disabled = true;
+    const next = new Image(1700, 1150);
+    next.src = asset(`water-${date}.webp`);
+    try {
+      await next.decode();
+      if (next.naturalWidth !== 1700 || next.naturalHeight !== 1150)
+        throw new Error("Unregistered river chart");
+    } catch {
+      if (request !== chartRevision) return;
+      frame.setAttribute("aria-busy", "false");
+      compare2.disabled = !chart.dataset.year;
+      status.textContent = `Схема ${date} года не загрузилась. Нажмите на год ещё раз.`;
+      status.hidden = false;
+      return;
+    }
+    if (request !== chartRevision || !dialog("rivers").open) return;
+    next.dataset.year = String(date);
+    next.id = "chart";
+    next.alt = `${title} · схема берегов в ${date} году`;
+    chart.replaceWith(next);
+    frame.setAttribute("aria-busy", "false");
+    compare2.disabled = false;
     element("chart-title").textContent = title;
     element("chart-note").textContent = description;
     element("chart-links").hidden = false;
@@ -1806,6 +1833,7 @@ void main(){
       "[data-water-year]"
     ))
       pressed(opt, Number(opt.dataset.waterYear) === date);
+    setPlan(date);
     updateLink();
   }
   function updateLink() {
@@ -1823,14 +1851,14 @@ void main(){
     if (dialog("info").open) dialog("info").close();
     showDialog("rivers");
     element("rivers").querySelector(".dialog-body")?.scrollTo(0, 0);
-    riverPage(year);
+    void riverPage(year);
   }
   function setupRivers() {
     button("water").onclick = button("open-rivers").onclick = () => rivers();
     for (const [year] of edition.rivers) {
       const btn = make("button", String(year));
       btn.dataset.waterYear = String(year);
-      btn.onclick = () => riverPage(year);
+      btn.onclick = () => void riverPage(year);
       element("chart-tabs").append(btn);
     }
     cascade();
@@ -1847,6 +1875,7 @@ void main(){
     }
     dialog("rivers").addEventListener("close", () => {
       if (!dialog("rivers").open) {
+        chartRevision++;
         epoch++;
         address();
       }

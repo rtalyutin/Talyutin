@@ -827,6 +827,7 @@
 		font-size: 14px;
 	}
 	#chart-compare p,
+	#chart-status,
 	#plan-status {
 		margin: 4px 0 12px;
 		font-size: 13px;
@@ -1599,7 +1600,7 @@
 		}
 		#chart-tabs {
 			display: grid;
-			grid-template-columns: repeat(3, 1fr);
+			grid-template-columns: repeat(4, 1fr);
 			border-radius: 10px;
 		}
 		#chart-tabs button {

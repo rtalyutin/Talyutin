@@ -17,24 +17,66 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
   const data = JSON.parse(html.match(/<script id="edition" type="application\/json">(.*?)<\/script>/s)[1]);
   assert.equal(data.offline, false);
   assert.equal(data.path, '/yaroslavl/');
-  assert.equal(data.calendar.length, 271);
+  assert.equal(data.calendar.length, 275);
   assert.deepEqual(
     data.calendar,
     [...new Set(data.calendar)].sort((a, b) => a - b)
   );
   for (let date = 1010; date <= 2025; date += 5) assert.ok(data.calendar.includes(date));
+  for (const date of [1897, 1924, 1991, 1999]) assert.ok(data.calendar.includes(date));
   assert.equal(data.calendar.at(-1), 2026);
   assert.deepEqual(
     data.rivers.map((row) => row[0]),
-    [1770, 1911, 1956, 1957, 1981, 2026]
+    [1770, 1911, 1956, 1957, 1960, 1981, 2026]
   );
-  assert.equal(Object.keys(data.sites).length, 61);
+  assert.deepEqual(Object.keys(data.cascade).sort(), [
+    'gorky',
+    'ivankovo',
+    'kostroma',
+    'plan',
+    'rybinsk',
+    'uglich',
+  ]);
+  assert.equal(Object.keys(data.sites).length, 70);
   assert.deepEqual(Object.keys(data.stories).sort(), Object.keys(data.sites).sort());
   assert.deepEqual(Object.keys(data.districts).sort(), Object.keys(data.sites).sort());
   const profiles = JSON.parse(gunzipSync(await read('profiles.bin')));
   assert.equal(profiles.objects.length, data.count + 1);
   assert.equal(profiles.objects.filter((p) => p && p[5] >= 0).length, data.seen);
   assert.equal(Object.keys(profiles.houses).length, data.blocks);
+  for (const [family, variants] of Object.entries({
+    sign: [
+      ['sign-1861', 1861],
+      ['sign-1897', 1897],
+      ['sign-20', 1932],
+      ['sign', 1991],
+    ],
+    tikhon: [
+      ['tikhon-19', 1831],
+      ['tikhon-20', 1924],
+      ['tikhon', 2010],
+    ],
+    christmas: [
+      ['nativity-17', 1644],
+      ['nativity-19', 1810],
+      ['nativity', 1965],
+    ],
+    kazan: [
+      ['kazan-19', 1838],
+      ['kazan-20', 1930],
+      ['kazan', 1995],
+    ],
+    island: [
+      ['island-bridge', 1960],
+      ['damansky', 1999],
+    ],
+  })) {
+    assert.deepEqual(
+      profiles.groups[family].map((row) => profiles.objects[row].slice(0, 3)),
+      variants.map(([id, start], index) => [id, start, variants[index + 1]?.[1] ?? 2027]),
+      family
+    );
+  }
   for (const [key, { row, area }] of Object.entries(data.sites)) {
     const [id, start, end] = profiles.objects[row];
     assert.equal(id, key);
