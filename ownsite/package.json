@@ -7,11 +7,11 @@
     "dev": "node server.mjs",
     "start": "node server.mjs",
     "test": "node --test --test-concurrency=2",
-    "test:browser": "node --test scripts/studio-browser.mjs",
+    "test:browser": "node --test --test-concurrency=1 scripts/studio-browser.mjs scripts/cat-modeler-browser.mjs",
     "card": "node scripts/studio-card.mjs",
     "docs": "node scripts/studio-docs.mjs --write",
     "screenshots": "node scripts/studio-screenshots.mjs",
-    "lint": "eslint --max-warnings=0 server.mjs studio.mjs public/app.js public/registry.js public/studio scripts/studio-*.mjs test/studio*.mjs && prettier --check studio.mjs public/studio/*.js scripts/studio-*.mjs test/studio*.mjs eslint.config.mjs",
+    "lint": "eslint --max-warnings=0 server.mjs studio.mjs public/app.js public/registry.js public/studio scripts/studio-*.mjs test/studio*.mjs public/cat-modeler scripts/cat-modeler*.mjs test/cat-modeler*.mjs && prettier --check studio.mjs public/studio/*.js scripts/studio-*.mjs test/studio*.mjs eslint.config.mjs public/cat-modeler/*.js scripts/cat-modeler*.mjs test/cat-modeler*.mjs",
     "check": "npm run lint && npm test && node scripts/studio-docs.mjs && node scripts/studio-card.mjs --check && npm run test:browser && npm --prefix ../tochki test"
   },
   "prettier": {

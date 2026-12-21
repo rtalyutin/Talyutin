@@ -26,6 +26,10 @@ const matrixFiles = new Set([
   '/ai-code-matrix/request.js', '/ai-code-matrix/interface.js', '/ai-code-matrix/main.js', '/ai-code-matrix/particles.js',
   '/ai-code-matrix/cat.js', '/ai-code-matrix/hunt.js', '/ai-code-matrix/cat.svg', '/ai-code-matrix/styles.css',
 ]);
+const modelerFiles = new Set([
+  '/cat-modeler/app.js', '/cat-modeler/styles.css', '/cat-modeler/behavior.js', '/cat-modeler/scenes.js',
+  '/cat-modeler/session.js', '/cat-modeler/portrait.js', '/cat-modeler/cat.js', '/cat-modeler/hunt.js',
+]);
 const plannerFiles = new Set(['/tool.html', '/tool.js', '/tool.css']);
 const studioFiles = new Set([
   '/studio/styles.css', '/studio/model.js', '/studio/examples.js', '/studio/request.js',
@@ -283,6 +287,17 @@ async function handle(req, res, database, { studioHome, indexable, counter }) {
   }
   if (studioFiles.has(url.pathname)) {
     return sendLanding(req, res, mime[extname(url.pathname)], readFileSync(join(root, url.pathname)));
+  }
+  if (url.pathname === '/cat-modeler/' || url.pathname === '/cat-modeler/index.html') {
+    return send(res, 308, 'text/plain', 'Moved', { Location: '/cat-modeler' });
+  }
+  if (url.pathname === '/cat-modeler' || modelerFiles.has(url.pathname)) {
+    const path = url.pathname === '/cat-modeler' ? '/cat-modeler/index.html' : url.pathname;
+    return sendLanding(req, res, mime[extname(path)], readFileSync(join(root, path)), {
+      'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; " +
+        "img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      'Referrer-Policy': 'no-referrer',
+    });
   }
   if (url.pathname === '/ai-code/' || url.pathname === '/ai-code/index.html') return send(res, 308, 'text/plain', 'Moved', { Location: '/ai-code' });
   if (url.pathname === '/ai-code-matrix/' || url.pathname === '/ai-code-matrix/index.html') return send(res, 308, 'text/plain', 'Moved', { Location: '/ai-code-matrix' });

@@ -11,6 +11,7 @@ export default [
     files: [
       'public/**/*.js',
       'scripts/studio-browser.mjs',
+      'scripts/cat-modeler-browser.mjs',
       'scripts/studio-card.mjs',
       'scripts/studio-screenshots.mjs',
     ],

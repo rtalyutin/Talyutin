@@ -6,6 +6,7 @@
 - [Решение о разделении страниц и данных](docs/adr/001-studio-home.md)
 - [Модель цены и примеры обращений](docs/studio-contract.md)
 - [Протокол приёмки и снимки](docs/studio-acceptance.md)
+- [Лаборатория поведения ИИКота на /cat-modeler](docs/cat-modeler.md)
 
 ## Портфолио
 
