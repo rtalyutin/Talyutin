@@ -63,12 +63,13 @@ function contract() {
 async function checkPage() {
   const validator = new HtmlValidate({ extends: ['html-validate:recommended'] });
   const counter = await readFile(resolve(root, 'public/studio/counter.html'), 'utf8');
-  for (const page of [renderStudio(''), renderStudio('12345'), counter]) {
+  const yaroslavl = await readFile(resolve(root, 'public/yaroslavl/index.html'), 'utf8');
+  for (const page of [renderStudio(''), renderStudio('12345'), counter, yaroslavl]) {
     const report = await validator.validateString(page);
     for (const result of report.results) {
       for (const { line, column, message } of result.messages) console.error(line, column, message);
     }
-    assert.ok(report.valid, 'Invalid studio HTML');
+    assert.ok(report.valid, 'Invalid HTML');
   }
 }
 

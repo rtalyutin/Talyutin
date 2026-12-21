@@ -84,6 +84,71 @@ async function session(t, { block = [], base = origin, counterScript, ...options
 }
 
 for (const mobile of [false, true]) {
+  test('Yaroslavl opens the selected building and compares the floodplain, mobile=' + mobile, async (t) => {
+    const { page, requests } = await session(
+      t,
+      mobile ? { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } : {}
+    );
+    const errors = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text().slice(0, 200));
+    });
+    await page.goto(origin + '/yaroslavl');
+    await page.waitForSelector('#picture-b:enabled');
+    const paths = requests.map(({ url }) => new URL(url).pathname);
+    assert.deepEqual(paths.filter((path) => /\/\d{4}\.webp$/.test(path)).sort(), [
+      '/yaroslavl/1010.webp',
+      '/yaroslavl/2026.webp',
+    ]);
+    assert.equal(
+      paths.some((path) => /\/(mesh|houses|pick|city)-/.test(path)),
+      false
+    );
+    const box = await page.locator('#shot-b').boundingBox();
+    // At 1080 x 1920 this pixel is 21 pixels inside the visible roof of the new cathedral.
+    const x = box.x + (813.5 * box.width) / 1080,
+      y = box.y + (1168.5 * box.height) / 1920;
+    if (mobile) await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
+    await page.waitForSelector('#story[open] #model[data-key="uspensky"][data-angle]');
+    await page.waitForSelector('#marker:not([hidden])');
+    assert.equal(await page.textContent('#story-title'), 'Успенский собор');
+    assert.equal(await page.textContent('#loc-year'), '2026');
+    const yaw = await page.getAttribute('#model', 'data-angle');
+    await page.press('#model', 'ArrowLeft');
+    await page.waitForFunction((a) => document.getElementById('model').dataset.angle !== a, yaw);
+    await page.click('#district');
+    await page.locator('#still').evaluate((photo) => photo.decode());
+    assert.equal(await page.locator('#still').evaluate((photo) => photo.naturalWidth), 1080);
+    await page.click('#story .close');
+    await page.click('#water');
+    await page.click('#toggle-plan');
+    await page.waitForSelector('#underlay:not([hidden])');
+    assert.equal(await page.locator('#archive').evaluate((img) => img.naturalWidth), 1153);
+    await page.click('#toggle-plan');
+    await page.click('[data-water-year="1956"]');
+    await page.locator('#chart').evaluate((photo) => photo.decode());
+    assert.match(await page.textContent('#chart-note'), /неизвестна/);
+    for (const text of ['Угличское', 'Рыбинское', 'Костромское', 'Горьковское'])
+      assert.ok((await page.textContent('#cascade-list')).includes(text));
+    await page.click('[data-compare="1911,1957"]');
+    await page.waitForFunction(
+      () =>
+        document.getElementById('stamp-a').textContent === '1911' &&
+        document.getElementById('stamp-b').textContent === '1957'
+    );
+    assert.equal(await page.getAttribute('html', 'data-view'), 'curtain');
+    assert.match(page.url(), /#compare=1911,1957&view=curtain/);
+    await page.press('#seam', 'ArrowLeft');
+    assert.equal(await page.getAttribute('#seam', 'aria-valuenow'), '47');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    assert.ok(
+      requests.every(
+        ({ url }) => new URL(url).origin === origin && new URL(url).pathname.startsWith('/yaroslavl')
+      )
+    );
+    assert.deepEqual(errors, []);
+  });
   test(`Pereslavl opens just two views and follows the cathedral through time (mobile=${mobile})`, async (t) => {
     const { page, requests } = await session(
       t,
@@ -122,6 +187,27 @@ for (const mobile of [false, true]) {
     assert.deepEqual(violations, []);
   });
 }
+
+test('the Yaroslavl deep links open accessible views of the original plan and the cathedral', async (t) => {
+  const { page } = await session(t);
+  for (const [fragment, selector] of [
+    ['rivers=1911&plan=50', '#underlay:not([hidden])'],
+    ['uspensky', '#story[open] #marker:not([hidden])'],
+  ]) {
+    await page.goto(origin + '/yaroslavl#' + fragment);
+    await page.waitForSelector(selector);
+    await page.evaluate(axe.source);
+    const violations = await page.evaluate(async () =>
+      (
+        await window.axe.run(document, {
+          runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+        })
+      ).violations.map(({ id, nodes }) => [id, nodes.map((n) => n.target)])
+    );
+    assert.deepEqual(violations, []);
+    await page.goto('about:blank');
+  }
+});
 
 test('a failed superseded frame cannot undo a later year on the atlas', async (t) => {
   const { page } = await session(t);

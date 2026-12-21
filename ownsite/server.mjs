@@ -220,20 +220,33 @@ function sendLanding(req, res, type, body, extra = {}) {
   return send(res, 200, type, bytes, headers);
 }
 
-// A release contains only its published views, two compressed data sets, HTML, CSS and JS.
-// Load the allowlist on first use so a missing release cannot take the main site down.
-let atlasFiles;
-async function sendAtlas(req, res, path) {
-  const directory = join(root, 'pereslavl');
-  atlasFiles ??= JSON.parse(readFileSync(join(directory, 'manifest.json'), 'utf8')).files;
-  const name = path === '/pereslavl' ? 'index.html' : path.slice('/pereslavl/'.length);
+// Frames share filenames across cities. Keep separate allowlists and ETags.
+// Load each manifest lazily so other routes work even if one release is missing.
+const atlasCities = ['pereslavl', 'yaroslavl'];
+const atlasReleases = new Map();
+async function sendAtlas(req, res, city, url) {
+  const prefix = '/' + city;
+  if (url.pathname === prefix + '/' || url.pathname === prefix + '/index.html') {
+    return send(res, 308, 'text/plain', 'Moved', { Location: prefix + url.search });
+  }
+  const directory = join(root, city);
+  if (!atlasReleases.has(city)) {
+    atlasReleases.set(city, JSON.parse(readFileSync(join(directory, 'manifest.json'), 'utf8')).files);
+  }
+  const atlasFiles = atlasReleases.get(city);
+  const name = url.pathname === prefix ? 'index.html' : url.pathname.slice(prefix.length + 1);
   if (!Object.hasOwn(atlasFiles, name)) return send(res, 404, 'text/plain', 'Not found');
-  const type = name.endsWith('.bin') ? 'application/gzip' : mime[extname(name)];
+  const type = name.endsWith('.bin') || name.endsWith('.gz') ? 'application/gzip' : mime[extname(name)];
+  const versioned = city === 'yaroslavl' && name !== 'index.html' && url.searchParams.has('v');
+  // An older open tab must never pick a new building from yesterday's pixel indices.
+  if (versioned && url.searchParams.get('v') !== atlasFiles[name].slice(0, 16)) {
+    return send(res, 410, 'text/plain', 'Atlas updated. Reload the page.', { 'Cache-Control': 'no-store' });
+  }
   const etag = 'W/"' + atlasFiles[name] + '"';
   const headers = {
     'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src data:; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'",
     'Referrer-Policy': 'no-referrer',
-    'Cache-Control': 'public, no-cache',
+    'Cache-Control': versioned ? 'public, max-age=31536000, immutable' : 'public, no-cache',
     ETag: etag,
     Vary: 'Accept-Encoding',
   };
@@ -301,7 +314,7 @@ async function sendFilm(req, res) {
 }
 
 function sitemap(studioHome) {
-  const paths = ['/', ...(studioHome ? ['/portfolio'] : []), '/ai-code', '/ai-code-matrix', '/pereslavl', '/php2shell', '/simworld', '/tochki/'];
+  const paths = ['/', ...(studioHome ? ['/portfolio'] : []), '/ai-code', '/ai-code-matrix', ...atlasCities.map(city => '/' + city), '/php2shell', '/simworld', '/tochki/'];
   return ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     ...paths.map(path => `  <url><loc>https://talyutin.ru${path}</loc></url>`), '</urlset>', ''].join('\n');
 }
@@ -388,11 +401,10 @@ async function handle(req, res, database, { studioHome, indexable, counter }) {
     }
     catch { return send(res, 404, 'text/plain', 'Not found'); }
   }
-  if (url.pathname === '/pereslavl/' || url.pathname === '/pereslavl/index.html') {
-    return send(res, 308, 'text/plain', 'Moved', { Location: '/pereslavl' + url.search });
-  }
-  if (url.pathname === '/pereslavl' || url.pathname.startsWith('/pereslavl/')) {
-    return sendAtlas(req, res, url.pathname);
+  for (const city of atlasCities) {
+    if (url.pathname === '/' + city || url.pathname.startsWith('/' + city + '/')) {
+      return sendAtlas(req, res, city, url);
+    }
   }
   if (url.pathname === '/php2shell/' || url.pathname === '/php2shell/index.html') return send(res, 308, 'text/plain', 'Moved', { Location: '/php2shell' });
   if (php2shellFiles.has(url.pathname)) {

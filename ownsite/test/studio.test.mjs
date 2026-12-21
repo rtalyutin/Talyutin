@@ -219,6 +219,78 @@ test('studio assets and social image are allowlisted, compressed where useful an
   assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1200, 630]);
 });
 
+test('Yaroslavl has its own allowlist, handles HEAD and never touches the portfolio', async (t) => {
+  let calls = 0;
+  const unexpected = () => {
+    calls++;
+    throw Error('portfolio unavailable');
+  };
+  const get = await serve(
+    t,
+    { AI_CODE_METRIKA_ID: '7855345' },
+    { publicWorks: unexpected, publicContacts: unexpected }
+  );
+  const page = await get('/yaroslavl');
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get('content-security-policy'), /script-src 'self'/);
+  assert.doesNotMatch(page.headers.get('content-security-policy'), /unsafe-|yandex/);
+  const html = await page.text();
+  assert.match(html, /Ярославль, 1010–2026/);
+  assert.doesNotMatch(html, /mc\.yandex|metrika\.js|<script>(?!<)/);
+  assert.match(html, /href="https:\/\/talyutin\.ru\/yaroslavl"/);
+  for (const path of ['/yaroslavl/', '/yaroslavl/index.html']) {
+    const r = await get(path + '?from=map');
+    assert.equal(r.status, 308);
+    assert.equal(r.headers.get('location'), '/yaroslavl?from=map');
+  }
+  for (const path of [
+    '/yaroslavl/manifest.json',
+    '/yaroslavl/visibility.bin',
+    '/yaroslavl/atlas.css',
+    '/pereslavl/pick-0.bin',
+    '/pereslavl/mesh-elijah.bin',
+    '/yaroslavl/2027.webp',
+    '/yaroslavl/%2e%2e%2fserver.mjs',
+    '/yaroslavl/centre.json.gz/',
+    '/yaroslavl/__proto__',
+    '/yaroslavlx',
+  ]) {
+    assert.equal((await get(path)).status, 404, path);
+  }
+  assert.equal((await get('/yaroslavl', 'POST')).status, 405);
+  for (const [path, type] of [
+    ['', 'text/html'],
+    ['/style.css', 'text/css'],
+    ['/atlas.js', 'text/javascript'],
+    ['/mesh-elijah.bin', 'application/gzip'],
+    ['/centre.json.gz', 'application/gzip'],
+    ['/1911.webp', 'image/webp'],
+  ]) {
+    const head = await get('/yaroslavl' + path, 'HEAD');
+    assert.equal(head.status, 200, path);
+    assert.ok(head.headers.get('content-type').startsWith(type), path);
+    assert.equal((await head.arrayBuffer()).byteLength, 0);
+    const tag = head.headers.get('etag');
+    assert.match(tag, /^W\/"[a-f0-9]{64}"$/);
+    assert.equal((await get('/yaroslavl' + path, 'GET', { 'If-None-Match': tag })).status, 304);
+    if (path) {
+      const current = await get('/yaroslavl' + path + '?v=' + tag.slice(3, 19), 'HEAD');
+      assert.equal(current.status, 200);
+      assert.match(current.headers.get('cache-control'), /immutable/);
+      const mismatch = await get('/yaroslavl' + path + '?v=0000000000000000', 'HEAD');
+      assert.equal(mismatch.status, 410);
+      assert.equal(mismatch.headers.get('cache-control'), 'no-store');
+    }
+    if (type === 'application/gzip') assert.equal(head.headers.get('content-encoding'), null);
+  }
+  const old = await get('/pereslavl/2026.webp', 'HEAD');
+  const current = await get('/yaroslavl/2026.webp', 'HEAD');
+  assert.equal(old.status, 200);
+  assert.equal(current.status, 200);
+  assert.notEqual(old.headers.get('etag'), current.headers.get('etag'));
+  assert.equal(calls, 0);
+});
+
 test('the atlas release has one verified frame per date and matching object data', async () => {
   const dir = new URL('../public/pereslavl/', import.meta.url);
   const read = (file) => readFile(new URL(file, dir));
@@ -325,6 +397,7 @@ test('robots, sitemap and canonical URLs agree before and after the switch', asy
         '/ai-code',
         '/ai-code-matrix',
         '/pereslavl',
+        '/yaroslavl',
         '/php2shell',
         '/simworld',
         '/tochki/',
