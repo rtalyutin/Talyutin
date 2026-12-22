@@ -37,6 +37,38 @@ layout(location=2) in vec4 tint;
 layout(location=3) in vec2 st;
 layout(location=4) in vec4 anchor;
 layout(location=5) in vec4 stretch;
+#ifdef DATED
+layout(location=6) in vec4 facade;
+layout(location=7) in vec4 roof;
+#endif
+`;
+const instance = `
+void place(out vec3 p,out vec3 norm,out vec4 paint){
+  float c=cos(anchor.w),s=sin(anchor.w);
+  mat2 rotate=mat2(c,-s,s,c);
+  p=point*stretch.xyz;
+  norm=normalCode.xyz/127.;
+  paint=vec4(tint.rgb*stretch.w,tint.a);
+#ifdef DATED
+  p.y+=p.x*facade.w;
+  norm/=stretch.xyz;
+  norm.x-=norm.y*facade.w;
+  norm=normalize(norm);
+  if(normalCode.w<=7.) paint.rgb*=st.x>.75?roof.rgb:st.x>.25?facade.rgb:vec3(1.);
+#endif
+  p.xz=rotate*p.xz;
+  norm.xz=rotate*norm.xz;
+}
+`;
+const projection = `
+// The orthographic volume extends beyond the walk in the sun direction.
+// This keeps off-screen occluders and high belfries in the shadow pass.
+vec3 lightSpace(vec3 p){
+  vec3 q=p-vec3(786.,20.,293.);
+  vec3 r=normalize(vec3(sun.z,0.,-sun.x));
+  vec3 up=cross(sun,r);
+  return vec3(dot(q,r)/208.,dot(q,up)/132.,-dot(q,sun)/260.);
+}
 `;
 const outputs = `
 out vec3 local;
@@ -45,23 +77,18 @@ out vec4 paint;
 out vec2 uv;
 flat out int kind;
 `;
-const vertexWorld = `
+const vertexWorld =
+  instance +
+  `
 void main(){
-  float a=anchor.w;
-  float c=cos(a),s=sin(a);
-  mat2 rotate=mat2(c,-s,s,c);
-  vec3 p=point*stretch.xyz;
-  p.xz=rotate*p.xz;
+  place(local,n,paint);
   kind=int(normalCode.w);
-  n=normalCode.xyz/127.;
-  n.xz=rotate*n.xz;
   uv=st;
-  paint=vec4(tint.rgb*stretch.w,tint.a);
   if(kind==12){
     float d=distance(eye.xz,anchor.xz);
-    p.y-=.50*smoothstep(29.,53.,d);
+    local.y-=.50*smoothstep(29.,53.,d);
   }
-  local=p+anchor.xyz;
+  local+=anchor.xyz;
   gl_Position=clip*vec4(local-eye,1.);
 }`;
 const vertexSky = `
@@ -83,11 +110,29 @@ uniform sampler2D herbsTex;
 uniform sampler2D groveTex;
 uniform sampler2D coverTex;
 uniform sampler2D landlightTex;
-uniform sampler2D wallsTex;
 uniform sampler2D cloudsTex;
 uniform sampler2D soilTex;
 uniform sampler2D grassTex;
+#ifdef DATED
+uniform highp samplerCube reflectionTex;
+uniform highp sampler2DShadow wallsTex;
+${projection}
+float visibility(vec3 p,vec3 norm){
+  float front=max(0.,dot(norm,sun));
+  vec3 uvw=.5+.5*lightSpace(p+norm*(.045+.104*(1.-front))+sun*.07);
+  float limit=max(max(abs(uvw.x-.5),abs(uvw.y-.5)),abs(uvw.z-.5));
+  if(limit>=.5)return 1.;
+  vec2 stepSize=.66/vec2(textureSize(wallsTex,0));
+  float s=.25*(texture(wallsTex,uvw+vec3(stepSize,0.))+
+    texture(wallsTex,uvw-vec3(stepSize,0.))+
+    texture(wallsTex,uvw+vec3(stepSize.x,-stepSize.y,0.))+
+    texture(wallsTex,uvw+vec3(-stepSize.x,stepSize.y,0.)));
+  return mix(s,1.,smoothstep(.451,.5,limit));
+}
+#else
 uniform sampler2D reflectionTex;
+uniform sampler2D wallsTex;
+#endif
 
 const vec3 warmth=vec3(1.15,.975,.742);
 float sat(float v){return clamp(v,0.,1.);}
@@ -137,6 +182,9 @@ vec3 naturalLight(vec3 norm,vec2 light){
 vec3 landLight(vec2 xz){
   vec2 v=(xz-lightRect.xy)/lightRect.zw;
   vec3 sampleLight=texture(landlightTex,v).rgb;
+#ifdef DATED
+  sampleLight.r=visibility(local,normalize(n));
+#endif
   vec2 margin=min(v,vec2(1.)-v)*lightRect.zw;
   return mix(vec3(1.,.865,.0),sampleLight,smoothstep(.0,10.,min(margin.x,margin.y)));
 }
@@ -166,7 +214,13 @@ void main(){
   vec3 ray=here/d;
   vec3 norm=normalize(n);
   if(dot(norm,ray)>.0)norm=-norm;
+#ifdef DATED
+  // Pale plaster receives diffuse bounce from the square beneath the wall.
+  float fill=kind==1||kind==2 ? mix(paint.w,sqrt(paint.w),.92) : paint.w;
+  vec2 light=vec2(visibility(local,norm),fill);
+#else
   vec2 light=uv.x>0.?texture(wallsTex,uv).rg:vec2(uv.y,paint.w);
+#endif
   vec3 absn=abs(norm);
   vec2 coord=absn.y>.74?local.xz:vec2(absn.x>absn.z?local.z:local.x,local.y);
   float detail=1.-smoothstep(38.,124.,d);
@@ -204,8 +258,12 @@ void main(){
     color+=light.r*warmth*vec3(5.1,4.2,2.1)*pow(shine,163.);
   }else if(kind==6||kind==16||kind==17){
     vec3 r=normalize(reflection+.039*vec3(pat.r,pat.g,blot));
+#ifdef DATED
+    vec4 probe=textureLod(reflectionTex,r,clamp(log2(d*.066),.8,3.8));
+#else
     vec2 sampleAt=vec2(atan(r.z,r.x)*.15915494+.5,asin(clamp(r.y,-1.,1.))*.31830989+.5);
     vec4 probe=textureLod(reflectionTex,sampleAt,clamp(log2(d*.066),1.25,4.1));
+    #endif
     vec3 mirrored=mix(sky(r),sq(probe.rgb),probe.a);
     float mask=smoothstep(-.32,.19,r.y)*.65+.35;
     color=base*.52+mirrored*vec3(.77,.87,1.)*(.25+.49*fresnel)*(.34+.68*light.y)*mask+warmth*light.x*pow(shine,113.);
@@ -230,6 +288,10 @@ vec2 phase(vec2 id){
   return fract((v.xx+v.yz)*v.zy);
 }
 vec3 fieldSample(sampler2D tile,vec2 p,vec3 average){
+#ifdef COARSE
+  // Keep the near texture resolution. Reduce remote sampling cost on touch devices.
+  return texture(tile,p).rgb;
+#else
   vec2 grid=mat2(1.,.0,-.57735,1.1547)*p*1.52;
   vec2 base=floor(grid);
   vec2 cell=grid-base;
@@ -256,6 +318,7 @@ vec3 fieldSample(sampler2D tile,vec2 p,vec3 average){
   vec3 c=textureGrad(tile,w,dx,dy).rgb;
 #endif
   return average+(a*weights.x+b*weights.y+c*weights.z-average)*inversesqrt(dot(weights,weights));
+#endif
 }
 void main(){
   vec3 here=local-eye;
@@ -363,15 +426,17 @@ void main(){
 }`;
 
 const mirror = {
-  vertex: `${header + attributes}
+  vertex: `${header + attributes + instance}
  out vec3 tintMirror;
  out float height;
  void main(){
-   // Vessel coordinates are already in the world frame in YW01.
-   vec3 norm=normalCode.xyz/127.;
-   height=point.y;
-   tintMirror=tint.rgb*tint.rgb*(.28+max(.0,dot(norm,sun))*.8);
-   gl_Position=clip*vec4(point*vec3(1.,-1.,1.)-eye,1.);
+   vec3 norm,pos;
+   vec4 pigment;
+   place(pos,norm,pigment);
+   pos+=anchor.xyz;
+   height=pos.y;
+   tintMirror=pigment.rgb*pigment.rgb*(.28+max(.0,dot(norm,sun))*.8);
+   gl_Position=clip*vec4(pos*vec3(1.,-1.,1.)-eye,1.);
  }`,
   fragment: `${header}
  in vec3 tintMirror;
@@ -382,8 +447,9 @@ const mirror = {
    colour=vec4(tintMirror,1.);
  }`,
 };
-export function shader(pass: Pass | 'mirror', softwareSampling: boolean) {
-  if (pass === 'mirror') return mirror;
+export function shader(pass: Pass | 'mirror', softwareSampling: boolean, dated = false, coarse = false) {
+  const define = (dated ? '#define DATED\n' : '') + (coarse ? '#define COARSE\n' : '');
+  if (pass === 'mirror') return { ...mirror, vertex: define + mirror.vertex };
   const main = {
     masonry: stone,
     land: floorSource,
@@ -393,8 +459,76 @@ export function shader(pass: Pass | 'mirror', softwareSampling: boolean) {
     sky: 'void main(){finalColour=vec4(finishColour(sky(normalize(local))),1.);}',
   };
   return {
-    vertex: header + attributes + outputs + (pass === 'sky' ? vertexSky : vertexWorld),
+    vertex: define + header + attributes + outputs + (pass === 'sky' ? vertexSky : vertexWorld),
     fragment:
-      header + fragment + (softwareSampling && pass === 'land' ? '\n#define SHARED_MIP\n' : '') + main[pass],
+      define +
+      header +
+      fragment +
+      (softwareSampling && pass === 'land' ? '\n#define SHARED_MIP\n' : '') +
+      main[pass],
+  };
+}
+
+/** One shared vertex transform for direct light, reflection capture and the player's view. */
+export function captureShader(depth: boolean) {
+  return {
+    vertex:
+      '#define DATED\n' +
+      header +
+      attributes +
+      instance +
+      outputs +
+      projection +
+      `
+uniform int face;
+void main(){
+  place(local,n,paint);
+  local+=anchor.xyz;
+  uv=st;
+  kind=int(normalCode.w);
+  ${
+    depth
+      ? 'gl_Position=vec4(lightSpace(local),1.);'
+      : `
+  vec3 q=local-eye;
+  vec3 p=face==0?vec3(-q.z,-q.y,q.x):
+         face==1?vec3(q.z,-q.y,-q.x):
+         face==2?vec3(q.x,q.z,q.y):
+         face==3?vec3(q.x,-q.z,-q.y):
+         face==4?vec3(q.x,-q.y,q.z):vec3(-q.x,-q.y,-q.z);
+  gl_Position=vec4(p.xy,p.z*1.00066-.20,p.z);`
+  }
+}
+`,
+    fragment:
+      header +
+      `
+in vec3 local;
+in vec3 n;
+in vec4 paint;
+in vec2 uv;
+flat in int kind;
+uniform sampler2D groveTex;
+uniform sampler2D herbsTex;
+uniform sampler2D coverTex;
+uniform bool terrain;
+out vec4 colour;
+void main(){
+  vec3 tex=paint.rgb;
+  if(kind==11 || kind==13){
+    vec4 leaf=kind==13?texture(groveTex,uv):texture(herbsTex,uv);
+    if(leaf.a<.36)discard;
+    tex*=leaf.rgb;
+  }
+  ${
+    depth
+      ? 'colour=vec4(0.);'
+      : `
+  if(terrain)tex=texture(coverTex,(local.xz-covering.xy)*covering.zw).rgb;
+  if(kind==16||kind==17)tex=vec3(.21,.26,.29);
+  colour=vec4(tex*(.61+.45*max(0.,dot(sun,normalize(n)))),1.);`
+  }
+}
+`,
   };
 }

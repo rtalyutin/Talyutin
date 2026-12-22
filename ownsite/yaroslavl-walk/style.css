@@ -1103,7 +1103,92 @@ body:has(#storage:not([hidden])) #commands {
     margin-bottom: 12px;
   }
 }
+#joystick {
+  display: none;
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom) + clamp(24px, 6vh, 58px));
+  left: calc(env(safe-area-inset-left) + clamp(22px, 6.7vw, 80px));
+  width: clamp(110px, min(34vw, 34vh), 146px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  color: #fff1cf;
+  background: radial-gradient(circle, #111e20aa 0%, #111e207a 65%, #111e2033 72%, transparent 73%);
+}
+#walk #joystick svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 1.1;
+}
+#joystick .thumb {
+  display: block;
+  position: absolute;
+  inset: 32%;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #fff3d4d9, #ebcb94ac);
+  box-shadow:
+    0 2px 6px #101e2055,
+    inset 0 0 0 1.5px #fff3d4d9;
+}
+#joystick[data-held] .thumb {
+  background: #ffe3ad;
+}
+#joystick[data-held] {
+  color: #ffe3ad;
+}
+body[data-touch] #joystick {
+  display: block;
+}
+#walk {
+  top: calc(clamp(14px, 3.8vh, 26px) + env(safe-area-inset-top));
+  left: calc(clamp(14px, 2.1vw, 30px) + env(safe-area-inset-left));
+  right: calc(clamp(14px, 2.1vw, 30px) + env(safe-area-inset-right));
+}
 @media (pointer: coarse) {
+  #joystick {
+    display: block;
+  }
+  button {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .square,
+  #map,
+  #badge,
+  #screen,
+  #yearMenu,
+  #about,
+  #again,
+  #dismiss,
+  #stop,
+  #eraClose {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  #hint,
+  #notice {
+    bottom: auto;
+    top: calc(78px + env(safe-area-inset-top));
+    font-size: 13px;
+    padding: 9px 16px;
+  }
+  #notice:not([hidden]) + #hint,
+  body:has(#feedback:not([hidden])) :is(#notice, #hint) {
+    display: none;
+  }
+  #storage {
+    bottom: calc(4px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 32px);
+    font-size: 12px;
+  }
+  .compass {
+    right: calc(16px + env(safe-area-inset-right));
+    bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+  #commands {
+    bottom: calc(max(14px, 4vh) + env(safe-area-inset-bottom));
+  }
+
   #commands > div {
     display: none;
   }
@@ -1124,5 +1209,304 @@ body:has(#storage:not([hidden])) #commands {
   button,
   .primary svg {
     transition: none;
+  }
+}
+
+#eras {
+  color-scheme: light;
+  overscroll-behavior: contain;
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+  inset-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+}
+#calendar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 51px;
+  margin-top: 12px;
+  padding: 0 15px;
+  gap: 12px;
+  background: #193f40;
+  color: #fff9ec;
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: 500;
+}
+#calendar:hover {
+  background: #245454;
+}
+#calendar svg:first-child {
+  color: #f0cd8b;
+}
+#dateRange {
+  margin-left: auto;
+  color: #e5e3d6;
+  font-size: 13px;
+  font-weight: 420;
+}
+#calendar svg:last-child,
+#backToEras svg,
+.century svg {
+  width: 15px;
+  height: 15px;
+}
+#eras:has(#chronology:not([hidden])) {
+  width: min(458px, 94vw);
+}
+#chronology {
+  display: flex;
+  flex-direction: column;
+}
+.century {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  column-gap: 6px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #efe7d8;
+}
+.century button,
+#backToEras {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  border-radius: 7px;
+  color: #234443;
+}
+.century button:hover:not(:disabled),
+.century button:focus-visible {
+  background: #fffbf2;
+}
+.century button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+#century {
+  height: 44px;
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  background-color: transparent;
+  font:
+    500 15px Golos,
+    sans-serif;
+  text-align: center;
+  text-align-last: center;
+  cursor: pointer;
+  color: #2b3a36;
+  border-radius: 6px;
+}
+#century:focus-visible {
+  outline: 2px solid #375d60;
+}
+#dateGrid {
+  margin: 12px -5px 0;
+  padding: 5px;
+  overflow: auto;
+  max-height: min(356px, calc(100dvh - 346px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scroll-padding: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: #a28b64 transparent;
+}
+.date-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(55px, 1fr));
+  gap: 7px;
+}
+.calendar-year {
+  min-height: 44px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid #20303224;
+  border-radius: 7px;
+}
+.calendar-year:hover,
+.calendar-year:focus-visible {
+  color: #233936;
+  background: #f6e8cd;
+  border-color: #ae8952;
+}
+.calendar-year[aria-current] {
+  background: #193f40;
+  color: #fff9ec;
+}
+.calendar-year[data-pending] {
+  border-color: #906635;
+  background: #f5ddb1;
+  color: #533715;
+}
+#backToEras {
+  color: #825b28;
+  font-weight: 550;
+  font-size: 14px;
+  padding: 0 6px 0 0;
+  align-self: flex-start;
+  margin-top: 4px;
+}
+#backToEras:hover {
+  text-decoration: underline;
+}
+#eras:has(#chronology:not([hidden])) .era-footer {
+  border-top: 1px solid #20303226;
+  padding-top: 12px;
+  margin-top: 0;
+}
+@media (max-width: 440px) {
+  #calendar {
+    padding: 0 10px;
+    gap: 8px;
+    font-size: 14px;
+    min-height: 46px;
+  }
+  #dateRange,
+  #century {
+    font-size: 13px;
+  }
+  #eras .kicker {
+    letter-spacing: 0.12em;
+  }
+}
+@media (max-height: 570px) and (min-width: 486px) {
+  #eras,
+  #eras:has(#chronology:not([hidden])) {
+    width: min(600px, calc(100vw - env(safe-area-inset-right) - env(safe-area-inset-left) - 36px));
+    margin: auto;
+    padding: 15px 20px 10px;
+  }
+  #eras .kicker {
+    position: absolute;
+    top: 19px;
+    right: 72px;
+    font-size: 10px;
+    letter-spacing: 0.11em;
+    margin: 0;
+  }
+  #eraTitle {
+    font-size: 24px;
+    margin-bottom: 12px;
+  }
+  #eraClose {
+    width: 44px;
+    height: 44px;
+    top: 6px;
+    right: 9px;
+  }
+  #eraList {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .era {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 6px;
+  }
+  .era img {
+    height: clamp(43px, 15dvh, 83px);
+    object-position: center 55%;
+  }
+  .era span {
+    display: block;
+    padding: 0 4px 2px;
+  }
+  .era strong {
+    font-size: 20px;
+  }
+  .era small {
+    font-size: 12px;
+  }
+  .era i {
+    position: absolute;
+    right: 10px;
+    bottom: 39px;
+    background: #fffcf2;
+  }
+  #calendar {
+    margin-top: 8px;
+    min-height: 44px;
+  }
+  .era-footer {
+    margin: 4px 0 0;
+    min-height: 28px;
+    font-size: 13px;
+  }
+  #awaiting {
+    max-width: none;
+  }
+  #chronology .century {
+    padding: 0;
+  }
+  #dateGrid {
+    margin-top: 6px;
+    max-height: min(265px, calc(100dvh - 224px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  }
+  #eras:has(#chronology:not([hidden])) .era-footer {
+    border: none;
+    padding-top: 0;
+    min-height: 44px;
+    position: absolute;
+    bottom: 10px;
+    left: 154px;
+    right: 19px;
+  }
+  #backToEras {
+    margin-top: 3px;
+  }
+}
+@media (max-height: 352px) and (min-width: 486px) {
+  .era small {
+    display: none;
+  }
+  .era i {
+    bottom: 11px;
+    right: 13px;
+  }
+  .era img {
+    height: 39px;
+  }
+  .era {
+    gap: 4px;
+  }
+}
+@media (max-width: 485px) and (max-height: 550px) {
+  #dateGrid {
+    max-height: max(56px, calc(100dvh - 289px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  }
+  #eraList {
+    gap: 5px;
+  }
+  .era {
+    padding: 5px;
+    grid-template-columns: 23% 1fr 20px;
+  }
+  .era span {
+    display: block;
+  }
+  .era strong {
+    font-size: 18px;
+  }
+  .era small {
+    font-size: 11px;
+  }
+  #eras .kicker {
+    position: static;
+    margin: 0 0 4px;
+  }
+  #eras {
+    padding: 14px 14px 10px;
+  }
+  #calendar {
+    margin-top: 6px;
+  }
+  #eras:has(#chronology:not([hidden])) .era-footer {
+    padding-top: 4px;
   }
 }

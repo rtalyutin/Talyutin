@@ -84,15 +84,15 @@ test('one tap opens the map after a fast touch pan', { timeout: 100_000 }, async
   await page.goto(origin + '/yaroslavl-walk');
   await ready(page);
   assert.ok(await page.locator('.touch-help').isVisible());
-  await capture(page, 'phone');
+
   await page.locator('#begin').tap();
   await page.waitForSelector('body[data-mode="walking"]');
   const initial = await page.locator('#needle').evaluate((node) => node.style.transform);
   // Browser-level events exercise native gesture handling and click synthesis.
   const session = await page.context().newCDPSession(page);
-  for (const x of [70, 110, 185, 300]) {
+  for (const x of [320, 246, 140, 70]) {
     await session.send('Input.dispatchTouchEvent', {
-      type: x === 70 ? 'touchStart' : 'touchMove',
+      type: x === 320 ? 'touchStart' : 'touchMove',
       touchPoints: [{ x, y: 413 }],
     });
   }
@@ -104,7 +104,7 @@ test('one tap opens the map after a fast touch pan', { timeout: 100_000 }, async
   );
   await page.locator('#quickMap').tap();
   await page.waitForSelector('#details[open] #district', { timeout: 6000 });
-  await capture(page, 'phone-map');
+
   await page.locator('#close').tap();
   await page.waitForSelector('body[data-mode="paused"]');
   assert.ok(await page.locator('#begin').isVisible());
@@ -116,7 +116,7 @@ test('one tap opens the map after a fast touch pan', { timeout: 100_000 }, async
   assert.equal(await page.locator('#needle').evaluate((node) => node.style.transform), rotated);
   await page.locator('#begin').tap();
   await page.locator('#badge').tap();
-  await capture(page, 'phone-years');
+
   await page.locator('[data-year="2026"]').tap();
   await page.locator('#eras').waitFor({ state: 'hidden', timeout: 45000 });
   assert.equal(await page.locator('.year').textContent(), '2026');
@@ -161,7 +161,7 @@ test(
       if (!home) await page.waitForSelector('#picture-b:enabled');
       const target = page.locator(link);
       assert.equal(await target.count(), 1);
-      assert.match(await target.innerText(), /1911.*1962.*2026/);
+      assert.match(await target.innerText(), /1010–2026.*309 дат/);
       await target.scrollIntoViewIfNeeded();
       if (home) await page.locator('#research').evaluate((node) => node.scrollIntoView());
       else await target.locator('img').evaluate((image) => image.decode());
@@ -172,17 +172,31 @@ test(
         await page.keyboard.press('Enter');
       } else await target.click();
       await page.waitForURL(origin + '/yaroslavl-walk');
-      await ready(page);
+      // Both links share an origin. The second visit must resume the last saved calendar date.
+      await ready(page, home ? 1911 : 1010);
       const resources = assets.filter((url) => url.pathname !== '/yaroslavl-walk/preview.webp');
       assert.ok(
         resources.every((url) => !/(1962|2026)-/.test(url.pathname)),
         'An unselected epoch was loaded'
       );
       assert.ok(resources.every((url) => /^[0-9a-f]{16}$/.test(url.searchParams.get('v'))));
+      const scene = home
+        ? ['mesh.bin.gz', 'scene.json']
+        : [
+            'cal-plan-1010.json.gz',
+            'cal-ground-1010.bin.gz',
+            'cal-paint-1010.webp',
+            'cal-leaves.bin.gz',
+            'cal-model-gate.bin.gz',
+            'cal-town-0-1.bin.gz',
+            'cal-town-0-11.bin.gz',
+            'cal-town-0-2.bin.gz',
+          ];
+      const chosen = resources.filter((url) => /\/(?:cal-|mesh\.bin|scene\.json)/.test(url.pathname));
+      assert.deepEqual(chosen.map((url) => url.pathname.split('/').pop()).sort(), [...scene].sort());
       for (const name of [
-        'mesh.bin.gz',
+        ...scene,
         'walk.json',
-        'scene.json',
         'walk.js',
         'style.css',
         'GolosText.ttf',
@@ -246,7 +260,40 @@ test(
           await page.locator('#begin').click();
         }
       }
-      console.log('Walk confirmed on', origin, '·', walked, 'm · 1911 → 1962 → 2026 → reload → 1911');
+      await page.click('#badge');
+      await page.click('#calendar');
+      assert.equal(await page.locator('.calendar-year').count(), 309);
+      await page.selectOption('#century', '21');
+      await capture(page, 'calendar');
+      await page.click('[data-date="2006"]');
+      await page.locator('#eras').waitFor({ state: 'hidden', timeout: 60000 });
+      assert.equal((await checkpoint()).year, 2006);
+      assert.equal(await page.locator('#landmark').textContent(), 'Стройплощадка');
+      const layers = assets.filter((url) => url.pathname.includes('/cal-'));
+      assert.ok(layers.length > 0 && layers.length <= 23);
+      assert.equal(new Set(layers.map((url) => url.pathname)).size, layers.length);
+      assert.ok(layers.every((url) => /^[0-9a-f]{16}$/.test(url.searchParams.get('v'))));
+      assert.ok(layers.some((url) => url.pathname.endsWith('/cal-plan-1984.json.gz')));
+      assert.ok(layers.every((url) => !url.pathname.includes('cal-model-usp')));
+      const site = await checkpoint();
+      await page.reload();
+      await ready(page, 2006);
+      assert.deepEqual(await checkpoint(), site);
+      await page.click('#begin');
+      await page.click('#badge');
+      assert.equal(await page.evaluate(() => document.activeElement?.textContent), '2006');
+      await page.keyboard.press('Home');
+      await page.keyboard.press('Enter');
+      await page.locator('#eras').waitFor({ state: 'hidden', timeout: 60000 });
+      assert.equal((await checkpoint()).year, 1010);
+      assert.deepEqual(await page.evaluate(() => window.walkTest.violations), []);
+      console.log(
+        'Walk confirmed on',
+        origin,
+        '·',
+        walked,
+        'm · 1911 → 1962 → 2026 → reload → 1911 → 2006 → reload → 1010'
+      );
     }
     assert.deepEqual(errors, []);
   }

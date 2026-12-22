@@ -22,7 +22,16 @@ function viewport(canvas: HTMLCanvasElement, moving: boolean, slow: boolean) {
   // only the moving picture, then return to full detail after the last input.
   const width = canvas.clientWidth || 1,
     height = canvas.clientHeight || 1;
-  const target = moving ? (slow ? 512 * 288 : 1920 * 1080) : slow ? 1920 * 1080 : 2880 * 1620;
+  const coarse = matchMedia('(pointer:coarse)').matches;
+  const target = moving
+    ? slow
+      ? 512 * 288
+      : coarse
+        ? 1280 * 720
+        : 1920 * 1080
+    : slow || coarse
+      ? 1920 * 1080
+      : 2880 * 1620;
   const scale = Math.min(
     4096 / Math.max(width, height),
     Math.sqrt(target / (width * height)),
@@ -124,7 +133,12 @@ export function startApp() {
     toggleMessage(hint, text);
     hintExpiry = performance.now() + 4900;
   }
-  const input = bindInput(view, { active, pause, map: () => details(true), hint: showHint });
+  const input = bindInput(view, find('#joystick'), {
+    active,
+    pause,
+    map: () => details(true),
+    hint: showHint,
+  });
 
   function transition(next: Mode) {
     const walking = next === 'walking';
@@ -210,7 +224,7 @@ export function startApp() {
     if (first)
       showHint(
         matchMedia('(pointer:coarse)').matches
-          ? 'Проведите пальцем по сцене для обзора'
+          ? 'Слева ходьба, справа обзор'
           : 'Щёлкните по сцене для обзора мышью'
       );
   }
@@ -256,6 +270,7 @@ export function startApp() {
       const gl = openContext(view);
       const manifest = await openRelease(task.signal);
       task.signal.throwIfAborted();
+      dates.configure(manifest);
       journal = new Journal(manifest);
       const state = journal.read();
       toggleMessage(find('#storage'), state.kind === 'unavailable' ? storageWarning : '');

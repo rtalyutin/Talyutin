@@ -1,5 +1,6 @@
-import { type Year, years } from './contract.ts';
-import { chapters } from './history.ts';
+import { calendar } from './calendar.ts';
+import { featured, type Manifest, type Year, years } from './contract.ts';
+import { chapterFor } from './history.ts';
 
 export function find<T extends Element = HTMLElement>(selector: string): T {
   const node = document.querySelector<T>(selector);
@@ -37,10 +38,17 @@ export function picker(actions: Actions) {
   const badge = find<HTMLButtonElement>('#badge');
   const buttons = years.map((year) => find<HTMLButtonElement>(`.era[data-year="${year}"]`));
   let current: Year = years[0];
+  const dates = calendar(dialog, select);
+  let release: Manifest;
+  function configure(manifest: Manifest) {
+    release = manifest;
+    dates.configure(manifest);
+  }
 
   function update(year: Year) {
     current = year;
-    const chapter = chapters[year];
+    dates.update(year);
+    const chapter = chapterFor(release, year);
     find('.date span').textContent = `${year} год`;
     find('.year').textContent = String(year);
     badge.setAttribute('aria-label', `Стрелка, ${year} год. Сменить год`);
@@ -53,6 +61,7 @@ export function picker(actions: Actions) {
       element.setAttribute('aria-pressed', String(years[index] === year));
   }
   function progress(target?: Year, percent = 0) {
+    dates.progress(target);
     stop.hidden = target === undefined;
     for (const [index, button] of buttons.entries())
       button.toggleAttribute('data-pending', years[index] === target);
@@ -65,7 +74,8 @@ export function picker(actions: Actions) {
     actions.freeze();
     progress();
     dialog.showModal();
-    buttons[years.indexOf(current)].focus();
+    dates.show(!featured(current));
+    if (featured(current)) buttons[years.indexOf(current)].focus({ preventScroll: true });
   }
   function close() {
     if (!dialog.open) return;
@@ -118,5 +128,5 @@ export function picker(actions: Actions) {
       select(years[Number(event.code.slice(-1)) - 1]);
     }
   });
-  return { dialog, menu, update, progress, select, close, cancel };
+  return { dialog, menu, configure, update, progress, select, close, cancel };
 }

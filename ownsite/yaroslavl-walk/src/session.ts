@@ -2,7 +2,7 @@ import type { Renderer } from './camera.ts';
 import { type Checkpoint, restorable } from './checkpoint.ts';
 import { initialYear, type Manifest, type Scene, type Year } from './contract.ts';
 import { relocation } from './history.ts';
-import { keepPlan, loadEpoch } from './load.ts';
+import { keepPlan, LayerCache, loadEpoch } from './load.ts';
 import type { Prepared } from './passage.ts';
 import { openContext, software, type TextureBank, webgl } from './webgl.ts';
 import { arrive, initialView, type Viewpoint, World } from './world.ts';
@@ -25,6 +25,7 @@ type Progress = (percent: number) => void;
 /** A single graphics context and shared maps belong to one validated edition of the entire walk. */
 export function sessions(view: HTMLCanvasElement, manifest: Manifest) {
   const bank: TextureBank = new Map();
+  const cache = new LayerCache();
   const slow = software(openContext(view));
 
   async function create(
@@ -33,7 +34,7 @@ export function sessions(view: HTMLCanvasElement, manifest: Manifest) {
     progress: Progress,
     place: (scene: Scene) => { world: World; message: string }
   ): Promise<Prepared<Session>> {
-    const data = await loadEpoch(manifest, year, signal, progress, (key) => bank.has(key));
+    const data = await loadEpoch(manifest, year, signal, progress, (key) => bank.has(key), cache);
     try {
       signal.throwIfAborted();
       const { world, message } = place(data.scene);
@@ -49,7 +50,9 @@ export function sessions(view: HTMLCanvasElement, manifest: Manifest) {
   return {
     initial(saved: Checkpoint | undefined, signal: AbortSignal, progress: Progress) {
       return create(saved?.year ?? initialYear, signal, progress, (scene) => {
-        const start = new World(scene, initialView(view.clientWidth / view.clientHeight));
+        const landing = arrive(scene, initialView(view.clientWidth / view.clientHeight));
+        if (landing.kind === 'blocked') throw new Error('На участке нет безопасной опоры.');
+        const start = landing.world;
         if (saved && restorable(saved, start)) return { world: new World(scene, saved), message: '' };
         return {
           world: start,

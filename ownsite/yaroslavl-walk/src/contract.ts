@@ -1,9 +1,13 @@
-/** Scene format 1, multi-epoch manifest 2. Runtime data always enters here. */
+/** The three detailed editions have previews, baked lighting and permanent shortcuts. */
 export const years = [1911, 1962, 2026] as const;
-export type Year = (typeof years)[number];
+export type Highlight = (typeof years)[number];
+export type Year = number;
 export const initialYear = years[0];
-export function isYear(value: unknown): value is Year {
+export function featured(value: number): value is Highlight {
   return years.some((year) => year === value);
+}
+export function isYear(value: unknown, manifest: Manifest): value is Year {
+  return typeof value === 'number' && Object.hasOwn(manifest.calendar, value);
 }
 export type Vec2 = [number, number];
 export type Vec3 = [number, number, number];
@@ -23,6 +27,7 @@ export type Pass = (typeof passes)[number];
 export interface Draw {
   pass: Pass;
   cull?: 'back';
+  omitFromProbe?: true;
   start: number;
   length: number;
   offset: number;
@@ -41,6 +46,8 @@ export interface Scene {
   heights: Heights;
   barriers: Barrier[];
   draws: Draw[];
+  probe?: Vec3;
+  place?: Place;
 }
 export interface Mesh {
   xyz: Float32Array;
@@ -68,7 +75,9 @@ export type Images = Record<MapName, ImageBitmap>;
 export type WorldData = { scene: Scene; mesh: Mesh; images: Images };
 export const datedMaps = ['cover', 'reflection', 'landlight', 'walls'] as const;
 export type DatedMap = (typeof datedMaps)[number];
-export type EpochData = Omit<WorldData, 'images'> & { images: Pick<Images, DatedMap> & Partial<Images> };
+export type EpochData = Omit<WorldData, 'images'> & {
+  images: Pick<Images, 'cover' | 'landlight'> & Partial<Images>;
+};
 export const isDatedMap = (key: MapName): key is DatedMap => datedMaps.some((name) => name === key);
 const shared = [
   ...maps.filter((key) => !isDatedMap(key)).map((key) => `${key}.webp` as const),
@@ -80,11 +89,11 @@ const shared = [
 const dated = ['mesh.bin.gz', 'scene.json', ...datedMaps.map((name) => `${name}.webp` as const)] as const;
 const records = ['placements.json.gz', 'survey.json'] as const;
 type DatedName = (typeof dated)[number] | (typeof records)[number];
-type YearFile<T extends DatedName> = T | `${Year}-${T}`;
-export function byYear<T extends DatedName>(year: Year, name: T): YearFile<T> {
+type YearFile<T extends DatedName> = T | `${Highlight}-${T}`;
+export function byYear<T extends DatedName>(year: Highlight, name: T): YearFile<T> {
   return year === initialYear ? name : `${year}-${name}`;
 }
-export function textureName(year: Year, key: MapName) {
+export function textureName(year: Highlight, key: MapName) {
   return isDatedMap(key) ? byYear(year, `${key}.webp`) : (`${key}.webp` as const);
 }
 export const publicFiles = [...shared, ...years.flatMap((year) => dated.map((file) => byYear(year, file)))];
@@ -94,6 +103,8 @@ export const httpFiles = [
 ];
 export type PublicFile = (typeof publicFiles)[number];
 export type FileName = (typeof httpFiles)[number];
+export type LayerFile = `cal-${string}`;
+export type Asset = FileName | LayerFile;
 export type FileInfo = { sha256: string; bytes: number };
 export interface Edition {
   scene: YearFile<'scene.json'>;
@@ -101,30 +112,103 @@ export interface Edition {
   light: string;
   terrain: number;
 }
+interface Feature {
+  id: number;
+  key: string;
+  name: string;
+  x: number;
+  z: number;
+}
+export interface Place {
+  landmark: Feature | null;
+  belfry: Feature | null;
+  chambers: boolean;
+}
+export interface CalendarEntry extends Place {
+  terrain: number;
+  plan: LayerFile;
+  ground: LayerFile;
+  maps: LayerFile[];
+  blend: number;
+  layers: LayerFile[];
+  objects: number;
+  selection: string;
+}
+export const foliage = 'cal-leaves.bin.gz';
+export function resources(entry: CalendarEntry): LayerFile[] {
+  return [entry.plan, entry.ground, foliage, ...entry.maps, ...entry.layers];
+}
 export interface Manifest {
-  format: 2;
+  format: 3;
   release: string;
+  baked: string;
+  chronology: string;
   world: string;
   catalogue: string;
-  years: typeof years;
+  years: Year[];
   zone: { name: 'strelka'; bounds: Rect; axes: Scene['coordinates'] };
-  editions: Record<Year, Edition>;
-  files: Record<PublicFile, FileInfo> & Partial<Record<FileName, FileInfo>>;
+  editions: Record<Highlight, Edition>;
+  calendar: Record<Year, CalendarEntry>;
+  files: Record<PublicFile | LayerFile, FileInfo> & Partial<Record<FileName, FileInfo>>;
+}
+export function layerName(value: string): value is LayerFile {
+  return /^cal-(?:ground-\d{4}\.bin\.gz|plan-\d{4}\.json\.gz|paint-\d{4}\.webp|leaves\.bin\.gz|(?:model|town)-[a-z0-9-]+\.bin\.gz)$/.test(
+    value
+  );
+}
+function feature(value: unknown): value is Feature | null {
+  return (
+    value === null ||
+    (object(value) &&
+      natural(value.id) &&
+      finite(value.x) &&
+      finite(value.z) &&
+      typeof value.key === 'string' &&
+      /^[a-z0-9_-]{1,60}$/.test(value.key) &&
+      typeof value.name === 'string' &&
+      value.name.length > 0 &&
+      value.name.length <= 240)
+  );
+}
+function validEntry(entry: unknown, year: Year): entry is CalendarEntry {
+  return (
+    object(entry) &&
+    natural(entry.terrain, 1010, year) &&
+    entry.plan === `cal-plan-${entry.terrain}.json.gz` &&
+    entry.ground === `cal-ground-${entry.terrain}.bin.gz` &&
+    Array.isArray(entry.maps) &&
+    (entry.maps.length === 1 || entry.maps.length === 2) &&
+    entry.maps.every((k) => typeof k === 'string' && /^cal-paint-\d{4}\.webp$/.test(k)) &&
+    finite(entry.blend) &&
+    entry.blend >= 0 &&
+    entry.blend <= 1 &&
+    (entry.maps.length === 1 ? entry.blend === 0 : entry.maps[0] < entry.maps[1]) &&
+    Array.isArray(entry.layers) &&
+    entry.layers.length > 0 &&
+    entry.layers.length <= 60 &&
+    entry.layers.every((k) => typeof k === 'string' && /^cal-(?:model|town)-[a-z0-9-]+\.bin\.gz$/.test(k)) &&
+    new Set(entry.layers).size === entry.layers.length &&
+    natural(entry.objects, 1, 10000) &&
+    digest(entry.selection) &&
+    feature(entry.landmark) &&
+    feature(entry.belfry) &&
+    typeof entry.chambers === 'boolean'
+  );
 }
 
 export function requireData(test: unknown, item: string): asserts test {
   if (!test) throw new Error(`Повреждены данные участка (${item}).`);
 }
-function object(value: unknown): value is Record<string, unknown> {
+export function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 function natural(value: unknown, minimum = 1, maximum = 100_000_000): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= minimum && value <= maximum;
 }
-function finite(value: unknown): value is number {
+export function finite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) < 100_000;
 }
-function vector(value: unknown, length: number): value is number[] {
+export function vector(value: unknown, length: number): value is number[] {
   return Array.isArray(value) && value.length === length && value.every(finite);
 }
 function digest(value: unknown): value is string {
@@ -136,12 +220,18 @@ function bounds(value: unknown): value is Rect {
 export function readManifest(value: unknown, distribution: 'local' | 'web' = 'local'): Manifest {
   requireData(
     object(value) &&
-      value.format === 2 &&
+      value.format === 3 &&
+      digest(value.baked) &&
+      digest(value.chronology) &&
       digest(value.release) &&
       digest(value.world) &&
       digest(value.catalogue) &&
-      vector(value.years, years.length) &&
-      value.years.every((v, i) => v === years[i]) &&
+      vector(value.years, 309) &&
+      value.years[0] === 1010 &&
+      value.years.at(-1) === 2026 &&
+      value.years.every((v, i, list) => Number.isInteger(v) && (!i || v > list[i - 1])) &&
+      object(value.calendar) &&
+      Object.keys(value.calendar).length === value.years.length &&
       object(value.zone) &&
       value.zone.name === 'strelka' &&
       value.zone.axes === 'east,up,south/m' &&
@@ -151,29 +241,36 @@ export function readManifest(value: unknown, distribution: 'local' | 'web' = 'lo
       object(value.files),
     'манифест'
   );
+  const names = new Set<string>(distribution === 'web' ? publicFiles : httpFiles);
+  for (const year of value.years) {
+    const item = value.calendar[year];
+    requireData(validEntry(item, year), `календарь ${year}`);
+    for (const key of resources(item)) names.add(key);
+  }
   const lights = new Set<string>();
   for (const year of years) {
     const entry = value.editions[year];
+    const matching = value.calendar[year];
     requireData(
       object(entry) &&
         entry.scene === byYear(year, 'scene.json') &&
         entry.geometry === byYear(year, 'mesh.bin.gz') &&
-        natural(entry.terrain, 1, year) &&
+        object(matching) &&
+        entry.terrain === matching.terrain &&
         digest(entry.light) &&
         !lights.has(entry.light),
       `эпоха ${year}`
     );
     lights.add(entry.light);
   }
-  const names = distribution === 'web' ? publicFiles : httpFiles;
   for (const key of names) {
     const file = value.files[key];
     requireData(object(file) && digest(file.sha256) && natural(file.bytes, 1, 16_777_216), key);
   }
-  requireData(Object.keys(value.files).length === names.length, 'набор файлов');
+  requireData(Object.keys(value.files).length === names.size, 'набор файлов');
   return value as unknown as Manifest;
 }
-function validGrid(h: unknown, box: Rect): h is Heights {
+export function validGrid(h: unknown, box: Rect): h is Heights {
   return (
     object(h) &&
     finite(h.x) &&
@@ -189,7 +286,7 @@ function validGrid(h: unknown, box: Rect): h is Heights {
     vector(h.samples, h.width * h.depth)
   );
 }
-function validBarrier(shape: unknown): shape is Barrier {
+export function validBarrier(shape: unknown): shape is Barrier {
   if (!object(shape) || !natural(shape.id)) return false;
   if ('circle' in shape)
     return !('points' in shape) && vector(shape.circle, 3) && shape.circle[2] > 0 && shape.circle[2] < 10;
@@ -204,9 +301,10 @@ function validBarrier(shape: unknown): shape is Barrier {
   }
   return sum > 0.00001;
 }
-function validDraw(draw: unknown): draw is Draw {
+export function validDraw(draw: unknown): draw is Draw {
   if (
     !object(draw) ||
+    ('omitFromProbe' in draw && draw.omitFromProbe !== true) ||
     !passes.some((p) => draw.pass === p) ||
     !natural(draw.start, 0) ||
     !natural(draw.length) ||
@@ -231,6 +329,7 @@ export function readScene(scene: unknown, year: Year = initialYear): Scene {
       scene.version === 1 &&
       scene.coordinates === 'east,up,south/m' &&
       scene.year === year &&
+      (!('probe' in scene) || vector(scene.probe, 3)) &&
       bounds(scene.bounds) &&
       natural(scene.byteLength, 16, 64 * 1024 * 1024),
     'версия и границы'
@@ -268,7 +367,7 @@ export function readScene(scene: unknown, year: Year = initialYear): Scene {
   return scene as unknown as Scene;
 }
 
-export function readMesh(buffer: ArrayBuffer, scene: Scene): Mesh {
+export function readMesh(buffer: ArrayBuffer, scene: Pick<Scene, 'draws' | 'byteLength'>): Mesh {
   requireData(buffer.byteLength === scene.byteLength && buffer.byteLength >= 16, 'размер геометрии');
   const header = new DataView(buffer);
   requireData(header.getUint32(0, false) === 0x59573031, 'YW01');

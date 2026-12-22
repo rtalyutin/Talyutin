@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <meta name="theme-color" content="#172324">
     <meta name="referrer" content="no-referrer">
-    <title>Ярославль · Прогулка по Стрелке в 1911, 1962 и 2026 годах</title>
-    <meta name="description" content="Пройдите от Успенского собора к Волге. Переключайтесь между 1911, 1962 и 2026 годами и сравнивайте Ярославль с одной точки. Для ходьбы нужна клавиатура.">
+    <title>Ярославль · Прогулка по Стрелке с 1010 по 2026 год</title>
+    <meta name="description" content="Пройдите по Стрелке и сравните Ярославль с одной точки. 309 дат с 1010 по 2026 год. Управляйте прогулкой с клавиатуры или касанием.">
     <link rel="canonical" href="https://talyutin.ru/yaroslavl-walk">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="ru_RU">
-    <meta property="og:title" content="Ярославль · Прогулка по Стрелке в трёх эпохах">
-    <meta property="og:description" content="Старый собор с колокольней, парк и новый храм. Сравните Стрелку с одной точки в 1911, 1962 и 2026 годах.">
+    <meta property="og:title" content="Ярославль · 309 дат в истории Стрелки">
+    <meta property="og:description" content="Деревянный город, старый собор с колокольней, парк и новый храм. Смотрите, как менялась Стрелка с 1010 по 2026 год.">
     <meta property="og:url" content="https://talyutin.ru/yaroslavl-walk">
     <meta property="og:image" content="https://talyutin.ru/yaroslavl-walk/share.jpg">
     <meta property="og:image:alt" content="Колокольня и старый Успенский собор с лужайки на Стрелке">
@@ -97,7 +97,10 @@
     </header>
     <main id="menu">
       <button type="button" id="yearMenu" class="date" aria-haspopup="dialog" aria-controls="eras" disabled>
-        <span>1911 год</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+        <span>1911 год</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="m3 6 5 5 5-5"/>
+        </svg>
         <small>Сменить год</small>
       </button>
       <h1>Ярославль</h1>
@@ -151,20 +154,36 @@
       <div>
         <kbd lang="en">Esc</kbd>Пауза
       </div>
-      <div class="time-key"><kbd lang="en">T</kbd>Сменить год
+      <div class="time-key">
+        <kbd lang="en">T</kbd>Сменить год
       </div>
-      <p class="touch-help">Осмотритесь движением пальца. Для ходьбы нужна клавиатура.</p>
+      <p class="touch-help">Ведите пальцем слева, чтобы идти. Справа можно осмотреться.</p>
     </footer>
     <div id="walk" hidden>
-      <button type="button" id="badge" aria-label="Сменить год" title="Сменить год (T)" aria-controls="eras" aria-haspopup="dialog">
+      <button
+        type="button"
+        id="badge"
+        aria-label="Сменить год"
+        title="Сменить год (T)"
+        aria-controls="eras"
+        aria-haspopup="dialog"
+      >
         <svg>
           <use href="#pin"/>
         </svg>
         <span>Стрелка</span><span class="year"></span>
-        <svg class="caret" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+        <svg class="caret" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="m3 6 5 5 5-5"/>
+        </svg>
       </button>
       <div class="navigation">
-        <button type="button" id="quickMap" class="square" aria-label="Карта квартала" title="Карта квартала (M)">
+        <button
+          type="button"
+          id="quickMap"
+          class="square"
+          aria-label="Карта квартала"
+          title="Карта квартала (M)"
+        >
           <svg>
             <use href="#fold"/>
           </svg>
@@ -174,6 +193,19 @@
             <use href="#pause-icon"/>
           </svg>
         </button>
+      </div>
+      <div id="joystick" aria-hidden="true">
+        <svg viewBox="0 0 120 120" fill="none" stroke="currentColor">
+          <circle cx="60" cy="60" r="57" stroke-opacity=".72"/>
+          <circle cx="60" cy="60" r="43" stroke-dasharray="1 5" stroke-opacity=".72"/>
+          <path
+            d="m54 17 6-5 6 5m37 37 5 6-5 6M66 103l-6 5-6-5M17 66l-5-6 5-6"
+            stroke-width="2.3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span class="thumb"></span>
       </div>
       <div id="notice" role="status" hidden></div>
       <div id="hint" role="status" hidden></div>
@@ -198,13 +230,56 @@
     <div id="feedback" hidden>
       <span id="message" role="status"></span>
       <button type="button" id="again" hidden>Повторить</button>
-      <button type="button" id="dismiss" aria-label="Скрыть сообщение"><svg><use href="#cross"/></svg></button>
+      <button type="button" id="dismiss" aria-label="Скрыть сообщение">
+        <svg>
+          <use href="#cross"/>
+        </svg>
+      </button>
     </div>
     <dialog id="eras" aria-labelledby="eraTitle">
-      <button type="button" id="eraClose" class="square" aria-label="Закрыть выбор года"><svg><use href="#cross"/></svg></button>
+      <button type="button" id="eraClose" class="square" aria-label="Закрыть выбор года">
+        <svg>
+          <use href="#cross"/>
+        </svg>
+      </button>
       <div class="kicker" id="now">Стрелка · 1911 год</div>
       <h2 id="eraTitle">Год прогулки</h2>
-      <div id="eraList" role="group" aria-label="Доступные годы"><!--DATES--></div>
+      <div id="highlights">
+        <div id="eraList" role="group" aria-label="Три эпохи"><!--DATES--></div>
+        <button id="calendar" type="button" aria-controls="chronology" aria-expanded="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <rect x="3" y="5" width="18" height="16" rx="2"/>
+            <path d="M7 3v4m10-4v4M3 10h18M7 14h2m2 0h2m2 0h2M7 17h2m2 0h2"/>
+          </svg>
+          <span id="calendarLabel">Все даты</span>
+          <span id="dateRange"></span>
+          <svg aria-hidden="true" viewBox="0 0 16 16">
+            <path d="m6 3 5 5-5 5"/>
+          </svg>
+        </button>
+      </div>
+      <section id="chronology" hidden aria-label="Календарь">
+        <div class="century">
+          <button type="button" id="older" aria-label="Предыдущий век">
+            <svg aria-hidden="true" viewBox="0 0 16 16">
+              <path d="m10 3-5 5 5 5"/>
+            </svg>
+          </button>
+          <select id="century" aria-label="Век"></select>
+          <button type="button" id="newer" aria-label="Следующий век">
+            <svg aria-hidden="true" viewBox="0 0 16 16">
+              <path d="m6 3 5 5-5 5"/>
+            </svg>
+          </button>
+        </div>
+        <div id="dateGrid"></div>
+        <button type="button" id="backToEras">
+          <svg aria-hidden="true" viewBox="0 0 16 16">
+            <path d="m10 3-5 5 5 5"/>
+          </svg>
+          Три эпохи
+        </button>
+      </section>
       <div class="era-footer">
         <p id="awaiting" role="status">Выберите год, чтобы увидеть, как изменилась Стрелка.</p>
         <button type="button" id="stop" hidden>Отменить</button>
@@ -221,20 +296,24 @@
       <section id="history">
         <p id="chapter"></p>
         <p>
-          В основе прогулки — исторический атлас Ярославля. Мелкие детали фасадов, фактура земли,
-          листва и освещение передают возможный вид летнего дня.
+          В основе прогулки — исторический атлас Ярославля. Мелкие детали фасадов, фактура земли, листва и
+          освещение передают возможный вид летнего дня.
         </p>
         <h3>Как гулять</h3>
         <p>
-          Границы квартала видны на карте. Нажмите на год или клавишу <b>T</b>, чтобы открыть выбор эпох.
-          Клавиши <b>1</b>, <b>2</b> и <b>3</b> переключают годы. Если под ногами окажется вода или
-          здание, вы переместитесь на ближайший свободный участок.
+          Границы квартала видны на карте. Нажмите на год или клавишу <b>T</b>, чтобы открыть календарь.
+          Выберите век и год. Клавиши <b>1</b>, <b>2</b>&nbsp;и <b>3</b>&nbsp;сразу открывают 1911, 1962 и 2026 годы.
+          Если под ногами окажется вода или здание, вы переместитесь на ближайший свободный участок.
         </p>
         <p>
           <b>WASD</b>&nbsp;или стрелки — ходьба. Для обзора щёлкните по сцене и двигайте мышью. Можно также
           вести мышь с нажатой кнопкой или использовать <b>I J K L</b>. <b>M</b>&nbsp;открывает карту, <b
             >Esc</b
           >&nbsp;ставит прогулку на паузу.
+        </p>
+        <p>
+          На сенсорном экране потяните джойстик слева и одновременно ведите вторым пальцем справа, чтобы
+          смотреть по сторонам. Отпустите джойстик для остановки.
         </p>
         <h3>Источники</h3>
         <p class="links">
@@ -260,7 +339,7 @@
           >, ODbL 1.0. Шрифты Prata и Golos Text, SIL OFL 1.1. Ссылки открываются через интернет.</small
         >
         <details>
-          <summary>Лицензии шрифтов</summary>
+          <summary>Открытые лицензии</summary>
           <pre lang="en"><!--OFL--></pre>
         </details>
       </section>

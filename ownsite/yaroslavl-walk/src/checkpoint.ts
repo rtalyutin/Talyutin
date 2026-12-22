@@ -20,7 +20,7 @@ type Start =
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 function support(manifest: Manifest, year: Year) {
-  return `terrain/${manifest.editions[year].terrain}`;
+  return `terrain/${manifest.calendar[year].terrain}`;
 }
 function valid(value: unknown, manifest: Manifest): value is Checkpoint {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -36,7 +36,7 @@ function valid(value: unknown, manifest: Manifest): value is Checkpoint {
     e.zone === manifest.zone.name &&
     e.coordinates === 1 &&
     e.axes === manifest.zone.axes &&
-    isYear(e.year) &&
+    isYear(e.year, manifest) &&
     e.support === support(manifest, e.year) &&
     range(e.x, west, east) &&
     range(e.z, north, south) &&

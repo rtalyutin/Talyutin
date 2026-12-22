@@ -1,7 +1,7 @@
 import type { Pose } from './camera.ts';
-import type { Scene } from './contract.ts';
+import { featured, type Scene } from './contract.ts';
 import { groundLevel, shoreGuard } from './ground.ts';
-import { sceneLabel } from './history.ts';
+import { caption, chapters } from './history.ts';
 
 /** A north-up plan drawn from the actual ground, collision outlines and confirmed pose. */
 export function drawPlan(canvas: HTMLCanvasElement, scene: Scene, cover: ImageBitmap, pose: Pose) {
@@ -79,11 +79,15 @@ export function drawPlan(canvas: HTMLCanvasElement, scene: Scene, cover: ImageBi
     g.fillStyle = '#2a362c';
     g.fillText(title, x(u), y(v));
   };
-  const features = sceneLabel(scene);
-  if (features.old || features.modern) label('Успенский собор', features.modern ? 761 : 748, 286);
-  else label('Парк', 719, 282, 'center');
-  if (features.bell) label('Колокольня', 682, 301, 'right');
-  label('Палаты', 740, 220, 'center');
+  const features = scene.place;
+  if (features) {
+    const main = features.landmark;
+    if (main) label(caption(features), main.x + 31, main.z + 4);
+    else if (features.chambers)
+      label(featured(scene.year) ? chapters[scene.year].landmark : caption(features), 719, 282, 'center');
+    if (features.belfry) label('Колокольня', features.belfry.x - 12, features.belfry.z - 8, 'right');
+    if (features.chambers) label('Палаты', 740, 220, 'center');
+  }
   label('Волга', 940, 219, 'right');
   g.fillStyle = '#453d2f';
   g.beginPath();

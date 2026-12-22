@@ -1,14 +1,16 @@
 import { camera, frame, mirrorSize, type Pose, type Renderer } from './camera.ts';
 import {
+  type Draw,
   type EpochData,
   isDatedMap,
   type MapName,
   maps,
-  type Pass,
   passes,
   type WorldData,
 } from './contract.ts';
+import { daylight } from './daylight.ts';
 import { frameGate } from './pacing.ts';
+import { pipeline } from './pipeline.ts';
 import { shader, textureRules } from './shaders.ts';
 
 // Adapted from the atlas WebGL2 painter. Use metric geometry and a perspective
@@ -24,7 +26,12 @@ export const contextOptions: WebGLContextAttributes = {
 };
 
 export function openContext(canvas: HTMLCanvasElement) {
-  const gl = canvas.getContext('webgl2', contextOptions);
+  const gl = canvas.getContext(
+    'webgl2',
+    matchMedia('(pointer:coarse)').matches
+      ? { ...contextOptions, powerPreference: 'low-power' }
+      : contextOptions
+  );
   if (!gl)
     throw new Error(
       'Для прогулки нужен WebGL 2. Проверьте аппаратное ускорение в настройках браузера или откройте приложение в свежей версии Chrome, Firefox или Edge.'
@@ -41,40 +48,6 @@ export function software(gl: WebGL2RenderingContext) {
   );
 }
 
-function pipeline(gl: WebGL2RenderingContext, pass: Pass | 'mirror', softwareSampling: boolean) {
-  const source = shader(pass, softwareSampling);
-  const program = gl.createProgram();
-  if (!program) throw new Error('Не удалось создать графическую программу.');
-  function stage(type: number, code: string) {
-    const sh = gl.createShader(type);
-    if (!sh) throw new Error('Не удалось создать шейдер.');
-    try {
-      gl.shaderSource(sh, `#version 300 es\n${code}`);
-      gl.compileShader(sh);
-      gl.attachShader(program, sh);
-    } finally {
-      gl.deleteShader(sh);
-    }
-  }
-  try {
-    stage(gl.VERTEX_SHADER, source.vertex);
-    stage(gl.FRAGMENT_SHADER, source.fragment);
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      const info = gl
-        .getAttachedShaders(program)
-        ?.map((s) => gl.getShaderInfoLog(s))
-        .join('\n');
-      const detail = gl.getProgramInfoLog(program);
-      throw new Error(`Ошибка WebGL 2 (${pass}). ${info || detail}`);
-    }
-    return program;
-  } catch (error) {
-    gl.deleteProgram(program);
-    throw error;
-  }
-}
-
 export function projectCover(cover: WorldData['scene']['cover']): [number, number, number, number] {
   const [x, z, step, w, h] = cover;
   return [x - step / 2, z - step / 2, 1 / (w * step), 1 / (h * step)];
@@ -85,6 +58,8 @@ export type TextureBank = Map<MapName, { texture: WebGLTexture; users: number }>
 export function webgl(canvas: HTMLCanvasElement, world: EpochData, bank: TextureBank = new Map()): Renderer {
   const gl = openContext(canvas);
   const { mesh, images, scene } = world;
+  const dated = !!scene.probe;
+  const coarse = matchMedia('(pointer:coarse)').matches;
   const release: Array<() => void> = [];
   const gate = frameGate(gl);
   release.push(gate.clear);
@@ -122,13 +97,63 @@ export function webgl(canvas: HTMLCanvasElement, world: EpochData, bank: Texture
     attribute(2, mesh.paint, 4, gl.UNSIGNED_BYTE, true);
     attribute(3, mesh.uv, 2, gl.UNSIGNED_SHORT, true);
     const instances = upload(gl.ARRAY_BUFFER, mesh.instances);
-    for (const i of [4, 5]) {
+    const columns = dated ? 4 : 2;
+    const stride = columns * 16;
+    let offset = -1;
+    function moveBase(draw: Draw) {
+      if (draw.offset !== offset) {
+        offset = draw.offset;
+        for (let i = 0; i < columns; i++)
+          gl.vertexAttribPointer(i + 4, 4, gl.FLOAT, false, stride, offset * stride + i * 16);
+      }
+    }
+    function submit(draw: Draw) {
+      moveBase(draw);
+      gl.drawElementsInstanced(gl.TRIANGLES, draw.length, gl.UNSIGNED_INT, 4 * draw.start, draw.count);
+    }
+    for (let i = 4; i < 4 + columns; i++) {
       gl.enableVertexAttribArray(i);
       gl.vertexAttribDivisor(i, 1);
     }
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     const softwareSampling = software(gl);
+    // Group consecutive ranges only when they use the same instance base and
+    // winding state. Visibility, near-to-far order and index ranges stay unchanged.
+    const multi = gl.getExtension('WEBGL_multi_draw');
+    const counts = new Int32Array(scene.draws.length);
+    const starts = new Int32Array(scene.draws.length);
+    const repetitions = new Int32Array(scene.draws.length);
+    function batch(list: Draw[], i: number) {
+      const first = list[i];
+      let end = i + 1;
+      if (multi) {
+        while (end < list.length && list[end].offset === first.offset && list[end].cull === first.cull) end++;
+        if (end > i + 1) {
+          moveBase(first);
+          for (let j = i; j < end; j++) {
+            const item = list[j];
+            counts[j - i] = item.length;
+            starts[j - i] = 4 * item.start;
+            repetitions[j - i] = item.count;
+          }
+          multi.multiDrawElementsInstancedWEBGL(
+            gl.TRIANGLES,
+            counts,
+            0,
+            gl.UNSIGNED_INT,
+            starts,
+            0,
+            repetitions,
+            0,
+            end - i
+          );
+          return end;
+        }
+      }
+      submit(first);
+      return end;
+    }
     const aniso = softwareSampling ? null : gl.getExtension('EXT_texture_filter_anisotropic');
     const bindings = maps.map((key, unit) => {
       const rule = textureRules[key];
@@ -145,7 +170,7 @@ export function webgl(canvas: HTMLCanvasElement, world: EpochData, bank: Texture
           gl.deleteTexture(tex);
         }
       });
-      if (old) return tex;
+      if (old || (dated && (key === 'reflection' || key === 'walls'))) return tex;
       const bitmap = images[key];
       if (!bitmap) throw new Error('Пропущен материал квартала.');
 
@@ -190,7 +215,9 @@ export function webgl(canvas: HTMLCanvasElement, world: EpochData, bank: Texture
       throw new Error('Не удалось подготовить отражения на воде.');
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     const steps = (['mirror', ...passes] as const).map((pass) => {
-      const program = allocate(pipeline(gl, pass, softwareSampling), (p) => gl.deleteProgram(p));
+      const program = allocate(pipeline(gl, pass, shader(pass, softwareSampling, dated, coarse)), (p) =>
+        gl.deleteProgram(p)
+      );
       const locate = (key: string) => gl.getUniformLocation(program, key);
       gl.useProgram(program);
       maps.forEach((key, i) => {
@@ -219,6 +246,7 @@ export function webgl(canvas: HTMLCanvasElement, world: EpochData, bank: Texture
     gl.frontFace(gl.CCW);
     gl.disable(gl.BLEND);
     gl.clearColor(0, 0, 0, 0);
+    if (dated) daylight(gl, scene, bindings, projectCover(scene.cover), coarse, submit);
     function finish() {
       gl.finish();
       const error = gl.getError();
@@ -233,13 +261,13 @@ export function webgl(canvas: HTMLCanvasElement, world: EpochData, bank: Texture
       let culling = false;
       for (const [unit, texture] of bindings.entries()) {
         gl.activeTexture(gl.TEXTURE0 + unit);
-        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.bindTexture(dated && maps[unit] === 'reflection' ? gl.TEXTURE_CUBE_MAP : gl.TEXTURE_2D, texture);
       }
       gl.activeTexture(gl.TEXTURE0 + maps.length);
       gl.bindTexture(gl.TEXTURE_2D, surface);
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, instances);
-      let offset = -1;
+      offset = -1;
       let calls = 0;
       for (const p of steps) {
         // The reflection pass writes an offscreen image. Only the river
@@ -264,19 +292,15 @@ export function webgl(canvas: HTMLCanvasElement, world: EpochData, bank: Texture
         gl.uniform3fv(p.up, view.up);
         gl.uniform3fv(p.right, view.right);
         gl.uniform1f(p.time, time);
-        for (const draw of list) {
+        for (let i = 0; i < list.length;) {
+          const draw = list[i];
           const exterior = draw.cull === 'back';
           if (culling !== exterior) {
             if (exterior) gl.enable(gl.CULL_FACE);
             else gl.disable(gl.CULL_FACE);
             culling = exterior;
           }
-          if (draw.offset !== offset) {
-            offset = draw.offset;
-            gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 32, offset * 32);
-            gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, offset * 32 + 16);
-          }
-          gl.drawElementsInstanced(gl.TRIANGLES, draw.length, gl.UNSIGNED_INT, 4 * draw.start, draw.count);
+          i = batch(list, i);
           calls++;
         }
       }

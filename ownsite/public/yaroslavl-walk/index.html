@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <meta name="theme-color" content="#172324">
     <meta name="referrer" content="no-referrer">
-    <title>Ярославль · Прогулка по Стрелке в 1911, 1962 и 2026 годах</title>
-    <meta name="description" content="Пройдите от Успенского собора к Волге. Переключайтесь между 1911, 1962 и 2026 годами и сравнивайте Ярославль с одной точки. Для ходьбы нужна клавиатура.">
+    <title>Ярославль · Прогулка по Стрелке с 1010 по 2026 год</title>
+    <meta name="description" content="Пройдите по Стрелке и сравните Ярославль с одной точки. 309 дат с 1010 по 2026 год. Управляйте прогулкой с клавиатуры или касанием.">
     <link rel="canonical" href="https://talyutin.ru/yaroslavl-walk">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="ru_RU">
-    <meta property="og:title" content="Ярославль · Прогулка по Стрелке в трёх эпохах">
-    <meta property="og:description" content="Старый собор с колокольней, парк и новый храм. Сравните Стрелку с одной точки в 1911, 1962 и 2026 годах.">
+    <meta property="og:title" content="Ярославль · 309 дат в истории Стрелки">
+    <meta property="og:description" content="Деревянный город, старый собор с колокольней, парк и новый храм. Смотрите, как менялась Стрелка с 1010 по 2026 год.">
     <meta property="og:url" content="https://talyutin.ru/yaroslavl-walk">
     <meta property="og:image" content="https://talyutin.ru/yaroslavl-walk/share.jpg">
     <meta property="og:image:alt" content="Колокольня и старый Успенский собор с лужайки на Стрелке">
@@ -19,7 +19,7 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%231a2828'/%3E%3Cpath d='M32 6v14m-5-9h10M17 51V36Q12 28 32 17Q52 28 47 36V51M10 51h44M24 50V38q8-11 16 0v12' stroke='%23f8dda3' stroke-width='3' fill='none'/%3E%3C/svg%3E"
     >
-    <link rel="stylesheet" href="/yaroslavl-walk/style.css?v=838252a9b1692e9c">
+    <link rel="stylesheet" href="/yaroslavl-walk/style.css?v=cc60e8dd751ba22a">
   </head>
   <body id="app" data-mode="loading">
     <canvas
@@ -97,7 +97,10 @@
     </header>
     <main id="menu">
       <button type="button" id="yearMenu" class="date" aria-haspopup="dialog" aria-controls="eras" disabled>
-        <span>1911 год</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+        <span>1911 год</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="m3 6 5 5 5-5"/>
+        </svg>
         <small>Сменить год</small>
       </button>
       <h1>Ярославль</h1>
@@ -151,20 +154,36 @@
       <div>
         <kbd lang="en">Esc</kbd>Пауза
       </div>
-      <div class="time-key"><kbd lang="en">T</kbd>Сменить год
+      <div class="time-key">
+        <kbd lang="en">T</kbd>Сменить год
       </div>
-      <p class="touch-help">Осмотритесь движением пальца. Для ходьбы нужна клавиатура.</p>
+      <p class="touch-help">Ведите пальцем слева, чтобы идти. Справа можно осмотреться.</p>
     </footer>
     <div id="walk" hidden>
-      <button type="button" id="badge" aria-label="Сменить год" title="Сменить год (T)" aria-controls="eras" aria-haspopup="dialog">
+      <button
+        type="button"
+        id="badge"
+        aria-label="Сменить год"
+        title="Сменить год (T)"
+        aria-controls="eras"
+        aria-haspopup="dialog"
+      >
         <svg>
           <use href="#pin"/>
         </svg>
         <span>Стрелка</span><span class="year"></span>
-        <svg class="caret" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+        <svg class="caret" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="m3 6 5 5 5-5"/>
+        </svg>
       </button>
       <div class="navigation">
-        <button type="button" id="quickMap" class="square" aria-label="Карта квартала" title="Карта квартала (M)">
+        <button
+          type="button"
+          id="quickMap"
+          class="square"
+          aria-label="Карта квартала"
+          title="Карта квартала (M)"
+        >
           <svg>
             <use href="#fold"/>
           </svg>
@@ -174,6 +193,19 @@
             <use href="#pause-icon"/>
           </svg>
         </button>
+      </div>
+      <div id="joystick" aria-hidden="true">
+        <svg viewBox="0 0 120 120" fill="none" stroke="currentColor">
+          <circle cx="60" cy="60" r="57" stroke-opacity=".72"/>
+          <circle cx="60" cy="60" r="43" stroke-dasharray="1 5" stroke-opacity=".72"/>
+          <path
+            d="m54 17 6-5 6 5m37 37 5 6-5 6M66 103l-6 5-6-5M17 66l-5-6 5-6"
+            stroke-width="2.3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span class="thumb"></span>
       </div>
       <div id="notice" role="status" hidden></div>
       <div id="hint" role="status" hidden></div>
@@ -198,13 +230,22 @@
     <div id="feedback" hidden>
       <span id="message" role="status"></span>
       <button type="button" id="again" hidden>Повторить</button>
-      <button type="button" id="dismiss" aria-label="Скрыть сообщение"><svg><use href="#cross"/></svg></button>
+      <button type="button" id="dismiss" aria-label="Скрыть сообщение">
+        <svg>
+          <use href="#cross"/>
+        </svg>
+      </button>
     </div>
     <dialog id="eras" aria-labelledby="eraTitle">
-      <button type="button" id="eraClose" class="square" aria-label="Закрыть выбор года"><svg><use href="#cross"/></svg></button>
+      <button type="button" id="eraClose" class="square" aria-label="Закрыть выбор года">
+        <svg>
+          <use href="#cross"/>
+        </svg>
+      </button>
       <div class="kicker" id="now">Стрелка · 1911 год</div>
       <h2 id="eraTitle">Год прогулки</h2>
-      <div id="eraList" role="group" aria-label="Доступные годы"><button type="button" class="era" data-year="1911" aria-pressed="false" aria-keyshortcuts="1">
+      <div id="highlights">
+        <div id="eraList" role="group" aria-label="Три эпохи"><button type="button" class="era" data-year="1911" aria-pressed="false" aria-keyshortcuts="1">
     <img alt="" width="104" height="65" src="data:image/webp;base64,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">
     <span><strong>1911</strong><small>Старый собор и колокольня</small></span>
     <i aria-hidden="true"></i>
@@ -219,6 +260,40 @@
     <span><strong>2026</strong><small>Новый Успенский собор</small></span>
     <i aria-hidden="true"></i>
   </button></div>
+        <button id="calendar" type="button" aria-controls="chronology" aria-expanded="false">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <rect x="3" y="5" width="18" height="16" rx="2"/>
+            <path d="M7 3v4m10-4v4M3 10h18M7 14h2m2 0h2m2 0h2M7 17h2m2 0h2"/>
+          </svg>
+          <span id="calendarLabel">Все даты</span>
+          <span id="dateRange"></span>
+          <svg aria-hidden="true" viewBox="0 0 16 16">
+            <path d="m6 3 5 5-5 5"/>
+          </svg>
+        </button>
+      </div>
+      <section id="chronology" hidden aria-label="Календарь">
+        <div class="century">
+          <button type="button" id="older" aria-label="Предыдущий век">
+            <svg aria-hidden="true" viewBox="0 0 16 16">
+              <path d="m10 3-5 5 5 5"/>
+            </svg>
+          </button>
+          <select id="century" aria-label="Век"></select>
+          <button type="button" id="newer" aria-label="Следующий век">
+            <svg aria-hidden="true" viewBox="0 0 16 16">
+              <path d="m6 3 5 5-5 5"/>
+            </svg>
+          </button>
+        </div>
+        <div id="dateGrid"></div>
+        <button type="button" id="backToEras">
+          <svg aria-hidden="true" viewBox="0 0 16 16">
+            <path d="m10 3-5 5 5 5"/>
+          </svg>
+          Три эпохи
+        </button>
+      </section>
       <div class="era-footer">
         <p id="awaiting" role="status">Выберите год, чтобы увидеть, как изменилась Стрелка.</p>
         <button type="button" id="stop" hidden>Отменить</button>
@@ -235,20 +310,24 @@
       <section id="history">
         <p id="chapter"></p>
         <p>
-          В основе прогулки — исторический атлас Ярославля. Мелкие детали фасадов, фактура земли,
-          листва и освещение передают возможный вид летнего дня.
+          В основе прогулки — исторический атлас Ярославля. Мелкие детали фасадов, фактура земли, листва и
+          освещение передают возможный вид летнего дня.
         </p>
         <h3>Как гулять</h3>
         <p>
-          Границы квартала видны на карте. Нажмите на год или клавишу <b>T</b>, чтобы открыть выбор эпох.
-          Клавиши <b>1</b>, <b>2</b> и <b>3</b> переключают годы. Если под ногами окажется вода или
-          здание, вы переместитесь на ближайший свободный участок.
+          Границы квартала видны на карте. Нажмите на год или клавишу <b>T</b>, чтобы открыть календарь.
+          Выберите век и год. Клавиши <b>1</b>, <b>2</b>&nbsp;и <b>3</b>&nbsp;сразу открывают 1911, 1962 и 2026 годы.
+          Если под ногами окажется вода или здание, вы переместитесь на ближайший свободный участок.
         </p>
         <p>
           <b>WASD</b>&nbsp;или стрелки — ходьба. Для обзора щёлкните по сцене и двигайте мышью. Можно также
           вести мышь с нажатой кнопкой или использовать <b>I J K L</b>. <b>M</b>&nbsp;открывает карту, <b
             >Esc</b
           >&nbsp;ставит прогулку на паузу.
+        </p>
+        <p>
+          На сенсорном экране потяните джойстик слева и одновременно ведите вторым пальцем справа, чтобы
+          смотреть по сторонам. Отпустите джойстик для остановки.
         </p>
         <h3>Источники</h3>
         <p class="links">
@@ -274,7 +353,7 @@
           >, ODbL 1.0. Шрифты Prata и Golos Text, SIL OFL 1.1. Ссылки открываются через интернет.</small
         >
         <details>
-          <summary>Лицензии шрифтов</summary>
+          <summary>Открытые лицензии</summary>
           <pre lang="en">Copyright 2011 The Prata Project Authors (https://github.com/cyrealtype/Prata)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
@@ -483,6 +562,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         </p>
       </section>
     </dialog>
-    <script type="module" src="/yaroslavl-walk/walk.js?v=68f991b6c9934cae"></script>
+    <script type="module" src="/yaroslavl-walk/walk.js?v=0218c647df9430d0"></script>
   </body>
 </html>

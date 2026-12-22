@@ -1,3 +1,4 @@
+import { touchControls } from './touch.ts';
 import type { World } from './world.ts';
 import { keyboard, sensitivity } from './world.ts';
 
@@ -19,6 +20,7 @@ const motion = new Set([
 /** Only the walk owns motion. Pointer lock is optional and is never reacquired by a timer. */
 export function bindInput(
   canvas: HTMLCanvasElement,
+  pad: HTMLElement,
   actions: {
     active: () => World | null;
     pause: () => void;
@@ -31,8 +33,16 @@ export function bindInput(
   let changed = false;
   let locked = false;
   let lockOrigin: { x: number; y: number } | null = null;
+  const touch = touchControls(canvas, pad, (yaw, pitch) => {
+    const world = actions.active();
+    if (!world) return;
+    world.look(yaw, pitch);
+    changed = true;
+    actions.hint('');
+  });
   const clear = () => {
     keys.clear();
+    touch.clear();
     if (dragging && canvas.hasPointerCapture(dragging.id)) canvas.releasePointerCapture(dragging.id);
     dragging = null;
     lockOrigin = null;
@@ -59,6 +69,10 @@ export function bindInput(
   });
   document.addEventListener('keyup', (event) => keys.delete(event.code));
   window.addEventListener('blur', actions.pause);
+  // Mobile browser chrome can change height on its own. Only an orientation
+  // change resets both hands. The rendering surface also tracks resize events.
+  screen.orientation?.addEventListener('change', clear);
+  matchMedia('(orientation: portrait)').addEventListener('change', clear);
   window.addEventListener('pagehide', actions.pause);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) actions.pause();
@@ -75,6 +89,11 @@ export function bindInput(
   canvas.addEventListener('pointerdown', (event) => {
     if (!actions.active() || event.button !== 0 || document.pointerLockElement === canvas) return;
     canvas.focus({ preventScroll: true });
+    if (event.pointerType === 'touch') {
+      touch.begin(event);
+      actions.hint('');
+      return;
+    }
     canvas.setPointerCapture(event.pointerId);
     dragging = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
   });
@@ -82,6 +101,10 @@ export function bindInput(
     if (actions.active()) actions.hint('Для обзора ведите мышь с нажатой кнопкой или используйте I J K L');
   };
   canvas.addEventListener('pointerup', (event) => {
+    if (event.pointerType === 'touch') {
+      touch.end(event);
+      return;
+    }
     if (!dragging || dragging.id !== event.pointerId) return;
     const click = !dragging.moved;
     dragging = null;
@@ -104,12 +127,12 @@ export function bindInput(
       failed();
     }
   });
-  canvas.addEventListener('pointercancel', () => {
-    dragging = null;
-  });
-  canvas.addEventListener('lostpointercapture', () => {
-    dragging = null;
-  });
+  function cancelContact(event: PointerEvent) {
+    if (event.pointerType === 'touch') touch.end(event);
+    else if (dragging?.id === event.pointerId) dragging = null;
+  }
+  canvas.addEventListener('pointercancel', cancelContact);
+  canvas.addEventListener('lostpointercapture', cancelContact);
   document.addEventListener('pointerlockerror', () => {
     if (lockOrigin) {
       lockOrigin = null;
@@ -147,6 +170,10 @@ export function bindInput(
   });
   canvas.addEventListener('pointermove', (event) => {
     const world = actions.active();
+    if (event.pointerType === 'touch') {
+      if (world) touch.move(event);
+      return;
+    }
     if (!world || !dragging || dragging.id !== event.pointerId || document.pointerLockElement === canvas)
       return;
     const dx = event.clientX - dragging.x,
@@ -158,8 +185,12 @@ export function bindInput(
     actions.hint('');
   });
   function advance(world: World, seconds: number) {
-    world.step(keyboard(keys), seconds);
-    const moving = changed || keys.size > 0;
+    const axis = keyboard(keys);
+    const { side, straight } = touch.axes();
+    axis.side += side;
+    axis.straight += straight;
+    world.step(axis, seconds);
+    const moving = changed || keys.size > 0 || side !== 0 || straight !== 0;
     changed = false;
     return moving;
   }

@@ -28,7 +28,7 @@ async function start(t) {
     });
 }
 
-test('the studio and the Yaroslavl atlas each link directly to the three-epoch walk', async (t) => {
+test('the studio and the Yaroslavl atlas each link directly to the walk with the complete calendar', async (t) => {
   const get = await start(t);
   for (const site of ['/', '/yaroslavl']) {
     const response = await get(site);
@@ -36,7 +36,7 @@ test('the studio and the Yaroslavl atlas each link directly to the three-epoch w
     const html = await response.text();
     const links = [...html.matchAll(/<a\b[^>]*href="\/yaroslavl-walk"[^>]*>([\s\S]*?)<\/a>/g)];
     assert.equal(links.length, 1, site);
-    assert.match(links[0][1], /1911.*1962.*2026/);
+    assert.match(links[0][1], /1010–2026.*309 дат/);
     assert.match(links[0][1], /прогулка/i);
     assert.doesNotMatch(html, /<(?:script|link)\b[^>]*(?:src|href)="\/yaroslavl-walk\//);
   }
@@ -68,10 +68,21 @@ test('one public walk with a canonical URL, a strict policy and no portfolio cal
     ['1911', '1962', '2026']
   );
   const release = await (await get(path + '/walk.json')).json();
-  assert.equal(release.format, 2);
-  assert.deepEqual(release.years, [1911, 1962, 2026]);
+  assert.equal(release.format, 3);
+  assert.equal(release.years.length, 309);
+  assert.deepEqual(release.years, Object.keys(release.calendar).map(Number));
+  assert.equal(release.years[0], 1010);
+  assert.equal(release.years.at(-1), 2026);
+  assert(!release.years.includes(1912));
+  assert.equal(release.calendar[1219].landmark.key, 'usp-13');
+  assert.equal(release.calendar[1937].landmark, null);
+  assert.equal(release.calendar[2006].landmark.key, 'foundation');
+  assert.equal(release.calendar[2010].landmark.key, 'uspensky');
+  assert.match(html, /id="joystick"/);
+  assert.match(html, /id="calendar"/);
+  assert.deepEqual(Object.keys(release.editions), ['1911', '1962', '2026']);
   assert.equal(new Set(Object.values(release.editions).map((record) => record.light)).size, 3);
-  assert.equal(Object.keys(release.files).length, 29);
+  assert.equal(Object.keys(release.files).length, 131);
   assert.ok(Object.keys(release.files).every((name) => !/survey|placements/.test(name)));
   assert.match(html, /OpenStreetMap/);
   assert.match(html, /SIL OPEN FONT LICENSE/i);

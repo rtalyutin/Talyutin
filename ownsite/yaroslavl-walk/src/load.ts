@@ -1,9 +1,13 @@
+import { bounded, checked, expand, json, localDigestAvailable } from './binary.ts';
 import {
   type EpochData,
-  type FileInfo,
+  featured,
+  foliage,
   type Images,
   initialYear,
   isDatedMap,
+  isYear,
+  type LayerFile,
   type Manifest,
   type MapName,
   maps,
@@ -12,55 +16,18 @@ import {
   readMesh,
   readScene,
   requireData,
+  resources,
   textureName,
   type WorldData,
   type Year,
 } from './contract.ts';
+import { irradiance, meadow, surface } from './landscape.ts';
+import { assemble, layout, type Tile, tile } from './layers.ts';
 
 declare const __MANIFEST_SHA__: string;
 declare const __WEB_RELEASE__: boolean;
-const text = new TextDecoder('utf-8', { fatal: true });
-
-function json(buffer: ArrayBuffer): unknown {
-  try {
-    return JSON.parse(text.decode(buffer));
-  } catch {
-    throw new Error('Не удалось прочитать описание квартала.');
-  }
-}
-
-export async function checked(buffer: ArrayBuffer, info: FileInfo, key: string): Promise<ArrayBuffer> {
-  requireData(buffer.byteLength === info.bytes, key);
-  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', buffer));
-  const sha = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  requireData(sha === info.sha256, key);
-  return buffer;
-}
-
-// A hard limit also applies to the *decoded* stream. A Content-Length header alone is insufficient.
-export async function bounded(stream: ReadableStream<Uint8Array>, maximum: number): Promise<ArrayBuffer> {
-  const data = new Uint8Array(maximum);
-  const reader = stream.getReader();
-  let length = 0;
-  try {
-    while (true) {
-      const part = await reader.read();
-      if (part.done) break;
-      if (length + part.value.byteLength > maximum) {
-        await reader.cancel();
-        throw new Error('Размер данных превышает размер в манифесте.');
-      }
-      data.set(part.value, length);
-      length += part.value.byteLength;
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return length === maximum ? data.buffer : data.slice(0, length).buffer;
-}
-
 async function source(
-  key: PublicFile | 'manifest.json',
+  key: PublicFile | LayerFile | 'manifest.json',
   digest: string,
   limit: number,
   signal: AbortSignal
@@ -119,17 +86,62 @@ export function keepPlan(images: EpochData['images']): ImageBitmap {
 }
 
 export async function openRelease(signal: AbortSignal): Promise<Manifest> {
-  if (!globalThis.crypto?.subtle || !globalThis.DecompressionStream || !globalThis.createImageBitmap)
+  if (
+    (!globalThis.crypto?.subtle && (__WEB_RELEASE__ || !localDigestAvailable())) ||
+    !globalThis.DecompressionStream ||
+    !globalThis.createImageBitmap
+  )
     throw new Error(
       __WEB_RELEASE__
         ? 'Для прогулки нужен современный браузер с WebGL 2 и подключение по HTTPS.'
-        : 'Откройте прогулку в современном браузере на этом компьютере через localhost или автономный файл.'
+        : 'Откройте прогулку в современном браузере с поддержкой WebGL 2 и распаковки gzip.'
     );
-  const bytes = await source('manifest.json', __MANIFEST_SHA__, 16_384, signal);
+  const bytes = await source('manifest.json', __MANIFEST_SHA__, 512 * 1024, signal);
   return readManifest(
     json(await checked(bytes, { sha256: __MANIFEST_SHA__, bytes: bytes.byteLength }, 'манифест')),
     __WEB_RELEASE__ ? 'web' : 'local'
   );
+}
+
+/** Only verified compressed layers are cached. A release or context restart drops the entire pool. */
+export class LayerCache {
+  readonly #files = new Map<string, ArrayBuffer>();
+  readonly #limit: number;
+  #size = 0;
+  constructor(limit = 6 * 1024 * 1024) {
+    this.#limit = limit;
+  }
+  get bytes() {
+    return this.#size;
+  }
+  get(key: string) {
+    const value = this.#files.get(key);
+    if (value) {
+      this.#files.delete(key);
+      this.#files.set(key, value);
+    }
+    return value;
+  }
+  keep(key: string, data: ArrayBuffer) {
+    if (data.byteLength > this.#limit || this.#files.has(key)) return;
+    for (const [old, bytes] of this.#files) {
+      if (this.#size + data.byteLength <= this.#limit) break;
+      this.#files.delete(old);
+      this.#size -= bytes.byteLength;
+    }
+    this.#files.set(key, data);
+    this.#size += data.byteLength;
+  }
+}
+
+async function unpack(data: ArrayBuffer, maximum: number) {
+  // ISIZE is only a hint for allocation. The stream counter still enforces the hard limit.
+  requireData(data.byteLength >= 18, 'gzip');
+  const size = new DataView(data).getUint32(data.byteLength - 4, true);
+  requireData(size > 0 && size <= maximum, 'размер слоя');
+  const result = await expand(data, size);
+  requireData(result.byteLength === size, 'распаковка');
+  return result;
 }
 
 /** Only an existing texture on this context can satisfy a shared resource. */
@@ -138,67 +150,126 @@ export async function loadEpoch(
   year: Year,
   parent: AbortSignal,
   progress: (percent: number) => void,
-  resident?: (name: MapName) => boolean
+  resident?: (name: MapName) => boolean,
+  cache?: LayerCache
 ): Promise<EpochData> {
   const local = new AbortController();
   const signal = AbortSignal.any([parent, local.signal]);
   signal.throwIfAborted();
-  const entry = manifest.editions[year];
-  const get = async (key: PublicFile) => {
-    const info = manifest.files[key];
-    return checked(await source(key, info.sha256, info.bytes, signal), info, key);
-  };
-  const scene = readScene(json(await get(entry.scene)), year);
-  requireData(
-    scene.bounds.every((coord, i) => coord === manifest.zone.bounds[i]),
-    'контур'
-  );
-  signal.throwIfAborted();
-  progress(14);
-  const needed = maps.filter((key) => isDatedMap(key) || !resident?.(key));
+  requireData(isYear(year, manifest), 'нет даты в календаре');
+  const entry = manifest.calendar[year];
   const images: Partial<Images> = {};
-  let mesh: WorldData['mesh'] | undefined;
+  const owned = new Set<ImageBitmap>();
+  async function get(key: PublicFile | LayerFile) {
+    const info = manifest.files[key];
+    const pool = key.startsWith('cal-') ? cache : undefined;
+    const previous = pool?.get(info.sha256);
+    if (previous) return previous;
+    const data = await checked(await source(key, info.sha256, info.bytes, signal), info, key);
+    signal.throwIfAborted();
+    pool?.keep(info.sha256, data);
+    return data;
+  }
+  async function image(input: ImageData | PublicFile | LayerFile) {
+    const src = typeof input === 'string' ? new Blob([await get(input)], { type: 'image/webp' }) : input;
+    signal.throwIfAborted();
+    const bitmap = await createImageBitmap(src, {
+      colorSpaceConversion: 'none',
+      premultiplyAlpha: 'none',
+      imageOrientation: 'none',
+    });
+    if (signal.aborted) {
+      bitmap.close();
+      signal.throwIfAborted();
+    }
+    owned.add(bitmap);
+    requireData(
+      bitmap.width > 0 && bitmap.width <= 4096 && bitmap.height > 0 && bitmap.height <= 4096,
+      'размер материала'
+    );
+    return bitmap;
+  }
   let completed = 0;
-  let failed = false;
-  try {
-    await limited(['geometry', ...needed] as const, signal, async (key) => {
-      if (key === 'geometry') {
-        const stream = new Blob([await get(entry.geometry)])
-          .stream()
-          .pipeThrough(new DecompressionStream('gzip'));
-        mesh = readMesh(await bounded(stream, scene.byteLength), scene);
-      } else {
-        const data = await get(textureName(year, key));
-        signal.throwIfAborted();
-        const bitmap = await createImageBitmap(new Blob([data], { type: 'image/webp' }), {
-          colorSpaceConversion: 'none',
-          premultiplyAlpha: 'none',
-          imageOrientation: 'none',
-        });
-        if (failed || signal.aborted) {
-          bitmap.close();
-          return;
-        }
-        images[key] = bitmap;
-        requireData(
-          bitmap.width > 0 && bitmap.width <= 4096 && bitmap.height > 0 && bitmap.height <= 4096,
-          key
-        );
-        if (key === 'cover')
-          requireData(
-            bitmap.width === scene.cover[3] && bitmap.height === scene.cover[4],
-            'координаты земли'
-          );
-      }
-      if (!failed && !signal.aborted) progress(14 + Math.round(70 * (++completed / (needed.length + 1))));
+  async function process<T>(jobs: readonly T[], run: (v: T) => Promise<void>) {
+    await limited(jobs, signal, async (key) => {
+      await run(key);
+      if (!signal.aborted) progress(14 + Math.round(68 * (++completed / jobs.length)));
     });
     signal.throwIfAborted();
-    requireData(mesh && needed.every((key) => images[key]), 'комплект');
-    return { scene, mesh, images: images as EpochData['images'] };
+  }
+  const common = maps.filter((key) => !isDatedMap(key) && !resident?.(key));
+  try {
+    if (featured(year)) {
+      const edition = manifest.editions[year];
+      const scene = readScene(json(await get(edition.scene)), year);
+      requireData(
+        scene.bounds.every((coord, i) => coord === manifest.zone.bounds[i]),
+        'контур'
+      );
+      scene.place = entry;
+      signal.throwIfAborted();
+      progress(14);
+      let mesh: WorldData['mesh'] | undefined;
+      const needed = maps.filter((key) => isDatedMap(key) || common.includes(key));
+      await process(['geometry', ...needed] as const, async (key) => {
+        if (key === 'geometry')
+          mesh = readMesh(await unpack(await get(edition.geometry), scene.byteLength), scene);
+        else images[key] = await image(textureName(year, key));
+      });
+      requireData(mesh && needed.every((key) => images[key]), 'комплект');
+      requireData(
+        images.cover && images.cover.width === scene.cover[3] && images.cover.height === scene.cover[4],
+        'координаты земли'
+      );
+      return { scene, mesh, images: images as EpochData['images'] };
+    }
+    const plan = await layout(
+      json(await unpack(await get(entry.plan), 4 * 1024 * 1024)),
+      year,
+      entry,
+      manifest.zone.bounds
+    );
+    signal.throwIfAborted();
+    progress(14);
+    const paint: ImageBitmap[] = [];
+    const layers = new Map<LayerFile, Tile>();
+    const jobs: (() => Promise<void>)[] = [];
+    for (const key of common)
+      jobs.push(async () => {
+        images[key] = await image(textureName(initialYear, key));
+      });
+    for (const [i, key] of entry.maps.entries())
+      jobs.push(async () => {
+        paint[i] = await image(key);
+      });
+    const geometry: LayerFile[] = [entry.ground, foliage, ...entry.layers];
+    for (const key of geometry)
+      jobs.push(async () => {
+        const raw = await unpack(await get(key), 8 * 1024 * 1024);
+        signal.throwIfAborted();
+        layers.set(key, tile(raw));
+      });
+    await process(jobs, (job) => job());
+    requireData(1 + jobs.length === common.length + resources(entry).length, 'опись слоёв');
+    const cover = surface(plan, paint, entry.blend);
+    for (const pic of paint) {
+      pic.close();
+      owned.delete(pic);
+    }
+    const ordered = geometry.map((key) => {
+      const layer = layers.get(key);
+      requireData(layer, key);
+      return layer;
+    });
+    const result = assemble(year, entry, plan, ordered, meadow(plan, cover.data));
+    const top = await image(cover);
+    const light = await image(irradiance(plan));
+    signal.throwIfAborted();
+    progress(84);
+    return { ...result, images: { ...images, cover: top, landlight: light } };
   } catch (error) {
-    failed = true;
     local.abort();
-    for (const image of Object.values(images)) image.close();
+    for (const bitmap of owned) bitmap.close();
     throw error;
   }
 }

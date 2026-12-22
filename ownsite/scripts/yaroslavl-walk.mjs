@@ -7,11 +7,14 @@ import { build } from 'esbuild';
 import {
   byYear,
   publicFiles,
+  layerName,
+  resources,
   readManifest,
   readScene,
   readMesh,
   years,
 } from '../yaroslavl-walk/src/contract.ts';
+import { layout, tile } from '../yaroslavl-walk/src/layers.ts';
 import { yearOption } from '../yaroslavl-walk/src/history.ts';
 
 const site = resolve(import.meta.dirname, '..');
@@ -48,11 +51,12 @@ async function sceneData() {
   // Only runtime files are exported. No calibration data, placement tables, launchers or reports.
   if (importing) {
     readManifest(raw, 'local');
-    raw.files = Object.fromEntries(publicFiles.map((key) => [key, raw.files[key]]));
+    const files = [...publicFiles, ...Object.keys(raw.files).filter(layerName)];
+    raw.files = Object.fromEntries(files.map((key) => [key, raw.files[key]]));
   }
   const manifest = readManifest(raw, 'web');
   const bytes = new Map();
-  for (const name of publicFiles) {
+  for (const name of Object.keys(manifest.files)) {
     const value = await readData(root, name);
     assert.equal(value.length, manifest.files[name].bytes, name);
     assert.equal(sha(value), manifest.files[name].sha256, name);
@@ -64,6 +68,29 @@ async function sceneData() {
     assert.deepEqual(scene.bounds, manifest.zone.bounds);
     const mesh = gunzipSync(bytes.get(byYear(year, 'mesh.bin.gz')), { maxOutputLength: scene.byteLength });
     readMesh(mesh.buffer.slice(mesh.byteOffset, mesh.byteOffset + mesh.byteLength), scene);
+  }
+  // Validate all dates on import and in CI. No public request reaches a
+  // survey file, a launch script, or a filename supplied by a query.
+  const plans = new Map(),
+    templates = new Map();
+  for (const [name, value] of bytes) {
+    if (!layerName(name) || !name.endsWith('.gz')) continue;
+    const plan = name.endsWith('.json.gz');
+    const decoded = gunzipSync(value, { maxOutputLength: (plan ? 4 : 8) * 1024 * 1024 });
+    if (plan) plans.set(name, JSON.parse(decoded));
+    else {
+      const data = tile(decoded.buffer.slice(decoded.byteOffset, decoded.byteOffset + decoded.length));
+      templates.set(name, [...data.prototypes.keys()]);
+    }
+  }
+  for (const year of manifest.years) {
+    const entry = manifest.calendar[year];
+    const scene = await layout(plans.get(entry.plan), year, entry, manifest.zone.bounds);
+    const models = new Set(resources(entry).flatMap((name) => templates.get(name) ?? []));
+    assert(
+      scene.active.every((p) => models.has(p.key)),
+      `Incomplete geometry for ${year}`
+    );
   }
   // Take only the image bytes from the offline build. All markup and labels are generated locally.
   const cards = [];
@@ -82,7 +109,7 @@ async function sceneData() {
     if (importing) put(source, name, image);
     cards.push(yearOption(year, index + 1, image.toString('base64')));
   }
-  const walk = serialize(manifest);
+  const walk = JSON.stringify(manifest) + '\n';
   put(output, 'walk.json', walk);
   bytes.set('walk.json', Buffer.from(walk));
   return { bytes, manifest, cards };
@@ -101,7 +128,11 @@ async function prepareWalk() {
     charset: 'utf8',
     minify: true,
     legalComments: 'none',
-    define: { __MANIFEST_SHA__: JSON.stringify(sha(bytes.get('walk.json'))), __WEB_RELEASE__: 'true' },
+    define: {
+      __MANIFEST_SHA__: JSON.stringify(sha(bytes.get('walk.json'))),
+      __WEB_RELEASE__: 'true',
+      httpHash: 'undefined',
+    },
   });
   assert.ok(Object.keys(bundle.metafile.inputs).every((path) => path.startsWith('yaroslavl-walk/src/')));
   const code = bundle.outputFiles[0].contents;

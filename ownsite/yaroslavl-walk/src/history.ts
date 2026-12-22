@@ -1,39 +1,67 @@
-import type { Scene, Year } from './contract.ts';
+import { featured, type Highlight, type Manifest, type Place, type Year } from './contract.ts';
 import type { Limit } from './ground.ts';
 import type { World } from './world.ts';
 
 /** Editorial names are separate from visibility, placement and collision data. */
-export const chapters: Record<Year, { title: string; landmark: string; story: string; route: string }> = {
-  1911: {
-    title: 'Старый собор и колокольня',
-    landmark: 'Успенский собор',
-    story:
-      'Две постройки отмечают Стрелку у слияния Волги и Которосли. Слева от старого Успенского собора стоит отдельная колокольня. Собор разрушили в 1937 году.',
-    route:
-      'От колокольни пройдите вдоль южной стены собора. За углом поверните на север, к Митрополичьим палатам. Справа, за склоном, видна Волга.',
-  },
-  1962: {
-    title: 'Парк на месте собора',
-    landmark: 'Парк на Стрелке',
-    story:
-      'На месте снесённого собора разбили парк. В 1962 году здесь уже нет ни собора, ни колокольни. Очертания берега изменились после подъёма уровня Волги. Расположение отдельных деревьев и дорожек воссоздано приблизительно.',
-    route:
-      'Идите к открытой площадке в центре парка. Здесь стоял старый собор. Поверните на восток, чтобы увидеть изменившийся берег Волги.',
-  },
-  2026: {
-    title: 'Новый Успенский собор',
-    landmark: 'Новый собор',
-    story:
-      'Новый Успенский собор открыли в 2010 году, к тысячелетию Ярославля. Он заметно крупнее прежнего храма. Смените год, чтобы сравнить силуэты и положение стен с одной точки.',
-    route:
-      'Пройдите вдоль южного фасада нового храма. С восточной стороны открывается вид на Волгу. На севере, у границы участка, стоят Митрополичьи палаты.',
-  },
-};
+export const chapters: Record<Highlight, { title: string; landmark: string; story: string; route: string }> =
+  {
+    1911: {
+      title: 'Старый собор и колокольня',
+      landmark: 'Успенский собор',
+      story:
+        'Две постройки отмечают Стрелку у слияния Волги и Которосли. Слева от старого Успенского собора стоит отдельная колокольня. Собор разрушили в 1937 году.',
+      route:
+        'От колокольни пройдите вдоль южной стены собора. За углом поверните на север, к Митрополичьим палатам. Справа, за склоном, видна Волга.',
+    },
+    1962: {
+      title: 'Парк на месте собора',
+      landmark: 'Парк на Стрелке',
+      story:
+        'На месте снесённого собора разбили парк. В 1962 году здесь уже нет ни собора, ни колокольни. Очертания берега изменились после подъёма уровня Волги. Расположение отдельных деревьев и дорожек воссоздано приблизительно.',
+      route:
+        'Идите к открытой площадке в центре парка. Здесь стоял старый собор. Поверните на восток, чтобы увидеть изменившийся берег Волги.',
+    },
+    2026: {
+      title: 'Новый Успенский собор',
+      landmark: 'Новый собор',
+      story:
+        'Новый Успенский собор открыли в 2010 году, к тысячелетию Ярославля. Он заметно крупнее прежнего храма. Смените год, чтобы сравнить силуэты и положение стен с одной точки.',
+      route:
+        'Пройдите вдоль южного фасада нового храма. С восточной стороны открывается вид на Волгу. На севере, у границы участка, стоят Митрополичьи палаты.',
+    },
+  };
 
-export function sceneLabel(scene: Scene) {
-  // The text on the plan follows the exported footprints, including the detached belfry.
-  const ids = new Set(scene.barriers.map((b) => b.id));
-  return { old: ids.has(41777), modern: ids.has(41778), bell: ids.has(7958) };
+export function caption(place: Place) {
+  if (place.landmark?.key === 'foundation') return 'Стройплощадка';
+  if (place.landmark) return 'Успенский собор';
+  if (place.chambers) return 'Место собора';
+  return 'Рубленый город';
+}
+
+/** Names and location changes come from the selected slice of the catalogue. */
+export function chapterFor(manifest: Manifest, year: Year) {
+  if (featured(year)) return chapters[year];
+  const place = manifest.calendar[year];
+  const landmark = caption(place);
+  const title = place.landmark?.name ?? landmark;
+  const sentence = (name: string) =>
+    name.startsWith('Успенский') ? name : name.replace(/^./u, (c) => c.toLocaleLowerCase('ru'));
+  const bell = place.belfry ? ` Рядом стоит ${sentence(place.belfry.name)}.` : '';
+  let story = place.landmark
+    ? `В центре участка — ${sentence(title)}.${bell}`
+    : 'Деревянные постройки стоят на высоком берегу. Пройдите в сторону Волги и оглянитесь на город.';
+  if (!place.landmark) {
+    const next = manifest.years.find((n) => n > year && manifest.calendar[n].landmark);
+    if (place.chambers)
+      story =
+        'На месте прежнего храма открытое пространство. К северу от него сохранились Митрополичьи палаты.';
+    const future = next && manifest.calendar[next].landmark;
+    if (future) story += ` В ${next} году в реконструкции появится ${sentence(future.name)}.`;
+  }
+  const route = place.chambers
+    ? 'Найдите на северной границе участка Митрополичьи палаты. К востоку от них открывается вид на Волгу.'
+    : 'Пройдите на восток к высокому берегу Волги. На карте север всегда сверху, стрелка показывает направление взгляда.';
+  return { title, landmark, story, route };
 }
 
 /** A nearest landing can face a wall. Suggest one tested step without rotating the camera. */
@@ -64,7 +92,7 @@ export function relocation(reason: NonNullable<Limit>, world: World) {
 }
 
 /** Both the website and the portable build embed the same real camera previews. */
-export function yearOption(year: Year, shortcut: number, photo: string) {
+export function yearOption(year: Highlight, shortcut: number, photo: string) {
   return `<button type="button" class="era" data-year="${year}" aria-pressed="false" aria-keyshortcuts="${shortcut}">
     <img alt="" width="104" height="65" src="data:image/webp;base64,${photo}">
     <span><strong>${year}</strong><small>${chapters[year].title}</small></span>
