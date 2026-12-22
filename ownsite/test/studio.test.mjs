@@ -219,6 +219,22 @@ test('studio assets and social image are allowlisted, compressed where useful an
   assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1200, 630]);
 });
 
+test('Yaroslavl display links redirect to the atlas without aliasing its assets', async (t) => {
+  const get = await serve(t, {}, {});
+  for (const endpoint of ['/Yaroslavl', '/Yaroslavl/', '/Yaroslavl/index.html']) {
+    for (const method of ['GET', 'HEAD']) {
+      const r = await get(endpoint + '?from=map&v=1', method);
+      assert.equal(r.status, 308);
+      assert.equal(r.headers.get('location'), '/yaroslavl?from=map&v=1');
+      if (method === 'HEAD') assert.equal(await r.text(), '');
+    }
+  }
+  assert.equal((await get('/Yaroslavl', 'POST')).status, 405);
+  for (const path of ['/Yaroslavlx', '/Yaroslavl/2026.webp', '/Yaroslavl/manifest.json']) {
+    assert.equal((await get(path)).status, 404, path);
+  }
+});
+
 test('Yaroslavl has its own allowlist, handles HEAD and never touches the portfolio', async (t) => {
   let calls = 0;
   const unexpected = () => {
@@ -263,6 +279,11 @@ test('Yaroslavl has its own allowlist, handles HEAD and never touches the portfo
     ['/style.css', 'text/css'],
     ['/atlas.js', 'text/javascript'],
     ['/mesh-elijah.bin', 'application/gzip'],
+    ['/mesh-veles.bin', 'application/gzip'],
+    ['/landmarks.webp', 'image/webp'],
+    ['/city-uglich-bridge.webp', 'image/webp'],
+    ['/city-volkov-1882.webp', 'image/webp'],
+    ['/1907.webp', 'image/webp'],
     ['/centre.json.gz', 'application/gzip'],
     ['/1911.webp', 'image/webp'],
   ]) {

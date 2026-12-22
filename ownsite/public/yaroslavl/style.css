@@ -516,8 +516,26 @@
 		color: var(--copper);
 		font-size: 0.77em;
 	}
+	.era-links {
+		display: flex;
+		margin-top: 8px;
+		align-items: baseline;
+		flex-wrap: wrap;
+		gap: 4px 16px;
+	}
+	#visit {
+		font-size: 13px;
+		color: var(--copper);
+		min-height: 28px;
+		gap: 5px;
+	}
+	#visit svg {
+		width: 16px;
+		height: 16px;
+		align-self: center;
+	}
 	#era-sources {
-		margin: 8px 0 0;
+		margin: 0;
 		padding: 0;
 		border: none;
 	}
@@ -551,6 +569,14 @@
 	}
 	.selection h3 {
 		font-size: clamp(18px, 1.48vw, 23px);
+	}
+	#bridges {
+		font-size: 13px;
+		min-height: 32px;
+		color: var(--copper);
+		margin-left: auto;
+		padding-right: 11px;
+		border-right: 1px solid var(--edge);
 	}
 	#all {
 		color: var(--copper);
@@ -1654,6 +1680,100 @@
 		}
 		.lookup .tabs button {
 			padding-inline: 4px;
+		}
+	}
+	.examples small {
+		color: var(--muted);
+		font-size: 11px;
+		font-weight: 400;
+		margin-top: -4px;
+	}
+	#story.essay .locator,
+	#story.essay .story-track {
+		display: none;
+	}
+	#story.essay #story-body {
+		grid-template-columns: minmax(0, 1fr);
+		min-height: 0;
+	}
+	#place-note {
+		margin: 10px 0;
+		font-size: 14px;
+		line-height: 1.48;
+		color: var(--text);
+	}
+	#viewer.places #still {
+		box-sizing: border-box;
+		padding-bottom: 56px;
+	}
+	#viewer.places:not(.wide) #still {
+		inset: 0;
+		height: 100%;
+	}
+	@media (max-width: 783px) {
+		#viewer.places:not(.wide) #model-area {
+			aspect-ratio: 9 / 10;
+		}
+	}
+	#viewer.places.wide {
+		display: flex;
+		flex-direction: column;
+	}
+	#viewer.places.wide #model-area {
+		flex: 1;
+		height: auto;
+		min-height: 0;
+	}
+	#viewer.places.wide #place-note {
+		order: -1;
+		margin: 0;
+		padding: 10px 18px;
+		width: 100%;
+		background: var(--paper);
+		font-size: 13px;
+	}
+	#essay-text h3,
+	#related h3 {
+		margin-top: 21px;
+		font-size: 19px;
+		line-height: 1.35;
+	}
+	#related-links {
+		margin-top: 6px;
+		display: grid;
+		gap: 2px;
+	}
+	#related-links button {
+		width: 100%;
+		min-height: 35px;
+		font-size: 14px;
+		color: var(--copper);
+		border-top: 1px solid var(--edge);
+		padding: 7px 0;
+		text-align: left;
+		justify-content: space-between;
+	}
+	#related-links svg {
+		width: 15px;
+		flex: none;
+	}
+	@media (min-width: 784px) {
+		#story.essay #notes {
+			display: grid;
+			grid-template-columns: minmax(0, 49fr) minmax(0, 51fr);
+			align-items: start;
+			gap: 26px;
+		}
+		#story.essay #viewer:not(.wide) {
+			position: sticky;
+			top: 0;
+		}
+		#story.essay #viewer:not(.wide) #model-area {
+			max-height: 72dvh;
+			min-height: min(65dvh, 450px);
+		}
+		#story.essay #story-text {
+			margin-top: 0;
 		}
 	}
 }

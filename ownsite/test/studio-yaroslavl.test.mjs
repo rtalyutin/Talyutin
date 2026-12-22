@@ -17,13 +17,17 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
   const data = JSON.parse(html.match(/<script id="edition" type="application\/json">(.*?)<\/script>/s)[1]);
   assert.equal(data.offline, false);
   assert.equal(data.path, '/yaroslavl/');
-  assert.equal(data.calendar.length, 275);
+  assert.equal(data.calendar.length, 306);
   assert.deepEqual(
     data.calendar,
     [...new Set(data.calendar)].sort((a, b) => a - b)
   );
   for (let date = 1010; date <= 2025; date += 5) assert.ok(data.calendar.includes(date));
-  for (const date of [1897, 1924, 1991, 1999]) assert.ok(data.calendar.includes(date));
+  for (const date of [
+    1071, 1224, 1516, 1646, 1658, 1663, 1711, 1796, 1817, 1819, 1821, 1828, 1832, 1841, 1853, 1873, 1882,
+    1897, 1907, 1909, 1911, 1924, 1967, 1991, 1999,
+  ])
+    assert.ok(data.calendar.includes(date));
   assert.equal(data.calendar.at(-1), 2026);
   assert.deepEqual(
     data.rivers.map((row) => row[0]),
@@ -37,21 +41,109 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
     'rybinsk',
     'uglich',
   ]);
-  assert.equal(Object.keys(data.sites).length, 70);
+  assert.equal(Object.keys(data.sites).length, 126);
   assert.deepEqual(Object.keys(data.stories).sort(), Object.keys(data.sites).sort());
   assert.deepEqual(Object.keys(data.districts).sort(), Object.keys(data.sites).sort());
   const profiles = JSON.parse(gunzipSync(await read('profiles.bin')));
   assert.equal(profiles.objects.length, data.count + 1);
   assert.equal(profiles.objects.filter((p) => p && p[5] >= 0).length, data.seen);
   assert.equal(Object.keys(profiles.houses).length, data.blocks);
+  // Model, origin, OSM reference and coordinates from the last public edition.
+  const prior = profiles.objects.slice(1, 42537).map((p) => [p[0], p[6], p[8], p[9], p[10]]);
+  assert.equal(
+    createHash('sha256').update(JSON.stringify(prior)).digest('hex'),
+    'd57540a61521bb27ea6f62fee1f09aa7cc468712117ecb748c1f411ca2acd664'
+  );
+  for (const [old, target] of Object.entries(profiles.redirects)) {
+    assert.equal(profiles.objects[old][5], -1);
+    assert.ok(profiles.objects[target]);
+    assert.ok(profiles.objects[target][5] >= 0, `Hidden destination of old link #${old}`);
+    assert.ok(!Object.hasOwn(profiles.redirects, target));
+  }
+  assert.equal(profiles.redirects[18911], data.sites['old-shops'].row);
+  assert.deepEqual(Object.keys(data.essays).sort(), ['floodway', 'kyiv', 'veles']);
+  for (const [key, story] of Object.entries(data.essays)) {
+    assert.ok(data.models[key].triangles > 0);
+    assert.ok(!Object.hasOwn(data.sites, key));
+    assert.ok(!profiles.objects.some((row) => row?.[0] === key));
+    assert.ok(!('coordinates' in story || 'year' in story));
+    for (const [, , links] of story.sections) {
+      assert.ok(links.length);
+      for (const id of links) assert.ok(data.sources[id]);
+    }
+    for (const dest of story.related) assert.ok(data.essays[dest] || data.sites[dest]);
+  }
+  assert.deepEqual(data.places.entries, ['veles', 'kyiv']);
+  assert.match(data.places.caption, /капищ.*неизвестны/);
+  assert.equal(data.visits[1010], 'veles');
+  assert.equal(data.visits[1853], 'wood-bridge');
+  assert.equal(data.visits[1911], 'volkov');
   for (const [family, variants] of Object.entries({
+    crossing: [
+      ['moscow-road', 1650],
+      ['barges', 1796],
+      ['bogoyavlensky', 1821],
+      ['floating', 1828],
+      ['wood-bridge', 1853],
+      ['truss', 1873],
+      ['tram-bridge', 1900],
+      ['american', 1962],
+    ],
+    theatre: [
+      ['volkov-1819', 1819],
+      ['volkov-1832', 1832],
+      ['volkov-1841', 1841],
+      ['volkov-1882', 1882, 1907],
+      ['volkov-works', 1909],
+      ['volkov', 1911],
+      ['volkov-1965', 1965],
+      ['volkov-modern', 1967],
+    ],
+    'vlas-moat': [
+      ['vlas-turn', 1659],
+      ['vlas-bridge', 1790, 1795],
+    ],
+    'vlas-gate': [
+      ['vlas-timber', 1536, 1658],
+      ['vlas-1659', 1659, 1711],
+      ['vlas-1711', 1711],
+      ['vlas-1790', 1790],
+      ['vlas-1823', 1823],
+      ['vlas', 1884],
+    ],
+    frol: [
+      ['frol-wood', 1536, 1711],
+      ['frol-later', 1715],
+      ['frol-stone', 1817, 1830],
+    ],
+    transfiguration: [
+      ['spas-13', 1224, 1501],
+      ['spas-16', 1516],
+      ['spas-17', 1650],
+      ['spas-19', 1817],
+      ['transfiguration', 1961],
+    ],
+    assumption: [
+      ['usp-13', 1219, 1501],
+      ['usp-16', 1504],
+      ['usp-1646', 1646, 1658],
+      ['usp-17', 1663],
+      ['usp-19', 1833, 1937],
+      ['foundation', 2006],
+      ['uspensky', 2010],
+    ],
     sign: [
+      ['sign-wood', 1705],
+      ['sign-chapel', 1790],
       ['sign-1861', 1861],
       ['sign-1897', 1897],
       ['sign-20', 1932],
       ['sign', 1991],
     ],
     tikhon: [
+      ['tikhon-wood', 1669],
+      ['tikhon-1682', 1682],
+      ['tikhon-1694', 1694, 1824],
       ['tikhon-19', 1831],
       ['tikhon-20', 1924],
       ['tikhon', 2010],
@@ -62,6 +154,8 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
       ['nativity', 1965],
     ],
     kazan: [
+      ['kazan-17', 1649],
+      ['kazan-1684', 1684, 1835],
       ['kazan-19', 1838],
       ['kazan-20', 1930],
       ['kazan', 1995],
@@ -73,7 +167,7 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
   })) {
     assert.deepEqual(
       profiles.groups[family].map((row) => profiles.objects[row].slice(0, 3)),
-      variants.map(([id, start], index) => [id, start, variants[index + 1]?.[1] ?? 2027]),
+      variants.map(([id, start, end], index) => [id, start, end ?? variants[index + 1]?.[1] ?? 2027]),
       family
     );
   }
@@ -83,7 +177,13 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
     assert.ok(area > 0 && start <= data.districts[key] && data.districts[key] < end);
     assert.ok(data.models[key].triangles > 0);
   }
-  const required = new Set(['profiles.bin', 'centre.json.gz', 'plan-18.jpg', 'plan-1911.jpg']);
+  const required = new Set([
+    'profiles.bin',
+    'centre.json.gz',
+    'plan-18.jpg',
+    'plan-1911.jpg',
+    'landmarks.webp',
+  ]);
   for (const plan of Object.values(data.plans)) {
     assert.ok(required.has(plan.asset));
     assert.equal(plan.transform.length, 6);

@@ -119,6 +119,10 @@
         for (const [key, site] of Object.entries(edition.sites))
           if (p.objects[site.row]?.[0] !== key)
             throw new Error("Inconsistent object");
+        for (const [old, id] of Object.entries(p.redirects)) {
+          if (!p.objects[Number(old)] || !p.objects[id] || p.redirects[id])
+            throw new Error("Inconsistent replacement");
+        }
         indexData = p;
         return p;
       }).catch((e) => {
@@ -758,6 +762,8 @@ void main(){
         } else this.show(false);
       };
       button("district").onclick = () => this.show(true);
+      button("places").onclick = () => this.show(true);
+      element("place-note").textContent = edition.places.caption;
       button("screen").onclick = () => this.expand(!this.expanded());
       new ResizeObserver(() => this.requestDraw()).observe(element("model-area"));
       this.bind();
@@ -887,7 +893,14 @@ void main(){
       this.surface.hidden = still;
       element("model-area").querySelector(".orbit-controls")?.toggleAttribute("hidden", still);
       this.preview.hidden = !still;
-      if (contextView) {
+      const mapOpen = contextView && edition.places.entries.includes(this.key);
+      this.container.classList.toggle("places", mapOpen);
+      element("place-note").hidden = !mapOpen;
+      if (mapOpen) {
+        this.preview.src = asset("landmarks.webp");
+        this.preview.alt = edition.places.alt;
+        this.spin.textContent = "";
+      } else if (contextView) {
         this.preview.src = asset(`city-${this.key}.webp`);
         this.preview.alt = "Вид в городской застройке";
         this.spin.textContent = `${String(edition.districts[this.key])} год`;
@@ -900,7 +913,8 @@ void main(){
         this.spin.textContent = this.mesh ? "Потяните, чтобы повернуть" : "Загружаем модель…";
         this.requestDraw();
       }
-      pressed(button("district"), contextView);
+      pressed(button("district"), contextView && !mapOpen);
+      pressed(button("places"), mapOpen);
       pressed(button("rotate"), !contextView);
     }
     failed = false;
@@ -908,15 +922,19 @@ void main(){
       const revision = ++this.revision;
       this.key = key;
       this.mesh = void 0;
-      const hasContext = Object.hasOwn(edition.districts, key);
+      const hasDistrict = Object.hasOwn(edition.districts, key);
+      const hasPlaces = edition.places.entries.includes(key);
       this.failed = false;
-      button("district").hidden = !hasContext;
-      this.chooser.hidden = !hasContext;
+      button("district").hidden = !hasDistrict;
+      button("places").hidden = !hasPlaces;
+      this.chooser.hidden = !hasDistrict && !hasPlaces;
       this.preview.onerror = () => {
         if (revision === this.revision && !this.preview.hidden)
           this.spin.textContent = "Не удалось загрузить вид";
       };
-      this.show(hasContext && this.contextView);
+      this.show(
+        hasDistrict && this.contextView && !this.container.classList.contains("places")
+      );
       try {
         const mesh = await meshFor(key);
         if (this.revision !== revision) return;
@@ -932,7 +950,6 @@ void main(){
           if (!this.contextView)
             this.spin.textContent = "Поворот недоступен. Повторите попытку.";
           this.chooser.hidden = false;
-          button("district").hidden = !hasContext;
         }
       }
     }
@@ -979,6 +996,7 @@ void main(){
   var storyIndex = -1;
   var storyEpoch = 0;
   var shownId = 0;
+  var essayKey = "";
   var spot;
   var locator = new Shot(picture("site-shot"));
   var inspector = new Inspector();
@@ -990,14 +1008,93 @@ void main(){
   }
   function objectURL() {
     const data = bookmark();
-    if (inspecting) {
+    if (essayKey) data.set("object", essayKey);
+    else if (inspecting) {
       const key = place(inspecting)[0];
       data.set("object", edition.sites[key] ? key : String(inspecting));
       data.set("year", String(years[storyIndex]));
     }
     return data;
   }
+  function links(keys) {
+    const group = element("related");
+    const buttons = element("related-links");
+    group.hidden = keys.length === 0;
+    buttons.replaceChildren();
+    for (const key of keys) {
+      const button2 = make("button", edition.models[key].name);
+      button2.dataset.target = key;
+      button2.append(icon("right"));
+      button2.onclick = () => void openEntry(key);
+      buttons.append(button2);
+    }
+  }
+  function openEntry(key, index = chosen[active]) {
+    return Object.hasOwn(edition.essays, key) ? openEssay(key) : openStory(edition.sites[key].row, index, true);
+  }
+  function showStory() {
+    if (dialog("magnify").open) dialog("magnify").close();
+    if (dialog("directory").open) dialog("directory").close();
+    element("share-state").replaceChildren();
+    button("share").hidden = edition.offline;
+    setLabel(button("share"), "Скопировать ссылку");
+    showDialog("story");
+    element("notes").scrollTop = 0;
+    element("story-body").scrollTop = 0;
+  }
+  async function openEssay(key) {
+    const entry = edition.essays[key];
+    const action = beginSelection();
+    pause();
+    try {
+      await loadProfiles();
+      if (picking !== action) return;
+      ++storyEpoch;
+      clearTimeout(storyTimer);
+      locator.cancel();
+      inspecting = 0;
+      shownId = 0;
+      storyIndex = -1;
+      spot = void 0;
+      pin(element("marker"));
+      locator.node.hidden = true;
+      button("site-zoom").disabled = true;
+      essayKey = key;
+      story.classList.add("essay");
+      element("story-type").textContent = entry.category;
+      element("story-title").textContent = edition.models[key].name;
+      element("duration").textContent = "Иллюстрация вне карты";
+      element("fact").textContent = entry.lead;
+      element("dimensions").textContent = "";
+      element("approximation").textContent = entry.note;
+      element("phases").hidden = true;
+      element("phases").replaceChildren();
+      const body = element("essay-text");
+      body.replaceChildren();
+      body.hidden = false;
+      for (const [title, paragraph] of entry.sections) {
+        body.append(make("h3", title), make("p", paragraph));
+      }
+      links(entry.related);
+      element("accuracy").open = true;
+      sources(element("references"), [
+        ...entry.sections.flatMap(([, , refs]) => refs),
+        ...edition.places.entries.includes(key) ? edition.places.references : []
+      ]);
+      showStory();
+      address(objectURL());
+      void inspector.set(key);
+    } catch {
+      if (picking !== action) return;
+      if (dialog("directory").open) element("count").textContent = problem;
+      else errorNotice(problem);
+    }
+  }
   function describe(id) {
+    essayKey = "";
+    story.classList.remove("essay");
+    element("essay-text").hidden = true;
+    element("essay-text").replaceChildren();
     const item2 = place(id);
     const model = item2[0];
     const info = edition.models[model];
@@ -1005,6 +1102,7 @@ void main(){
     const category = edition.sites[model] ? "Архитектура и памятники" : item2[6] === "survey" ? "По контуру карты" : originNotes[item2[6]][0];
     element("story-type").textContent = `${category} · № ${id}`;
     element("story-title").textContent = label(item2);
+    links(edition.related[model] ?? []);
     element("fact").textContent = fact;
     element("approximation").textContent = notes;
     element("duration").textContent = `В модели ${yearsOf(item2)}`;
@@ -1111,6 +1209,7 @@ void main(){
     try {
       await loadProfiles();
       if (picking !== action) return;
+      id = indexData.redirects[id] ?? id;
       const obj = place(id);
       let index = i;
       if (index < 0) index = chosen[active];
@@ -1119,9 +1218,7 @@ void main(){
           index = obj[5];
       }
       if (picking !== action) return;
-      if (dialog("magnify").open) dialog("magnify").close();
-      if (dialog("directory").open) dialog("directory").close();
-      if (!story.open) {
+      if (!story.open || essayKey) {
         inspecting = id;
         storyIndex = index;
         spot = void 0;
@@ -1130,11 +1227,7 @@ void main(){
         element("loc-year").textContent = "";
         describe(id);
       }
-      element("share-state").textContent = "";
-      button("share").hidden = edition.offline;
-      showDialog("story");
-      element("notes").scrollTop = 0;
-      element("story-body").scrollTop = 0;
+      showStory();
       await tell(index, id);
     } catch {
       if (picking !== action) return;
@@ -1156,6 +1249,8 @@ void main(){
       locator.cancel();
       clearTimeout(storyTimer);
       inspector.close();
+      essayKey = "";
+      story.classList.remove("essay");
       inspecting = 0;
       shownId = 0;
       storyIndex = -1;
@@ -1302,6 +1397,13 @@ void main(){
     element("period").textContent = start2 === year ? `${String(start2)} год` : `После ${start2} года`;
     element("era-title").textContent = title;
     element("era-note").textContent = note;
+    const visit = button("visit");
+    const topic = edition.visits[start2];
+    visit.hidden = !topic;
+    if (topic) {
+      setLabel(visit, `Рассмотреть в 3D · ${edition.models[topic].name}`);
+      visit.onclick = () => void openEntry(topic, i);
+    } else visit.onclick = null;
     const sourceRoot = element("era-sources").querySelector("div");
     if (sourceRoot) sources(sourceRoot, refs);
     element("timecode").textContent = clockTime(i);
@@ -1607,10 +1709,31 @@ void main(){
   var label = (p) => indexData.houses[p[0]]?.[0] ?? (p[6] === "lyceum" ? "Демидовский лицей" : edition.models[p[0]]?.name ?? "Объект");
   var yearsOf = (p) => p[2] > 2026 ? `с ${p[1]} года` : `${p[1]}–${p[2] - 1}`;
   var normalize = (text) => text.toLocaleLowerCase("ru").replaceAll("ё", "е").replaceAll(/[^a-zа-я0-9]+/g, " ").trim();
+  var inflections = /* @__PURE__ */ new Map([
+    ["мосты", "мост"],
+    ["мостов", "мост"],
+    ["древние", "ранние"],
+    ["древних", "ранние"],
+    ["волковского", "волковский"],
+    ["волковским", "волковский"],
+    ["театра", "театр"],
+    ["театром", "театр"],
+    ["капища", "капищ"],
+    ["капище", "капищ"],
+    ["языческих", "языческие"],
+    ["богов", "боги"]
+  ]);
   var aliases = {
     elijah: "Илья Пророк Ильинская",
     rubleny: "Никола Рубленый",
-    volkov: "Фёдор Волков",
+    veles: "Велес Волос капище Волосова логовина Медвежий угол язычество языческие боги кереметь святилище волхвы",
+    kyiv: "язычество языческие боги X век Киев Перун Хорс Даждьбог Стрибог Симаргл Мокошь языческие святилища капища",
+    floodway: "мост арка каменная дамба пойма Которосль полая вода Емельян Орлов",
+    "frol-wood": "ранние мосты",
+    "moscow-road": "ранние мосты",
+    "semyon-bridge": "ранние мосты Семёновский мост",
+    "vlas-turn": "ранние мосты",
+    "uglich-bridge": "ранние мосты Угличский мост",
     spas: "Спас на Городу",
     vlas: "Знаменская",
     strelka: "Стрелка тысячелетие",
@@ -1622,6 +1745,21 @@ void main(){
     airliner: "самолет СССР 42398 Ту104 Ту 104",
     damansky: "Даманский парк",
     "island-bridge": "Даманский парк Подзеленье"
+  };
+  var groupNames = {
+    theatre: "Театр Волкова Волковский театр Фёдор Волков площадь",
+    crossing: "мост через Которосль Московская дорога переправа",
+    frol: "Фроловский мост Медведицкий овраг",
+    "vlas-moat": "Власьевский мост Знаменская башня",
+    "vlas-gate": "Власьевские ворота Знаменская башня",
+    "vlas-parish": "Власьевский приход Власьевская церковь",
+    "volga-descent": "Волжский мост спуск набережная Волга",
+    "semyon-gate": "Семёновские ворота башня Красная площадь",
+    transfiguration: "Спасо-Преображенский собор монастырь",
+    assumption: "Успенский собор",
+    kazan: "Казанский монастырь",
+    sign: "Знаменская церковь часовня",
+    tikhon: "Ильинско-Тихоновская церковь Илья на Стрелке"
   };
   function facts(p) {
     const key = p[0], district = indexData.houses[key];
@@ -1664,29 +1802,44 @@ void main(){
     const prev = searchIndex.get(id);
     if (prev) return prev;
     const fields = normalize(
-      [label(p), p[0], p[8], originNotes[p[6]]?.[0], aliases[p[0]] ?? ""].join(
-        " "
-      )
+      [
+        label(p),
+        p[0],
+        p[8],
+        originNotes[p[6]]?.[0],
+        aliases[p[0]],
+        groupNames[p[7]]
+      ].join(" ")
     );
     searchIndex.set(id, fields);
     return fields;
   }
-  function item(id, at) {
-    const p = place(id);
+  function card(key, title, details, number) {
     const row = make("button", void 0, "item");
-    row.dataset.row = String(id);
-    if (edition.models[p[0]]) {
+    if (edition.models[key]) {
       const img = make("img");
       img.alt = "";
       img.width = 132;
       img.height = 88;
       img.loading = "lazy";
-      img.src = portrait(p[0]);
+      img.src = portrait(key);
       row.append(img);
-    } else row.append(make("span", `№ ${id}`, "overline"));
-    const text = make("span", label(p), "name");
-    text.append(make("small", `${yearsOf(p)} · № ${id}`));
+    } else row.append(make("span", `№ ${number}`, "overline"));
+    const text = make("span", title, "name");
+    text.append(make("small", details));
     row.append(text, icon("right"));
+    return row;
+  }
+  function item(id, at) {
+    if (typeof id === "string") {
+      const row2 = card(id, edition.models[id].name, edition.essays[id].category);
+      row2.dataset.essay = id;
+      row2.onclick = () => void openEntry(id);
+      return row2;
+    }
+    const p = place(id);
+    const row = card(p[0], label(p), `${yearsOf(p)} · № ${id}`, id);
+    row.dataset.row = String(id);
     row.onclick = () => void openStory(id, at, true);
     return row;
   }
@@ -1714,20 +1867,28 @@ void main(){
       if (token !== queryID || !dialog("directory").open) return;
       const query = normalize(input("search").value);
       const number = query && /^\d+$/.test(query) ? Number(query) : 0;
-      const tokens = query.split(" ").filter(Boolean);
+      const tokens = query.split(" ").filter(Boolean).map((t) => inflections.get(t) ?? t);
+      const matches = (text) => tokens.every((t) => text.includes(t));
       const found = [];
       const include = (id) => {
+        if (data.redirects[id]) {
+          if (!number) return;
+          id = data.redirects[id];
+        }
         const p = data.objects[id];
         if (!p || shown && !shown[id]) return;
-        if (number && id !== number) return;
+        if (number && id !== (data.redirects[number] ?? number)) return;
         if (!number && tokens.length) {
           const haystack = corpus(id, p);
-          if (!tokens.every((t) => haystack.includes(t))) return;
+          if (!matches(haystack)) return;
         }
         found.push(id);
       };
+      const chronological = tokens.length > 0 && !number;
+      const byDate = (a, b) => place(a)[1] - place(b)[1];
       if (currentFilter === "sites" && !number) {
         for (const { row } of Object.values(edition.sites)) include(row);
+        if (chronological) found.sort(byDate);
       } else if (number) {
         include(number);
       } else {
@@ -1736,30 +1897,46 @@ void main(){
           const p = place(id);
           return edition.sites[p[0]] ? 0 : p[6] === "survey" ? 1 : p[6] === "grove" ? 3 : 2;
         };
-        found.sort((a, b) => priority(a) - priority(b));
+        found.sort((a, b) => {
+          const rank = priority(a);
+          return rank - priority(b) || (chronological && rank === 0 ? byDate(a, b) : 0);
+        });
       }
-      const n = found.length;
+      const essays = currentFilter === "frame" || number ? [] : Object.keys(edition.essays).filter(
+        (key) => matches(
+          normalize(
+            [
+              edition.models[key].name,
+              edition.essays[key].category,
+              aliases[key]
+            ].join(" ")
+          )
+        )
+      );
+      const cards = chronological && currentFilter === "sites" ? [...found, ...essays] : [...essays, ...found];
+      const n = cards.length;
       count.textContent = n ? `Найдено ${num(n)}${shown ? ` · ${years[index]} год` : ""}` : "Совпадений нет. Измените запрос или выберите «Все объекты».";
       const list = document.createDocumentFragment();
-      for (const id of found.slice(0, searchLimit)) list.append(item(id, index));
+      for (const id of cards.slice(0, searchLimit)) list.append(item(id, index));
       results.replaceChildren(list);
       button("more").hidden = n <= searchLimit;
     } catch {
       if (token === queryID) count.textContent = problem;
     }
   }
-  function directory(mode = "sites") {
-    filter = mode;
+  function directory(query = "") {
+    filter = "sites";
     const selector = button("explore");
     selector.removeAttribute("aria-busy");
     const search = input("search");
-    search.value = "";
+    search.value = query;
     showDialog("directory");
     void searchItems();
   }
   function setupCatalog() {
     button("explore").onclick = button("all").onclick = () => directory();
     button("locate").onclick = () => directory();
+    button("bridges").onclick = () => directory("мост");
     input("search").oninput = () => void searchItems();
     button("more").onclick = () => {
       searchLimit += 36;
@@ -1775,8 +1952,8 @@ void main(){
     }
     for (const [key, title] of [
       ["uspensky", "Успенский собор"],
-      ["elijah", "Илья Пророк"],
-      ["volkov", "Театр Волкова"]
+      ["veles", "Капище Велеса"],
+      ["volkov-modern", "Театр Волкова"]
     ]) {
       const shot = make("button");
       const img = make("img");
@@ -1784,9 +1961,11 @@ void main(){
       img.alt = "";
       img.width = 138;
       img.height = 92;
+      shot.dataset.model = key;
       shot.append(img, make("span", title));
+      if (key === "veles") shot.append(make("small", "По преданию"));
       shot.setAttribute("aria-label", `Рассмотреть в 3D · ${title}`);
-      shot.onclick = () => void openStory(edition.sites[key].row, plates[active].shown, true);
+      shot.onclick = () => void openEntry(key, plates[active].shown);
       element("examples").append(shot);
     }
   }
@@ -1985,9 +2164,9 @@ void main(){
       const [year, name] = caption.split(" · ");
       const summary = make("summary");
       summary.append(make("b", year), name);
-      const links = make("div", void 0, "links");
-      sources(links, refs);
-      section.append(summary, make("p", detail), links);
+      const links2 = make("div", void 0, "links");
+      sources(links2, refs);
+      section.append(summary, make("p", detail), links2);
       section.open = open;
       if (branch) section.classList.add("branch");
       return section;
@@ -2008,7 +2187,7 @@ void main(){
   function setupNotes() {
     const n = years.length;
     const total = num(n) + " " + (n % 100 >= 11 && n % 100 <= 14 ? "снимков" : n % 10 === 1 ? "снимок" : n % 10 >= 2 && n % 10 <= 4 ? "снимка" : "снимков");
-    element("method").textContent = "В атласе " + total + ". Основной шаг пять лет, дополнительные даты отмечают события и перестройки. Время под заметкой соответствует фильму. Хотя бы в одном кадре можно выбрать " + num(edition.seen) + " объектов. Для " + num(edition.blocks) + " зданий построены объёмы по индивидуальным контурам. Памятники и их исторические версии собраны в отдельной коллекции.";
+    element("method").textContent = "В атласе " + total + ". Основной шаг пять лет, дополнительные даты отмечают события и перестройки. Время под заметкой соответствует фильму. Хотя бы в одном кадре можно выбрать " + num(edition.seen) + " объектов. Для " + num(edition.blocks) + " зданий построены объёмы по индивидуальным контурам. Памятники и их исторические версии собраны в отдельной коллекции. В ней есть и сцены вне карты. Капище Велеса следует преданию, киевские боги показаны для сравнения, арка в дамбе располагалась за границей вида.";
     element("total").textContent = total;
     button("about").onclick = () => {
       const data = element("download");
@@ -2029,13 +2208,26 @@ void main(){
       });
     }
   }
-  async function start() {
-    setupComparison();
-    setupCatalog();
-    setupMap();
-    setupStory();
-    setupNotes();
-    const hash = location.hash.slice(1);
+  var navigation = 0;
+  var closing = Promise.resolve();
+  async function navigate(hash) {
+    const request = ++navigation;
+    pause();
+    beginSelection();
+    const dialogs = document.querySelectorAll("dialog[open]");
+    if (dialogs.length) {
+      closing = Promise.all(
+        Array.from(
+          dialogs,
+          (modal) => new Promise((resolve) => {
+            modal.addEventListener("close", () => resolve(), { once: true });
+            modal.close();
+          })
+        )
+      );
+    }
+    await closing;
+    if (request !== navigation) return;
     const state = new URLSearchParams(hash);
     const [left, right] = (state.get("compare") ?? "1010,2026").split(",").map(Number);
     restoreComparison(left, right, state.get("active") === "a" ? "a" : "b");
@@ -2048,7 +2240,8 @@ void main(){
         Number(state.get("rivers")),
         state.has("plan") ? Number(state.get("plan")) : void 0
       );
-    if (Number.isInteger(id) && id > 0 && id <= edition.count) {
+    else if (Object.hasOwn(edition.essays, obj)) await openEssay(obj);
+    else if (Number.isInteger(id) && id > 0 && id <= edition.count) {
       const year = Number(state.get("year"));
       await openStory(
         id,
@@ -2057,9 +2250,20 @@ void main(){
       );
     }
     await ready;
+  }
+  function start() {
+    setupComparison();
+    setupCatalog();
+    setupMap();
+    setupStory();
+    setupNotes();
+    window.addEventListener("hashchange", (event) => {
+      void navigate(new URL(event.newURL).hash.slice(1));
+    });
+    void navigate(location.hash.slice(1));
     void loadProfiles().catch(() => {
       element("hint").textContent = "Каталог не загрузился. Повторите попытку через кнопку «Объекты».";
     });
   }
-  void start();
+  start();
 })();

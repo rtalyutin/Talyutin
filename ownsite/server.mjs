@@ -401,6 +401,9 @@ async function handle(req, res, database, { studioHome, indexable, counter }) {
     }
     catch { return send(res, 404, 'text/plain', 'Not found'); }
   }
+  if (url.pathname === '/Yaroslavl' || url.pathname === '/Yaroslavl/' || url.pathname === '/Yaroslavl/index.html') {
+    return send(res, 308, 'text/plain', 'Moved', { Location: '/yaroslavl' + url.search });
+  }
   for (const city of atlasCities) {
     if (url.pathname === '/' + city || url.pathname.startsWith('/' + city + '/')) {
       return sendAtlas(req, res, city, url);
