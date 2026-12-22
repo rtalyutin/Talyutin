@@ -162,6 +162,60 @@ for (const mobile of [false, true]) {
     );
   });
 
+  test(
+    'Yaroslavl selects the crossing in both views and keeps the tram through 1975, mobile=' + mobile,
+    async (t) => {
+      const { page } = await session(
+        t,
+        mobile ? { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } : {}
+      );
+      await page.goto(origin + '/yaroslavl#compare=1961,1962&view=curtain');
+      await page.waitForSelector('#picture-a:enabled');
+      await page.waitForSelector('#picture-b:enabled');
+      await page.click('#tab-a');
+      assert.match(await page.textContent('#era-note'), /Чисто/);
+      await page.click('#side');
+      async function checkPhase(key, year) {
+        await page.waitForSelector(`#story[open] #model[data-key="${key}"][data-angle]`);
+        await page.waitForFunction(
+          (y) => document.getElementById('loc-year').textContent === String(y),
+          year
+        );
+        await page.waitForSelector('#marker:not([hidden])');
+        const hash = new URLSearchParams(new URL(page.url()).hash.slice(1));
+        assert.equal(hash.get('object'), key);
+        assert.equal(hash.get('year'), String(year));
+      }
+      for (const [side, key, year] of [
+        ['a', 'tram-bridge', 1961],
+        ['b', 'american-with-tram', 1962],
+      ]) {
+        const shot = page.locator('#shot-' + side);
+        await shot.scrollIntoViewIfNeeded();
+        const bounds = await shot.boundingBox();
+        // One shared pixel inside the two decks on the 1080 × 1920 city views.
+        const x = bounds.x + (bounds.width * 52.5) / 1080,
+          y = bounds.y + (bounds.height * 982.5) / 1920;
+        if (mobile) await page.touchscreen.tap(x, y);
+        else await page.mouse.click(x, y);
+        await checkPhase(key, year);
+        if (side === 'a') await page.click('#story .close');
+      }
+      await page.locator('#phases button', { hasText: '1964' }).click();
+      await checkPhase('american-two-tracks', 1964);
+      await page.click('#last');
+      await checkPhase('american-two-tracks', 1975);
+      await page.click('#following');
+      await checkPhase('american-concrete', 1976);
+      await page.click('#last');
+      await checkPhase('american-concrete', 2009);
+      await page.click('#following');
+      await checkPhase('american', 2010);
+      assert.match(await page.textContent('#story-type'), /№ 3232$/);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    }
+  );
+
   test('Yaroslavl opens the selected building and compares the floodplain, mobile=' + mobile, async (t) => {
     const { page, requests } = await session(
       t,
@@ -644,6 +698,9 @@ test('Yaroslavl deep links open accessible plans and historical models', async (
     ['kyiv', '#story.essay[open] #model[data-key="kyiv"][data-angle]'],
     ['floodway', '#story.essay[open] #model[data-key="floodway"][data-angle]'],
     ['32306', '#story[open] #marker:not([hidden])'],
+    ['42546', '#story[open] #model[data-key="tram-bridge"][data-angle]'],
+    ['3232', '#story[open] #model[data-key="american"][data-angle]'],
+    ['object=american&year=1975', '#story[open] #model[data-key="american-two-tracks"][data-angle]'],
     ['uglich-bridge', '#story[open] #model[data-key="uglich-bridge"][data-angle]'],
     ['object=volkov&year=2026', '#story[open] #model[data-key="volkov-modern"][data-angle]'],
     ['uspensky', '#story[open] #marker:not([hidden])'],

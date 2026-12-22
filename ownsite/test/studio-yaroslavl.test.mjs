@@ -17,7 +17,9 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
   const data = JSON.parse(html.match(/<script id="edition" type="application\/json">(.*?)<\/script>/s)[1]);
   assert.equal(data.offline, false);
   assert.equal(data.path, '/yaroslavl/');
-  assert.equal(data.calendar.length, 306);
+  assert.equal(data.calendar.length, 309);
+  assert.equal(data.timeline.length, 115);
+  assert.equal(Object.keys(data.sources).length, 131);
   assert.deepEqual(
     data.calendar,
     [...new Set(data.calendar)].sort((a, b) => a - b)
@@ -25,7 +27,7 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
   for (let date = 1010; date <= 2025; date += 5) assert.ok(data.calendar.includes(date));
   for (const date of [
     1071, 1224, 1516, 1646, 1658, 1663, 1711, 1796, 1817, 1819, 1821, 1828, 1832, 1841, 1853, 1873, 1882,
-    1897, 1907, 1909, 1911, 1924, 1967, 1991, 1999,
+    1897, 1907, 1909, 1911, 1924, 1961, 1962, 1964, 1967, 1976, 1991, 1999, 2009,
   ])
     assert.ok(data.calendar.includes(date));
   assert.equal(data.calendar.at(-1), 2026);
@@ -41,7 +43,7 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
     'rybinsk',
     'uglich',
   ]);
-  assert.equal(Object.keys(data.sites).length, 126);
+  assert.equal(Object.keys(data.sites).length, 129);
   assert.deepEqual(Object.keys(data.stories).sort(), Object.keys(data.sites).sort());
   assert.deepEqual(Object.keys(data.districts).sort(), Object.keys(data.sites).sort());
   const profiles = JSON.parse(gunzipSync(await read('profiles.bin')));
@@ -49,11 +51,18 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
   assert.equal(profiles.objects.filter((p) => p && p[5] >= 0).length, data.seen);
   assert.equal(Object.keys(profiles.houses).length, data.blocks);
   // Model, origin, OSM reference and coordinates from the last public edition.
-  const prior = profiles.objects.slice(1, 42537).map((p) => [p[0], p[6], p[8], p[9], p[10]]);
+  const prior = profiles.objects.slice(1, 42589).map((p) => [p[0], p[6], p[8], p[9], p[10]]);
   assert.equal(
-    createHash('sha256').update(JSON.stringify(prior)).digest('hex'),
+    createHash('sha256')
+      .update(JSON.stringify(prior.slice(0, 42536)))
+      .digest('hex'),
     'd57540a61521bb27ea6f62fee1f09aa7cc468712117ecb748c1f411ca2acd664'
   );
+  assert.equal(
+    createHash('sha256').update(JSON.stringify(prior)).digest('hex'),
+    'be06552e050df489ef9a74b87721cc864195e5a13dc237c772ed44206fdb4b98'
+  );
+  assert.equal(profiles.redirects[32288], 14977);
   for (const [old, target] of Object.entries(profiles.redirects)) {
     assert.equal(profiles.objects[old][5], -1);
     assert.ok(profiles.objects[target]);
@@ -87,7 +96,10 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
       ['wood-bridge', 1853],
       ['truss', 1873],
       ['tram-bridge', 1900],
-      ['american', 1962],
+      ['american-with-tram', 1962],
+      ['american-two-tracks', 1964],
+      ['american-concrete', 1976],
+      ['american', 2010],
     ],
     theatre: [
       ['volkov-1819', 1819],
@@ -213,4 +225,42 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
     if (name.endsWith('.webp')) assert.equal(bytes.toString('ascii', 8, 12), 'WEBP', name);
     if (name.startsWith('mesh-')) assert.equal(gunzipSync(bytes).toString('ascii', 0, 4), 'YAR1', name);
   }
+});
+
+test('The American bridge keeps its links and changes with the transport network', async () => {
+  const html = (await read('index.html')).toString();
+  const data = JSON.parse(html.match(/<script id="edition" type="application\/json">(.*?)<\/script>/s)[1]);
+  const { objects, groups } = JSON.parse(gunzipSync(await read('profiles.bin')));
+  assert.equal(data.sites['tram-bridge'].row, 42546);
+  assert.equal(data.sites.american.row, 3232);
+  for (const [year, key] of [
+    [1961, 'tram-bridge'],
+    [1962, 'american-with-tram'],
+    [1964, 'american-two-tracks'],
+    [1975, 'american-two-tracks'],
+    [1976, 'american-concrete'],
+    [2009, 'american-concrete'],
+    [2010, 'american'],
+  ]) {
+    const hits = groups.crossing.filter((id) => objects[id][1] <= year && year < objects[id][2]);
+    assert.deepEqual(
+      hits.map((id) => objects[id][0]),
+      [key],
+      String(year)
+    );
+    const index = data.calendar.indexOf(year);
+    assert.ok(index >= 0);
+    const record = objects[hits[0]];
+    assert.ok(record[3] <= index && index <= record[4]);
+    assert.ok(data.stories[key][2].length);
+    for (const source of data.stories[key][2]) assert.ok(data.sources[source], source);
+    if (year < 2010) assert.doesNotMatch(data.stories[key].slice(0, 2).join(' '), /136,4|25,36/);
+  }
+  const events = new Map(data.timeline.map(([year, ...entry]) => [year, entry]));
+  assert.equal(events.size, data.timeline.length);
+  assert.match(events.get(1961)[0], /собора/i);
+  assert.match(events.get(1961)[1], /Чисто/);
+  assert.match(events.get(1975)[1], /3 ноября/);
+  assert.match(data.stories['american-concrete'][1], /неизвест/);
+  assert.match(data.stories.american[0], /2010.*136,4.*25,36/);
 });
