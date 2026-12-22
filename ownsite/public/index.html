@@ -1,66 +1,163 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Разработка сервисов, автоматизация и интеграции. Задачи, решения и проекты Романа Талютина.">
-<title>{{PAGE_TITLE}}</title>
-<link rel="canonical" href="https://talyutin.ru{{PORTFOLIO_CANONICAL}}">
-<link rel="stylesheet" href="/styles.css">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<script src="/metrika.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Разработка сервисов, автоматизация и интеграции. Задачи, решения и проекты Романа Талютина.">
+  <title>{{PAGE_TITLE}}</title>
+  <link rel="canonical" href="https://talyutin.ru{{PORTFOLIO_CANONICAL}}">
+  <link rel="preload" href="/ai-code/fonts/onest-latin-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/portfolio/cormorant-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="icon" href="/portfolio/mark.svg" type="image/svg+xml">
+  <script src="/metrika.js" defer></script>
 </head>
 <body>
 <noscript><div hidden><img src="https://mc.yandex.ru/watch/113739633" alt=""></div></noscript>
 <a class="skip" href="#main">К содержанию</a>
 <div class="shell" id="top">
-<header class="topbar"><a class="identity" href="#top">Роман Талютин<span>Разработка и решения</span></a><nav class="nav" aria-label="Основная навигация"><a href="#works">Работы</a><a class="process-nav" href="#approach">Подход</a><a class="contact-link" href="#contact">Обсудить задачу <b aria-hidden="true">↗</b></a></nav></header>
-<main id="main" tabindex="-1">
-<section class="hero" aria-labelledby="hero-title">
-<div class="reference-scene">
-<div class="reference-art" aria-hidden="true" aria-label="ТАЛЮТИН">
-  <span class="draw red bar-red"></span>
-  <span class="draw ink bar-black"></span>
-  <span class="draw hatch bar-blue"></span>
-  <span class="draw red t-red"></span>
-  <span class="draw ink letter-t"></span>
-  <span class="draw ink letter-a"></span>
-  <span class="draw paper a-counter"></span>
-  <span class="draw hatch a-hatch"></span>
-  <span class="draw ink letter-l-diagonal"></span>
-  <span class="draw red l-red"></span>
-  <span class="draw ink letter-l-stem"></span>
-  <span class="draw red l-bottom"></span>
-  <span class="draw ink letter-yu-stem"></span>
-  <span class="draw ink letter-yu-cross"></span>
-  <span class="draw red red-center"></span>
-  <span class="draw hatch blue-center"></span>
-  <span class="draw ink letter-t-bottom"></span>
-  <span class="draw hatch blue-bottom"></span>
-  <span class="draw ink letter-i"></span>
-  <span class="draw red i-red"></span>
-  <span class="draw ink letter-n-left"></span>
-  <span class="draw red red-right"></span>
-  <span class="draw hatch blue-right"></span>
-  <span class="draw red red-right-bottom"></span>
-  <span class="draw ink letter-n-right"></span>
-  <span class="draw paper fine-diagonal"></span>
-  <span class="yu-ring ink"><i class="yu-counter"></i></span>
-  <span class="name-lane lane-center"><b>ТАЛЮТИН</b><b>ТАЛЮТИН</b><b>ТАЛЮТИН</b><b>ТАЛЮТИН</b><b>ТАЛЮТИН</b></span>
-  <span class="name-lane lane-right"><b>ТАЛЮТИН</b><b>ТАЛЮТИН</b><b>ТАЛЮТИН</b><b>ТАЛЮТИН</b></span>
-</div>
-<div class="hero-copy"><h1 id="hero-title">Разработка<br>и решение задач</h1><p class="intro">Сервисы, автоматизация, интеграции<br>и инструменты для работы.</p><a class="work-link" href="#works">Посмотреть работы <span aria-hidden="true">↓</span></a><span class="location">Ярославль · работаю удалённо</span></div>
-</div>
-</section>
-<div class="crossbar"><p>Разные задачи. Один принцип: довести до действия.</p><span class="index mono">Далее / выбранные работы ↓</span></div>
-<section id="works" class="works" aria-labelledby="works-title"><div class="section-top"><h2 class="section-heading" id="works-title">Работы<sup id="work-count">{{CASE_COUNT}}</sup></h2><p class="section-note">Что требовалось сделать,<br>какой ход выбран и что получилось.</p></div><div class="filters" role="group" aria-label="Фильтр работ"><button class="filter" data-filter="all" aria-pressed="true">Все работы</button><button class="filter" data-filter="product" aria-pressed="false">Сервисы</button><button class="filter" data-filter="systems" aria-pressed="false">Интеграции</button><button class="filter" data-filter="experience" aria-pressed="false">Игры и истории</button></div>
+  <header class="topbar">
+    <a class="identity" href="#top">
+      <svg viewBox="0 0 48 48" width="48" height="48" fill="currentColor" aria-hidden="true">
+        <path d="M3 4H48L45 15H28L20 44H9L17 15H0Z"/>
+        <path class="accent" d="M30 18H41L34 44H23Z"/>
+      </svg>
+      <span>Роман Талютин<small>Разработка и решения</small></span>
+    </a>
+    <nav class="nav" aria-label="Основная навигация">
+      <a href="#works">Работы</a>
+      <a class="process-nav" href="#approach">Подход</a>
+      <a class="contact-link" href="#contact">Обсудить задачу <b aria-hidden="true">↗</b></a>
+    </nav>
+  </header>
+  <main id="main" tabindex="-1">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <span class="location">Ярославль <span>·</span> работаю удалённо</span>
+        <h1 id="hero-title">Разработка<br><em>и решение задач</em></h1>
+        <p class="intro">Сервисы, автоматизация, интеграции<br>и инструменты для работы.</p>
+        <a class="work-link" href="#works">Посмотреть работы <span aria-hidden="true">↓</span></a>
+      </div>
+      <div class="reference-scene" aria-hidden="true">
+        <div class="registration"><i></i><i></i><i></i><i></i></div>
+        <div class="relief">
+          <div class="compass"></div>
+          <img width="1200" height="1200" src="/portfolio/relief.webp" alt="" fetchpriority="high">
+        </div>
+        <div class="signature" role="img" aria-label="ТАЛЮТИН">
+          <span class="current">Т</span><span>А</span><span>Л</span><span>Ю</span><span>Т</span><span>И</span><span>Н</span>
+        </div>
+      </div>
+    </section>
+    <div class="crossbar">
+      <p>Разные задачи. Один принцип: довести до действия.</p>
+      <span class="index mono">Далее / выбранные работы <b aria-hidden="true">↓</b></span>
+    </div>
+    <section id="works" class="works" aria-labelledby="works-title">
+      <div class="section-top">
+        <h2 class="section-heading" id="works-title">Работы<sup id="work-count">{{CASE_COUNT}}</sup></h2>
+        <p class="section-note">Что требовалось сделать,<br> какой ход выбран и что получилось.</p>
+      </div>
+      <div class="filters" role="group" aria-label="Фильтр работ">
+        <button type="button" class="filter" data-filter="all" aria-pressed="true">Все работы</button>
+        <button type="button" class="filter" data-filter="product" aria-pressed="false">Сервисы</button>
+        <button type="button" class="filter" data-filter="systems" aria-pressed="false">Интеграции</button>
+        <button type="button" class="filter" data-filter="experience" aria-pressed="false">Игры и истории</button>
+      </div>
 {{SELECTED_CASE}}
-<div id="project-list">{{CATALOGUE}}</div><div class="work-end"><span id="filter-status" role="status" aria-live="polite">{{FILTER_STATUS}}</span><span id="catalogue-hint">{{CATALOGUE_HINT}}</span></div></section>
-<section class="about-work" id="approach" aria-labelledby="approach-title"><p class="about-label mono" id="approach-title">Как строится работа<br>01 / 02 / 03</p><div class="about-content"><p>Можно прийти с готовым ТЗ.<br>Можно — с фразой<br>«вот здесь всё неудобно».</p><div class="steps"><div class="step"><span>01</span><h3>Разобраться</h3><p>Что мешает сейчас, кому нужен результат и какие есть ограничения.</p></div><div class="step"><span>02</span><h3>Собрать решение</h3><p>Выбрать подход, связать части и показать первый рабочий сценарий.</p></div><div class="step"><span>03</span><h3>Проверить в деле</h3><p>Пройти реальную задачу и сверить результат с тем, ради чего всё началось.</p></div></div></div></section>
-</main></div>
-<section class="contact" id="contact" aria-labelledby="contact-title"><div class="contact-inner"><p class="mono">Следующая задача — ваша</p><div class="contact-main"><div><h2 id="contact-title">Расскажите,<br>что нужно<br><em>сделать.</em></h2><p class="contact-p">Для начала хватит нескольких предложений.</p>{{CONTACT_CTA}}</div><div class="contact-options">{{CONTACT_OUTLETS}}</div></div><footer class="footer"><span>Роман Талютин · Разработка и решение задач</span><span class="footer-location">Ярославль / удалённо</span><a href="#top">Наверх ↑</a></footer></div></section>
+      <div id="project-list">{{CATALOGUE}}</div>
+      <div class="work-end">
+        <span id="filter-status" role="status" aria-live="polite">{{FILTER_STATUS}}</span>
+        <span id="catalogue-hint">{{CATALOGUE_HINT}}</span>
+      </div>
+    </section>
+    <section class="about-work" id="approach" aria-labelledby="approach-title">
+      <div class="about-art">
+        <p class="about-label mono" id="approach-title">Как строится работа<br><span>01 / 02 / 03</span></p>
+        <svg class="spiral" aria-hidden="true" viewBox="-121 -121 242 242" fill="none" stroke="currentColor">
+          <defs>
+            <g id="fold-pair">
+              <rect id="fold" x="-98" y="-98" width="196" height="196"/>
+              <use href="#fold" transform="rotate(4) scale(.964)"/>
+            </g>
+            <g id="fold-four">
+              <use href="#fold-pair"/>
+              <use href="#fold-pair" transform="rotate(8) scale(.9293)"/>
+            </g>
+            <g id="fold-eight">
+              <use href="#fold-four"/>
+              <use href="#fold-four" transform="rotate(16) scale(.8636)"/>
+            </g>
+          </defs>
+          <use href="#fold-eight"/>
+          <use href="#fold-eight" transform="rotate(32) scale(.746)" stroke-width="1.34"/>
+          <use href="#fold-eight" transform="rotate(64) scale(.556)" stroke-width="1.8"/>
+          <use href="#fold-eight" transform="rotate(96) scale(.415)" stroke-width="2.41" stroke="#ff5833"/>
+          <use href="#fold-eight" transform="rotate(128) scale(.309)" stroke-width="3.24" stroke="#ff5833"/>
+        </svg>
+      </div>
+      <div class="about-content">
+        <p>Можно прийти с готовым ТЗ.<br>Можно — с фразой<br><em>«вот здесь всё неудобно».</em></p>
+        <div class="steps">
+          <div class="step"><span>01</span><h3>Разобраться</h3><p>Что мешает сейчас, кому нужен результат и какие есть ограничения.</p></div>
+          <div class="step"><span>02</span><h3>Собрать решение</h3><p>Выбрать подход, связать части и показать первый рабочий сценарий.</p></div>
+          <div class="step"><span>03</span><h3>Проверить в деле</h3><p>Пройти реальную задачу и сверить результат с тем, ради чего всё началось.</p></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<section class="contact" id="contact" aria-labelledby="contact-title">
+  <div class="contact-inner">
+    <p class="mono">Следующая задача — ваша</p>
+    <div class="contact-main">
+      <div>
+        <h2 id="contact-title">Расскажите,<br>что нужно<br><em>сделать.</em></h2>
+        <p class="contact-p">Для начала хватит нескольких предложений.</p>
+{{CONTACT_CTA}}
+      </div>
+      <div class="contact-options">
+        <svg class="colophon" aria-hidden="true" viewBox="-12 -3 263 227" stroke="currentColor" stroke-width="1.6">
+          <defs>
+            <path id="plate" d="M4 0H189L175 43H108L83 141H39L65 43H-8Z"/>
+            <g id="plates">
+              <use href="#plate"/>
+              <use href="#plate" transform="translate(4 4) rotate(-.75 80 70)"/>
+              <use href="#plate" transform="translate(8 8) rotate(-1.5 80 70)"/>
+              <use href="#plate" transform="translate(12 12) rotate(-2.25 80 70)"/>
+            </g>
+          </defs>
+          <use href="#plates"/>
+          <use href="#plates" transform="translate(16 16) rotate(-3 80 70)"/>
+          <use href="#plates" transform="translate(32 32) rotate(-6 80 70)"/>
+          <use href="#plates" transform="translate(48 48) rotate(-9 80 70)"/>
+          <use href="#plate" transform="translate(64 64) rotate(-12 80 70)" fill="currentColor"/>
+        </svg>
+        {{CONTACT_OUTLETS}}
+      </div>
+    </div>
+    <footer class="footer">
+      <span>Роман Талютин · Разработка и решение задач</span>
+      <span class="footer-location">Ярославль / удалённо</span>
+      <a href="#top">Наверх ↑</a>
+    </footer>
+  </div>
+</section>
 <template id="works-data" data-unavailable="{{WORKS_UNAVAILABLE}}">{{WORKS_JSON}}</template>
-<dialog id="case-dialog" aria-labelledby="case-title"><div class="dialog-inner"><header class="case-header"><span class="mono" id="case-index"></span><button class="close" id="close-case" autofocus>Закрыть ×</button></header><div class="case-body" id="case-body"></div><footer class="case-nav"><button id="prev-case">← Предыдущая работа</button><button id="next-case">Следующая работа →</button></footer></div></dialog>
-<script src="/motion.js" defer></script>
+<dialog id="case-dialog" aria-labelledby="case-title">
+  <div class="dialog-inner">
+    <div class="case-header">
+      <span class="mono" id="case-index"></span>
+      <button type="button" class="close" id="close-case" autofocus>Закрыть ×</button>
+    </div>
+    <div class="case-body" id="case-body"></div>
+    <footer class="case-nav">
+      <button type="button" id="prev-case">← Предыдущая работа</button>
+      <button type="button" id="next-case">Следующая работа →</button>
+    </footer>
+  </div>
+</dialog>
+<script src="/motion.js" type="module"></script>
 <script src="/app.js" type="module"></script>
 </body>
 </html>

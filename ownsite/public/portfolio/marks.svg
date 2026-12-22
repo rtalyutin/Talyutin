@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" fill="#151613">
+  <!-- One 120 × 120 tile per project in the order of the CSS positions. -->
+  <defs>
+    <path id="blade" d="M4 -16 6 -51 21 -46 8 -14Z"/>
+    <g id="quarter">
+      <use href="#blade"/>
+      <use href="#blade" transform="rotate(22.5)"/>
+      <use href="#blade" transform="rotate(45)"/>
+      <use href="#blade" transform="rotate(67.5)"/>
+    </g>
+    <path id="page" d="M0 0Q-26 -21 -48 -15V-75Q-26 -82 0 -60Z"/>
+    <path id="sheet" d="M0 -26 52 0 0 26 -52 0Z"/>
+    <rect id="card" x="-4" y="-75" width="56" height="76" rx="3"/>
+    <ellipse id="disk" rx="42" ry="15"/>
+  </defs>
+
+  <g transform="translate(60 60)">
+    <use href="#quarter" fill="#f33c1b"/>
+    <use href="#quarter" transform="rotate(90)"/>
+    <use href="#quarter" transform="rotate(180)"/>
+    <use href="#quarter" transform="rotate(270)"/>
+  </g>
+  <g transform="translate(180 102)" stroke="#f6f5ee" stroke-width="3">
+    <use href="#page"/>
+    <use href="#page" transform="scale(-1 1)"/>
+    <use href="#page" transform="matrix(.68 .24 0 1 0 0)"/>
+    <use href="#page" transform="matrix(-.68 .24 0 1 0 0)"/>
+    <use href="#page" transform="matrix(.35 .37 0 1 0 0)"/>
+    <use href="#page" transform="matrix(-.35 .37 0 1 0 0)" fill="#f33c1b"/>
+  </g>
+  <g transform="translate(300 60)" stroke="#f6f5ee" stroke-width="4">
+    <use href="#sheet" y="24"/>
+    <use href="#sheet"/>
+    <use href="#sheet" fill="#f33c1b" y="-24"/>
+  </g>
+
+  <g transform="translate(60 180)">
+    <path d="M-52 -33H-41L-24 32H-35ZM-36 -33H-25L-8 32H-19ZM-18 -33H-5L12 32H-1ZM0 -33H13L30 32H17Z"/>
+    <path d="M32 -33H52L34 32L24 -3Z" fill="#f33c1b"/>
+  </g>
+  <g transform="translate(180 180)">
+    <g id="line">
+      <circle cx="-36" cy="-36" r="10"/>
+      <circle cx="-12" cy="-36" r="8"/>
+      <circle cx="12" cy="-36" r="5"/>
+    </g>
+    <use href="#line" transform="rotate(90)" fill="#f33c1b"/>
+    <use href="#line" transform="rotate(180)"/>
+    <use href="#line" transform="rotate(270)"/>
+    <circle cx="-12" cy="-12" r="10"/>
+    <circle cx="12" cy="-12" r="10" fill="#f33c1b"/>
+    <circle cx="-12" cy="12" r="10"/>
+    <circle cx="12" cy="12" r="10"/>
+  </g>
+  <g transform="translate(288 220)" stroke="#f6f5ee" stroke-width="3.5">
+    <use href="#card" fill="#f33c1b" transform="rotate(-33)"/>
+    <use href="#card" transform="rotate(-21)"/>
+    <use href="#card" transform="rotate(-9)"/>
+    <use href="#card" transform="rotate(3)"/>
+    <use href="#card" transform="rotate(15)"/>
+  </g>
+
+  <g transform="translate(60 300)">
+    <path d="M-44 10 -24 0V43H-44ZM-20 -9 0 -19V43H-20ZM4 -28 24 -38V43H4Z"/>
+    <path d="M28 -39 48 -49V43H28Z" fill="#f33c1b"/>
+  </g>
+  <g transform="translate(180 300)">
+    <path d="M-51 -19H27L12 -4H-36ZM-48 0H9L-6 15H-33ZM-45 19H-9L-24 34H-30Z"/>
+    <path d="M-54 -38H52L37 -23H-39Z" fill="#f33c1b"/>
+  </g>
+  <g transform="translate(300 300) rotate(25)" stroke="#f6f5ee" stroke-width="3">
+    <use href="#disk" y="31"/>
+    <use href="#disk" y="19"/>
+    <use href="#disk" y="7" fill="#f33c1b"/>
+    <use href="#disk" y="-5"/>
+    <use href="#disk" y="-17"/>
+    <use href="#disk" y="-29"/>
+  </g>
+</svg>

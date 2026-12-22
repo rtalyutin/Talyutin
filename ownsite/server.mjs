@@ -19,7 +19,12 @@ const matrixPortrait = catPoster();
 
 const root = resolve(import.meta.dirname, 'public');
 const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.txt': 'text/plain', '.vtt': 'text/vtt', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.json': 'application/json' };
-const staticFiles = new Set(['/favicon.svg', '/app.js', '/registry.js', '/offline-works.js', '/motion.js', '/metrika.js', '/styles.css', '/tool.html', '/tool.js', '/tool.css']);
+const staticFiles = new Set([
+  '/favicon.svg', '/app.js', '/registry.js', '/offline-works.js', '/motion.js', '/metrika.js', '/styles.css',
+  '/portfolio/mark.svg', '/portfolio/cormorant-italic.woff2', '/portfolio/cormorant-OFL.txt',
+  '/portfolio/relief.js', '/portfolio/relief.webp', '/portfolio/marks.svg',
+  '/tool.html', '/tool.js', '/tool.css',
+]);
 const simworldFiles = new Set([
   '/simworld', '/simworld/app.js', '/simworld/styles.css', '/simworld/icon.svg', '/simworld/cover.jpg', '/simworld/film.ru.vtt',
   '/simworld/fonts/lora-cyrillic.woff2', '/simworld/fonts/lora-latin.woff2', '/simworld/fonts/lora-OFL.txt',

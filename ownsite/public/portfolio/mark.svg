@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <style>@media(prefers-color-scheme:dark){.stem{fill:#f5f4ed}}</style>
+  <path class="stem" fill="#151613" d="M3 4H48L45 15H28L20 44H9L17 15H0Z"/>
+  <path fill="#f33c1b" d="M30 18H41L34 44H23Z"/>
+</svg>
