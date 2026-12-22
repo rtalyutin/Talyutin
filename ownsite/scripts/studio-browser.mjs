@@ -313,6 +313,176 @@ for (const mobile of [false, true]) {
   });
 }
 
+// Compare the visible crop in image coordinates, independent of screen size.
+async function camera(page, side = 'b') {
+  return page.locator('#picture-' + side).evaluate((frame) => {
+    const box = frame.getBoundingClientRect();
+    const image = frame.querySelector('img').getBoundingClientRect();
+    const round = (n) => Math.round(n * 1000) / 1000;
+    return {
+      scale: round(image.width / box.width),
+      x: round((image.left - box.left) / box.width),
+      y: round((image.top - box.top) / box.height),
+    };
+  });
+}
+
+test('Yaroslavl camera follows the mouse and keeps both years aligned during playback', async (t) => {
+  const { page, requests } = await session(t);
+  await page.goto(origin + '/yaroslavl#compare=1010,2020');
+  await page.waitForSelector('#picture-b:enabled');
+  await page.click('#timelapse');
+  await page.waitForSelector('#atlas:fullscreen');
+  const frame = await page.locator('#picture-a').boundingBox();
+  const slider = await page.locator('#year').boundingBox();
+  const right = await page.locator('#picture-b').boundingBox();
+  const scroll = async (delta, enlarged) => {
+    await page.mouse.wheel(0, delta);
+    // A wheel listener in the test changes event delivery in Chromium.
+    // Wait for the actual picture size instead.
+    await page.waitForFunction((expected) => {
+      const view = document.getElementById('picture-b').getBoundingClientRect();
+      return document.getElementById('shot-b').getBoundingClientRect().width > view.width * 1.1 === expected;
+    }, enlarged);
+  };
+  await page.mouse.move(right.x + right.width * 0.8, right.y + right.height * 0.84);
+  await scroll(-200, true);
+  await scroll(400, false);
+  assert.deepEqual(await camera(page), { scale: 1, x: 0, y: 0 });
+  const x = frame.x + frame.width * 0.3,
+    y = frame.y + frame.height * 0.6;
+  await page.mouse.move(x, y);
+  await scroll(-300, true);
+  const zoom = await camera(page);
+  assert.deepEqual(zoom, await camera(page, 'a'));
+  assert.ok(Math.abs(zoom.x + 0.3 * (zoom.scale - 1)) < 0.01);
+  assert.ok(Math.abs(zoom.y + 0.6 * (zoom.scale - 1)) < 0.01);
+  await page.mouse.down();
+  await page.mouse.move(x + 40, y - 45, { steps: 5 });
+  await page.mouse.up();
+  const crop = await camera(page);
+  assert.ok(crop.x > zoom.x && crop.y < zoom.y);
+  assert.deepEqual(crop, await camera(page, 'a'));
+  assert.equal(await page.getAttribute('#pair', 'data-active'), 'b');
+  assert.deepEqual(await page.locator('#year').boundingBox(), slider);
+  assert.equal(requests.filter(({ url }) => /\/\d{4}\.webp/.test(url)).length, 2);
+  await page.click('#play');
+  await page.waitForFunction(() => document.getElementById('stamp-b').textContent === '2026');
+  assert.deepEqual(await camera(page), crop);
+  await page.click('#picture-a');
+  assert.equal(await page.getAttribute('#pair', 'data-active'), 'a');
+  await page.click('#screen-mode');
+  assert.deepEqual(await camera(page, 'a'), crop);
+  await page.click('#screen-close');
+  await page.waitForSelector('#timelapse:focus');
+  assert.deepEqual(await camera(page), { scale: 1, x: 0, y: 0 });
+  assert.ok(await page.isHidden('#camera'));
+  assert.ok(await page.isHidden('dialog[open]'));
+});
+
+test('Yaroslavl camera pinches and pans on a phone without scaling the controls', async (t) => {
+  const { page } = await session(t, {
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', { value: false }));
+  await page.goto(origin + '/yaroslavl#compare=1010,1525');
+  await page.waitForSelector('#picture-b:enabled');
+  await page.tap('#timelapse');
+  const frame = await page.locator('#picture-b').boundingBox();
+  const slider = await page.locator('#year').boundingBox();
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, ...points) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: points.map(([x, y], id) => ({ x: frame.x + x, y: frame.y + y, id })),
+    });
+  // Pointer moves for the two fingers arrive separately. A translation at
+  // the minimum scale must not turn into a zoom after the first move clamps.
+  await touch('touchStart', [100, 300], [200, 300]);
+  await touch('touchMove', [150, 300], [250, 300]);
+  await touch('touchMove', [100, 300], [200, 300]);
+  await touch('touchEnd');
+  assert.deepEqual(await camera(page), { scale: 1, x: 0, y: 0 });
+  await touch('touchStart', [100, 300], [200, 300]);
+  await touch('touchMove', [50, 320], [250, 320]);
+  await touch('touchEnd');
+  const zoom = await camera(page);
+  assert.equal(zoom.scale, 2);
+  assert.ok(Math.abs(zoom.x * frame.width + 150) < 1);
+  assert.ok(Math.abs(zoom.y * frame.height + 280) < 1);
+  assert.equal(await page.evaluate(() => window.visualViewport.scale), 1);
+  assert.deepEqual(await page.locator('#year').boundingBox(), slider);
+  await touch('touchStart', [120, 220]);
+  await touch('touchMove', [200, 280]);
+  await touch('touchCancel');
+  const moved = await camera(page);
+  assert.ok(moved.x > zoom.x && moved.y > zoom.y);
+  await page.tap('#screen-mode');
+  assert.deepEqual(await camera(page, 'a'), moved);
+  await page.touchscreen.tap(slider.x + slider.width - 4, slider.y + slider.height / 2);
+  await page.waitForFunction(() => document.getElementById('stamp-b').textContent === '2026');
+  assert.deepEqual(await camera(page), moved);
+  await page.tap('#camera-reset');
+  assert.deepEqual(await camera(page), { scale: 1, x: 0, y: 0 });
+  await cdp.detach();
+});
+
+test('Yaroslavl camera keeps the curtain independent and resets on re-entry', async (t) => {
+  const { page } = await session(t);
+  await page.goto(origin + '/yaroslavl#compare=1911,1957&view=curtain');
+  await page.waitForSelector('#picture-b:enabled');
+  await page.click('#timelapse');
+  await page.waitForSelector('#atlas:fullscreen');
+  await page.keyboard.press('=');
+  const zoom = await camera(page);
+  assert.ok(zoom.scale > 1);
+  assert.deepEqual(zoom, await camera(page, 'a'));
+  const seam = await page.locator('#seam').boundingBox();
+  await page.mouse.move(seam.x + seam.width / 2, seam.y + seam.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(seam.x + 90, seam.y + seam.height / 2);
+  await page.mouse.up();
+  assert.ok(Number(await page.getAttribute('#seam', 'aria-valuenow')) > 50);
+  assert.deepEqual(await camera(page), zoom);
+  await page.click('#camera-out');
+  assert.deepEqual(await camera(page), { scale: 1, x: 0, y: 0 });
+  await page.click('#camera-in');
+  await page.keyboard.press('0');
+  assert.deepEqual(await camera(page), { scale: 1, x: 0, y: 0 });
+  await page.click('#camera-in');
+  await page.evaluate(() => document.exitFullscreen());
+  await page.waitForSelector('#timelapse:focus');
+  await page.click('#timelapse');
+  await page.waitForSelector('#atlas:fullscreen');
+  assert.deepEqual(await camera(page), { scale: 1, x: 0, y: 0 });
+  await page.keyboard.press('=');
+  assert.deepEqual(await camera(page), zoom);
+});
+
+test('Yaroslavl camera releases a drag on Escape without picking a building', async (t) => {
+  const { page, requests } = await session(t);
+  await page.goto(origin + '/yaroslavl#compare=1010,1525');
+  await page.waitForSelector('#picture-b:enabled');
+  await page.click('#timelapse');
+  await page.waitForSelector('#atlas:fullscreen');
+  await page.click('#camera-in');
+  const frame = await page.locator('#picture-b').boundingBox();
+  const x = frame.x + frame.width / 4,
+    y = frame.y + frame.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 24, y + 18);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#timelapse:focus');
+  await page.mouse.up();
+  // Wait for input processing, without depending on the pick request finishing.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  assert.ok(await page.isHidden('dialog[open]'));
+  assert.ok(!requests.some(({ url }) => url.includes('/yaroslavl/pick-')));
+});
+
 test('Yaroslavl returns focus if the player closes before native fullscreen starts', async (t) => {
   const { page, requests } = await session(t);
   await page.goto(origin + '/yaroslavl#compare=1010,1525');

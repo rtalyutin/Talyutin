@@ -1848,6 +1848,9 @@
 }
 
 @layer timelapse {
+	#camera {
+		display: none;
+	}
 	html:has(#atlas[data-screen]) {
 		overflow: hidden;
 		overscroll-behavior: none;
@@ -1893,10 +1896,94 @@
 		--gutter: clamp(4px, 0.6vw, 10px);
 		width: min(100%, calc(112.5cqh + var(--gutter)));
 		gap: var(--gutter);
+		touch-action: none;
+		user-select: none;
+		-webkit-touch-callout: none;
 	}
 	#atlas[data-screen] .picture {
 		cursor: pointer;
 		outline-offset: -4px;
+		overflow: clip;
+		touch-action: none;
+		filter: none;
+		-webkit-tap-highlight-color: transparent;
+	}
+	#atlas[data-screen] .picture img {
+		transform-origin: 0 0;
+		transform: var(--camera, none);
+	}
+	#atlas[data-screen] #pair[data-zoomed] .picture {
+		cursor: grab;
+	}
+	#atlas[data-screen] #pair[data-zoomed] .picture:active {
+		cursor: grabbing;
+	}
+	#atlas[data-screen] #seam span {
+		color: var(--paper);
+		background: var(--ink);
+	}
+	#atlas[data-screen] #camera {
+		/* Use the gutter beside the photos when the screen is wide enough. */
+		--half-frame: 56.25cqh;
+		position: absolute;
+		right: max(10px, 50% - var(--half-frame) - 72px);
+		bottom: 26px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		border-radius: 24px;
+		border: 1px solid #fffaf04d;
+		background: #0b2221eb;
+		box-shadow: 0 2px 8px #07181733;
+		color: var(--ink);
+	}
+	[data-view="curtain"] #atlas[data-screen] #camera,
+	#atlas[data-screen="single"] #camera {
+		--half-frame: 28.125cqh;
+	}
+	#camera button {
+		width: 44px;
+		height: 44px;
+		gap: 3px;
+		border-radius: 22px;
+		font-size: 13px;
+		font-variant-numeric: tabular-nums;
+		outline-offset: -3px;
+	}
+	#camera button:enabled:hover {
+		background: var(--tint);
+		color: var(--copper);
+	}
+	#camera #camera-reset {
+		flex-direction: column;
+		height: 52px;
+		border-block: 1px solid #fffaf02b;
+		border-radius: 0;
+		color: var(--copper);
+	}
+	#camera-reset svg {
+		width: 16px;
+		height: 16px;
+	}
+	#camera #camera-reset:disabled {
+		opacity: 1;
+		color: var(--ink);
+	}
+	#camera-reset:disabled svg {
+		display: none;
+	}
+	@container (height < 180px) {
+		#atlas[data-screen] #camera {
+			right: 8px;
+			flex-direction: row-reverse;
+		}
+		#camera #camera-reset {
+			flex-direction: row;
+			height: 44px;
+			width: 68px;
+			border-block: none;
+			border-inline: 1px solid #fffaf02b;
+		}
 	}
 	/* Show slow loads without flashing the progress line on every frame. */
 	#atlas[data-screen] .picture[aria-busy="true"]::before {

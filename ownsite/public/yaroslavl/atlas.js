@@ -309,11 +309,11 @@
     return { x: viewport.clientWidth / 2, y: viewport.clientHeight / 2 };
   }
   function setMapTarget(point, scale) {
-    const centre = mapCentre();
+    const centre2 = mapCentre();
     zoomCamera.scale = scale;
     zoomCamera.width = baseWidth() * scale;
-    zoomCamera.left = centre.x - point.x * zoomCamera.width;
-    zoomCamera.top = centre.y - point.y * zoomCamera.width * edition.height / edition.width;
+    zoomCamera.left = centre2.x - point.x * zoomCamera.width;
+    zoomCamera.top = centre2.y - point.y * zoomCamera.width * edition.height / edition.width;
     mapView();
   }
   function adjustMap(factor, pivot = mapCentre()) {
@@ -1313,6 +1313,172 @@ void main(){
     }
   }
 
+  // camera.ts
+  var MAX_ZOOM = 6;
+  var STEP = 1.4;
+  var centre = { x: 0.5, y: 0.5 };
+  var fullFrame = { x: 0, y: 0, scale: 1 };
+  function focus(a, b = a) {
+    return {
+      x: ((a.x - a.frame.x) / a.frame.width + (b.x - b.frame.x) / b.frame.width) / 2,
+      y: ((a.y - a.frame.y) / a.frame.height + (b.y - b.frame.y) / b.frame.height) / 2,
+      span: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
+    };
+  }
+  function startCamera() {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const pair2 = element("pair");
+    const closer = button("camera-in");
+    const farther = button("camera-out");
+    const fit2 = button("camera-reset");
+    const value = element("camera-scale");
+    let view = fullFrame;
+    function adjust(factor, from = centre, to = from, base = view) {
+      const scale = clamp(base.scale * factor, 1, MAX_ZOOM);
+      const ratio = scale / base.scale;
+      const x = clamp(to.x - (from.x - base.x) * ratio, 1 - scale, 0);
+      const y = clamp(to.y - (from.y - base.y) * ratio, 1 - scale, 0);
+      if (x === view.x && y === view.y && scale === view.scale) return;
+      const previous = view;
+      view = { x, y, scale };
+      if (scale > 1)
+        pair2.style.setProperty(
+          "--camera",
+          `translate3d(${x * 100}%, ${y * 100}%, 0) scale(${scale})`
+        );
+      else pair2.style.removeProperty("--camera");
+      if (scale === previous.scale) return;
+      pair2.toggleAttribute("data-zoomed", scale > 1);
+      closer.disabled = scale === MAX_ZOOM;
+      farther.disabled = fit2.disabled = scale === 1;
+      const label2 = `${num(scale)}×`;
+      if (value.textContent !== label2) {
+        value.textContent = label2;
+        fit2.setAttribute("aria-label", `Сбросить масштаб, сейчас ${label2}`);
+      }
+    }
+    const reset = () => adjust(0);
+    closer.addEventListener("click", () => adjust(STEP), { signal });
+    farther.addEventListener("click", () => adjust(1 / STEP), { signal });
+    fit2.addEventListener("click", reset, { signal });
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === "+" || e.key === "=") adjust(STEP);
+        else if (e.key === "-") adjust(1 / STEP);
+        else if (e.key === "0") reset();
+        else return;
+        e.preventDefault();
+      },
+      { signal }
+    );
+    pair2.addEventListener(
+      "keydown",
+      (e) => {
+        if (view.scale === 1 || !(e.target instanceof Element) || !e.target.matches(".picture") || e.ctrlKey || e.metaKey || e.altKey)
+          return;
+        const x = e.key === "ArrowLeft" ? 0.1 : e.key === "ArrowRight" ? -0.1 : 0;
+        const y = e.key === "ArrowUp" ? 0.1 : e.key === "ArrowDown" ? -0.1 : 0;
+        if (!x && !y) return;
+        e.preventDefault();
+        adjust(1, centre, { x: centre.x + x, y: centre.y + y });
+      },
+      { signal }
+    );
+    pair2.addEventListener(
+      "wheel",
+      (e) => {
+        if (e.ctrlKey || e.metaKey || !(e.target instanceof Element) || !e.deltaY)
+          return;
+        const frame = (e.target.closest(".picture") ?? pair2).getBoundingClientRect();
+        const unit = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? frame.height : 1;
+        const distance = clamp(e.deltaY * unit, -400, 400);
+        adjust(Math.exp(-distance * 2e-3), {
+          x: (e.clientX - frame.x) / frame.width,
+          y: (e.clientY - frame.y) / frame.height
+        });
+      },
+      { passive: true, signal }
+    );
+    const held2 = /* @__PURE__ */ new Map();
+    let pinch;
+    let dragged = false;
+    pair2.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (e.button !== 0 || held2.size >= 2 || !(e.target instanceof Element))
+          return;
+        const target = e.target.closest(".picture, #seam");
+        if (!target) return;
+        const seam = target.id === "seam";
+        const frame = (seam ? pair2 : target).getBoundingClientRect();
+        dragged = held2.size > 0;
+        held2.set(e.pointerId, { x: e.clientX, y: e.clientY, frame, target });
+        if (held2.size === 2) {
+          const [a, b] = held2.values();
+          pinch = { start: focus(a, b), view };
+        }
+        if (!seam) target.setPointerCapture(e.pointerId);
+      },
+      { signal }
+    );
+    pair2.addEventListener(
+      "pointermove",
+      (e) => {
+        const pointer = held2.get(e.pointerId);
+        if (!pointer) return;
+        const seam = pointer.target.id === "seam";
+        if (!dragged && seam) {
+          pointer.x = e.clientX;
+          pointer.y = e.clientY;
+          return;
+        }
+        if (!dragged && Math.hypot(e.clientX - pointer.x, e.clientY - pointer.y) < 5)
+          return;
+        dragged = true;
+        if (seam) e.stopPropagation();
+        const [a, b] = held2.values();
+        const before = pinch?.start ?? focus(a);
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+        const after = focus(a, b);
+        adjust(after.span / before.span, before, after, pinch?.view);
+      },
+      { capture: true, signal }
+    );
+    const release = (e) => {
+      if (held2.delete(e.pointerId)) pinch = void 0;
+    };
+    for (const type of [
+      "pointerup",
+      "pointercancel",
+      "lostpointercapture"
+    ])
+      pair2.addEventListener(type, release, { signal });
+    const cancel = () => {
+      for (const [id, contact] of held2)
+        if (contact.target.hasPointerCapture(id)) pair2.setPointerCapture(id);
+      held2.clear();
+      pinch = void 0;
+    };
+    window.addEventListener("blur", cancel, { signal });
+    window.addEventListener("resize", cancel, { signal });
+    pair2.addEventListener(
+      "click",
+      (e) => {
+        if (dragged && e.detail) e.stopPropagation();
+      },
+      { capture: true, signal }
+    );
+    return () => {
+      controller.abort();
+      cancel();
+      reset();
+    };
+  }
+
   // timelapse.ts
   var atlas = element("atlas");
   var inTimelapse = () => atlas.hasAttribute("data-screen");
@@ -1322,6 +1488,7 @@ void main(){
     const timeline2 = input("year");
     let scrollTop = 0;
     let entering;
+    let stopCamera;
     function setMode(single) {
       atlas.dataset.screen = single ? "single" : "pair";
       const curtain2 = $doc.dataset.view === "curtain";
@@ -1335,6 +1502,8 @@ void main(){
     }
     async function close(navigating = false) {
       if (!inTimelapse()) return;
+      stopCamera?.();
+      stopCamera = void 0;
       delete atlas.dataset.screen;
       onExit(navigating);
       trigger.disabled = true;
@@ -1355,6 +1524,7 @@ void main(){
       setMode(
         $doc.dataset.view === "side" && matchMedia("(orientation: portrait)").matches
       );
+      stopCamera = startCamera();
       timeline2.focus({ preventScroll: true });
       if (document.fullscreenEnabled && !document.fullscreenElement && typeof atlas.requestFullscreen === "function")
         entering = atlas.requestFullscreen({ navigationUI: "hide" }).catch(() => {
