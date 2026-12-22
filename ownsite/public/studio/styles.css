@@ -514,7 +514,7 @@ li::marker { color: var(--green); }
 }
 
 /* Subscriptions are optional and have their own entry to the brief. */
-.pricing-grid, .team {
+.pricing-grid {
   display: grid;
   gap: 24px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -554,31 +554,139 @@ li::marker { color: var(--green); }
 .expenses { color: var(--muted); margin-top: 28px; text-wrap: pretty; max-width: 60em; }
 #extras { margin-top: 8px; }
 #pricing summary { color: var(--green); font-size: 1em; }
-.team article {
-  display: grid;
-  align-items: center;
-  grid-template-columns: minmax(0, 41%) minmax(0, 1fr);
-  gap: clamp(18px, 2vw, 32px);
+.team-section {
+  --team-column-gap: clamp(2rem, 4vw, 3.5rem);
+  font-size: 1rem;
+  line-height: 1.4375;
 }
-.photo {
-  border-radius: var(--radius);
+.team-section .wrap {
+  width: min(1260px, 100% - 2 * max(20px, var(--gutter)));
+  container-type: inline-size;
+}
+.team-section h2 {
+  font-size: clamp(2rem, 3.75vw, 3.375rem);
+  text-wrap: wrap;
+}
+.team-section .lead {
+  font-size: clamp(1.0625rem, 1.53vw, 1.375rem);
+  margin-top: .65em;
+}
+.team {
+  display: grid;
+  gap: 1.875rem var(--team-column-gap);
+  margin-top: clamp(1.75rem, 3.2vw, 3rem);
+}
+.team-profile + .team-profile {
+  padding-top: 1.875rem;
+  border-top: 1px solid var(--line);
+}
+.team-profile-intro {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  align-items: center;
+  gap: .875rem clamp(.875rem, 1.7vw, 1.5rem);
+}
+.team-photo {
+  border-radius: clamp(10px, 1vw, 14px);
   background: #bad2c3;
   position: relative;
   overflow: hidden;
   aspect-ratio: 4 / 5;
 }
-.photo img {
+.team-photo img {
   display: block;
   position: absolute;
-  width: 100%;
   height: auto;
   filter: grayscale(1);
   mix-blend-mode: multiply;
 }
-.roman img { width: 155%; left: -20%; top: -27%; }
-.ilya img { top: -8%; }
-.team .role { margin: 10px 0 21px; }
-.team .text-link { margin-top: 12px; font-size: .92em; }
+.team-photo--roman img { width: 155%; left: -20%; top: -27%; }
+.team-photo--ilya img { width: 104%; left: -2%; top: -16%; }
+.team-person h3 {
+  font-size: clamp(1.5rem, 2.4vw, 2.125rem);
+  text-wrap: wrap;
+}
+.team-role {
+  color: var(--muted);
+  margin-top: .35em;
+  line-height: 1.3;
+  font-weight: 520;
+}
+.team-experience { grid-column: 1 / -1; }
+.team-contribution {
+  display: grid;
+  grid-template-areas: "heading" "duties" "portfolio";
+  align-items: center;
+  gap: .4rem 1rem;
+  margin-top: 1rem;
+}
+.team-contribution h4 {
+  grid-area: heading;
+  font-size: 1.1875rem;
+  line-height: 1.2;
+  font-weight: 660;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.team-contribution ul { grid-area: duties; padding-inline-start: 1.05em; }
+.team-contribution li + li { margin-top: .625rem; }
+.team-contribution .text-link { grid-area: portfolio; justify-self: start; }
+.team-example {
+  display: grid;
+  gap: .75rem var(--team-column-gap);
+  margin-top: clamp(1.875rem, 3vw, 2.5rem);
+  padding-top: clamp(1.125rem, 2.4vw, 2.25rem);
+  border-top: 1px solid var(--line);
+}
+.team-example-label {
+  color: var(--green);
+  font-size: .8125rem;
+  font-weight: 680;
+  text-transform: uppercase;
+  margin-bottom: .65em;
+}
+.team-example h3 { font-size: clamp(1.5rem, 2.3vw, 2rem); text-wrap: wrap; }
+
+@container (width < 10rem) {
+  .team-person { grid-column: 1 / -1; }
+}
+@container (min-width: 20rem) {
+  .team-contribution {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    grid-template-areas: "heading portfolio" "duties duties";
+  }
+}
+@container (min-width: 47rem) {
+  .team, .team-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Shared rows align the contribution headings even when the profiles wrap differently. */
+  .team-profile { display: grid; grid-row: span 2; grid-template-rows: subgrid; }
+  .team-profile + .team-profile { padding-top: 0; border-top: 0; }
+  .team-profile-intro { grid-template-columns: 112px minmax(0, 1fr); align-content: start; }
+  .team-contribution {
+    align-self: start;
+    margin-top: 0;
+    padding-top: .75rem;
+    border-top: 1px solid var(--line);
+  }
+  .team-example { align-items: center; }
+  .team-example h3 span { display: block; }
+}
+@container (min-width: 67rem) {
+  .team-profile-intro {
+    grid-template-columns: 164px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+  .team-photo { grid-row: span 2; }
+  .team-experience { grid-column: 2; }
+  .team-role, .team-experience { font-size: 1.125rem; }
+  .team-experience { line-height: 1.3889; }
+  .team-contribution { padding-top: 1rem; }
+  .team-contribution h4 { font-size: 1.375rem; }
+  .team-contribution ul, .team-example > p { font-size: 1.1875rem; line-height: 1.3684; }
+  .team-example-label { font-size: .9375rem; }
+}
 
 /* Brief and review */
 .contact-copy p { margin-top: 21px; text-wrap: pretty; }
@@ -705,10 +813,6 @@ footer strong { color: var(--text); font-weight: 600; }
   .hero .button > [aria-hidden] { right: 12px; }
   #contact .wrap > :first-child { grid-column: span 5; }
   #contact .wrap > :last-child { grid-column: span 7; }
-  .team article { grid-template-columns: 1fr; align-content: start; gap: 22px; }
-  .photo { aspect-ratio: 4 / 3; }
-  .roman img { top: -49%; }
-  .ilya img { top: -30%; }
   .footer-bottom nav { justify-content: start; }
 }
 @media (max-width: 1023px) {
@@ -809,7 +913,7 @@ footer strong { color: var(--text); font-weight: 600; }
   .deliverables > div { padding-left: 42px; }
   .deliverables > div + div { margin-top: 22px; padding-top: 22px; }
   .deliverables p, .steps p { margin-top: 9px; }
-  .steps, .team, .pricing-grid, .fields { grid-template-columns: minmax(0, 1fr); }
+  .steps, .pricing-grid, .fields { grid-template-columns: minmax(0, 1fr); }
   .steps { margin-top: 28px; gap: 26px; }
   .steps li::before { padding-block: 18px 12px; font-size: 14px; }
   .pricing-grid { gap: 16px; }
@@ -818,10 +922,6 @@ footer strong { color: var(--text); font-weight: 600; }
   .price { margin-top: 16px; gap: 8px; }
   .price strong { font-size: clamp(28px, 8.6vw, 42px); }
   .expenses { margin-top: 20px; }
-  .team { gap: 34px; }
-  .team article { gap: 18px; }
-  .team .role { margin: 8px 0 12px; }
-  .team .text-link { margin-top: 4px; }
   .questions summary { padding-block: 19px; }
   .contact-copy p { margin-top: 14px; }
   .contact-copy .text-link { margin-top: 12px; }
@@ -863,5 +963,5 @@ footer strong { color: var(--text); font-weight: 600; }
   .option input, .switch input { position: static; opacity: 1; width: 20px; height: 20px; }
   summary::after { content: "+"; background: none; }
   details[open] summary::after { content: "−"; }
-  .photo img { mix-blend-mode: normal; }
+  .team-photo img { mix-blend-mode: normal; }
 }

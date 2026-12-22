@@ -2046,6 +2046,104 @@ async function checkShelf(page, length, wood, delivery, total) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 }
 
+test('home team shows both profiles and the CRM example in both themes and at double text size', async (t) => {
+  const { page } = await session(t);
+  await page.goto(origin);
+  await page.evaluate(() => document.fonts.ready);
+  await page
+    .getByRole('navigation', { name: 'Основное меню' })
+    .getByRole('link', { name: 'Команда' })
+    .click();
+  assert.equal(page.url(), origin + '/#works');
+
+  const team = page.getByRole('region', { name: 'Команда ИИ-КОТа' });
+  assert.deepEqual(
+    await team.evaluate((section) => [section.previousElementSibling.id, section.nextElementSibling.id]),
+    ['services', 'research']
+  );
+  const profiles = team.getByRole('article');
+  assert.deepEqual(await profiles.getByRole('heading', { level: 3 }).allTextContents(), [
+    'Роман Талютин',
+    'Илья Еремин',
+  ]);
+  assert.equal(await profiles.getByRole('heading', { name: 'В ИИ-КОТе' }).count(), 2);
+  assert.equal(await profiles.nth(0).getByRole('listitem').count(), 3);
+  assert.equal(await profiles.nth(1).getByRole('listitem').count(), 3);
+  assert.ok(await team.getByText('Пример задачи', { exact: true }).isVisible());
+  assert.ok(await team.getByText(/что тестовая заявка дошла до менеджера/).isVisible());
+
+  const portfolio = team.getByRole('link', { name: 'Работы Романа' });
+  assert.equal(await team.getByRole('link').count(), 1);
+  await page.keyboard.press('Tab');
+  assert.ok(await portfolio.evaluate((link) => link.matches(':focus-visible')));
+  assert.notEqual(await portfolio.evaluate((link) => getComputedStyle(link).outlineStyle), 'none');
+  await team.evaluate((section) =>
+    Promise.all(Array.from(section.querySelectorAll('img'), (img) => img.decode()))
+  );
+
+  for (const theme of ['dark', 'light']) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    if (theme === 'light') await page.click('#matrix-theme-toggle');
+    assert.equal(await page.getAttribute('html', 'data-matrix-theme'), theme);
+    for (const size of [100, 200]) {
+      await page.evaluate((percent) => (document.documentElement.style.fontSize = `${percent}%`), size);
+      for (const width of [320, 390, 768, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const layout = await team.evaluate((section) => {
+          const photos = Array.from(section.querySelectorAll('img'), (img) => {
+            const { y, width, height } = img.parentElement.getBoundingClientRect();
+            return { y, width, height, loaded: img.complete && img.naturalWidth > 0 };
+          });
+          const wrap = section.firstElementChild.getBoundingClientRect();
+          const clipping = [];
+          for (const text of section.querySelectorAll('h2, h3, h4, p, li, a')) {
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            if (
+              Array.from(range.getClientRects()).some(
+                (line) => line.left < wrap.left - 1 || line.right > wrap.right + 1
+              )
+            )
+              clipping.push(text.textContent.trim());
+          }
+          const [roman, ilya] = section.querySelectorAll('.team-contribution h4');
+          const title = roman.getBoundingClientRect();
+          const link = section.querySelector('a').getBoundingClientRect();
+          const namesFit = Array.from(section.querySelectorAll('article h3')).every(
+            (name) =>
+              name.getBoundingClientRect().height <= 2 * parseFloat(getComputedStyle(name).lineHeight) + 1
+          );
+          return {
+            photos,
+            clipping,
+            namesFit,
+            linkOverlapsTitle: link.left < title.right && link.top < title.bottom && link.bottom > title.top,
+            dutiesAligned: title.top === ilya.getBoundingClientRect().top,
+            pageWidth: document.documentElement.scrollWidth,
+          };
+        });
+        const variant = `${theme}, ${width}px, ${size}%`;
+        assert.deepEqual(layout.clipping, [], variant);
+        assert.ok(layout.namesFit, 'Each name fits on at most two lines: ' + variant);
+        assert.ok(!layout.linkOverlapsTitle, variant);
+        assert.equal(layout.pageWidth, width, variant);
+        assert.ok(
+          layout.photos.every((photo) => photo.loaded && Math.abs(photo.width / photo.height - 0.8) < 0.01),
+          variant
+        );
+        if (width <= 768 || size === 200) assert.ok(layout.photos[0].y < layout.photos[1].y, variant);
+        else {
+          assert.equal(layout.photos[0].y, layout.photos[1].y, variant);
+          assert.ok(layout.dutiesAligned, variant);
+        }
+      }
+    }
+    await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+  }
+  await portfolio.click();
+  assert.equal(page.url(), origin + '/portfolio#works');
+});
+
 for (const mobile of [false, true]) {
   const device = mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {};
   test('studio offers all services via cards, carousel and keyboard, mobile=' + mobile, async (t) => {
