@@ -137,7 +137,7 @@ export function enhanceDetails(reduced) {
     details.style.removeProperty('overflow');
     animations.delete(details);
   };
-  document.querySelectorAll('details').forEach(details => {
+  document.querySelectorAll('details:not(.mobile-menu)').forEach(details => {
     const summary = details.querySelector('summary');
     summary.addEventListener('click', event => {
       if (reduced.matches || !details.animate) return;

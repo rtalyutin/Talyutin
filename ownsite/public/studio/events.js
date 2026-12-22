@@ -20,7 +20,8 @@ function enable(counter) {
     () => {
       // An opaque frame cannot be addressed by origin. Transfer a private port
       // to this frame only. No user values cross the channel.
-      frame.contentWindow.postMessage(counter, '*', [port2]);
+      const path = ['/marketplace', '/direct'].includes(location.pathname) ? location.pathname : '/';
+      frame.contentWindow.postMessage({ id: counter, path }, '*', [port2]);
     },
     { once: true }
   );
@@ -42,7 +43,7 @@ function enable(counter) {
     seen.add(niche);
     send('studio_example', { niche });
   });
-  document.getElementById('answers').addEventListener(
+  document.getElementById('answers')?.addEventListener(
     'input',
     () => {
       send('studio_brief_start');
@@ -58,6 +59,10 @@ function enable(counter) {
     const link = event.target.closest?.('a');
     if (!link) return;
     if (link.hasAttribute('data-telegram')) send('studio_tg', { mode: 'direct' });
+    const service = link.dataset.open;
+    if (['marketplace', 'direct', 'ai-code', 'php2shell'].includes(service)) {
+      send('studio_service', { service, place: link.closest('#intro') ? 'hero' : 'services' });
+    }
     const destination = destinations.get(link.dataset.cta);
     if (destination) send('studio_cta', destination);
   });

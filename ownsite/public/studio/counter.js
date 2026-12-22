@@ -2,14 +2,16 @@
 // to the parent document, its form controls, storage, location or referrer.
 function receiveCounter(event) {
   const {
-    data: id,
+    data,
     ports: [port],
   } = event;
   if (parent === window || event.source !== parent || event.origin !== location.origin) return;
+  const { id, path } = data ?? {};
+  if (!['/', '/direct', '/marketplace'].includes(path)) return;
   if (!port || !Number.isSafeInteger(id) || id < 1 || id > 999999999999) return;
   window.removeEventListener('message', receiveCounter);
 
-  const page = location.origin + '/';
+  const page = location.origin + path;
   window.ym = function () {
     (window.ym.a ??= []).push(arguments);
   };

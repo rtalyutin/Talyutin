@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
+import { createServer, get as httpGet } from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
@@ -16,14 +16,14 @@ async function serve(t, env = {}, database = {}) {
     fetch(origin + path, { method, headers, redirect: 'manual' });
 }
 
-test('without STUDIO_HOME the studio serves HTML and HEAD without a single portfolio read', async (t) => {
+test('the direct service serves HTML and HEAD without a single portfolio read', async (t) => {
   let calls = 0;
   function offline() {
     calls++;
     throw Error('unavailable');
   }
   const get = await serve(t, {}, { publicWorks: offline, publicContacts: offline });
-  const result = await get('/');
+  const result = await get('/direct');
   assert.equal(result.status, 200);
   assert.equal(calls, 0);
   assert.equal(result.headers.get('x-robots-tag'), 'noindex, nofollow');
@@ -50,7 +50,7 @@ test('without STUDIO_HOME the studio serves HTML and HEAD without a single portf
     assert.ok(section.includes('href="/portfolio#' + id + '"'), 'Legacy link inside #' + id);
   }
   for (const phrase of [
-    'ИИ-студия для бизнеса на площадках',
+    'Сайт из объявления',
     'Запуск за 19 900 ₽',
     'от 9 900 ₽/мес.',
     'Обновляем условия на сайте, проверяем видимость в поиске и ответах ИИ, показываем, откуда приходят обращения',
@@ -66,8 +66,8 @@ test('without STUDIO_HOME the studio serves HTML and HEAD without a single portf
     '/portfolio#contact',
     'https://t.me/evieer',
     'href="/ai-code"',
-    'href="https://talyutin.ru/"',
-    'property="og:url" content="https://talyutin.ru/"',
+    'href="https://talyutin.ru/direct"',
+    'property="og:url" content="https://talyutin.ru/direct"',
     'src="/ai-code-matrix/cat.svg"',
     'href="/ai-code-matrix/mark.svg"',
     'id="matrix-theme-toggle"',
@@ -80,7 +80,7 @@ test('without STUDIO_HOME the studio serves HTML and HEAD without a single portf
     html,
     /\{\{|\b(?:app|metrika)\.js|\/ai-code\/(?:events\.js|styles\.css)|Собрать из кода|Навайбкодил|Заявка отправлена|<script(?![^>]+\bsrc=)|\son\w+=|\sstyle=/i
   );
-  const head = await get('/', 'HEAD');
+  const head = await get('/direct', 'HEAD');
   assert.equal(head.status, 200);
   assert.equal(await head.text(), '');
   assert.equal(calls, 0);
@@ -210,13 +210,21 @@ test('studio assets and social image are allowlisted, compressed where useful an
   const zipped = await get('/', 'GET', { 'accept-encoding': 'gzip' });
   assert.equal(zipped.headers.get('content-encoding'), 'gzip');
   assert.equal(await zipped.text(), html);
-  assert.match(html, /property="og:image" content="https:\/\/talyutin\.ru\/studio\/social-preview\.png"/);
-  assert.match(html, /property="og:image:alt" content="[^"]+"/);
-  const image = await get('/studio/social-preview.png');
-  assert.equal(image.status, 200);
-  const bytes = Buffer.from(await image.arrayBuffer());
-  assert.equal(bytes.toString('ascii', 1, 4), 'PNG');
-  assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1200, 630]);
+  for (const [path, name] of [
+    ['/', 'home'],
+    ['/direct', 'social'],
+    ['/marketplace', 'marketplace'],
+  ]) {
+    const page = await (await get(path)).text();
+    const card = '/studio/' + name + '-preview.png';
+    assert.ok(page.includes('property="og:image" content="https://talyutin.ru' + card + '"'));
+    assert.match(page, /property="og:image:alt" content="[^"]+"/);
+    const image = await get(card);
+    assert.equal(image.status, 200);
+    const bytes = Buffer.from(await image.arrayBuffer());
+    assert.equal(bytes.toString('ascii', 1, 4), 'PNG');
+    assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1200, 630]);
+  }
 });
 
 test('Yaroslavl display links redirect to the atlas without aliasing its assets', async (t) => {
@@ -415,6 +423,9 @@ test('robots, sitemap and canonical URLs agree before and after the switch', asy
       [
         '/',
         ...(enabled ? ['/portfolio'] : []),
+        '/direct',
+        '/marketplace',
+        '/cat-modeler',
         '/ai-code',
         '/ai-code-matrix',
         '/pereslavl',
@@ -464,5 +475,92 @@ test('analytics is off by default, invalid IDs cannot alter markup or CSP', asyn
       assert.equal(frame.headers.get('referrer-policy'), 'no-referrer');
       assert.equal((await get('/studio/counter.js')).status, 200);
     }
+  }
+});
+
+test('all four services and studies have plain HTML links, independent of the portfolio API', async (t) => {
+  const get = await serve(t);
+  const html = await (await get('/')).text();
+  const offer = 'Перенесём ваши товары с маркетплейса на отдельный сайт и возьмём на себя SEO и GEO.';
+  assert.ok(html.includes(offer));
+  assert.equal((html.match(/<h1\b/g) || []).length, 1);
+  assert.equal((html.match(/data-slide=/g) || []).length, 4);
+  for (const key of ['marketplace', 'direct', 'ai-code', 'php2shell']) {
+    assert.ok(html.includes('data-slide="' + key + '"'));
+    assert.ok(html.includes('data-pick="' + key + '"'));
+    assert.ok(html.includes('href="/' + key + '" class="entry"'));
+  }
+  for (const study of ['yaroslavl', 'pereslavl', 'simworld', 'cat-modeler'])
+    assert.ok(html.includes('href="/' + study + '"'));
+  for (const service of ['/marketplace', '/direct']) {
+    for (const suffix of ['/', '/index.html']) {
+      const moved = await get(service + suffix + '?test=a%20b');
+      assert.equal(moved.status, 308);
+      assert.equal(moved.headers.get('location'), service + '?test=a%20b');
+    }
+    const body = await (await get(service)).text();
+    assert.doesNotMatch(body, /\{\{|\son\w+=|\sstyle=/i);
+    if (service === '/marketplace') assert.ok(body.includes(offer));
+  }
+});
+
+test('production sitemap and robots expose only the studio and research on the canonical domain', async (t) => {
+  const server = createServer(
+    createHandler({ publicWorks: () => [], publicContacts: () => [] }, { NODE_ENV: 'production' })
+  );
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const get = (path, host = 'talyutin.ru') =>
+    new Promise((resolve, reject) => {
+      httpGet({ hostname: '127.0.0.1', port: server.address().port, path, headers: { host } }, (res) => {
+        let text = '';
+        res.setEncoding('utf8');
+        res.on('data', (chunk) => {
+          text += chunk;
+        });
+        res.on('end', () => resolve({ status: res.statusCode, robots: res.headers['x-robots-tag'], text }));
+      }).on('error', reject);
+    });
+  const expected = [
+    '/',
+    '/marketplace',
+    '/direct',
+    '/ai-code',
+    '/php2shell',
+    '/pereslavl',
+    '/yaroslavl',
+    '/simworld',
+    '/cat-modeler',
+  ];
+  const map = await get('/sitemap.xml');
+  const robots = await get('/robots.txt');
+  assert.equal(map.robots, undefined);
+  assert.equal(robots.robots, undefined);
+  assert.deepEqual(
+    Array.from(map.text.matchAll(/<loc>https:\/\/talyutin\.ru([^<]+)<\/loc>/g), (m) => m[1]).sort(),
+    [...expected].sort()
+  );
+  assert.ok(robots.text.includes('Sitemap: https://talyutin.ru/sitemap.xml'));
+  for (const url of expected) {
+    const result = await get(url);
+    assert.equal(result.status, 200, url);
+    assert.equal(result.robots, undefined, url);
+    assert.ok(robots.text.includes('Allow: ' + url + '$\n'), url);
+    assert.ok(result.text.includes('rel="canonical" href="https://talyutin.ru' + url + '"'), url);
+    assert.doesNotMatch(result.text, /name="robots"[^>]*noindex/i);
+    assert.equal((await get(url, 'preview.talyutin.ru')).robots, 'noindex, nofollow');
+  }
+  assert.equal((await get('/robots.txt', 'preview.talyutin.ru')).text, 'User-agent: *\nDisallow: /\n');
+  for (const url of [
+    '/portfolio',
+    '/tochki/',
+    '/tool.html',
+    '/healthz',
+    '/ai-code-matrix',
+    '/studio/counter.html',
+    '/api/works',
+    '/missing',
+  ]) {
+    assert.equal((await get(url)).robots, 'noindex, nofollow', url);
   }
 });

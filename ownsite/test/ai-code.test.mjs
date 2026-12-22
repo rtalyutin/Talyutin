@@ -31,6 +31,9 @@ test("AI-code serves all assets under existing CSP without the portfolio backend
   const html = await page.text();
   assert.equal((html.match(/<section /g) || []).length, 6);
   assert.match(html, /href="#process"/);
+  for (const path of ["/#services", "/marketplace", "/direct", "/php2shell", "/ai-code/service.css"]) {
+    assert.ok(html.includes('href="' + path + '"'));
+  }
   assert.match(html, /href="https:\/\/t.me\/evieer"/);
   assert.doesNotMatch(
     page.headers.get("content-security-policy"),
@@ -40,6 +43,7 @@ test("AI-code serves all assets under existing CSP without the portfolio backend
   assert.equal(readFileSync(new URL("../public/ai-code/cat-static.svg", import.meta.url), "utf8"), catSvg(), "static cat matches animation model");
   for (const file of [
     "styles.css",
+    "service.css",
     "boot.js",
     "main.js",
     "cases.js",

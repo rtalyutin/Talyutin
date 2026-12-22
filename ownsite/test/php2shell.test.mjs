@@ -14,7 +14,15 @@ test('PHP2Shell landing and its assets work without the portfolio backend under 
   const page = await fetch(origin + '/php2shell');
   assert.equal(page.status, 200);
   const html = await page.text();
-  assert.equal(html, readFileSync(new URL('../public/php2shell/index.html', import.meta.url), 'utf8'));
+  const template = readFileSync(new URL('../public/php2shell/index.html', import.meta.url), 'utf8');
+  const portrait = readFileSync(new URL('../public/studio/portrait.html', import.meta.url), 'utf8');
+  assert.equal(html, template.replace('{{PORTRAIT}}', () => portrait));
+  assert.match(html, /data-service="php2shell"/);
+  assert.match(html, /class="kot-patch"/);
+  assert.doesNotMatch(html, /{{PORTRAIT}}/);
+  for (const path of ['/#services', '/marketplace', '/direct', '/ai-code']) {
+    assert.ok(html.includes('href="' + path + '"'));
+  }
   assert.match(page.headers.get('content-type'), /text\/html/);
   const csp = page.headers.get('content-security-policy');
   assert.match(csp, /script-src 'self'/);

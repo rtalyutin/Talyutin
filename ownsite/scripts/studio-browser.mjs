@@ -314,17 +314,10 @@ async function chat(page, selector) {
   return target;
 }
 
-test('all local links resolve and a broken brief with no counter retains direct contact and the examples', async (t) => {
-  const clean = await startLocalStudio();
-  t.after(() => clean.close());
-  const { page, requests } = await session(t, { base: clean.origin, block: ['/studio/request.js'] });
-  await page.goto(clean.origin);
-  assert.equal(await page.locator('iframe, #brief:visible').count(), 0);
-  assert.ok(requests.every((request) => new URL(request.url).origin === clean.origin));
-  assert.ok(requests.every((request) => !request.url.includes('/api/')));
+async function checkLinks(page) {
   const errors = await page.evaluate(async () => {
     const problems = [];
-    const targets = new Map([['/', document]]);
+    const targets = new Map([[location.pathname, document]]);
     for (const link of document.links) {
       if (link.origin !== location.origin) continue;
       if (!targets.has(link.pathname)) {
@@ -339,6 +332,17 @@ test('all local links resolve and a broken brief with no counter retains direct 
     return problems;
   });
   assert.deepEqual(errors, []);
+}
+
+test('all local links resolve and a broken brief with no counter retains direct contact and the examples', async (t) => {
+  const clean = await startLocalStudio();
+  t.after(() => clean.close());
+  const { page, requests } = await session(t, { base: clean.origin, block: ['/studio/request.js'] });
+  await page.goto(clean.origin + '/direct');
+  assert.equal(await page.locator('iframe, #brief:visible').count(), 0);
+  assert.ok(requests.every((request) => new URL(request.url).origin === clean.origin));
+  assert.ok(requests.every((request) => !request.url.includes('/api/')));
+  await checkLinks(page);
   await page.click('[data-choice="shelves"]');
   await page.click('#show-order');
   assert.match(await page.textContent('#order p'), /83 × 27 см/);
@@ -348,7 +352,7 @@ test('all local links resolve and a broken brief with no counter retains direct 
 
 test('three independent examples update their open summary and pass only the niche to the brief', async (t) => {
   const { page, goals, requests } = await session(t);
-  await page.goto(origin);
+  await page.goto(origin + '/direct');
   await goals('studio_example', 0);
   assert.equal(await page.inputValue('#niche'), '');
   assert.equal(await page.textContent('#total'), '6 200 ₽');
@@ -408,7 +412,7 @@ test('only an explicit chat action shares the exact draft, analytics receives on
       },
     });
   });
-  await page.goto(origin + '/?campaign=PRIVATE_STRING#top');
+  await page.goto(origin + '/direct?campaign=PRIVATE_STRING#top');
   const calls = await metrics();
   assert.deepEqual(
     calls.map((c) => c.slice(0, 2)),
@@ -425,10 +429,10 @@ test('only an explicit chat action shares the exact draft, analytics receives on
     /SecurityError|Blocked a frame/
   );
   assert.equal(await frame.evaluate(() => document.referrer), '');
-  assert.equal(calls[0][2].url, origin + '/');
+  assert.equal(calls[0][2].url, origin + '/direct');
   assert.equal(calls[0][2].defer, true);
   assert.equal(calls[0][2].disableFormAnalytics, true);
-  assert.equal(calls[1][2], origin + '/');
+  assert.equal(calls[1][2], origin + '/direct');
   for (const key of ['webvisor', 'clickmap', 'trackLinks', 'trackHash'])
     assert.equal(calls[0][2][key], false);
   await page.click('[data-cta="examples"]');
@@ -527,9 +531,9 @@ test(
     const goal = (name) => 'goal://127.0.0.1/' + name;
     const view = context.waitForEvent(
       'request',
-      (req) => pageUrl(req.url()) === origin + '/' && !new URL(req.url()).searchParams.has('nohit')
+      (req) => pageUrl(req.url()) === origin + '/direct' && !new URL(req.url()).searchParams.has('nohit')
     );
-    await page.goto(origin + '/?campaign=PRIVATE_STRING#top');
+    await page.goto(origin + '/direct?campaign=PRIVATE_STRING#top');
     await view;
     await page.click('[data-cta="examples"]');
     await page.click('[data-choice="shelves"]');
@@ -554,7 +558,7 @@ test(
     assert.deepEqual(
       hits.map((req) => pageUrl(req.url)).sort(),
       [
-        origin + '/',
+        origin + '/direct',
         goal('studio_cta'),
         goal('studio_example'),
         goal('studio_cta'),
@@ -583,7 +587,7 @@ test('mobile validation preserves full input, failed copy selects text, long lin
       },
     });
   });
-  await page.goto(origin);
+  await page.goto(origin + '/direct');
   const submit = () => page.click('#answers [type="submit"]');
   await page.tap('[data-cta="hero"]');
   await submit();
@@ -642,7 +646,7 @@ test('duplicate or late clipboard completions do not overwrite new edits', async
       },
     });
   });
-  await page.goto(origin);
+  await page.goto(origin + '/direct');
   await page.fill('#task', 'Первый текст');
   await page.click('#answers [type="submit"]');
   await page.locator('#copy').evaluate((el) => {
@@ -659,7 +663,7 @@ test('duplicate or late clipboard completions do not overwrite new edits', async
 
 test('JS disabled, blocked storage, missing modules, forced colors and reduced motion preserve meaningful content', async (t) => {
   const { page: plain } = await session(t, { javaScriptEnabled: false });
-  await plain.goto(origin);
+  await plain.goto(origin + '/direct');
   assert.equal(await plain.locator('[data-example]:visible').count(), 3);
   assert.equal(await plain.locator('#brief:visible, .choices:visible, #show-order:visible').count(), 0);
   assert.equal(await plain.locator('#contact [data-telegram]').getAttribute('href'), 'https://t.me/evieer');
@@ -678,6 +682,8 @@ test('JS disabled, blocked storage, missing modules, forced colors and reduced m
     });
   });
   await page.goto(origin + '/#faq-ai');
+  await page.waitForURL(origin + '/direct#faq-ai');
+  await page.waitForSelector('#faq-ai[open]');
   assert.equal(await page.locator('#faq-ai').getAttribute('open'), '');
   await page.evaluate(() => {
     location.hash = 'faq-site';
@@ -691,7 +697,7 @@ test('JS disabled, blocked storage, missing modules, forced colors and reduced m
   await page.click('#answers [type="submit"]');
   assert.ok((await chat(page, '#open-chat')).searchParams.has('text'));
   const { page: staticPage } = await session(t);
-  await staticPage.goto(origin);
+  await staticPage.goto(origin + '/direct');
   assert.equal(await staticPage.locator('.matrix-portrait, canvas').count(), 0);
   await staticPage.emulateMedia({ reducedMotion: 'no-preference', forcedColors: 'active' });
   assert.equal(await staticPage.locator('.matrix-portrait, canvas').count(), 0);
@@ -700,7 +706,7 @@ test('JS disabled, blocked storage, missing modules, forced colors and reduced m
 
 test('motion is confined to the portrait and stops when the stage is out of view', async (t) => {
   const { page } = await session(t, { reducedMotion: 'no-preference' });
-  await page.goto(origin);
+  await page.goto(origin + '/direct');
   await page.waitForSelector('.cat-stage .code-rain');
   await page.mouse.move(1100, 360);
   await page.waitForSelector('.cat-stage .matrix-portrait');
@@ -737,7 +743,7 @@ test('a touchscreen scroll leaves the cat still, a deliberate tap wakes it, and 
     isMobile: true,
     hasTouch: true,
   });
-  await page.goto(origin);
+  await page.goto(origin + '/direct');
   await page.waitForSelector('.cat-stage .code-rain');
   const touch = await context.newCDPSession(page);
   const drag = (type, y) =>
@@ -813,7 +819,7 @@ test('the previous code service and Matrix keep their cases, diagnosis, Telegram
 
 test('two themes reflow at the specified widths, including 200% desktop zoom equivalents, and support keyboard use', async (t) => {
   const { page } = await session(t);
-  await page.goto(origin);
+  await page.goto(origin + '/direct');
   await page.evaluate(() => document.fonts.ready);
   await page.keyboard.press('Tab');
   assert.equal(await page.evaluate(() => document.activeElement.className), 'skip');
@@ -887,23 +893,24 @@ test('two themes reflow at the specified widths, including 200% desktop zoom equ
   assert.equal(await page.isChecked('[name="topic"][value="launch"]'), true);
 });
 
+async function checkAccessibility(page) {
+  const results = await page.evaluate(async () => {
+    const report = await window.axe.run(document, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+    });
+    return report.violations.map(({ id, nodes }) => [
+      id,
+      nodes.map((node) => [node.target, node.failureSummary]),
+    ]);
+  });
+  assert.deepEqual(results, []);
+}
+
 test('automated WCAG checks cover dark and light content and the draft', async (t) => {
   const { page } = await session(t);
-  await page.goto(origin);
+  await page.goto(origin + '/direct');
   await page.evaluate(axe.source);
-  async function check() {
-    const results = await page.evaluate(async () => {
-      const report = await window.axe.run(document, {
-        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-      });
-      return report.violations.map(({ id, nodes }) => [
-        id,
-        nodes.map((node) => [node.target, node.failureSummary]),
-      ]);
-    });
-    assert.deepEqual(results, []);
-  }
-  await check();
+  await checkAccessibility(page);
   await page.setViewportSize({ width: 390, height: 844 });
   // Inspect the same turn as the switch. A later axe scan can miss brief
   // low-contrast colors on a fast machine or when the runner is busy.
@@ -921,5 +928,206 @@ test('automated WCAG checks cover dark and light content and the draft', async (
   await page.click('#show-order');
   await page.fill('#task', 'Нужны заявки');
   await page.click('#answers [type="submit"]');
-  await check();
+  await checkAccessibility(page);
+});
+
+const catalogue = ['marketplace', 'direct', 'ai-code', 'php2shell'];
+
+async function checkCatalogue(page) {
+  const links = page.locator('#services a:visible');
+  assert.deepEqual(
+    await links.evaluateAll((items) => items.map((item) => item.getAttribute('href'))),
+    catalogue.map((service) => '/' + service)
+  );
+}
+
+async function checkSlide(page, service) {
+  const slide = page.locator('[data-slide]:visible');
+  assert.equal(await slide.count(), 1);
+  assert.equal(await slide.getAttribute('data-slide'), service);
+  assert.equal(await slide.locator('[data-open]').getAttribute('href'), '/' + service);
+  assert.equal(await page.getAttribute('body', 'data-service'), service);
+  assert.deepEqual(
+    await page
+      .locator('[data-pick][aria-pressed="true"]')
+      .evaluateAll((items) => items.map((item) => item.dataset.pick)),
+    [service]
+  );
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+}
+
+async function openShelfOrder(page) {
+  const summary = page.locator('details:not([open]):has(#mp-order) > summary');
+  if (await summary.count()) await summary.click();
+  assert.ok(await page.locator('#mp-order').isVisible());
+}
+
+async function checkShelf(page, length, wood, delivery, total) {
+  for (const [name, value] of Object.entries({ length, wood, delivery })) {
+    const attribute = 'data-' + name;
+    const active = page.locator(`#mp-options [${attribute}][aria-pressed="true"]`);
+    assert.equal(await active.count(), 1);
+    assert.equal(await active.getAttribute(attribute), value);
+  }
+  const fees = { pickup: '0 ₽', city: '500 ₽', region: '900 ₽' };
+  const routes = { pickup: /самовывоз/i, city: /Ярославл|по городу/i, region: /област/i };
+  assert.equal(await page.textContent('#mp-fee'), fees[delivery]);
+  assert.equal(await page.textContent('#mp-total'), total);
+  const order = await page.textContent('#mp-order');
+  assert.ok(order.includes(length + ' × 20 см'), order);
+  assert.match(order, wood === 'oak' ? /дуба/i : /ясеня/i);
+  assert.match(order, routes[delivery]);
+  assert.ok(order.includes(total), order);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+}
+
+for (const mobile of [false, true]) {
+  const device = mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {};
+  test('studio offers all services via cards, carousel and keyboard, mobile=' + mobile, async (t) => {
+    const { page, metrics, goals, context } = await session(t, device);
+    await page.goto(origin);
+    await page.waitForSelector('.picker');
+    await page.evaluate(() => document.fonts.ready);
+    await page.evaluate(axe.source);
+    assert.equal((await metrics())[1][2], origin + '/');
+    await checkCatalogue(page);
+    await checkSlide(page, 'marketplace');
+    if (!mobile) await checkLinks(page);
+    if (mobile) {
+      // Drag an actual touch pointer inside the hero, not a click on the pager.
+      const touch = await context.newCDPSession(page);
+      const { y, height } = await page.locator('[data-slide]:visible h2').boundingBox();
+      for (const [type, x] of [
+        ['touchStart', 290],
+        ['touchMove', 190],
+        ['touchMove', 80],
+        ['touchEnd', null],
+      ]) {
+        await touch.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: x ? [{ x, y: y + height / 2 }] : [],
+        });
+      }
+      await page.waitForSelector('[data-slide="direct"]:visible');
+      await checkSlide(page, 'direct');
+      await touch.detach();
+    }
+    for (const theme of ['dark', 'light']) {
+      if (theme === 'light') await page.click('#matrix-theme-toggle');
+      assert.equal(await page.getAttribute('html', 'data-matrix-theme'), theme);
+      for (const key of catalogue) {
+        await page.click('[data-pick="' + key + '"]');
+        await checkSlide(page, key);
+        await checkAccessibility(page);
+      }
+    }
+    if (!mobile) {
+      await page.click('[data-step="1"]');
+      await checkSlide(page, 'marketplace');
+      await page.click('[data-step="-1"]');
+      await checkSlide(page, 'php2shell');
+    }
+    await page.press('[data-pick="php2shell"]', 'ArrowRight');
+    await checkSlide(page, 'marketplace');
+    await page.press('[data-pick="marketplace"]', 'ArrowLeft');
+    await checkSlide(page, 'php2shell');
+    await checkCatalogue(page);
+    // Keep this document alive long enough to inspect both events on its private port.
+    for (const selector of ['[data-slide]:visible [data-open]', '#services a[href="/direct"]']) {
+      await page
+        .locator(selector)
+        .evaluate((a) => a.addEventListener('click', (e) => e.preventDefault(), { once: true }));
+      await page.click(selector);
+    }
+    assert.deepEqual(
+      (await goals('studio_service', 2)).map((item) => item[3]),
+      [
+        { service: 'php2shell', place: 'hero' },
+        { service: 'direct', place: 'services' },
+      ]
+    );
+    await page.click('#services a[href="/marketplace"]');
+    assert.equal(page.url(), origin + '/marketplace');
+  });
+
+  test('marketplace configures a shelf and prepares a private draft, mobile=' + mobile, async (t) => {
+    const { page, metrics, requests, goals } = await session(t, device);
+    await page.goto(origin + '/marketplace?campaign=PRIVATE_STRING');
+    await page.waitForSelector('#mp-options');
+    await page.evaluate(() => document.fonts.ready);
+    await page.evaluate(axe.source);
+    const calls = await metrics();
+    assert.equal(calls[0][2].url, origin + '/marketplace');
+    assert.equal(calls[1][2], origin + '/marketplace');
+    if (!mobile) await checkLinks(page);
+    await page.click('[data-cta="examples"]');
+    await openShelfOrder(page);
+    await checkShelf(page, '80', 'oak', 'pickup', '2 900 ₽');
+    for (const [option, length, wood, delivery, total] of [
+      ['length', '60', 'oak', 'pickup', '2 400 ₽'],
+      ['wood', '60', 'ash', 'pickup', '2 800 ₽'],
+      ['delivery', '60', 'ash', 'city', '3 300 ₽'],
+      ['length', '100', 'ash', 'city', '4 300 ₽'],
+      ['delivery', '100', 'ash', 'region', '4 700 ₽'],
+      ['wood', '100', 'oak', 'region', '4 300 ₽'],
+      ['delivery', '100', 'oak', 'pickup', '3 400 ₽'],
+      ['length', '80', 'oak', 'pickup', '2 900 ₽'],
+    ]) {
+      const value = { length, wood, delivery }[option];
+      await page.click(`#mp-options [data-${option}="${value}"]`);
+      await checkShelf(page, length, wood, delivery, total);
+    }
+    await checkAccessibility(page);
+    await page.click('#matrix-theme-toggle');
+    assert.equal(await page.getAttribute('html', 'data-matrix-theme'), 'light');
+    await page.click('[data-cta="demo"]');
+    await page.fill('#link', 'https://user:pass@example.org');
+    await page.fill('#quantity', '0');
+    const submit = () => page.click('#answers [type="submit"]');
+    await submit();
+    assert.equal(await page.locator('#answers [aria-invalid=true]').count(), 3);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'link');
+    await goals('studio_draft_ready', 0);
+    const link = 'https://пример.рф/магазин?name=SHOP_PRIVATE&size=1#товары';
+    await page.fill('#link', link);
+    await page.fill('#quantity', '32');
+    await page.fill('#city', 'Кострома');
+    await submit();
+    const draft = await page.inputValue('#message');
+    assert.ok(draft.includes(link));
+    assert.match(draft, /перенести товары[\s\S]*32[\s\S]*Кострома/);
+    assert.doesNotMatch(draft, /дуба|ясеня|80 × 20 см|2 900 ₽|самовывоз/i);
+    await checkAccessibility(page);
+    assert.doesNotMatch(JSON.stringify(requests), /SHOP_PRIVATE|t\.me\//);
+    await goals('studio_draft_ready', 1);
+    assert.doesNotMatch(JSON.stringify(await metrics()), /SHOP_PRIVATE|PRIVATE_STRING|Кострома|пример/);
+    assert.equal((await chat(page, '#open-chat')).searchParams.get('text'), draft);
+    await page.click('[data-cta="support"]');
+    assert.ok(await page.isChecked('input[value="support"]'));
+    assert.equal(await page.inputValue('#link'), link);
+    await page.fill('#link', 'https://пример.рф/' + 'я'.repeat(350));
+    await submit();
+    assert.match(await page.inputValue('#message'), /сопровождение/);
+    assert.equal((await chat(page, '#open-chat')).search, '');
+    await page.click('#edit');
+    assert.ok(await page.locator('#answers').isVisible());
+  });
+}
+
+test('without scripts the service directory and default shelf order stay available', async (t) => {
+  const { page } = await session(t, { javaScriptEnabled: false });
+  await page.goto(origin);
+  assert.ok(await page.locator('.picker').isHidden());
+  await checkCatalogue(page);
+  await page.click('#services a[href="/marketplace"]');
+  assert.equal(page.url(), origin + '/marketplace');
+  assert.ok(await page.locator('#mp-options').isHidden());
+  assert.ok(await page.locator('#brief').isHidden());
+  await openShelfOrder(page);
+  const order = await page.textContent('#mp-order');
+  assert.match(order, /80 × 20 см/);
+  assert.match(order, /дуба/i);
+  assert.match(order, /2 900 ₽/);
+  assert.equal(await page.textContent('#mp-total'), '2 900 ₽');
+  assert.equal(await page.getAttribute('#contact [data-telegram]', 'href'), 'https://t.me/evieer');
 });

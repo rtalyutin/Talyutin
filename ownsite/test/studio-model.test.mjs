@@ -35,7 +35,7 @@ test('one shared offer and contact, no demo conditions or empty labels in drafts
   assert.equal(telegram, 'https://t.me/evieer');
   assert.equal(launchPrice, '19 900 ₽');
   assert.equal(supportPrice, 'от 9 900 ₽/мес.');
-  const html = renderStudio('');
+  const html = renderStudio('', 'direct');
   for (const fragment of [telegram, launchPrice, supportPrice, ...Object.values(niches)]) {
     assert.ok(html.includes(fragment), fragment);
   }

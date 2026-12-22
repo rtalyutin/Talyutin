@@ -13,7 +13,7 @@ import { renderCatalogue, renderCase } from './public/registry.js';
 import { offlineWorks } from './public/offline-works.js';
 import { renderCases } from './ai-code-cases.mjs';
 import { catPoster } from './public/ai-code-matrix/cat.js';
-import { renderStudio } from './studio.mjs';
+import { portrait, renderStudio, servicePaths } from './studio.mjs';
 
 const matrixPortrait = catPoster();
 
@@ -28,7 +28,7 @@ const simworldFiles = new Set([
 ]);
 const simworldCsp = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; " +
   "img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-const aiCodeFiles = new Set(['/ai-code/cat-static.svg', '/ai-code/rain.svg', '/ai-code/social-preview.png', '/ai-code', '/ai-code/styles.css', '/ai-code/boot.js', '/ai-code/main.js', '/ai-code/cases.js', '/ai-code/events.js', '/ai-code/founders.js', '/ai-code/ilya.jpg', '/ai-code/roman.jpg', '/ai-code/motion/studio.js', '/ai-code/fonts/onest-latin-cyrillic.woff2', '/ai-code/fonts/OFL.txt', '/ai-code/motion/config.js', '/ai-code/motion/cat-model.js', '/ai-code/motion/cat-volume.js', '/ai-code/motion/cat-gaze.js', '/ai-code/motion/glyph-renderer.js', '/ai-code/motion/sections.js']);
+const aiCodeFiles = new Set(['/ai-code/service.css', '/ai-code/cat-static.svg', '/ai-code/rain.svg', '/ai-code/social-preview.png', '/ai-code', '/ai-code/styles.css', '/ai-code/boot.js', '/ai-code/main.js', '/ai-code/cases.js', '/ai-code/events.js', '/ai-code/founders.js', '/ai-code/ilya.jpg', '/ai-code/roman.jpg', '/ai-code/motion/studio.js', '/ai-code/fonts/onest-latin-cyrillic.woff2', '/ai-code/fonts/OFL.txt', '/ai-code/motion/config.js', '/ai-code/motion/cat-model.js', '/ai-code/motion/cat-volume.js', '/ai-code/motion/cat-gaze.js', '/ai-code/motion/glyph-renderer.js', '/ai-code/motion/sections.js']);
 const matrixFiles = new Set([
   '/ai-code-matrix', '/ai-code-matrix/boot.js', '/ai-code-matrix/theme.js',
   '/ai-code-matrix/mark.svg', '/ai-code-matrix/trophy.svg', '/ai-code-matrix/calendar.svg',
@@ -41,6 +41,8 @@ const modelerFiles = new Set([
 ]);
 const plannerFiles = new Set(['/tool.html', '/tool.js', '/tool.css']);
 const studioFiles = new Set([
+  '/studio/services.css', '/studio/portrait.css', '/studio/carousel.js', '/studio/market.css', '/studio/market.js',
+  '/studio/home-preview.png', '/studio/marketplace-preview.png',
   '/studio/styles.css', '/studio/model.js', '/studio/examples.js', '/studio/request.js',
   '/studio/events.js', '/studio/motion.js', '/studio/navigation.js', '/studio/social-preview.png',
 ]);
@@ -178,13 +180,13 @@ function renderAiCode(isMatrix, counter) {
     AI_CODE_FOOTER_LINKS: fragment('footer-links'),
     AI_CODE_VARIANT: variant,
     AI_CODE_SUFFIX: isMatrix ? ' · Matrix' : '',
-    AI_CODE_COLOR: isMatrix ? '#080e0c' : '#173e2e',
+    AI_CODE_COLOR: isMatrix ? '#080e0c' : '#080f19',
     AI_CODE_ICON: isMatrix ? '/ai-code-matrix/mark.svg' : '/favicon.svg',
     AI_CODE_EXTRA_HEAD: isMatrix ? [
       '<link rel="stylesheet" href="/ai-code-matrix/styles.css">',
       '<script defer src="/ai-code-matrix/theme.js"></script>',
       '<script type="module" src="/ai-code-matrix/interface.js"></script>',
-    ].join('\n') + '\n' : '',
+    ].join('\n') + '\n' : '<link rel="stylesheet" href="/ai-code/service.css">',
     AI_CODE_METRIKA_ID: counter,
     AI_CODE_PORTRAIT: isMatrix
       ? 'src="/ai-code-matrix/cat.svg" width="480" height="410"'
@@ -313,8 +315,17 @@ async function sendFilm(req, res) {
   }
 }
 
-function sitemap(studioHome) {
-  const paths = ['/', ...(studioHome ? ['/portfolio'] : []), '/ai-code', '/ai-code-matrix', ...atlasCities.map(city => '/' + city), '/php2shell', '/simworld', '/tochki/'];
+const publicPages = [...servicePaths, ...atlasCities.map(city => '/' + city), '/simworld', '/cat-modeler'];
+const publicAssets = ['/studio/', '/ai-code/', '/ai-code-matrix/', '/php2shell/', '/simworld/', '/cat-modeler/',
+  ...atlasCities.map(city => '/' + city + '/')];
+
+function productionRobots(paths) {
+  return ['User-agent: *', 'Disallow: /', ...paths.map(path => 'Allow: ' + path + '$'),
+    ...publicAssets.map(path => 'Allow: ' + path), 'Disallow: /studio/counter.',
+    'Allow: /favicon.svg$', 'Allow: /sitemap.xml$', 'Sitemap: https://talyutin.ru/sitemap.xml', ''].join('\n');
+}
+
+function sitemap(paths) {
   return ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     ...paths.map(path => `  <url><loc>https://talyutin.ru${path}</loc></url>`), '</urlset>', ''].join('\n');
 }
@@ -323,6 +334,7 @@ export function createHandler(database, env = process.env) {
   const settings = {
     studioHome: env.STUDIO_HOME === undefined || env.STUDIO_HOME === '1',
     indexable: env.ALLOW_INDEXING === '1',
+    production: env.NODE_ENV === 'production' && env.ALLOW_INDEXING !== '0',
     counter: /^\d{1,12}$/.test(env.AI_CODE_METRIKA_ID || '') ? env.AI_CODE_METRIKA_ID : '',
   };
   return (req, res) => {
@@ -334,18 +346,25 @@ export function createHandler(database, env = process.env) {
   };
 }
 
-async function handle(req, res, database, { studioHome, indexable, counter }) {
+async function handle(req, res, database, { studioHome, indexable, production, counter }) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'text/plain', 'Method not allowed');
   const url = new URL(req.url, 'http://localhost');
+  const scoped = !indexable && production && /^talyutin\.ru(?::\d+)?$/i.test(req.headers.host || '');
+  const pages = indexable
+    ? ['/', ...(studioHome ? ['/portfolio'] : []), ...publicPages, '/ai-code-matrix', '/tochki/']
+    : [...(studioHome ? ['/'] : []), ...publicPages];
+  if (scoped && (pages.includes(url.pathname) || ['/robots.txt', '/sitemap.xml'].includes(url.pathname))) {
+    res.removeHeader('X-Robots-Tag');
+  }
   if (url.pathname === '/healthz') {
     return send(res, 200, 'text/plain', 'OK');
   }
   if (url.pathname === '/robots.txt') {
     return send(res, 200, 'text/plain', indexable
       ? 'User-agent: *\nAllow: /\nSitemap: https://talyutin.ru/sitemap.xml\n'
-      : 'User-agent: *\nDisallow: /\n');
+      : scoped ? productionRobots(pages) : 'User-agent: *\nDisallow: /\n');
   }
-  if (url.pathname === '/sitemap.xml') return send(res, 200, 'application/xml', sitemap(studioHome));
+  if (url.pathname === '/sitemap.xml') return send(res, 200, 'application/xml', sitemap(pages));
 
   // Never take a redirect destination from the query. Leave the fragment to the browser.
   const home = url.pathname === '/' || url.pathname === '/index.html';
@@ -354,8 +373,10 @@ async function handle(req, res, database, { studioHome, indexable, counter }) {
   }
   if (url.pathname === '/index.html') return send(res, 302, 'text/plain', 'Found', { Location: '/' + url.search });
   const studioCounter = studioHome && Number(counter) > 0 ? counter : '';
-  if (home && studioHome) {
-    return sendLanding(req, res, 'text/html', renderStudio(studioCounter), {
+  const alias = url.pathname.match(/^\/(marketplace|direct)\/(?:index\.html)?$/);
+  if (alias) return send(res, 308, 'text/plain', 'Moved', { Location: '/' + alias[1] + url.search });
+  if ((home && studioHome) || url.pathname === '/marketplace' || url.pathname === '/direct') {
+    return sendLanding(req, res, 'text/html', renderStudio(studioCounter, home ? 'home' : url.pathname.slice(1)), {
       'Content-Security-Policy': studioCsp(studioCounter),
       'Referrer-Policy': 'no-referrer',
     });
@@ -412,7 +433,11 @@ async function handle(req, res, database, { studioHome, indexable, counter }) {
   if (url.pathname === '/php2shell/' || url.pathname === '/php2shell/index.html') return send(res, 308, 'text/plain', 'Moved', { Location: '/php2shell' });
   if (php2shellFiles.has(url.pathname)) {
     const path = url.pathname === '/php2shell' ? '/php2shell/index.html' : url.pathname;
-    try { return send(res, 200, mime[extname(path)], readFileSync(resolve(root, '.' + path))); }
+    try {
+      const file = readFileSync(resolve(root, '.' + path));
+      return sendLanding(req, res, mime[extname(path)], url.pathname === '/php2shell'
+        ? file.toString().replace('{{PORTRAIT}}', () => portrait) : file);
+    }
     catch { return send(res, 404, 'text/plain', 'Not found'); }
   }
   if (url.pathname === '/simworld/' || url.pathname === '/simworld/index.html') {

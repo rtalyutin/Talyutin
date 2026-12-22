@@ -1,0 +1,297 @@
+    <section id="examples" class="section" aria-labelledby="examples-title">
+      <div class="wrap">
+        <h2 id="examples-title">Как клиент сделает заказ</h2>
+        <p class="lead">Попробуйте изменить условия. Вы увидите, какая заявка придёт владельцу.</p>
+        <div class="demo-header">
+          <div class="choices" role="group" aria-label="Выберите пример" hidden>
+            <button type="button" data-choice="cleaning" aria-pressed="true" aria-controls="cleaning">{{CLEANING}}</button>
+            <button type="button" data-choice="rental" aria-pressed="false" aria-controls="rental">Посуточно</button>
+            <button type="button" data-choice="shelves" aria-pressed="false" aria-controls="shelves">Полки</button>
+          </div>
+          <p class="eyebrow demo-label">Демонстрация · данные условные</p>
+        </div>
+
+        <div class="demo">
+          <article id="cleaning" data-example aria-labelledby="cleaning-title">
+            <div class="question">
+              <p class="eyebrow">01 &nbsp; / &nbsp; Вопрос покупателя</p>
+              <blockquote>«Убрать {{AREA}} после ремонта. <em data-match>{{CLEANING_QUESTION}}</em> Сколько выйдет?»</blockquote>
+              <p class="tip" data-interactive hidden>Выключите мойку окон. Сумма изменится сразу.</p>
+            </div>
+            <div class="answer">
+              <p class="eyebrow">02 &nbsp; / &nbsp; На сайте клининга</p>
+              <h3 id="cleaning-title">Уборка после ремонта</h3>
+              <p class="line">{{AREA}} × {{RATE}} <strong>{{BASE}}</strong></p>
+              <label class="line option" data-match>
+                <span><input type="checkbox" id="windows" checked data-interactive hidden> {{WINDOWS}}</span>
+                <span id="extra">{{EXTRA}}</span>
+              </label>
+              <p class="unit">Одно окно — {{WINDOW_RATE}}</p>
+              <p class="line estimate">Ориентировочно <strong id="total" aria-live="polite">{{TOTAL}}</strong></p>
+            </div>
+          </article>
+
+          <article id="rental" data-example aria-labelledby="rental-title">
+            <div class="question">
+              <p class="eyebrow">01 &nbsp; / &nbsp; Вопрос покупателя</p>
+              <blockquote>«Нас четверо, <em data-match>{{RENTAL_QUESTION}}</em>. Есть парковка?»</blockquote>
+              <p class="tip" data-interactive hidden>Измените дату выезда. Количество ночей обновится сразу.</p>
+            </div>
+            <div class="answer">
+              <p class="eyebrow">02 &nbsp; / &nbsp; На сайте аренды</p>
+              <h3 id="rental-title">Посуточная аренда</h3>
+              <p class="line">До четырёх гостей, одно место на парковке.</p>
+              <fieldset class="switch" data-interactive hidden>
+                <legend>Дата выезда</legend>
+                <label><input type="radio" name="departure" value="{{FIRST_DEPARTURE}}" checked>{{FIRST_DEPARTURE}} января</label>
+                <label><input type="radio" name="departure" value="{{LAST_DEPARTURE}}">{{LAST_DEPARTURE}} января</label>
+              </fieldset>
+              <p class="line estimate" aria-live="polite"><span id="dates">{{DATES}}</span> <strong data-match id="nights">{{NIGHTS}}</strong></p>
+              <p class="unit">Доступность подтвердит хозяин.</p>
+            </div>
+          </article>
+
+          <article id="shelves" data-example aria-labelledby="shelves-title">
+            <div class="question">
+              <p class="eyebrow">01 &nbsp; / &nbsp; Вопрос покупателя</p>
+              <blockquote>«Можно полку <em data-match>{{SHELVES_QUESTION}}</em> в нишу {{SIZE}}?»</blockquote>
+              <p class="tip" data-interactive hidden>Выберите породу дерева. Размеры останутся прежними.</p>
+            </div>
+            <div class="answer">
+              <p class="eyebrow">02 &nbsp; / &nbsp; На сайте мастерской</p>
+              <h3 id="shelves-title">Полка на заказ</h3>
+              <fieldset class="switch" data-interactive hidden>
+                <legend>Материал</legend>
+                <label><input type="radio" name="wood" value="oak" checked>{{WOOD}}</label>
+                <label><input type="radio" name="wood" value="ash">{{ASH}}</label>
+              </fieldset>
+              <p class="line estimate"><span id="material" data-match aria-live="polite">{{WOOD}}</span> <strong>{{SIZE}}</strong></p>
+              <p class="unit">Цену и возможность изготовления уточнит мастер.</p>
+            </div>
+          </article>
+
+          <button type="button" class="button muted" id="show-order" aria-expanded="false" aria-controls="order" hidden>Показать заявку</button>
+          <div id="order" hidden>
+            <h4 class="eyebrow">Что получит владелец</h4>
+            <p role="status"></p>
+          </div>
+        </div>
+        <div class="demo-footer">
+          <p>Пример ничего не отправляет.</p>
+          <a class="button primary" href="#contact" data-cta="demo" data-topic="launch">Обсудить такой сайт <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section id="included" class="section" aria-labelledby="included-title">
+      <div class="wrap split">
+        <h2 id="included-title">Что будет у вас после запуска</h2>
+        <div class="deliverables">
+          <div>
+            <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="3"></rect><path d="M3 12h26M8 8.5h.2M12 8.5h.2M8 18h15M8 22h9"></path></svg>
+            <h3>Страница на вашем домене</h3>
+            <p>Один товар или услуга для одного города или зоны обслуживания. Сверим с вами фотографии, описание, цену и контакты. Передадим доступы и покажем, как менять условия.</p>
+          </div>
+          <div>
+            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 5h16a4 4 0 0 1 4 4v11a4 4 0 0 1-4 4H14l-7 5v-5a4 4 0 0 1-3-4V9a4 4 0 0 1 4-4Z"></path><path d="M13 12a3 3 0 1 1 4 2.8c-1 .4-1 1-1 1.7M16 20h.1"></path></svg>
+            <h3>Ответы на вопросы покупателей</h3>
+            <p>Ответим на пять реальных вопросов. Например, что входит в уборку после ремонта и как меняется стоимость, если добавить окна.</p>
+          </div>
+          <div>
+            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="m6 5 21 9-9 3 7 8-3 3-7-8-3 8ZM22 7l3-3M26 10h3M18 5V2"></path></svg>
+            <h3>Прямой способ заказать</h3>
+            <p>Настроим один сценарий. Клиент сможет рассчитать стоимость, запросить даты или прислать размеры прямо вам.</p>
+          </div>
+          <div>
+            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 5v22h23M10 22v-5m7 5v-8m7 8V9M10 12l6-5 5 1 6-5"></path></svg>
+            <h3>Проверка, откуда приходят обращения</h3>
+            <p>Вместе найдём тестовую заявку и её источник. Покажем, где смотреть новые обращения. Если источник определить нельзя, так и отметим.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="discovery" class="section shaded" aria-labelledby="discovery-title">
+      <div class="wrap split">
+        <h2 id="discovery-title">Как вас смогут найти</h2>
+        <div class="explanation">
+          <p>Соберём вопросы ваших клиентов, дадим на сайте точные ответы и проверим, какие местные ресурсы появляются в поиске и ответах ИИ.</p>
+          <p>Проверим до трёх региональных площадок. Если найдём подходящую, объясним выбор, подготовим материал и подадим его с вашего разрешения.</p>
+          <details id="discovery-example">
+            <summary>Пример проверки для клининга</summary>
+            <ol>
+              <li>Берём один из пяти обезличенных вопросов. Например, «Сколько стоит убрать 50 м² после ремонта с тремя окнами в Ярославле?» Уточняем цену, ограничения и способ заказа.</li>
+              <li>Проверяем запрос без названия компании в поиске и отдельно в ИИ-помощнике. Записываем дату, регион, сервис, запрос, упоминание компании и ссылку. Если сервис недоступен, отмечаем это отдельно.</li>
+              <li>Выбираем полезный покупателям каталог или обзор. Согласуем материал, расходы и способ проверки результата. В отчёте различаем подачу, публикацию со ссылкой, отказ и отсутствие подходящей площадки.</li>
+              <li>Проверяем ссылку и в согласованную дату повторяем те же запросы. Отдельно считаем упоминания, переходы, обращения и оплаченные заказы.</li>
+            </ol>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section id="approach" class="section" aria-labelledby="approach-title">
+      <div class="wrap">
+        <h2 id="approach-title">От объявления до первой проверки</h2>
+        <ol class="steps">
+          <li>
+            <h3>Вы присылаете ссылку</h3>
+            <p>Подойдёт объявление на Авито, карточка Wildberries, страница объекта аренды или ваш сайт. Если ссылки нет, достаточно описания.</p>
+          </li>
+          <li>
+            <h3>Выбираем сценарий</h3>
+            <p>Мы согласуем один путь от вопроса до заявки. Решим, какие условия показать на странице и что вы получите в заявке.</p>
+          </li>
+          <li>
+            <h3>Проверяем на телефоне</h3>
+            <p>Делаем сайт, проходим путь покупателя вместе с вами и проверяем, куда пришла заявка.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="pricing" class="section" aria-labelledby="pricing-title">
+      <div class="wrap">
+        <h2 id="pricing-title">Стоимость запуска</h2>
+        <p class="lead">Сайт можно заказать отдельно. Сопровождение подключается по желанию.</p>
+        <div class="pricing-grid">
+          <article>
+            <h3>Запуск</h3>
+            <p class="price"><strong>{{LAUNCH}}</strong> разово</p>
+            <ul>
+              <li>Страница на вашем домене</li>
+              <li>Один сценарий заказа</li>
+              <li>Подготовка к поиску и ответам ИИ</li>
+              <li>Подбор местной площадки</li>
+              <li>Проверка доставки заявки</li>
+            </ul>
+            <a class="button primary" href="#contact" data-cta="launch" data-topic="launch">Обсудить запуск <span aria-hidden="true">↗</span></a>
+          </article>
+          <article>
+            <h3>Сопровождение</h3>
+            <p class="price"><strong>{{SUPPORT}}</strong></p>
+            <ul>
+              <li>Обновление условий</li>
+              <li>Проверка видимости в поиске и ответах ИИ</li>
+              <li>Работа с региональной площадкой</li>
+              <li>Отчёт по обращениям и план на месяц</li>
+            </ul>
+            <a class="button outline" href="#contact" data-cta="support" data-topic="support">Уточнить сопровождение <span aria-hidden="true">↗</span></a>
+          </article>
+        </div>
+        <p class="expenses">Домен, хостинг, реклама и платные размещения оплачиваются отдельно. Дополнительные расходы согласуем с вами заранее.</p>
+        <details id="extras">
+          <summary>Что ещё оценивается отдельно?</summary>
+          <p>Онлайн-оплата, подтверждённая бронь, синхронизация календарей, склад, массовый импорт, дополнительные страницы и регионы.</p>
+        </details>
+        <details id="maintenance">
+          <summary>Как проходит сопровождение?</summary>
+          <p>Обновляем условия на сайте, проверяем видимость в поиске и ответах ИИ, показываем, откуда приходят обращения. Объём работ на месяц согласуем с вами заранее.</p>
+        </details>
+      </div>
+    </section>
+
+    {{TEAM}}
+
+    <section id="faq" class="section" aria-labelledby="faq-title">
+      <div class="wrap split">
+        <h2 id="faq-title">Вопросы</h2>
+        <div class="questions">
+          <details id="faq-marketplace">
+            <summary>Нужно уходить с площадки?</summary>
+            <p>Можно продолжать работать на ней и отдельно проверять прямые заказы.</p>
+          </details>
+          <details id="faq-ai">
+            <summary>Вы гарантируете, что меня порекомендует ИИ?</summary>
+            <p>Рекомендации зависят от сервиса и запроса. Мы покажем, что опубликовали, какие упоминания нашли и откуда пришли подтверждённые обращения.</p>
+          </details>
+          <details id="faq-site">
+            <summary>У меня уже есть сайт</summary>
+            <p>Пришлите его адрес. Проверим, может ли клиент понять условия и сделать нужный заказ.</p>
+          </details>
+          <details id="faq-updates">
+            <summary>Кто будет менять цены и сроки?</summary>
+            <p>До запуска договоримся, что вы сможете обновлять сами и какая помощь понадобится дальше.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section id="contact" class="section" aria-labelledby="contact-title">
+      <div class="wrap split">
+        <div class="contact-copy">
+          <h2 id="contact-title" tabindex="-1">Покажите ваше объявление</h2>
+          <p>Достаточно ссылки или описания. Предложим, как принять заказ напрямую, что понадобится для запуска и сколько это будет стоить.</p>
+          <p class="hint">Контакты клиентов, пароли и закрытые ссылки не нужны.</p>
+          <a class="text-link" href="{{TELEGRAM}}" data-telegram target="_blank" rel="noopener noreferrer">Написать без анкеты <span aria-hidden="true">↗</span></a>
+          <span class="handle">{{HANDLE}}</span>
+          <a class="personal-contact" href="/portfolio#contact">Личные контакты Романа <span aria-hidden="true">↗</span></a>
+        </div>
+
+        <div id="brief" class="ym-hide-content ym-disable-keys" hidden>
+          <form id="answers" autocomplete="off" novalidate aria-label="Подготовка сообщения">
+            <fieldset class="switch">
+              <legend>Тема</legend>
+              <label><input type="radio" name="topic" value="launch" checked>Запуск</label>
+              <label><input type="radio" name="topic" value="support">Сопровождение</label>
+            </fieldset>
+            <div class="fields">
+              <div class="field">
+                <label for="niche">Чем вы занимаетесь?</label>
+                <select id="niche">
+                  <option value="">Выберите сферу</option>
+                  <option value="cleaning">{{CLEANING}}</option>
+                  <option value="rental">{{RENTAL}}</option>
+                  <option value="shelves">{{SHELVES}}</option>
+                  <option value="other">{{OTHER}}</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="city">Город или регион</label>
+                <input type="text" id="city" spellcheck="false" placeholder="Например, Ярославль" aria-describedby="city-length city-error">
+                <span class="length" id="city-length">До {{CITY_LIMIT}} символов</span>
+                <span class="error" id="city-error" role="alert"></span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="link">Ссылка на объявление или сайт</label>
+              <input type="text" id="link" inputmode="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="https://" aria-describedby="link-tip link-length link-error">
+              <span class="length" id="link-length">До {{LINK_LIMIT}} символов</span>
+              <span class="error" id="link-error" role="alert"></span>
+              <p class="hint" id="link-tip">Можно указать адрес действующего сайта.</p>
+            </div>
+            <div class="field">
+              <label for="task">Что хотите получать напрямую?</label>
+              <textarea id="task" rows="3" spellcheck="false" aria-describedby="task-tip task-length task-error"></textarea>
+              <span class="length" id="task-length">До {{TASK_LIMIT}} символов</span>
+              <span class="error" id="task-error" role="alert"></span>
+              <p class="hint" id="task-tip">Нет ссылки? Опишите товар или услугу и желаемый заказ.</p>
+            </div>
+            <p class="hint" id="privacy">Ответы остаются в этой вкладке. Сначала вы сможете проверить и изменить текст.</p>
+            <button type="submit" class="button primary" aria-describedby="privacy">Подготовить сообщение <span aria-hidden="true">→</span></button>
+            <div id="replace-warning" role="group" aria-labelledby="warning" hidden>
+              <p id="warning" tabindex="-1">Вы правили черновик вручную. Заменить ваши правки текстом из новых ответов?</p>
+              <button type="button" class="button outline" id="replace">Заменить текст</button>
+              <button type="button" class="text-link" id="keep">Оставить мой черновик</button>
+            </div>
+          </form>
+
+          <div id="draft" hidden>
+            <div class="draft-heading">
+              <h3 id="draft-title" tabindex="-1">Черновик для Telegram</h3>
+              <span>{{HANDLE}}</span>
+            </div>
+            <label for="message" class="hint">Можно отредактировать текст</label>
+            <textarea id="message" rows="7" autocomplete="off" spellcheck="false" aria-describedby="transfer"></textarea>
+            <p id="transfer">При открытии Telegram туда передаётся текст. Отправляете его вы.</p>
+            <p id="long-draft" class="hint" role="status" hidden>Текст слишком длинный для ссылки. Скопируйте его, откройте пустой чат и вставьте сообщение вручную.</p>
+            <div class="draft-actions">
+              <button type="button" id="open-chat" class="button primary"><span>Открыть Telegram</span> <span aria-hidden="true">↗</span></button>
+              <button type="button" class="text-link" id="copy">Скопировать</button>
+            </div>
+            <p id="copy-status" role="status"></p>
+            <button type="button" class="text-link" id="edit">Изменить ответы</button>
+          </div>
+        </div>
+      </div>
+    </section>

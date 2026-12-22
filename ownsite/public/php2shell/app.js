@@ -13,6 +13,7 @@ async function copyText(text, status, fallback) {
   }
 }
 $('copy-hosting').addEventListener('click', () => copyText($('hosting-question').textContent.trim(), $('hosting-status')));
+$('copy-hosting').hidden = false;
 function invalidateRequest() {
   $('request-result').hidden = true;
   $('request-text').value = '';
@@ -52,3 +53,14 @@ $('request-form').addEventListener('submit', (event) => {
 });
 $('copy-request').addEventListener('click', () => copyText($('request-text').value, $('request-status'), $('request-text')));
 $('prepare-request').disabled = false;
+
+const menu = document.querySelector('.mobile');
+menu.addEventListener('click', event => {
+  if (event.target.closest('a')) menu.open = false;
+});
+menu.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    menu.open = false;
+    menu.querySelector('summary').focus();
+  }
+});
