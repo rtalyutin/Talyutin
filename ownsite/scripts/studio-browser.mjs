@@ -84,6 +84,83 @@ async function session(t, { block = [], base = origin, counterScript, ...options
 }
 
 for (const mobile of [false, true]) {
+  test('Yaroslavl fullscreen keeps the active frame and bottom timeline, mobile=' + mobile, async (t) => {
+    const { page, requests } = await session(
+      t,
+      mobile ? { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } : {}
+    );
+    if (mobile) {
+      // Some mobile browsers expose the API but reject the request.
+      await page.addInitScript(() => {
+        Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('Fullscreen unavailable'));
+      });
+    }
+    await page.goto(origin + '/yaroslavl#compare=1010,1525');
+    await page.waitForSelector('#picture-b:enabled');
+    const trigger = page.getByRole('button', { name: /таймлапс на весь экран/i });
+    assert.equal(await trigger.count(), 1);
+    if (mobile) await trigger.tap();
+    else await trigger.click();
+    const screen = page.locator('#atlas[data-screen]');
+    await screen.waitFor();
+    if (!mobile) await page.waitForSelector('#atlas:fullscreen');
+    assert.equal(await page.isVisible('#shot-a'), !mobile);
+    assert.equal(await page.isVisible('#shot-b'), true);
+    assert.equal(await page.isVisible('#era'), false);
+    const { width, height } = page.viewportSize();
+    const frame = await screen.boundingBox();
+    const slider = await page.locator('#year').boundingBox();
+    assert.deepEqual(frame, { x: 0, y: 0, width, height });
+    assert.ok(slider.y > height * 0.8 && slider.y + slider.height <= height);
+    assert.equal(await page.getAttribute('#year', 'aria-valuetext'), '1525 год');
+    assert.deepEqual(
+      requests
+        .map(({ url }) => new URL(url).pathname)
+        .filter((path) => /\/\d{4}\.webp$/.test(path))
+        .sort(),
+      ['/yaroslavl/1010.webp', '/yaroslavl/1525.webp']
+    );
+    if (mobile) {
+      // Playwright's touchscreen.tap cannot interrupt a drag midway.
+      const input = await page.context().newCDPSession(page);
+      const y = slider.y + slider.height / 2;
+      await input.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: slider.x + slider.width / 3, y }],
+      });
+      await input.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: slider.x + slider.width - 3, y }],
+      });
+      await page.waitForFunction(() => document.getElementById('stamp-b').textContent === '2026');
+      assert.ok(await page.isVisible('#seek-year'));
+      await input.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+      await page.waitForSelector('#seek-year', { state: 'hidden' });
+      assert.match(page.url(), /#compare=1010,2026$/);
+      await input.detach();
+      await page.tap('#screen-mode');
+      assert.ok(await page.isVisible('#shot-a'));
+      await page.tap('#screen-close');
+    } else {
+      await page.press('#year', 'ArrowRight');
+      await page.waitForFunction(() => document.getElementById('stamp-b').textContent === '1530');
+      await page.click('#screen-mode');
+      assert.ok(await page.isHidden('#shot-a'));
+      await page.evaluate(() => document.exitFullscreen());
+    }
+    await screen.waitFor({ state: 'detached' });
+    assert.equal(await page.textContent('#stamp-a'), '1010');
+    assert.equal(await page.textContent('#stamp-b'), mobile ? '2026' : '1530');
+    assert.match(page.url(), mobile ? /#compare=1010,2026$/ : /#compare=1010,1530$/);
+    assert.ok(await trigger.evaluate((button) => document.activeElement === button));
+    assert.ok(await page.isVisible('#era'));
+    assert.ok(await page.isVisible('#shot-a'));
+    assert.equal(
+      requests.some(({ url }) => /\/(pick|mesh|city)-/.test(url)),
+      false
+    );
+  });
+
   test('Yaroslavl opens the selected building and compares the floodplain, mobile=' + mobile, async (t) => {
     const { page, requests } = await session(
       t,
@@ -235,6 +312,153 @@ for (const mobile of [false, true]) {
     assert.deepEqual(violations, []);
   });
 }
+
+test('Yaroslavl returns focus if the player closes before native fullscreen starts', async (t) => {
+  const { page, requests } = await session(t);
+  await page.goto(origin + '/yaroslavl#compare=1010,1525');
+  await page.waitForSelector('#picture-b:enabled');
+  // Close in the same gesture, before the browser can deliver fullscreenchange.
+  await page.evaluate(() => {
+    window.fullscreenChanges = 0;
+    document.addEventListener('fullscreenchange', () => window.fullscreenChanges++);
+    document
+      .getElementById('timelapse')
+      .addEventListener('click', () => document.getElementById('screen-close').click(), {
+        once: true,
+      });
+  });
+  await page.click('#timelapse');
+  await page.waitForFunction(() => window.fullscreenChanges === 2);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  assert.ok(await page.isVisible('#timelapse:focus'));
+  assert.ok(await page.isHidden('#screen-close'));
+  assert.equal(await page.evaluate(() => document.fullscreenElement), null);
+  await page.click('#timelapse');
+  await page.waitForSelector('#atlas:fullscreen');
+  assert.equal(await page.textContent('#stamp-b'), '1525');
+  assert.equal(requests.filter(({ url }) => /\/\d{4}\.webp/.test(url)).length, 2);
+});
+
+async function releaseFrame(page, pending) {
+  const response = page.waitForResponse(pending.request().url());
+  await pending.continue();
+  await (await response).finished();
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+}
+
+test('Yaroslavl samples a moving slider and commits the released year ahead of a slow preview', async (t) => {
+  const { page, requests } = await session(t);
+  const preview = Promise.withResolvers();
+  await page.route(/\/yaroslavl\/\d{4}\.webp/, (route) => {
+    if (/\/(1010|1525|2026)\.webp/.test(route.request().url())) return route.continue();
+    preview.resolve(route);
+  });
+  await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') });
+  await page.goto(origin + '/yaroslavl#compare=1010,1525');
+  await page.waitForSelector('#picture-b:enabled');
+  await page.click('#timelapse');
+  await page.waitForSelector('#atlas:fullscreen');
+  const bar = await page.locator('#year').boundingBox();
+  await page.clock.pauseAt(new Date('2026-01-01T10:01:00Z'));
+  const sample = page.waitForRequest(/\/yaroslavl\/\d{4}\.webp/);
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
+  await page.mouse.down();
+  await page.locator('#year').evaluate((slider) => {
+    for (let i = 1; i <= 20; i++) {
+      setTimeout(() => {
+        slider.valueAsNumber = i;
+        slider.dispatchEvent(new Event('input'));
+      }, 20 * i);
+    }
+  });
+  await page.clock.runFor(400);
+  await sample;
+  assert.equal(requests.filter(({ url }) => /\/\d{4}\.webp/.test(url)).length, 3);
+  const pending = await preview.promise;
+  assert.equal(await page.textContent('#stamp-b'), '1525');
+  assert.ok(await page.isVisible('#seek-year'));
+  const previewYear = await page.textContent('#seek-year');
+  assert.equal(await page.getAttribute('#year', 'aria-valuetext'), previewYear + ' год');
+  await page.mouse.move(bar.x + bar.width - 2, bar.y + bar.height / 2);
+  assert.equal(await page.textContent('#seek-year'), '2026');
+  await page.mouse.up();
+  await page.clock.resume();
+  await page.waitForFunction(() => document.getElementById('stamp-b').textContent === '2026');
+  assert.ok(await page.isHidden('#seek-year'));
+  await releaseFrame(page, pending);
+  assert.equal(await page.textContent('#stamp-b'), '2026');
+  assert.match(page.url(), /#compare=1010,2026$/);
+});
+
+test('Yaroslavl pauses on the visible year even when a playback frame arrives late', async (t) => {
+  const { page } = await session(t);
+  const frame = Promise.withResolvers();
+  await page.route('**/yaroslavl/1530.webp*', frame.resolve, { times: 1 });
+  await page.goto(origin + '/yaroslavl#compare=1010,1525');
+  await page.waitForSelector('#picture-b:enabled');
+  await page.click('#timelapse');
+  await page.press('#year', 'Space');
+  const delayed = await frame.promise;
+  assert.equal(await page.getAttribute('#year', 'aria-valuetext'), '1525 год');
+  await page.press('#year', 'Space');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Листать автоматически');
+  await releaseFrame(page, delayed);
+  assert.equal(await page.getAttribute('#year', 'aria-valuetext'), '1525 год');
+  assert.equal(await page.textContent('#stamp-b'), '1525');
+  assert.equal(await page.getAttribute('#picture-b', 'aria-busy'), 'false');
+  assert.match(page.url(), /#compare=1010,1525$/);
+});
+
+test('Yaroslavl discards a pending timelapse frame on exit and recovers after a failed seek', async (t) => {
+  const { page } = await session(t);
+  const frame = Promise.withResolvers();
+  await page.route('**/yaroslavl/2025.webp*', frame.resolve, { times: 1 });
+  await page.goto(origin + '/yaroslavl');
+  await page.waitForSelector('#picture-b:enabled');
+  await page.click('#timelapse');
+  await page.click('#back');
+  const delayed = await frame.promise;
+  await page.click('#screen-close');
+  await page.waitForFunction(() => !document.fullscreenElement);
+  assert.ok(await page.isVisible('#timelapse:focus'));
+  await releaseFrame(page, delayed);
+  assert.equal(await page.textContent('#stamp-b'), '2026');
+  assert.equal(await page.getAttribute('#year', 'aria-valuetext'), '2026 год');
+  assert.equal(await page.getAttribute('#picture-b', 'aria-busy'), 'false');
+  assert.match(page.url(), /#compare=1010,2026$/);
+  // Use a different year for the failure. The late 2025 image may already be cached.
+  await page.route('**/yaroslavl/2020.webp*', (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await page.click('#timelapse');
+  await page.press('#year', 'ArrowLeft');
+  await page.waitForFunction(() => document.getElementById('stamp-b').textContent === '2025');
+  await page.press('#year', 'ArrowLeft');
+  await page.waitForSelector('#failure:not([hidden])');
+  assert.match(await page.textContent('#failure'), /2020/);
+  assert.equal(await page.getAttribute('#year', 'aria-valuetext'), '2025 год');
+  assert.equal(await page.textContent('#stamp-b'), '2025');
+  await page.click('#back');
+  await page.waitForFunction(() => document.getElementById('stamp-b').textContent === '2020');
+  assert.ok(await page.isHidden('#failure'));
+  await page.evaluate(() => {
+    const stamp = document.getElementById('stamp-b');
+    const slider = document.getElementById('year');
+    window.playedYears = [];
+    new MutationObserver(() => {
+      window.playedYears.push([stamp.textContent, slider.getAttribute('aria-valuetext')]);
+    }).observe(stamp, { childList: true });
+  });
+  await page.click('#play');
+  await page.waitForFunction(() => document.getElementById('stamp-b').textContent === '2026');
+  assert.deepEqual(await page.evaluate(() => window.playedYears), [
+    ['2025', '2025 год'],
+    ['2026', '2026 год'],
+  ]);
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Листать автоматически');
+  await page.goto(origin + '/yaroslavl#compare=1911,1957&view=curtain');
+  await page.waitForFunction(() => document.getElementById('stamp-b').textContent === '1957');
+  assert.ok(await page.isHidden('#screen-close'));
+  assert.equal(await page.getAttribute('html', 'data-view'), 'curtain');
+});
 
 test('Yaroslavl deep links open accessible plans and historical models', async (t) => {
   const { page } = await session(t);

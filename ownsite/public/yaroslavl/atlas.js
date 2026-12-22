@@ -1313,6 +1313,71 @@ void main(){
     }
   }
 
+  // timelapse.ts
+  var atlas = element("atlas");
+  var inTimelapse = () => atlas.hasAttribute("data-screen");
+  function setupTimelapse(onEnter, onExit) {
+    const trigger = button("timelapse");
+    const mode = button("screen-mode");
+    const timeline2 = input("year");
+    let scrollTop = 0;
+    let entering;
+    function setMode(single) {
+      atlas.dataset.screen = single ? "single" : "pair";
+      const curtain2 = $doc.dataset.view === "curtain";
+      mode.replaceChildren(
+        icon(single ? curtain2 ? "curtain" : "compare" : "single")
+      );
+      setLabel(
+        mode,
+        single ? curtain2 ? "Вернуть шторку" : "Показать рядом" : "Один вид"
+      );
+    }
+    async function close(navigating = false) {
+      if (!inTimelapse()) return;
+      delete atlas.dataset.screen;
+      onExit(navigating);
+      trigger.disabled = true;
+      await entering;
+      entering = void 0;
+      if (document.fullscreenElement === atlas)
+        await document.exitFullscreen().catch(() => {
+        });
+      trigger.disabled = false;
+      if (document.querySelector("dialog[open]")) return;
+      trigger.focus({ preventScroll: true });
+      window.scrollTo(0, scrollTop);
+    }
+    trigger.onclick = () => {
+      if (inTimelapse()) return;
+      scrollTop = window.scrollY;
+      onEnter();
+      setMode(
+        $doc.dataset.view === "side" && matchMedia("(orientation: portrait)").matches
+      );
+      timeline2.focus({ preventScroll: true });
+      if (document.fullscreenEnabled && !document.fullscreenElement && typeof atlas.requestFullscreen === "function")
+        entering = atlas.requestFullscreen({ navigationUI: "hide" }).catch(() => {
+        });
+    };
+    mode.onclick = () => setMode(atlas.dataset.screen !== "single");
+    button("screen-close").onclick = () => void close();
+    document.addEventListener("fullscreenchange", (event) => {
+      if (event.target === atlas && document.fullscreenElement !== atlas)
+        void close();
+    });
+    window.addEventListener("hashchange", () => void close(true));
+    window.addEventListener("keydown", (event) => {
+      if (!inTimelapse() || event.ctrlKey || event.metaKey || event.altKey)
+        return;
+      if (event.key === "Escape") void close();
+      else if (event.key === " " && !(event.target instanceof HTMLButtonElement)) {
+        if (!event.repeat) button("play").click();
+      } else return;
+      event.preventDefault();
+    });
+  }
+
   // comparison.ts
   var sides = ["a", "b"];
   var other = (s) => s === "a" ? "b" : "a";
@@ -1320,6 +1385,7 @@ void main(){
   var sideName = (s) => s === "a" ? "Левый" : "Правый";
   var pair = element("pair");
   var timeline = input("year");
+  var seekYear = element("seek-year");
   var plates = {
     a: new Shot(picture("shot-a")),
     b: new Shot(picture("shot-b"))
@@ -1345,6 +1411,7 @@ void main(){
   var instructions = "Нажмите на здание, дерево или судно, чтобы открыть его историю.";
   var problem = "Не удалось загрузить данные. Попробуйте ещё раз.";
   var scheduledChange = 0;
+  var previewTimer = 0;
   function showDialog(id) {
     pause();
     picking++;
@@ -1381,18 +1448,25 @@ void main(){
     const elapsed = Math.floor(edition.frames[index] / edition.fps);
     return String(Math.floor(elapsed / 60)).padStart(2, "0") + ":" + String(elapsed % 60).padStart(2, "0");
   }
+  function positionTimeline(index) {
+    slider(timeline, index);
+    seekYear.textContent = String(years[index]);
+    seekYear.style.setProperty("--position", String(index / latest));
+  }
   function refresh() {
     const i = chosen[active], year = years[i];
+    pair.dataset.active = active;
     for (const s of sides) {
       const tab = button(`tab-${s}`);
       const number = tab.querySelector("strong");
       if (number) number.textContent = String(years[chosen[s]]);
       pressed(tab, active === s);
     }
-    slider(timeline, i);
+    positionTimeline(i);
     timeline.setAttribute("aria-label", `Год ${where(active)}`);
     button("next").disabled = i === latest;
     button("back").disabled = i === 0;
+    if (inTimelapse()) return;
     const [start2, title, note, refs] = chapter(year);
     element("period").textContent = start2 === year ? `${String(start2)} год` : `После ${start2} года`;
     element("era-title").textContent = title;
@@ -1410,9 +1484,27 @@ void main(){
     button("expand").disabled = plates[active].shown < 0;
     setLabel(button("expand"), `Увеличить вид ${where(active)}`);
   }
+  function keepVisibleFrames() {
+    clearTimeout(scheduledChange);
+    for (const side of sides) {
+      const shot = plates[side];
+      if (shot.shown < 0 || chosen[side] === shot.shown) continue;
+      shot.cancel();
+      chosen[side] = shot.shown;
+      button(`picture-${side}`).setAttribute("aria-busy", "false");
+    }
+    refresh();
+  }
   function pause() {
+    clearTimeout(previewTimer);
+    previewTimer = 0;
+    if (!auto) return;
     auto = false;
     clearTimeout(timer);
+    if (inTimelapse()) {
+      keepVisibleFrames();
+      address();
+    }
     button("play").replaceChildren(icon("play"));
     setLabel(button("play"), "Листать автоматически");
   }
@@ -1431,20 +1523,23 @@ void main(){
     const node = button(`picture-${s}`);
     node.setAttribute("aria-busy", "true");
     try {
-      if (!await plates[s].set(index)) return false;
+      const commit = await plates[s].prepare(index);
+      if (chosen[s] !== index || !commit?.()) return false;
       const year = String(years[index]);
-      if (chosen[s] !== index) return false;
       element(`stamp-${s}`).textContent = year;
       node.disabled = false;
       node.setAttribute("aria-busy", "false");
       node.setAttribute("aria-label", `${sideName(s)} вид, ${year} год`);
       if (active === s) button("expand").disabled = false;
+      if (active === s && auto && inTimelapse()) refresh();
       return true;
     } catch {
       if (chosen[s] !== index) return false;
-      pause();
       node.setAttribute("aria-busy", "false");
       if (plates[s].shown >= 0) chosen[s] = plates[s].shown;
+      if (previewTimer && s === active && timeline.valueAsNumber !== index)
+        return false;
+      pause();
       errorNotice(`Снимок ${years[index]} года не загрузился. Повторите выбор.`);
       refresh();
       address();
@@ -1453,29 +1548,66 @@ void main(){
   }
   async function updatePair() {
     const request = ++version;
+    const playing = auto && inTimelapse();
+    const started = performance.now();
     clearTimeout(scheduledChange);
     errorNotice();
-    refresh();
+    if (!playing) refresh();
     const done = await Promise.all(sides.map((s) => display(s, chosen[s])));
-    if (request !== version) return;
-    if (!document.querySelector("dialog[open]")) address();
-    if (auto && done.every(Boolean)) {
-      if (chosen[active] === latest) pause();
-      else
-        timer = window.setTimeout(
-          () => chooseYear(chosen[active] + 1, false),
-          540
-        );
+    if (request !== version || !done.every(Boolean)) return;
+    if (!playing && !previewTimer && !document.querySelector("dialog[open]"))
+      address();
+    if (auto) {
+      const i = chosen[active];
+      if (i === latest) return pause();
+      let delay = 540;
+      if (inTimelapse()) {
+        const frames = edition.frames[i + 1] - edition.frames[i];
+        delay = frames * 1e3 / edition.fps - (performance.now() - started);
+      }
+      timer = window.setTimeout(
+        () => chooseYear(i + 1, false),
+        Math.max(0, delay)
+      );
     }
+  }
+  function settleTimelapse(navigating) {
+    endSeek();
+    cancelSelection();
+    keepVisibleFrames();
+    if (!navigating) address();
+  }
+  function endSeek() {
+    if (!seekYear.hidden) seekYear.hidden = true;
+  }
+  function interruptSeek() {
+    if (!seekYear.hidden) settleTimelapse(false);
+  }
+  function scrubTimeline() {
+    const index = timeline.valueAsNumber;
+    if (!inTimelapse()) return chooseYear(index, true, true);
+    if (!previewTimer) cancelSelection();
+    positionTimeline(index);
+    if (previewTimer) return;
+    const sample = window.setTimeout(async () => {
+      const target = timeline.valueAsNumber;
+      chosen[active] = target;
+      await updatePair();
+      if (previewTimer !== sample) return;
+      previewTimer = 0;
+      if (target !== timeline.valueAsNumber) scrubTimeline();
+    }, 80);
+    previewTimer = sample;
   }
   function chooseYear(i, manual = true, debounce = false) {
     if (manual) cancelSelection();
     plates[active].cancel();
     chosen[active] = clamp(i, 0, latest);
-    refresh();
-    clearTimeout(scheduledChange);
-    if (debounce) scheduledChange = window.setTimeout(updatePair, 64);
-    else void updatePair();
+    if (debounce) {
+      refresh();
+      clearTimeout(scheduledChange);
+      scheduledChange = window.setTimeout(updatePair, 64);
+    } else void updatePair();
   }
   function compare(left, right, overlay = curtain) {
     cancelSelection();
@@ -1498,8 +1630,8 @@ void main(){
     const handle = element("seam");
     handle.setAttribute("aria-valuenow", String(Math.round(split)));
     handle.setAttribute("aria-valuetext", `${Math.round(split)}% слева`);
-    element("stamp-a").hidden = curtain && split < 28;
-    element("stamp-b").hidden = curtain && split > 72;
+    element("stamp-a").classList.toggle("occluded", curtain && split < 28);
+    element("stamp-b").classList.toggle("occluded", curtain && split > 72);
   }
   function seamControls() {
     const handle = element("seam");
@@ -1553,12 +1685,14 @@ void main(){
   }
   function setupComparison() {
     seamControls();
+    setupTimelapse(beginSelection, settleTimelapse);
     for (const s of sides) {
       button(`tab-${s}`).onclick = () => changeSide(s);
       button(`picture-${s}`).onclick = (e) => {
         const index = plates[s].shown;
         if (index < 0) return;
         changeSide(s);
+        if (inTimelapse()) return;
         if (!e.detail) {
           void openMap(index);
           return;
@@ -1599,7 +1733,14 @@ void main(){
       setLabel(button("play"), "Приостановить");
       chooseYear(chosen[active] === latest ? 0 : chosen[active] + 1, false);
     };
-    timeline.oninput = () => chooseYear(timeline.valueAsNumber, true, true);
+    timeline.onpointerdown = (event) => {
+      if (inTimelapse() && event.isPrimary && event.button === 0)
+        seekYear.hidden = false;
+    };
+    window.addEventListener("pointerup", endSeek);
+    timeline.onpointercancel = interruptSeek;
+    window.addEventListener("blur", interruptSeek);
+    timeline.oninput = scrubTimeline;
     timeline.onchange = () => chooseYear(timeline.valueAsNumber);
     const ticks = document.querySelectorAll(".scale span");
     for (const tick of [...ticks].slice(1, -1)) {

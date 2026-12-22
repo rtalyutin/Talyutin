@@ -358,6 +358,9 @@
 		left: auto;
 		right: 18px;
 	}
+	#atlas:not([data-screen="single"]) .stamp.occluded {
+		display: none;
+	}
 	[data-view="curtain"] #seam {
 		display: grid;
 		place-items: center;
@@ -559,6 +562,58 @@
 		font-variant-numeric: tabular-nums;
 		color: var(--muted);
 		margin-left: auto;
+	}
+	#timelapse {
+		margin-left: auto;
+		flex: none;
+		min-height: 44px;
+	}
+	#screen-mode,
+	#screen-close {
+		display: none;
+	}
+	@media (min-width: 784px) and (max-width: 1220px) {
+		.mast {
+			column-gap: 8px;
+		}
+		#timelapse {
+			padding-inline: 9px;
+			font-size: 13px;
+			gap: 5px;
+		}
+		#about span {
+			display: none;
+		}
+	}
+	@media (min-width: 784px) and (max-width: 990px), (max-width: 500px) {
+		.brand .overline span {
+			display: none;
+		}
+	}
+	@media (min-width: 784px) and (max-width: 843px) {
+		#timelapse svg {
+			display: none;
+		}
+	}
+	@media (max-width: 783px) {
+		#timelapse {
+			margin-right: 45px;
+		}
+	}
+	@media (max-width: 500px) {
+		#timelapse {
+			padding-inline: 8px;
+			font-size: 12px;
+			gap: 4px;
+		}
+		#timelapse svg {
+			width: 18px;
+		}
+	}
+	@media (max-width: 366px) {
+		.brand .seal {
+			display: none;
+		}
 	}
 	.selection {
 		border-top: 1px solid var(--edge);
@@ -1633,6 +1688,20 @@
 			border-radius: 8px;
 		}
 	}
+	@media (max-width: 420px) {
+		.mast {
+			column-gap: 4px;
+		}
+		.brand {
+			gap: 6px;
+		}
+		.seal {
+			width: 40px;
+		}
+		h1 {
+			font-size: 27px;
+		}
+	}
 	@media (max-width: 410px) {
 		.tools .solid {
 			padding-inline: 11px;
@@ -1774,6 +1843,268 @@
 		}
 		#story.essay #story-text {
 			margin-top: 0;
+		}
+	}
+}
+
+@layer timelapse {
+	html:has(#atlas[data-screen]) {
+		overflow: hidden;
+		overscroll-behavior: none;
+	}
+	body:has(#atlas[data-screen]) > :is(header, footer) {
+		visibility: hidden;
+	}
+	#atlas[data-screen] {
+		--paper: #102928;
+		--ink: #fffaf0;
+		--muted: #becac3;
+		--copper: #ffb987;
+		--edge: #718b84;
+		--tint: #254540;
+		position: fixed;
+		inset: 0;
+		z-index: 3;
+		display: grid;
+		grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+		align-items: stretch;
+		gap: 0;
+		margin: 0;
+		width: 100%;
+		height: 100dvh;
+		padding: env(safe-area-inset-top) env(safe-area-inset-right)
+			env(safe-area-inset-bottom) env(safe-area-inset-left);
+		color: var(--ink);
+		background: radial-gradient(ellipse at 50% 20%, #234640, #091b1c 85%);
+	}
+	#atlas[data-screen] :focus-visible {
+		outline-color: var(--copper);
+	}
+	#atlas[data-screen] .pictures {
+		container-type: size;
+		position: relative;
+		top: 0;
+		min-height: 0;
+		place-items: center;
+		background: none;
+	}
+	/* Two 9:16 frames, sized from the space left above the controls. */
+	#atlas[data-screen] #pair {
+		--gutter: clamp(4px, 0.6vw, 10px);
+		width: min(100%, calc(112.5cqh + var(--gutter)));
+		gap: var(--gutter);
+	}
+	#atlas[data-screen] .picture {
+		cursor: pointer;
+		outline-offset: -4px;
+	}
+	/* Show slow loads without flashing the progress line on every frame. */
+	#atlas[data-screen] .picture[aria-busy="true"]::before {
+		animation: pending-frame 0s 250ms backwards;
+	}
+	@keyframes pending-frame {
+		from {
+			opacity: 0;
+		}
+	}
+	#atlas[data-screen] .stamp {
+		font-size: clamp(24px, min(5cqh, 7cqw), 67px);
+	}
+	[data-view="curtain"] #atlas[data-screen] #pair,
+	#atlas[data-screen="single"] #pair {
+		width: min(100%, 56.25cqh);
+		aspect-ratio: 9 / 16;
+	}
+	#atlas[data-screen="single"] .picture {
+		clip-path: none;
+		width: 100%;
+	}
+	#atlas[data-screen="single"] #stamp-b {
+		left: clamp(13px, 1.55vw, 28px);
+		right: auto;
+	}
+	#atlas[data-screen="single"] #seam,
+	#atlas[data-screen="single"] [data-active="a"] :is(#picture-b, #stamp-b),
+	#atlas[data-screen="single"] [data-active="b"] :is(#picture-a, #stamp-a),
+	#atlas[data-screen]
+		:is(#swap, #dates, #expand, #timecode, #era, .selection, #hint) {
+		display: none;
+	}
+	#atlas[data-screen] .panel {
+		display: grid;
+		grid-template-columns: auto auto auto auto minmax(0, 1fr) auto auto;
+		grid-template-areas: "back play next years slider mode close";
+		align-items: center;
+		width: min(100%, 1200px);
+		margin: auto;
+		padding: 15px clamp(14px, 3vw, 46px) 20px;
+		gap: 6px;
+	}
+	#atlas[data-screen] :is(.controls, .steps) {
+		display: contents;
+	}
+	#atlas[data-screen] .round {
+		display: inline-flex;
+		width: 44px;
+		height: 44px;
+		border-color: transparent;
+		background: transparent;
+	}
+	#atlas[data-screen] .round:hover {
+		background: var(--tint);
+	}
+	#atlas[data-screen] .round svg {
+		width: 21px;
+		height: 21px;
+	}
+	#atlas[data-screen] #back {
+		grid-area: back;
+	}
+	#atlas[data-screen] #play {
+		grid-area: play;
+		background: var(--ink);
+		color: var(--paper);
+	}
+	#atlas[data-screen] #play svg {
+		fill: currentColor;
+		stroke-width: 2.2;
+	}
+	#atlas[data-screen] #next {
+		grid-area: next;
+	}
+	#atlas[data-screen] #screen-mode {
+		grid-area: mode;
+	}
+	#atlas[data-screen] #screen-close {
+		grid-area: close;
+		border-color: var(--edge);
+	}
+	#atlas[data-screen] .dates {
+		grid-area: years;
+		margin-inline: 16px;
+		gap: 12px;
+	}
+	#atlas[data-screen] .dates button {
+		align-items: center;
+		padding: 5px 6px;
+		min-width: 44px;
+		min-height: 44px;
+		gap: 3px;
+		border-color: transparent;
+	}
+	#atlas[data-screen] .dates [aria-pressed="true"] {
+		border-color: var(--copper);
+	}
+	#atlas[data-screen] .dates span {
+		font-size: 10px;
+	}
+	#atlas[data-screen] .dates strong {
+		font:
+			500 18px / 1.2 Golos,
+			sans-serif;
+		font-variant-numeric: tabular-nums;
+		letter-spacing: 0;
+	}
+	#atlas[data-screen] .scrub {
+		grid-area: slider;
+		position: relative;
+		margin: 0 18px 0 0;
+	}
+	#atlas[data-screen] #seek-year {
+		display: block;
+		position: absolute;
+		z-index: 2;
+		left: clamp(26px, 10px + (100% - 20px) * var(--position), 100% - 26px);
+		bottom: calc(100% - 5px);
+		transform: translateX(-50%);
+		width: 52px;
+		border-radius: 6px;
+		padding-block: 4px;
+		text-align: center;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+		pointer-events: none;
+		color: var(--paper);
+		background: var(--ink);
+	}
+	#atlas[data-screen] #year {
+		height: 44px;
+		touch-action: none;
+		outline-offset: -3px;
+	}
+	@media (forced-colors: active) {
+		#atlas[data-screen] #year {
+			appearance: auto;
+		}
+		#atlas[data-screen] #year::-webkit-slider-thumb {
+			appearance: auto;
+		}
+		#atlas[data-screen] .dates [aria-pressed="false"] {
+			border-color: Canvas;
+		}
+	}
+	#atlas[data-screen] .scale {
+		margin-top: -3px;
+		pointer-events: none;
+	}
+	#atlas[data-screen] #failure {
+		position: absolute;
+		inset: 12px 12px auto;
+		margin: auto;
+		width: fit-content;
+		padding: 10px 16px;
+		border-radius: 6px;
+		background: var(--paper);
+		color: var(--ink);
+		z-index: 2;
+	}
+	@media (max-width: 700px) and (min-height: 460px), (max-width: 500px) {
+		#atlas[data-screen] .panel {
+			grid-template-columns: 1fr repeat(3, 44px) 1fr;
+			grid-template-areas: "slider slider slider slider slider" "years back play next tools";
+			padding: 2px clamp(6px, 4vw - 7px, 15px) 12px;
+			gap: 6px 0;
+		}
+		#atlas[data-screen] .dates {
+			justify-self: start;
+		}
+		#atlas[data-screen] .scrub {
+			margin: 0 5px;
+		}
+		#atlas[data-screen] :is(#screen-close, #screen-mode) {
+			grid-area: tools;
+			justify-self: end;
+		}
+		#atlas[data-screen] #screen-mode {
+			margin-right: 44px;
+		}
+	}
+	@media (max-width: 850px), (max-height: 459px) {
+		#atlas[data-screen] .dates {
+			margin: 0;
+			gap: 0;
+		}
+		#atlas[data-screen] .dates button {
+			padding-inline: 0;
+		}
+		#atlas[data-screen] .dates strong {
+			font-size: 15px;
+		}
+		#atlas[data-screen] .dates span {
+			font-size: 9px;
+			letter-spacing: 0.04em;
+		}
+	}
+	@media (max-height: 459px) {
+		#atlas[data-screen] .panel {
+			padding: 4px 8px;
+			gap: 0;
+		}
+		#atlas[data-screen] .scrub {
+			margin: 0 10px;
+		}
+		#atlas[data-screen] .scale {
+			display: none;
 		}
 	}
 }
