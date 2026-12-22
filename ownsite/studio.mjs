@@ -1,36 +1,35 @@
 import { readFileSync } from 'node:fs';
 import { escapeHtml } from './public/registry.js';
 import {
+  briefs,
   cleaning,
   departures,
+  launchAmount,
   launchPrice,
   limits,
-  niches,
   rental,
   shelves,
+  shelfOrder,
+  shopEmail,
   supportPrice,
   telegram,
+  updateAmount,
+  updatePrice,
 } from './public/studio/model.js';
 
-const template = readFileSync(new URL('./public/studio/index.html', import.meta.url), 'utf8');
+const fragment = (name, folder = 'studio') =>
+  readFileSync(new URL('./public/' + folder + '/' + name + '.html', import.meta.url), 'utf8');
+const template = fragment('index');
 const clean = cleaning(true);
-const stay = rental(departures[0]);
-const shelf = shelves('oak');
+const order = shelfOrder();
 const copy = {
-  TITLE: 'Сайт для прямых заказов из объявления | ИИ-КОТ',
-  DESCRIPTION:
-    'Создаём сайты для клининга, посуточной аренды и производителей. Готовим страницы для поиска и ИИ-помощников, подключаем прямые заявки',
   LAUNCH: launchPrice,
+  LAUNCH_AMOUNT: launchAmount,
   SUPPORT: supportPrice,
+  UPDATE_PRICE: updatePrice,
+  UPDATE_AMOUNT: updateAmount,
   TELEGRAM: telegram,
   HANDLE: '@' + new URL(telegram).pathname.slice(1),
-  CLEANING: niches.cleaning,
-  RENTAL: niches.rental,
-  SHELVES: niches.shelves,
-  OTHER: niches.other,
-  CITY_LIMIT: limits.city,
-  LINK_LIMIT: limits.link,
-  TASK_LIMIT: limits.task,
   AREA: clean.area,
   RATE: clean.rate,
   BASE: clean.base,
@@ -38,16 +37,14 @@ const copy = {
   WINDOW_RATE: clean.windowRate,
   EXTRA: clean.extra,
   TOTAL: clean.total,
-  CLEANING_QUESTION: clean.question,
+  CLEANING_ORDER: clean.summary,
   FIRST_DEPARTURE: departures[0],
   LAST_DEPARTURE: departures[1],
-  DATES: stay.dates,
-  NIGHTS: stay.nights,
-  RENTAL_QUESTION: stay.question,
-  SIZE: shelf.size,
-  WOOD: shelf.material,
-  ASH: shelves('ash').material,
-  SHELVES_QUESTION: shelf.question,
+  RENTAL_QUESTION: rental(departures[0]),
+  SHELVES_QUESTION: shelves('oak'),
+  SHELF_PRICE: order.price,
+  SHELF_TOTAL: order.total,
+  SHELF_ORDER: order.summary,
 };
 
 const promise = 'Перенесём ваши товары с маркетплейса на отдельный сайт и возьмём на себя SEO и GEO.';
@@ -160,86 +157,169 @@ const cards = services
   </article>`
   )
   .join('');
-const fragment = (name) =>
-  readFileSync(new URL('./public/studio/' + name + '.html', import.meta.url), 'utf8');
-export const portrait = fragment('portrait');
+const portrait = fragment('portrait');
 const team = fragment('team');
 const commonNav =
-  '<a href="/#services">Все услуги</a><a href="#examples">Примеры</a><a href="#pricing">Стоимость</a>';
+  '<a href="/#services">Все услуги</a><a href="#examples">Пример</a><a href="#pricing">Стоимость</a>';
+const launchScope = fragment('launch');
+const launch =
+  '<div><meta itemprop="price" content="{{LAUNCH_AMOUNT}}"><meta itemprop="priceCurrency" content="RUB"><strong>{{LAUNCH}}</strong> <span>разово</span></div>';
+const request = fragment('request');
+const legal = fragment('legal').trimEnd();
+const shopLegal = fragment('legal', 'php2shell');
 const pages = {
   home: {
     title: 'ИИ-КОТ — сайты для продаж, SEO и GEO, доработка кода и Битрикс',
     description:
       'Переносим товары с маркетплейсов на отдельные сайты, создаём страницы из объявлений, дорабатываем код после ИИ и обновляем PHP на 1С-Битрикс.',
     alt: 'ИИ-КОТ. Сайты для продаж и поддержка кода.',
-    path: '/',
-    service: 'marketplace',
     nav: '<a href="#services">Услуги</a><a href="#works">Команда</a><a href="#research">Исследования</a><a href="#contact">Контакты</a>',
     hero: carousel,
     page: fragment('home').replace('{{CARDS}}', () => cards),
-    scripts: ['carousel'],
+    scripts: ['/studio/carousel.js'],
   },
   direct: {
-    title: copy.TITLE,
-    description: copy.DESCRIPTION,
-    path: '/direct',
-    service: 'direct',
+    title: 'Сайт из объявления на Авито для прямых заказов | ИИ-КОТ',
+    description: `Сделаем из объявления сайт для прямых заявок из поиска и по рекомендациям. Одна услуга в одном городе или районе — ${launchPrice} разово.`,
     nav: commonNav,
-    alt: 'ИИ-КОТ. Свой сайт. Заказы напрямую.',
+    alt: 'ИИ-КОТ. Сайт из объявления для прямых заявок.',
     hero: fragment('direct-hero'),
     page: fragment('direct'),
-    scripts: ['examples', 'request'],
+    additional: 'Отдельно оценим связь с календарём, складом и запуск в других городах.',
+    more: '<a href="/#works" id="works">Команда</a><a href="/portfolio#works">Работы Романа</a><a href="/portfolio#contact">Личные контакты Романа</a>',
+    form: 'contact',
+    scripts: ['/studio/examples.js', '/studio/request.js'],
   },
   marketplace: {
-    title: 'Перенос товаров с маркетплейса на свой сайт, SEO и GEO | ИИ-КОТ',
-    description:
-      promise +
-      ' Укажем цены, зоны и сроки доставки. Настроим прямые заявки и проверим видимость магазина в поиске и ответах ИИ.',
-    path: '/marketplace',
-    service: 'marketplace',
+    title: 'Сайт для товаров с маркетплейса, SEO и GEO | ИИ-КОТ',
+    description: `${promise} Запуск с одним товаром — ${launchPrice} разово. Каталог оценим отдельно.`,
     nav: commonNav,
-    alt: 'ИИ-КОТ. С маркетплейса на свой сайт.',
+    alt: 'ИИ-КОТ. Свой сайт для продавцов на маркетплейсах.',
     hero: fragment('market-hero'),
     page: fragment('market'),
-    scripts: ['market'],
+    additional: 'Дополнительные регионы и связь со складом рассчитаем отдельно.',
+    form: 'contact',
+    css: '/studio/market.css',
+    scripts: ['/studio/market.js', '/studio/request.js'],
+  },
+  'ai-code': {
+    title: 'Доработка сервиса, созданного с ИИ | ИИ-КОТ',
+    description:
+      'Исправим сбой в сервисе и проверим важные для выручки функции. Стоимость и проверку согласуем до старта. Для оценки хватит описания.',
+    nav: fragment('nav', 'ai-code'),
+    alt: 'ИИ-КОТ. Доработка сервиса, созданного с ИИ.',
+    hero: fragment('offer', 'ai-code'),
+    page: fragment('sections', 'ai-code'),
+    more: fragment('footer-links', 'ai-code'),
+    form: 'request',
+    css: '/ai-code/service.css',
+    scripts: ['/studio/request.js'],
+  },
+  php2shell: {
+    title: 'Проверка и обновление PHP для 1С-Битрикс | ИИ-КОТ',
+    description: `Проверим, нужны ли исправления PHP для магазина на 1С-Битрикс. Обновление с резервной копией и проверкой заказа ${updatePrice}.`,
+    nav: '<a href="/#services">Все услуги</a><a href="#scope">Что сделаем</a><a href="#report">Пример отчёта</a>',
+    alt: 'ИИ-КОТ. Проверка и обновление PHP для 1С-Битрикс.',
+    hero: fragment('offer', 'php2shell'),
+    page: fragment('index', 'php2shell'),
+    form: 'request',
+    css: '/php2shell/styles.css',
+    scripts: ['/php2shell/app.js', '/studio/request.js'],
   },
 };
 export const servicePaths = services.map((s) => '/' + s.key);
 
+function field(id, label, { placeholder = '', domain = false } = {}) {
+  const first = id === 'answer';
+  const limit = first ? limits.answer : limits.detail;
+  const attrs = `id="${id}" aria-describedby="${id}-error${domain ? '' : ' ' + id + '-length'}${first ? ' privacy' : ''}" autocomplete="off" spellcheck="false"${first ? ' required placeholder="' + escapeHtml(placeholder) + '"' : ''}`;
+  return `<div class="field">
+    <label for="${id}">${escapeHtml(label)}</label>
+    ${domain ? '<input type="text" inputmode="url" autocapitalize="none" ' + attrs + '>' : '<textarea rows="' + (first ? 3 : 2) + '" ' + attrs + '></textarea>'}
+    <div class="field-info">
+      <span class="error" id="${id}-error" role="alert"></span>
+      ${domain ? '' : '<span class="length" id="' + id + '-length">0 / ' + limit + '</span>'}
+    </div>
+  </div>`;
+}
+
+function formMarkup(kind) {
+  const brief = briefs[kind];
+  const shop = kind === 'php2shell';
+  const parts = {
+    ANSWER: field('answer', brief.label, { placeholder: brief.placeholder, domain: shop }),
+    QUESTIONS: brief.questions.map((label, i) => field('detail-' + i, label)).join('\n'),
+    REQUEST_ALIAS:
+      kind === 'ai-code'
+        ? '<span id="contact"></span>'
+        : kind === 'direct'
+          ? '<span id="faq-site"></span>'
+          : '',
+    MAIL_LINK: shop ? '<a class="text-link" href="mailto:{{EMAIL}}">{{EMAIL}}</a>' : '',
+    MAIL_BUTTON: shop
+      ? '<button type="button" class="button outline" id="email-request">Открыть письмо</button>'
+      : '',
+  };
+  return request.replace(/\{\{([A-Z_]+)\}\}/g, (token, key) => parts[key] ?? token).replace(/^ +\n/gm, '');
+}
+
 // Only versioned template fragments may contribute markup. Escape all data tokens separately.
 export function renderStudio(counter, kind = 'home') {
   const page = pages[kind];
+  const home = kind === 'home';
+  const hero = home
+    ? page.hero
+    : `<div class="hero-copy" itemscope itemtype="https://schema.org/Service">
+        <meta itemprop="name" content="{{SERVICE_NAME}}">
+        <link itemprop="url" href="https://talyutin.ru{{PATH}}">
+        ${page.hero.replace('{{LAUNCH_PRICE}}', () => launch)}
+      </div>`;
   const markup = {
     NAV: page.nav,
-    HERO: page.hero,
+    HERO: hero,
     PORTRAIT: portrait,
-    CONTROLS: kind === 'home' ? controls : '',
-    PAGE: page.page.replace('{{TEAM}}', () => team),
-    EXTRA_CSS: kind === 'marketplace' ? '<link rel="stylesheet" href="/studio/market.css">' : '',
+    CONTROLS: home ? controls : '',
+    PAGE: home
+      ? page.page.replace('{{TEAM}}', () => team)
+      : page.page.replace('{{LAUNCH_SCOPE}}', () => launchScope) + '\n' + formMarkup(kind),
+    EXTRA_CSS: home
+      ? ''
+      : ['/studio/landing.css', page.css]
+          .filter(Boolean)
+          .map((path) => `<link rel="stylesheet" href="${path}">`)
+          .join('\n'),
     RELATED: services
       .filter((s) => kind !== s.key)
       .map((s) => `<a href="/${s.key}">${s.label}</a>`)
       .join(''),
-    SCRIPTS: page.scripts.map((name) => `<script type="module" src="/studio/${name}.js"></script>`).join(''),
+    LEGAL: kind === 'php2shell' ? shopLegal : legal,
+    MORE_LINKS: page.more ?? '',
+    SCRIPTS: page.scripts.map((path) => `<script type="module" src="${path}"></script>`).join(''),
   };
   const values = {
     ...copy,
     COUNTER: counter,
     TITLE: page.title,
     DESCRIPTION: page.description,
-    PATH: page.path,
+    PATH: home ? '/' : '/' + kind,
     CARD: kind === 'direct' ? 'social-preview' : kind + '-preview',
     CARD_ALT: page.alt,
-    SERVICE: page.service,
+    SERVICE: home ? 'marketplace' : kind,
     KIND: kind,
     PROMISE: promise,
+    EMAIL: kind === 'php2shell' ? shopEmail : 'r.talyutin@gmail.com',
+    ADDITIONAL: page.additional,
+    FORM_ANCHOR: page.form,
+    QUESTION: briefs[kind]?.title,
+    REPLY: briefs[kind]?.reply,
+    SERVICE_NAME: page.title.split(' | ')[0],
   };
   return (
     template
       .replace(/\{\{([A-Z_]+)\}\}/g, (token, key) => markup[key] ?? token)
       .replace(/\{\{([A-Z_]+)\}\}/g, (_, key) => {
-        if (!Object.hasOwn(values, key)) throw new Error('Unknown studio template key: ' + key);
-        return escapeHtml(values[key]);
+        if (values[key] === undefined) throw new Error('Unknown studio template key: ' + key);
+        return escapeHtml(String(values[key]));
       })
       .trimEnd() + '\n'
   );

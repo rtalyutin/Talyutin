@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import axe from 'axe-core';
+import { briefs } from '../public/studio/model.js';
 import { startLocalStudio } from './studio-fixture.mjs';
 
 let browser, server, origin;
@@ -728,65 +729,69 @@ async function checkLinks(page) {
   assert.deepEqual(errors, []);
 }
 
-test('all local links resolve and a broken brief with no counter retains direct contact and the examples', async (t) => {
+const catalogue = ['marketplace', 'direct', 'ai-code', 'php2shell'];
+const submit = (page) => page.click('#answers [type="submit"]');
+const focusId = (page) => page.evaluate(() => document.activeElement.id);
+const answerFor = {
+  marketplace: 'Полки на заказ',
+  direct: 'Чистка мебели',
+  'ai-code': 'После продления подписки нет доступа',
+  php2shell: 'магазин.рф',
+};
+
+test('all internal links resolve and a blocked brief leaves the examples and direct contact usable', async (t) => {
   const clean = await startLocalStudio();
   t.after(() => clean.close());
   const { page, requests } = await session(t, { base: clean.origin, block: ['/studio/request.js'] });
-  await page.goto(clean.origin + '/direct');
-  assert.equal(await page.locator('iframe, #brief:visible').count(), 0);
+  for (const service of catalogue) {
+    await page.goto(clean.origin + '/' + service);
+    assert.equal(await page.locator('iframe, #brief:visible').count(), 0);
+    assert.equal(
+      await page.locator('.direct-contact [data-telegram]').getAttribute('href'),
+      'https://t.me/evieer'
+    );
+    await checkLinks(page);
+  }
   assert.ok(requests.every((request) => new URL(request.url).origin === clean.origin));
   assert.ok(requests.every((request) => !request.url.includes('/api/')));
-  await checkLinks(page);
-  await page.click('[data-choice="shelves"]');
-  await page.click('#show-order');
-  assert.match(await page.textContent('#order p'), /83 × 27 см/);
-  await page.click('[data-cta="demo"]');
+  await page.goto(clean.origin + '/direct');
+  await page.click('#other-examples summary');
+  assert.match(await page.textContent('#shelves [role="status"]'), /83 × 27 см/);
+  await page.click('[data-cta="hero"]');
   assert.equal((await chat(page, '#contact [data-telegram]')).search, '');
 });
 
-test('three independent examples update their open summary and pass only the niche to the brief', async (t) => {
+test('three independent direct examples recalculate in place and never prefill the actual request', async (t) => {
   const { page, goals, requests } = await session(t);
   await page.goto(origin + '/direct');
   await goals('studio_example', 0);
-  assert.equal(await page.inputValue('#niche'), '');
   assert.equal(await page.textContent('#total'), '6 200 ₽');
-  await page.click('#show-order');
-  assert.equal(await page.textContent('#order p'), 'Уборка после ремонта, 50 м², 3 окна, ориентир 6 200 ₽');
-  await page.uncheck('#windows');
+  assert.equal(await page.textContent('#order'), 'Уборка после ремонта, 50 м², 3 окна, ориентир 6 200 ₽');
+  await page.focus('#windows');
+  await page.keyboard.press('Space');
+  assert.equal(await focusId(page), 'windows');
   assert.equal(await page.textContent('#total'), '5 000 ₽');
-  assert.match(await page.textContent('#order p'), /без мойки окон.*5 000 ₽/);
-  await page.click('[data-choice="rental"]');
-  assert.match(await page.textContent('#order p'), /15–17 января 2027, 2 ночи.*\?$/);
+  assert.equal(await page.textContent('#order'), 'Уборка после ремонта, 50 м², ориентир 5 000 ₽');
+  await page.click('#other-examples summary');
+  assert.match(await page.textContent('#rental [role="status"]'), /15–17 января 2027, 2 ночи, 4 гостя.*\?$/);
   await page.check('[name="departure"][value="18"]');
-  assert.match(await page.textContent('#order p'), /15–18 января 2027, 3 ночи.*\?$/);
-  await page.click('[data-choice="shelves"]');
-  assert.match(await page.textContent('#order p'), /из дуба.*83 × 27 см/);
+  assert.match(await page.textContent('#rental [role="status"]'), /15–18 января 2027, 3 ночи, 4 гостя.*\?$/);
+  assert.match(await page.textContent('#shelves [role="status"]'), /из дуба.*83 × 27 см/);
   await page.check('[name="wood"][value="ash"]');
-  assert.match(await page.textContent('#order p'), /из ясеня.*83 × 27 см.*\?$/);
-  for (const [choice, check] of [
-    ['cleaning', /5 000 ₽/],
-    ['rental', /3 ночи/],
-    ['shelves', /из ясеня/],
-  ]) {
-    await page.click('[data-choice="' + choice + '"]');
-    assert.match(await page.textContent('#order p'), check);
-  }
-  assert.equal(await page.inputValue('#niche'), '');
+  await page.click('#other-examples summary');
+  await page.click('#other-examples summary');
+  assert.match(await page.textContent('#shelves [role="status"]'), /из ясеня.*83 × 27 см.*\?$/);
+  assert.match(await page.textContent('#rental [role="status"]'), /3 ночи/);
+  assert.equal(await page.textContent('#total'), '5 000 ₽');
+  assert.equal(await page.inputValue('#answer'), '');
   assert.equal(
     requests.some((req) => req.data || req.url.includes('t.me/')),
     false
   );
-  await page.click('[data-cta="demo"]');
-  await page.waitForSelector('#answers input[value="launch"]:focus', { state: 'attached' });
-  assert.equal(await page.inputValue('#niche'), 'shelves');
   await goals('studio_brief_start', 0);
-  await page.fill('#city', 'Казань');
-  await page.fill('#task', 'Хочу запросы на расчёт');
-  await page.click('#answers [type="submit"]');
-  const message = await page.inputValue('#message');
-  assert.match(message, /запуск сайта за 19 900 ₽/);
-  assert.match(message, /производство полок/);
-  assert.doesNotMatch(message, /83|27|января|ясеня|6 200|5 000/);
+  await page.fill('#answer', 'Хочу запросы на расчёт');
+  await submit(page);
+  assert.equal(await page.inputValue('#message'), briefs.direct.greeting + '\nХочу запросы на расчёт');
   assert.deepEqual(
     (await goals('studio_example', 3)).map((item) => item[3].niche),
     ['cleaning', 'rental', 'shelves']
@@ -794,174 +799,279 @@ test('three independent examples update their open summary and pass only the nic
   await goals('studio_brief_start', 1);
 });
 
-test('only an explicit chat action shares the exact draft, analytics receives one clean hit and six closed goals', async (t) => {
-  const { page, metrics, requests, goals } = await session(t);
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: {
-        writeText: async (text) => {
-          window.copied = text;
+for (const service of catalogue) {
+  test('private editable draft, one isolated hit and only fixed event codes for /' + service, async (t) => {
+    const { page, metrics, requests, goals } = await session(t);
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async (text) => {
+            window.copied = text;
+          },
         },
-      },
+      });
     });
+    const cleanURL = origin + '/' + service;
+    await page.goto(cleanURL + '?campaign=PRIVATE_STRING#PRIVATE_HASH');
+    const calls = await metrics();
+    assert.deepEqual(
+      calls.map((c) => c.slice(0, 2)),
+      [
+        [12345, 'init'],
+        [12345, 'hit'],
+      ]
+    );
+    assert.equal(await page.evaluate(() => typeof window.ym), 'undefined');
+    const frame = page.frame({ url: origin + '/studio/counter.html' });
+    assert.equal(await frame.evaluate(() => window.origin), 'null');
+    await assert.rejects(
+      frame.evaluate(() => parent.document.getElementById('answer')),
+      /SecurityError|Blocked a frame/
+    );
+    assert.equal(await frame.evaluate(() => document.referrer), '');
+    assert.equal(calls[0][2].url, cleanURL);
+    assert.equal(calls[0][2].defer, true);
+    assert.equal(calls[0][2].disableFormAnalytics, true);
+    assert.equal(calls[1][2], cleanURL);
+    for (const key of ['webvisor', 'clickmap', 'trackLinks', 'trackHash'])
+      assert.equal(calls[0][2][key], false);
+    const target = service === 'ai-code' ? 'cases' : service === 'php2shell' ? 'provider' : 'examples';
+    await page.click('[data-cta="' + target + '"]');
+    const sample = {
+      marketplace: 'shelves',
+      direct: 'cleaning',
+      'ai-code': 'yarkiberseason',
+      php2shell: 'provider',
+    }[service];
+    if (service === 'direct') {
+      await page.uncheck('#windows');
+      await page.check('#windows');
+    } else if (service === 'marketplace') {
+      await page.click('[data-length="100"]');
+      await page.click('[data-wood="ash"]');
+    } else if (service === 'ai-code') {
+      await page.click('#case-1-story summary');
+      assert.ok(await page.isVisible('#case-1-story p'));
+    } else {
+      await page.waitForSelector('#provider[open]');
+      assert.ok(await page.isVisible('#hosting-question'));
+    }
+    assert.deepEqual((await goals('studio_example', 1))[0][3], { service, niche: sample });
+    await page.click('[data-cta="hero"]');
+    await submit(page);
+    assert.equal(await page.textContent('#answer-error'), briefs[service].error);
+    assert.equal(await focusId(page), 'answer');
+    await goals('studio_brief_start', 0);
+    if (service === 'php2shell') {
+      for (const bad of [
+        'https://магазин.рф',
+        'user:pass@магазин.рф',
+        'магазин.рф/x',
+        'магазин.рф?k=v',
+        'магазин.рф#x',
+      ]) {
+        await page.fill('#answer', bad);
+        await submit(page);
+        assert.equal(await page.textContent('#answer-error'), briefs[service].error);
+      }
+    }
+    const answer =
+      service === 'direct'
+        ? 'https://пример.рф/мойка?запрос=STUDIO_PRIVATE_78&три=окна#ответ'
+        : answerFor[service];
+    await page.fill('#answer', '  ' + answer + '  ');
+    await page.click('#details summary');
+    await page.fill('#detail-1', ' STUDIO_PRIVATE_78 ');
+    await page.fill('#detail-4', 'вечером');
+    await page.click('#details summary');
+    await submit(page);
+    const draft = await page.inputValue('#message');
+    assert.equal(await focusId(page), 'message');
+    assert.equal(
+      draft,
+      [
+        briefs[service].greeting,
+        answer,
+        briefs[service].questions[1] + ' STUDIO_PRIVATE_78',
+        briefs[service].questions[4] + ' вечером',
+      ].join('\n')
+    );
+    const edited = draft + '\n& # <i>мои правки</i>';
+    await page.fill('#message', edited);
+    await page.click('#edit');
+    await submit(page);
+    assert.equal(await page.inputValue('#message'), edited);
+    await goals('studio_draft_ready', 1);
+    if (service === 'php2shell') {
+      await page.click('#copy-hosting');
+      assert.equal(await page.evaluate(() => window.copied), await page.textContent('#hosting-question'));
+      assert.equal(await page.inputValue('#message'), edited);
+      await goals('studio_copy', 0);
+      assert.equal(
+        await page.getAttribute('.direct-contact [href^="mailto:"]', 'href'),
+        'mailto:R.talyutin@gmail.com'
+      );
+      // Capture and cancel mailto before it can leave the test browser.
+      await page.evaluate(() => {
+        window.navigation.addEventListener('navigate', (event) => {
+          if (!event.destination.url.startsWith('mailto:')) return;
+          event.preventDefault();
+          window.letter = event.destination.url;
+        });
+      });
+      await page.click('#email-request');
+      const email = new URL(await page.evaluate(() => window.letter));
+      assert.equal(email.protocol, 'mailto:');
+      assert.equal(email.pathname, 'R.talyutin@gmail.com');
+      assert.deepEqual(
+        [...email.searchParams],
+        [
+          ['subject', 'Обновление PHP для 1С-Битрикс'],
+          ['body', edited],
+        ]
+      );
+      assert.equal(await page.inputValue('#message'), edited);
+      await goals('studio_tg', 0);
+    }
+    await page.click('#copy');
+    assert.equal(await page.evaluate(() => window.copied), edited);
+    assert.equal(await page.textContent('#copy-status'), 'Скопировано');
+    assert.doesNotMatch(JSON.stringify(requests), /STUDIO_PRIVATE_78|пример\.рф|магазин\.рф|xn--|t\.me\//);
+    assert.ok(!page.url().includes('STUDIO_PRIVATE_78'));
+    assert.doesNotMatch(
+      await page.evaluate(() =>
+        JSON.stringify([localStorage, sessionStorage, Array.from(document.links, (a) => a.href)])
+      ),
+      /STUDIO_PRIVATE_78|магазин\.рф|правки/
+    );
+    assert.deepEqual([...(await chat(page, '#open-chat')).searchParams], [['text', edited]]);
+    assert.equal((await chat(page, '.header-chat')).search, '');
+    assert.deepEqual(
+      (await goals('studio_tg', 2)).map((args) => args[3]),
+      [
+        { service, mode: 'draft' },
+        { service, mode: 'direct' },
+      ]
+    );
+    await goals('studio_copy', 1);
+    await page.click('#edit');
+    await page.click('#details summary');
+    assert.equal(await page.inputValue('#detail-4'), 'вечером');
+    await page.fill('#detail-4', 'утром');
+    await submit(page);
+    assert.equal(await focusId(page), 'warning');
+    await page.click('#keep');
+    assert.equal(await page.inputValue('#message'), edited);
+    await page.click('#edit');
+    assert.equal(await page.inputValue('#detail-4'), 'утром');
+    await submit(page);
+    await page.click('#replace');
+    assert.equal(await page.inputValue('#message'), draft.replace('вечером', 'утром'));
+    await goals('studio_draft_ready', 2);
+    await goals('studio_brief_start', 1);
+    assert.deepEqual(
+      (await goals('studio_cta', 2)).map((args) => args[3]),
+      [
+        { place: 'hero', target, service },
+        { place: 'hero', target: 'contact', service },
+      ]
+    );
+    await page.evaluate(() => {
+      for (const key of ['example', 'telegram'])
+        document.dispatchEvent(new CustomEvent('studio:' + key, { detail: 'STUDIO_PRIVATE_78' }));
+    });
+    const all = await metrics();
+    assert.equal(all.filter((args) => args[1] === 'hit').length, 1);
+    const reached = all.filter((args) => args[1] === 'reachGoal');
+    assert.ok(reached.every((args) => args[3].service === service));
+    assert.deepEqual([...new Set(reached.map((args) => args[2]))].sort(), [
+      'studio_brief_start',
+      'studio_copy',
+      'studio_cta',
+      'studio_draft_ready',
+      'studio_example',
+      'studio_tg',
+    ]);
+    assert.doesNotMatch(
+      JSON.stringify(all),
+      /STUDIO_PRIVATE_78|PRIVATE_STRING|PRIVATE_HASH|вечером|пример|правки|окна|магазин|xn--|contact#|https:\/\/t.me/
+    );
+    await page.reload();
+    for (const id of ['answer', 'detail-1', 'detail-4', 'message'])
+      assert.equal(await page.inputValue('#' + id), '');
+    assert.ok(await page.isHidden('#draft'));
   });
-  await page.goto(origin + '/direct?campaign=PRIVATE_STRING#top');
-  const calls = await metrics();
-  assert.deepEqual(
-    calls.map((c) => c.slice(0, 2)),
-    [
-      [12345, 'init'],
-      [12345, 'hit'],
-    ]
-  );
-  assert.equal(await page.evaluate(() => typeof window.ym), 'undefined');
-  const frame = page.frame({ url: origin + '/studio/counter.html' });
-  assert.equal(await frame.evaluate(() => window.origin), 'null');
-  await assert.rejects(
-    frame.evaluate(() => parent.document.getElementById('task')),
-    /SecurityError|Blocked a frame/
-  );
-  assert.equal(await frame.evaluate(() => document.referrer), '');
-  assert.equal(calls[0][2].url, origin + '/direct');
-  assert.equal(calls[0][2].defer, true);
-  assert.equal(calls[0][2].disableFormAnalytics, true);
-  assert.equal(calls[1][2], origin + '/direct');
-  for (const key of ['webvisor', 'clickmap', 'trackLinks', 'trackHash'])
-    assert.equal(calls[0][2][key], false);
-  await page.click('[data-cta="examples"]');
-  await page.click('[data-choice="cleaning"]');
-  await page.click('[data-cta="hero"]');
-  await page.selectOption('#niche', 'cleaning');
-  await page.fill('#city', 'Ярославль');
-  const link = 'https://пример.рф/мойка?запрос=STUDIO_PRIVATE_78&три=окна#ответ';
-  await page.fill('#link', link);
-  await page.click('[data-cta="support"]');
-  assert.equal(await page.inputValue('#link'), link);
-  assert.equal(await page.inputValue('#city'), 'Ярославль');
-  assert.equal(await page.isChecked('[name="topic"][value="support"]'), true);
-  await page.click('#answers [type="submit"]');
-  const draft = await page.inputValue('#message');
-  assert.equal(
-    draft.split('\n')[0],
-    'Здравствуйте! Хочу уточнить условия сопровождения сайта от 9 900 ₽/мес.'
-  );
-  assert.ok(draft.includes(link));
-  const edited = draft + '\n& # <i>мои правки</i>';
-  await page.fill('#message', edited);
-  await page.click('#edit');
-  await page.click('#answers [type="submit"]');
-  assert.equal(await page.inputValue('#message'), edited);
-  await goals('studio_draft_ready', 1);
-  await page.click('#copy');
-  assert.equal(await page.evaluate(() => window.copied), edited);
-  assert.equal(await page.textContent('#copy-status'), 'Скопировано');
-  assert.doesNotMatch(JSON.stringify(requests), /STUDIO_PRIVATE_78|пример\.рф|t\.me\//);
-  assert.ok(!page.url().includes('STUDIO_PRIVATE_78'));
-  assert.doesNotMatch(
-    await page.evaluate(() => JSON.stringify([localStorage, sessionStorage])),
-    /STUDIO_PRIVATE_78/
-  );
-  assert.deepEqual([...(await chat(page, '#open-chat')).searchParams], [['text', edited]]);
-  assert.equal((await chat(page, '.header-chat')).search, '');
-  assert.deepEqual(
-    (await goals('studio_tg', 2)).map((args) => args[3]),
-    [{ mode: 'draft' }, { mode: 'direct' }]
-  );
-  await goals('studio_copy', 1);
-  await page.click('[data-cta="launch"]');
-  await page.click('#answers [type="submit"]');
-  assert.equal(await page.isVisible('#replace-warning'), true);
-  await page.click('#keep');
-  assert.equal(await page.inputValue('#message'), edited);
-  await page.click('#edit');
-  await page.click('#answers [type="submit"]');
-  await page.click('#replace');
-  assert.match(await page.inputValue('#message'), /запуск сайта за 19 900 ₽/);
-  await goals('studio_draft_ready', 2);
-  await goals('studio_brief_start', 1);
-  assert.deepEqual(
-    (await goals('studio_cta', 4)).map((args) => args[3]),
-    [
-      { place: 'hero', target: 'examples' },
-      { place: 'hero', target: 'contact' },
-      { place: 'pricing', target: 'support' },
-      { place: 'pricing', target: 'launch' },
-    ]
-  );
-  await page.evaluate(() => {
-    for (const key of ['example', 'telegram'])
-      document.dispatchEvent(new CustomEvent('studio:' + key, { detail: 'STUDIO_PRIVATE_78' }));
-  });
-  const all = await metrics();
-  assert.equal(all.filter((args) => args[1] === 'hit').length, 1);
-  assert.deepEqual(
-    [...new Set(all.filter((args) => args[1] === 'reachGoal').map((args) => args[2]))].sort(),
-    ['studio_brief_start', 'studio_copy', 'studio_cta', 'studio_draft_ready', 'studio_example', 'studio_tg']
-  );
-  assert.doesNotMatch(
-    JSON.stringify(all),
-    /STUDIO_PRIVATE_78|PRIVATE_STRING|Ярославль|пример|правки|окна|contact#|https:\/\/t.me/
-  );
-});
+}
 
 test(
-  'real Metrica tag in isolation sends one view, six goal types and no form data',
+  'real Metrica tag is isolated on all four pages with one view, six goal types and no form data',
   {
     skip:
       !process.env.METRIKA_TAG_FILE && 'Supply a local tag.js snapshot to exercise the provider SDK offline',
   },
   async (t) => {
-    const { page, context, requests } = await session(t, {
-      counterScript: await readFile(process.env.METRIKA_TAG_FILE),
-    });
-    await page.addInitScript(() => {
-      Object.defineProperty(navigator, 'clipboard', {
-        configurable: true,
-        value: { writeText: async () => {} },
+    const counterScript = await readFile(process.env.METRIKA_TAG_FILE);
+    for (const service of catalogue) {
+      const { page, context, requests } = await session(t, { counterScript });
+      const cleanURL = origin + '/' + service;
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', {
+          configurable: true,
+          value: { writeText: async () => {} },
+        });
       });
-    });
-    const pageUrl = (request) => new URL(request).searchParams.get('page-url');
-    const goal = (name) => 'goal://127.0.0.1/' + name;
-    const view = context.waitForEvent(
-      'request',
-      (req) => pageUrl(req.url()) === origin + '/direct' && !new URL(req.url()).searchParams.has('nohit')
-    );
-    await page.goto(origin + '/direct?campaign=PRIVATE_STRING#top');
-    await view;
-    await page.click('[data-cta="examples"]');
-    await page.click('[data-choice="shelves"]');
-    await page.click('[data-cta="demo"]');
-    await page.fill('#city', 'CITY_AUDIT_1288');
-    await page.fill('#link', 'https://example.test/путь?x=STUDIO_AUDIT_456&b=7#контакт');
-    await page.fill('#task', 'TASK_AUDIT_755');
-    await page.click('#answers [type="submit"]');
-    await page.fill('#message', (await page.inputValue('#message')) + '\nMESSAGE_AUDIT_899');
-    await page.click('#copy');
-    const telegram = context.waitForEvent('request', (req) => pageUrl(req.url()) === goal('studio_tg'));
-    const target = await chat(page, '#open-chat');
-    await telegram;
-    assert.equal(target.searchParams.get('text'), await page.inputValue('#message'));
-    for (const token of ['CITY_AUDIT_1288', 'STUDIO_AUDIT_456', 'TASK_AUDIT_755', 'MESSAGE_AUDIT_899']) {
-      assert.ok(target.searchParams.get('text').includes(token));
+      const pageUrl = (request) => new URL(request).searchParams.get('page-url');
+      const goal = (name) => 'goal://127.0.0.1/' + name;
+      const view = context.waitForEvent(
+        'request',
+        (req) => pageUrl(req.url()) === cleanURL && !new URL(req.url()).searchParams.has('nohit')
+      );
+      await page.goto(cleanURL + '?campaign=PRIVATE_STRING#top');
+      await view;
+      await page.click('.hero-actions .text-link');
+      if (service === 'direct') await page.uncheck('#windows');
+      if (service === 'marketplace') await page.click('[data-length="100"]');
+      await page.click('[data-cta="hero"]');
+      await page.click('#details summary');
+      await page.fill('#detail-0', 'CITY_AUDIT_1288');
+      const marker = service === 'php2shell' ? 'studio-audit-456.example.test' : 'STUDIO_AUDIT_456';
+      const answer = ['marketplace', 'direct'].includes(service)
+        ? `https://example.test/путь?x=${marker}&b=7#контакт`
+        : marker;
+      await page.fill('#answer', answer);
+      await page.fill('#detail-1', 'TASK_AUDIT_755');
+      await page.click('#answers [type="submit"]');
+      await page.fill('#message', (await page.inputValue('#message')) + '\nMESSAGE_AUDIT_899');
+      await page.click('#copy');
+      const telegram = context.waitForEvent('request', (req) => pageUrl(req.url()) === goal('studio_tg'));
+      const target = await chat(page, '#open-chat');
+      await telegram;
+      assert.equal(target.searchParams.get('text'), await page.inputValue('#message'));
+      for (const token of ['CITY_AUDIT_1288', marker, 'TASK_AUDIT_755', 'MESSAGE_AUDIT_899']) {
+        assert.ok(target.searchParams.get('text').includes(token));
+      }
+      const external = requests.filter((req) => new URL(req.url).hostname.startsWith('mc.yandex.'));
+      assert.doesNotMatch(
+        JSON.stringify(external),
+        /PRIVATE_STRING|_AUDIT_|studio-audit-456|t\.me|webvisor|clickmap/
+      );
+      const watched = external.filter((req) => new URL(req.url).pathname.startsWith('/watch/'));
+      const hits = watched.filter((req) => !new URL(req.url).searchParams.has('nohit'));
+      assert.deepEqual(
+        hits.map((req) => pageUrl(req.url)).sort(),
+        [
+          cleanURL,
+          goal('studio_cta'),
+          goal('studio_example'),
+          goal('studio_cta'),
+          goal('studio_brief_start'),
+          goal('studio_draft_ready'),
+          goal('studio_copy'),
+          goal('studio_tg'),
+        ].sort()
+      );
     }
-    const external = requests.filter((req) => new URL(req.url).hostname.startsWith('mc.yandex.'));
-    assert.doesNotMatch(JSON.stringify(external), /PRIVATE_STRING|_AUDIT_|t\.me|webvisor|clickmap/);
-    const watched = external.filter((req) => new URL(req.url).pathname.startsWith('/watch/'));
-    const hits = watched.filter((req) => !new URL(req.url).searchParams.has('nohit'));
-    assert.deepEqual(
-      hits.map((req) => pageUrl(req.url)).sort(),
-      [
-        origin + '/direct',
-        goal('studio_cta'),
-        goal('studio_example'),
-        goal('studio_cta'),
-        goal('studio_brief_start'),
-        goal('studio_draft_ready'),
-        goal('studio_copy'),
-        goal('studio_tg'),
-      ].sort()
-    );
   }
 );
 
@@ -985,25 +1095,34 @@ test('mobile validation preserves full input, failed copy selects text, long lin
   const submit = () => page.click('#answers [type="submit"]');
   await page.tap('[data-cta="hero"]');
   await submit();
-  assert.equal(await page.textContent('#link-error'), 'Добавьте ссылку или коротко опишите задачу');
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'link');
-  await page.fill('#city', 'я'.repeat(81));
-  await page.fill('#link', 'javascript:void(0)');
-  await page.fill('#task', 'т'.repeat(301));
+  assert.equal(await page.textContent('#answer-error'), briefs.direct.error);
+  assert.equal(await focusId(page), 'answer');
+  await page.fill('#answer', 'javascript:void(0)');
   await submit();
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'city');
-  assert.match(await page.textContent('#city-error'), /80/);
-  assert.match(await page.textContent('#task-error'), /300/);
-  assert.match(await page.textContent('#link-error'), /https:\/\/ или http:\/\//);
-  assert.equal((await page.inputValue('#task')).length, 301);
-  await page.fill('#link', 'https://example.test/' + 'a'.repeat(500));
+  assert.match(await page.textContent('#answer-error'), /https:\/\/ или http:\/\//);
+  await page.fill('#answer', 'т'.repeat(701));
+  await page.click('#details summary');
+  await page.fill('#detail-2', 'я'.repeat(251));
+  await page.click('#details summary');
   await submit();
-  assert.match(await page.textContent('#link-error'), /500/);
+  assert.equal(await focusId(page), 'answer');
+  assert.match(await page.textContent('#answer-error'), /700/);
+  assert.match(await page.textContent('#detail-2-error'), /250/);
+  assert.equal((await page.inputValue('#answer')).length, 701);
+  assert.equal((await page.inputValue('#detail-2')).length, 251);
+  await page.fill('#answer', 'ю'.repeat(700));
+  await page.click('#details summary');
+  await submit();
+  assert.equal(await focusId(page), 'detail-2');
+  assert.ok(await page.isVisible('#detail-2-error'));
   await goals('studio_draft_ready', 0);
-  await page.fill('#city', '');
-  await page.fill('#link', '');
-  await page.fill('#task', 'Запрос на доставку');
+  await page.fill('#detail-2', 'д'.repeat(250));
+  await page.click('#details summary');
   await submit();
+  assert.ok((await page.inputValue('#message')).includes('ю'.repeat(700)));
+  assert.ok((await page.inputValue('#message')).includes('д'.repeat(250)));
+  await page.fill('#message', 'Запрос на доставку');
+  assert.ok(await page.isHidden('#long-draft'));
   await page.click('#copy');
   const selection = await page
     .locator('#message')
@@ -1014,11 +1133,15 @@ test('mobile validation preserves full input, failed copy selects text, long lin
   const long = 'ю'.repeat(320);
   await page.fill('#message', long);
   assert.equal(await page.isVisible('#long-draft'), true);
+  assert.ok(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    'long draft fits the mobile viewport'
+  );
   assert.equal((await chat(page, '#open-chat')).search, '');
   assert.equal(await page.inputValue('#message'), long);
   assert.deepEqual(
     (await goals('studio_tg', 1)).map((args) => args[3]),
-    [{ mode: 'direct' }]
+    [{ mode: 'direct', service: 'direct' }]
   );
   await page.fill('#message', '');
   assert.ok(await page.isDisabled('#copy'));
@@ -1041,7 +1164,7 @@ test('duplicate or late clipboard completions do not overwrite new edits', async
     });
   });
   await page.goto(origin + '/direct');
-  await page.fill('#task', 'Первый текст');
+  await page.fill('#answer', 'Первый текст');
   await page.click('#answers [type="submit"]');
   await page.locator('#copy').evaluate((el) => {
     el.click();
@@ -1057,13 +1180,36 @@ test('duplicate or late clipboard completions do not overwrite new edits', async
 
 test('JS disabled, blocked storage, missing modules, forced colors and reduced motion preserve meaningful content', async (t) => {
   const { page: plain } = await session(t, { javaScriptEnabled: false });
-  await plain.goto(origin + '/direct');
-  assert.equal(await plain.locator('[data-example]:visible').count(), 3);
-  assert.equal(await plain.locator('#brief:visible, .choices:visible, #show-order:visible').count(), 0);
-  assert.equal(await plain.locator('#contact [data-telegram]').getAttribute('href'), 'https://t.me/evieer');
-  assert.ok(await plain.locator('#cat img').isVisible());
-  await plain.locator('#faq-ai summary').click();
-  assert.ok(await plain.locator('#faq-ai p').isVisible());
+  for (const service of catalogue) {
+    await plain.goto(origin + '/' + service);
+    assert.ok(await plain.locator('#headline').isVisible());
+    assert.ok(await plain.locator('#pricing').isVisible());
+    assert.ok(await plain.locator('#cat img').isVisible());
+    assert.equal(
+      await plain.locator('#brief:visible, button:visible, input:visible,textarea:visible').count(),
+      0
+    );
+    assert.equal(
+      await plain.locator('.direct-contact [data-telegram]').getAttribute('href'),
+      'https://t.me/evieer'
+    );
+    assert.equal(await plain.locator('details details').count(), 0);
+    if (service === 'marketplace') assert.equal(await plain.textContent('#mp-total'), '2 900 ₽');
+    if (service === 'ai-code') assert.ok(await plain.isVisible('#case-1 .outcome'));
+    if (service === 'php2shell') {
+      await plain.click('#provider summary');
+      assert.ok(await plain.isVisible('#hosting-question'));
+      assert.ok(await plain.isVisible('.direct-contact [href^="mailto:"]'));
+    }
+    if (service === 'direct') {
+      assert.equal(await plain.textContent('#total'), '6 200 ₽');
+      await plain.click('#faq-ai summary');
+      assert.ok(await plain.locator('#faq-ai p').isVisible());
+      await plain.click('#other-examples summary');
+      assert.ok(await plain.isVisible('#rental p'));
+      assert.ok(await plain.isVisible('#shelves p'));
+    }
+  }
   const { page } = await session(t, {
     block: ['/ai-code-matrix/cat.js', '/metrika/tag.js'],
     reducedMotion: 'no-preference',
@@ -1082,12 +1228,13 @@ test('JS disabled, blocked storage, missing modules, forced colors and reduced m
   await page.evaluate(() => {
     location.hash = 'faq-site';
   });
-  await page.waitForSelector('#faq-site[open]');
+  await page.waitForURL(origin + '/direct#faq-site');
+  assert.ok(await page.isVisible('#answer'));
   await page.click('#matrix-theme-toggle');
   assert.equal(await page.getAttribute('html', 'data-matrix-theme'), 'light');
   assert.equal(await page.getAttribute('meta[name="theme-color"]', 'content'), '#f6f9f5');
   assert.ok(await page.locator('#cat img').isVisible());
-  await page.fill('#task', 'Доставка');
+  await page.fill('#answer', 'Доставка');
   await page.click('#answers [type="submit"]');
   assert.ok((await chat(page, '#open-chat')).searchParams.has('text'));
   const { page: staticPage } = await session(t);
@@ -1115,8 +1262,8 @@ test('motion is confined to the portrait and stops when the stage is out of view
   await page.click('[data-cta="examples"]');
   await page.waitForSelector('.matrix-portrait', { state: 'detached' });
   assert.equal(await page.locator('canvas').count(), 0);
-  await page.click('[data-choice="shelves"]');
-  await page.click('[data-choice="rental"]');
+  await page.click('#other-examples summary');
+  await page.check('[name="departure"][value="18"]');
   assert.equal(
     await page.locator('#shelves').evaluate((panel) => panel.getAnimations({ subtree: true }).length),
     0
@@ -1185,18 +1332,18 @@ test('legacy Dashboard links retain the fragment, serve without JavaScript and k
   assert.equal(await noJs.isVisible('#selected-case'), false);
 });
 
-test('the previous code service and Matrix keep their cases, diagnosis, Telegram drafts and independent hits', async (t) => {
-  const { page } = await session(t);
+test('the studio code page and Matrix keep independent cases, Telegram drafts and hits', async (t) => {
+  const { page, metrics } = await session(t);
   for (const path of ['/ai-code', '/ai-code-matrix']) {
     await page.goto(origin + path);
     assert.ok(await page.locator('#cases').isVisible());
     assert.equal(await page.getAttribute('link[rel="canonical"]', 'href'), 'https://talyutin.ru' + path);
-    const hits = await page.evaluate(() =>
-      (window.ym.a ?? []).filter((call) => call[1] === 'hit').map((call) => call[2])
-    );
-    assert.deepEqual(hits, [origin + path]);
-    assert.equal(await page.locator('[src^="/studio/"]').count(), 0);
     if (path === '/ai-code-matrix') {
+      const hits = await page.evaluate(() =>
+        (window.ym.a ?? []).filter((call) => call[1] === 'hit').map((call) => call[2])
+      );
+      assert.deepEqual(hits, [origin + path]);
+      assert.equal(await page.locator('[src^="/studio/"]').count(), 0);
       await page.locator('#diagnosis-controls label').first().click();
       await page.click('#show-result');
       await page.click('#diagnosis-result [data-topic="personal"]');
@@ -1204,93 +1351,250 @@ test('the previous code service and Matrix keep their cases, diagnosis, Telegram
       assert.equal(link.searchParams.get('text'), await page.textContent('#composer .draft-text'));
       assert.equal(link.origin + link.pathname, 'https://t.me/evieer');
     } else {
-      const direct = new URL(await page.getAttribute('#request .button[data-telegram]', 'href'));
-      assert.equal(direct.origin + direct.pathname, 'https://t.me/evieer');
-      assert.ok(direct.searchParams.get('text'));
+      assert.equal((await metrics())[1][2], origin + path);
+      assert.equal(await page.locator('#diagnosis-controls,.case-card').count(), 0);
+      assert.equal(await page.getAttribute('#request [data-telegram]', 'href'), 'https://t.me/evieer');
+      assert.ok(await page.isVisible('#case-1 .outcome'));
+      assert.ok(await page.isVisible('#case-2'));
     }
   }
 });
 
-test('two themes reflow at the specified widths, including 200% desktop zoom equivalents, and support keyboard use', async (t) => {
+test('keyboard navigation reaches the brief, details, errors and editable draft in reading order', async (t) => {
   const { page } = await session(t);
   await page.goto(origin + '/direct');
-  await page.evaluate(() => document.fonts.ready);
   await page.keyboard.press('Tab');
   assert.equal(await page.evaluate(() => document.activeElement.className), 'skip');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Tab');
   assert.equal(await page.evaluate(() => document.activeElement.dataset.cta), 'hero');
   await page.keyboard.press('Enter');
-  await page.waitForSelector('#answers input:focus', { state: 'attached' });
-  await page.keyboard.press('ArrowRight');
-  assert.equal(await page.isChecked('input[value="support"]'), true);
+  await page.waitForURL(origin + '/direct#contact');
   await page.keyboard.press('Tab');
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'niche');
-  await page.fill('#city', 'город');
-  await page.evaluate(() => window.scrollTo(0, 0));
-  for (const theme of ['dark', 'light']) {
-    if (theme === 'light') await page.click('#matrix-theme-toggle');
-    assert.equal(await page.inputValue('#city'), 'город');
-    assert.equal(await page.getAttribute('html', 'data-matrix-theme'), theme);
-    // Browser zoom at 200% halves the CSS viewport. Also cover points adjacent to layout changes.
-    for (const [width, height] of [
-      [320, 640],
-      [390, 844],
-      [512, 384],
-      [640, 400],
-      [700, 920],
-      [701, 920],
-      [720, 450],
-      [768, 1024],
-      [821, 880],
-      [1024, 768],
-      [1181, 820],
-      [1440, 900],
-    ]) {
-      await page.setViewportSize({ width, height });
-      const issues = await page.evaluate(() => {
-        const issues = [];
-        if (document.documentElement.scrollWidth > innerWidth) issues.push('horizontal overflow');
-        for (const el of document.querySelectorAll('a,button,summary,select,textarea,input')) {
-          if (!el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') continue;
-          const target = el.closest('label') || el;
-          const { width, height, left, right } = target.getBoundingClientRect();
-          if (width < 44 || height < 44 || left < -1 || right > innerWidth + 1)
-            issues.push(target.outerHTML.slice(0, 100));
-        }
-        for (const el of document.querySelectorAll(
-          'h1,h2,h3,p,label,button,.button,summary,nav,.hero-actions'
-        )) {
-          if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)
-            issues.push('clipped ' + el.outerHTML.slice(0, 100));
-        }
-        return issues;
-      });
-      assert.deepEqual(issues, [], theme + ' ' + width + ' ' + issues.join(' '));
-      if (width === 390 || width === 1440) {
-        const cta = await page.locator('[data-cta="hero"]').boundingBox();
-        assert.ok(cta.y + cta.height <= height);
-        assert.equal(
-          await page
-            .locator('#headline')
-            .evaluate((el) => Math.round(el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight))),
-          3
-        );
-        if (width === 390) assert.ok((await page.locator('#cat').boundingBox()).y > cta.y + cta.height);
-      }
-    }
-  }
+  assert.equal(await focusId(page), 'answer');
+  await page.keyboard.insertText('Нужны заявки на уборку');
+  await page.keyboard.press('Tab');
+  assert.ok(await page.locator('#details summary:focus-visible').count());
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Tab');
+  assert.equal(await focusId(page), 'detail-0');
+  await page.keyboard.insertText('Ярославль');
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  assert.equal(await focusId(page), 'message');
+  assert.match(await page.inputValue('#message'), /Ярославль/);
+  await page.click('#matrix-theme-toggle');
+  assert.match(await page.inputValue('#message'), /Ярославль/);
   await page.reload();
   assert.equal(await page.getAttribute('html', 'data-matrix-theme'), 'light');
-  assert.equal(await page.inputValue('#city'), '');
-  assert.equal(await page.inputValue('#niche'), '');
-  assert.equal(await page.isChecked('[name="topic"][value="launch"]'), true);
+  assert.equal(await page.inputValue('#answer'), '');
+  assert.equal(await page.inputValue('#detail-0'), '');
+});
+
+test('each catalogue entry and carousel example opens the right service and supports Back', async (t) => {
+  const { page } = await session(t);
+  await page.goto(origin + '/#services');
+  const anchors = { marketplace: 'examples', direct: 'examples', 'ai-code': 'cases', php2shell: 'scope' };
+  for (const service of catalogue) {
+    await page.click('#services a[href="/' + service + '"]');
+    await page.waitForURL(origin + '/' + service);
+    assert.ok(await page.isVisible('#headline'));
+    await page.goBack();
+    await page.waitForURL(origin + '/#services');
+    await page.click('[data-pick="' + service + '"]');
+    const fragment = anchors[service];
+    await page.click('[data-slide="' + service + '"] .text-link');
+    await page.waitForURL(origin + '/' + service + '#' + fragment);
+    assert.ok(
+      await page.locator('#' + fragment).evaluate((el) => el.getBoundingClientRect().top < innerHeight)
+    );
+    await page.click('.masthead a[href="/#services"]');
+    await page.waitForURL(origin + '/#services');
+    await checkCatalogue(page);
+  }
+});
+
+test('the Bitrix hosting question can be selected manually even when the clipboard is denied', async (t) => {
+  const { page, goals } = await session(t);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+  await page.goto(origin + '/php2shell#provider');
+  await page.click('#copy-hosting');
+  assert.match(await page.textContent('#hosting-status'), /вручную/);
+  assert.equal(
+    await page.evaluate(() => getSelection().toString()),
+    await page.textContent('#hosting-question')
+  );
+  assert.equal(await page.inputValue('#answer'), '');
+  await goals('studio_brief_start', 0);
+  await goals('studio_copy', 0);
+});
+
+test('direct, repeated and history links reveal the correct question and focus its summary', async (t) => {
+  const { page } = await session(t);
+  const check = async (id) => {
+    await page.waitForSelector('#' + id + '[open] > summary:focus', { timeout: 3000 });
+    assert.ok(
+      await page.locator('#' + id + ' summary').evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return r.top >= -1 && r.bottom <= innerHeight + 1;
+      }),
+      id
+    );
+  };
+  for (const [service, anchor, id] of [
+    ['direct', 'faq-ai', 'faq-ai'],
+    ['direct', 'rental', 'other-examples'],
+    ['direct', 'shelves', 'other-examples'],
+    ['direct', 'faq-marketplace', 'faq-ai'],
+    ['direct', 'discovery-example', 'faq-ai'],
+    ['direct', 'faq-updates', 'maintenance'],
+    ['marketplace', 'maintenance', 'maintenance'],
+    ['marketplace', 'quantity', 'details'],
+    ['ai-code', 'access', 'team'],
+    ['ai-code', 'team', 'team'],
+    ['ai-code', 'case-1-story', 'case-1-story'],
+    ['php2shell', 'questions', 'provider'],
+    ['php2shell', 'provider', 'provider'],
+  ]) {
+    await page.goto(origin + '/' + service + '#' + anchor);
+    await check(id);
+  }
+  await page.click('#provider summary');
+  assert.ok(await page.isHidden('#hosting-question'));
+  await page.click('[data-cta="provider"]');
+  await check('provider');
+  await page.click('#provider summary');
+  await page.click('[data-cta="hero"]');
+  await page.waitForURL('**/php2shell#request');
+  await page.goBack();
+  await check('provider');
+  await page.goto(origin + '/?src=test#faq-ai');
+  await page.waitForURL(origin + '/direct?src=test#faq-ai');
+  await check('faq-ai');
+  await page.evaluate(() => {
+    location.hash = 'shelves';
+  });
+  await check('other-examples');
+  await page.evaluate(() => {
+    location.hash = 'faq%2Dupdates';
+  });
+  await check('maintenance');
+});
+
+test('both themes reflow at the breakpoints, short screens, double text size and zoom equivalents', async (t) => {
+  const { page } = await session(t);
+  for (const service of catalogue) {
+    await page.goto(origin + '/' + service);
+    await page.evaluate(() => document.fonts.ready);
+    for (const theme of ['dark', 'light']) {
+      if ((await page.getAttribute('html', 'data-matrix-theme')) !== theme)
+        await page.click('#matrix-theme-toggle');
+      assert.equal(await page.getAttribute('html', 'data-matrix-theme'), theme);
+      await page.evaluate(() => {
+        window.scrollTo(0, 0);
+        for (const d of document.querySelectorAll('details')) d.open = false;
+      });
+      for (const [width, height] of [
+        [360, 740],
+        [390, 844],
+        [1440, 900],
+      ]) {
+        await page.setViewportSize({ width, height });
+        const data = await page.evaluate(() => {
+          const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+          const words = (selector) =>
+            document
+              .querySelector(selector)
+              .innerText.split(/\s+/)
+              .filter((w) => /\p{L}/u.test(w)).length;
+          const hero = rect('.hero'),
+            title = rect('h1'),
+            cat = rect('.portrait'),
+            cta = rect('[data-cta="hero"]');
+          return {
+            hero: words('.hero'),
+            total: words('main'),
+            bottom: cta.bottom,
+            catAbove: cat.bottom <= title.top,
+            catRight: cat.left >= title.right,
+            full: Math.abs(cta.width - hero.width) < 1,
+          };
+        });
+        assert.ok(data.bottom <= height, service + ' ' + width + ' CTA ' + data.bottom);
+        if (width < 600) {
+          assert.ok(data.catAbove && data.full, service + ' mobile hero');
+          assert.ok(
+            data.hero <= 65 && data.total <= 220,
+            service + ' reading length ' + JSON.stringify(data)
+          );
+        } else assert.ok(data.catRight, service + ' desktop portrait');
+      }
+      await page.evaluate(() => {
+        for (const d of document.querySelectorAll('details')) d.open = true;
+      });
+      // Desktop zoom at 200% halves the CSS viewport. Also exercise font enlargement itself.
+      for (const font of ['100%', '200%']) {
+        await page.evaluate((size) => {
+          document.documentElement.style.fontSize = size;
+        }, font);
+        for (const [width, height] of [
+          [320, 640],
+          [360, 740],
+          [390, 844],
+          [512, 384],
+          [600, 900],
+          [601, 900],
+          [640, 400],
+          [700, 920],
+          [701, 920],
+          [720, 450],
+          [768, 1024],
+          [821, 880],
+          [880, 880],
+          [881, 880],
+          [1024, 768],
+          [1181, 820],
+          [1440, 900],
+        ]) {
+          await page.setViewportSize({ width, height });
+          const issues = await page.evaluate(() => {
+            const issues = [];
+            if (document.documentElement.scrollWidth > innerWidth) issues.push('horizontal overflow');
+            for (const el of document.querySelectorAll('a,button,summary,select,textarea,input')) {
+              if (!el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') continue;
+              const target = el.closest('label') || el;
+              const { width, height, left, right } = target.getBoundingClientRect();
+              if (width < 44 || height < 44 || left < -1 || right > innerWidth + 1)
+                issues.push(target.outerHTML.slice(0, 100));
+            }
+            for (const el of document.querySelectorAll(
+              'h1,h2,h3,p,label,button,.button,summary,nav,.hero-actions'
+            )) {
+              if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)
+                issues.push('clipped ' + el.outerHTML.slice(0, 100));
+            }
+            return issues;
+          });
+          assert.deepEqual(
+            issues,
+            [],
+            service + ' ' + font + ' ' + theme + ' ' + width + ' ' + issues.join(' ')
+          );
+        }
+      }
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '';
+      });
+    }
+  }
 });
 
 async function checkAccessibility(page) {
   const results = await page.evaluate(async () => {
     const report = await window.axe.run(document, {
-      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
     });
     return report.violations.map(({ id, nodes }) => [
       id,
@@ -1300,32 +1604,40 @@ async function checkAccessibility(page) {
   assert.deepEqual(results, []);
 }
 
-test('automated WCAG checks cover dark and light content and the draft', async (t) => {
-  const { page } = await session(t);
-  await page.goto(origin + '/direct');
-  await page.evaluate(axe.source);
-  await checkAccessibility(page);
-  await page.setViewportSize({ width: 390, height: 844 });
-  // Inspect the same turn as the switch. A later axe scan can miss brief
-  // low-contrast colors on a fast machine or when the runner is busy.
-  const transitions = await page.locator('#matrix-theme-toggle').evaluate((toggle) => {
-    toggle.click();
-    return document
-      .getAnimations()
-      .filter((animation) => animation instanceof CSSTransition)
-      .map((animation) => animation.transitionProperty)
-      .filter((property) => property === 'color' || property === 'background-color');
-  });
-  assert.deepEqual(transitions, [], 'Switch foregrounds and backgrounds together');
-  assert.equal(await page.getAttribute('html', 'data-matrix-theme'), 'light');
-  await page.click('[data-choice="rental"]');
-  await page.click('#show-order');
-  await page.fill('#task', 'Нужны заявки');
-  await page.click('#answers [type="submit"]');
-  await checkAccessibility(page);
+test('automated WCAG checks cover dark and light content, errors, expanded examples and drafts', async (t) => {
+  const { page } = await session(t, { reducedMotion: 'no-preference', block: ['/studio/motion.js'] });
+  for (const service of catalogue) {
+    await page.goto(origin + '/' + service);
+    await page.evaluate(axe.source);
+    await page.evaluate(() => document.fonts.ready);
+    if ((await page.getAttribute('html', 'data-matrix-theme')) === 'light')
+      await page.click('#matrix-theme-toggle');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await checkAccessibility(page);
+    await page.evaluate(() => {
+      for (const d of document.querySelectorAll('details')) d.open = true;
+    });
+    await submit(page);
+    await checkAccessibility(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const transitions = await page.locator('#matrix-theme-toggle').evaluate((toggle) => {
+      toggle.click();
+      return document
+        .getAnimations()
+        .filter((a) => a instanceof CSSTransition)
+        .map((a) => a.transitionProperty)
+        .filter((p) => p === 'color' || p === 'background-color');
+    });
+    assert.deepEqual(transitions, [], 'Switch foregrounds and backgrounds together');
+    assert.equal(await page.getAttribute('html', 'data-matrix-theme'), 'light');
+    await checkAccessibility(page);
+    await page.fill('#answer', answerFor[service]);
+    await submit(page);
+    await checkAccessibility(page);
+    await page.click('#matrix-theme-toggle');
+    await checkAccessibility(page);
+  }
 });
-
-const catalogue = ['marketplace', 'direct', 'ai-code', 'php2shell'];
 
 async function checkCatalogue(page) {
   const links = page.locator('#services a:visible');
@@ -1350,12 +1662,6 @@ async function checkSlide(page, service) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 }
 
-async function openShelfOrder(page) {
-  const summary = page.locator('details:not([open]):has(#mp-order) > summary');
-  if (await summary.count()) await summary.click();
-  assert.ok(await page.locator('#mp-order').isVisible());
-}
-
 async function checkShelf(page, length, wood, delivery, total) {
   for (const [name, value] of Object.entries({ length, wood, delivery })) {
     const attribute = 'data-' + name;
@@ -1365,7 +1671,12 @@ async function checkShelf(page, length, wood, delivery, total) {
   }
   const fees = { pickup: '0 ₽', city: '500 ₽', region: '900 ₽' };
   const routes = { pickup: /самовывоз/i, city: /Ярославл|по городу/i, region: /област/i };
-  assert.equal(await page.textContent('#mp-fee'), fees[delivery]);
+  assert.equal(
+    (await page.textContent('[data-delivery="' + delivery + '"] small')).replace('+', ''),
+    fees[delivery]
+  );
+  assert.equal(await page.getAttribute('.mp-product', 'data-size'), length);
+  assert.equal(await page.getAttribute('.mp-product', 'data-material'), wood);
   assert.equal(await page.textContent('#mp-total'), total);
   const order = await page.textContent('#mp-order');
   assert.ok(order.includes(length + ' × 20 см'), order);
@@ -1455,53 +1766,65 @@ for (const mobile of [false, true]) {
     assert.equal(calls[1][2], origin + '/marketplace');
     if (!mobile) await checkLinks(page);
     await page.click('[data-cta="examples"]');
-    await openShelfOrder(page);
+    assert.ok(await page.isVisible('#mp-order'));
     await checkShelf(page, '80', 'oak', 'pickup', '2 900 ₽');
-    for (const [option, length, wood, delivery, total] of [
-      ['length', '60', 'oak', 'pickup', '2 400 ₽'],
-      ['wood', '60', 'ash', 'pickup', '2 800 ₽'],
-      ['delivery', '60', 'ash', 'city', '3 300 ₽'],
-      ['length', '100', 'ash', 'city', '4 300 ₽'],
-      ['delivery', '100', 'ash', 'region', '4 700 ₽'],
-      ['wood', '100', 'oak', 'region', '4 300 ₽'],
-      ['delivery', '100', 'oak', 'pickup', '3 400 ₽'],
-      ['length', '80', 'oak', 'pickup', '2 900 ₽'],
+    for (const [length, price] of [
+      ['60', 2400],
+      ['80', 2900],
+      ['100', 3400],
     ]) {
-      const value = { length, wood, delivery }[option];
-      await page.click(`#mp-options [data-${option}="${value}"]`);
-      await checkShelf(page, length, wood, delivery, total);
+      await page.click(`#mp-options [data-length="${length}"]`);
+      for (const wood of ['oak', 'ash']) {
+        await page.click(`#mp-options [data-wood="${wood}"]`);
+        for (const [delivery, fee] of [
+          ['pickup', 0],
+          ['city', 500],
+          ['region', 900],
+        ]) {
+          const option = page.locator(`#mp-options [data-delivery="${delivery}"]`);
+          await option.press('Space');
+          assert.ok(await option.evaluate((el) => document.activeElement === el));
+          const total = price + (wood === 'ash' ? 400 : 0) + fee;
+          await checkShelf(
+            page,
+            length,
+            wood,
+            delivery,
+            total.toLocaleString('ru-RU').replace(/\s/g, ' ') + ' ₽'
+          );
+        }
+      }
     }
     await checkAccessibility(page);
     await page.click('#matrix-theme-toggle');
     assert.equal(await page.getAttribute('html', 'data-matrix-theme'), 'light');
-    await page.click('[data-cta="demo"]');
-    await page.fill('#link', 'https://user:pass@example.org');
-    await page.fill('#quantity', '0');
-    const submit = () => page.click('#answers [type="submit"]');
-    await submit();
-    assert.equal(await page.locator('#answers [aria-invalid=true]').count(), 3);
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'link');
+    await page.click('[data-cta="hero"]');
+    await page.fill('#answer', 'https://user:pass@example.org');
+    await submit(page);
+    assert.equal(await page.locator('#answers [aria-invalid=true]').count(), 1);
+    assert.equal(await focusId(page), 'answer');
     await goals('studio_draft_ready', 0);
     const link = 'https://пример.рф/магазин?name=SHOP_PRIVATE&size=1#товары';
-    await page.fill('#link', link);
-    await page.fill('#quantity', '32');
-    await page.fill('#city', 'Кострома');
-    await submit();
+    await page.fill('#answer', link);
+    await page.click('#details summary');
+    await page.fill('#detail-0', '32');
+    await page.fill('#detail-1', 'Кострома');
+    await page.click('#details summary');
+    await submit(page);
     const draft = await page.inputValue('#message');
     assert.ok(draft.includes(link));
-    assert.match(draft, /перенести товары[\s\S]*32[\s\S]*Кострома/);
-    assert.doesNotMatch(draft, /дуба|ясеня|80 × 20 см|2 900 ₽|самовывоз/i);
+    assert.match(draft, /оценить перенос товаров[\s\S]*32[\s\S]*Кострома/);
+    assert.doesNotMatch(draft, /дуба|ясеня|× 20 см|2 900 ₽|4 700 ₽|самовывоз|Ярославской области/i);
     await checkAccessibility(page);
     assert.doesNotMatch(JSON.stringify(requests), /SHOP_PRIVATE|t\.me\//);
     await goals('studio_draft_ready', 1);
+    await goals('studio_example', 1);
     assert.doesNotMatch(JSON.stringify(await metrics()), /SHOP_PRIVATE|PRIVATE_STRING|Кострома|пример/);
     assert.equal((await chat(page, '#open-chat')).searchParams.get('text'), draft);
-    await page.click('[data-cta="support"]');
-    assert.ok(await page.isChecked('input[value="support"]'));
-    assert.equal(await page.inputValue('#link'), link);
-    await page.fill('#link', 'https://пример.рф/' + 'я'.repeat(350));
-    await submit();
-    assert.match(await page.inputValue('#message'), /сопровождение/);
+    await page.click('#edit');
+    assert.equal(await page.inputValue('#answer'), link);
+    await page.fill('#answer', 'https://пример.рф/' + 'я'.repeat(350));
+    await submit(page);
     assert.equal((await chat(page, '#open-chat')).search, '');
     await page.click('#edit');
     assert.ok(await page.locator('#answers').isVisible());
@@ -1517,7 +1840,7 @@ test('without scripts the service directory and default shelf order stay availab
   assert.equal(page.url(), origin + '/marketplace');
   assert.ok(await page.locator('#mp-options').isHidden());
   assert.ok(await page.locator('#brief').isHidden());
-  await openShelfOrder(page);
+  assert.ok(await page.isVisible('#mp-order'));
   const order = await page.textContent('#mp-order');
   assert.match(order, /80 × 20 см/);
   assert.match(order, /дуба/i);

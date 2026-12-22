@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createHandler } from '../server.mjs';
 
-test('Matrix keeps nine distinct sections while sharing contacts, founders, chapters and assets', async t => {
+test('Matrix keeps all sections, chapters, team and contacts independently of the shorter service', async t => {
  const server=createServer(createHandler({publicWorks(){throw new Error('offline');}}));
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  t.after(()=>new Promise(resolve=>server.close(resolve)));
@@ -35,8 +35,9 @@ test('Matrix keeps nine distinct sections while sharing contacts, founders, chap
  assert.equal((await fetch(origin+'/ai-code-matrix/missing.js')).status,404);
  assert.equal((await fetch(origin+'/ai-code-matrix',{method:'POST'})).status,405);
  const normal=await (await fetch(origin+'/ai-code')).text();
- assert.doesNotMatch(normal,/matrix-controls|ai-code-matrix/);
- assert.match(normal,/src="\/ai-code\/main.js"/);
+ assert.doesNotMatch(normal,/matrix-controls|\/ai-code-matrix\/(?:main|interface|request)\.js|\/ai-code\/main.js/);
+ assert.match(normal,/src="\/studio\/request.js"/);
+ assert.doesNotMatch(html,/\/studio\/(?:landing.css|request.js|events.js)/);
  const team=html.match(/<section id="team"[\s\S]*?<\/section>/)[0];
  assert.match(team,/За ИИКотом —<br>Илья и Роман/);
  assert.doesNotMatch(team,/class="number"|Опыт основателей|<details/);
@@ -47,23 +48,17 @@ test('Matrix keeps nine distinct sections while sharing contacts, founders, chap
  assert.match(team,/Помогает описать задачу и согласовать результат\./);
  assert.match(team,/стартапы, финтех, крупные компании, легалтех, смарт-контракты/);
  assert.match(team,/стартапы, фарма, финтех, спорттех, металлургия, логистика, маркетплейсы, CRM, криптофинтех, мобильные приложения и мессенджеры/);
- assert.doesNotMatch(normal,/Опыт основателей|ai-code-matrix/);
- assert.equal(normal.match(/<section id="team"[\s\S]*?<\/section>/)[0],
-   team.replace('>КОМАНДА<','>04 / КОМАНДА<')
-     .replace('Помогает описать задачу и согласовать результат.', 'Разбирается в задаче и согласует ожидаемый результат.'));
+ assert.match(normal,/<details id="team">[\s\S]*Роман Талютин[\s\S]*Илья Еремин/);
  assert.equal((await fetch(origin+'/ai-code/founders.js')).status,200);
- const sections = markup => [...markup.matchAll(/<section id="([^"]+)"/g)].map(match => match[1]);
+ const sections = markup => [...markup.matchAll(/<section [^>]*id="([^"]+)"/g)].map(match => match[1]);
  assert.deepEqual(sections(html), ['intro','dialogue','diagnosis','outcomes','cases','process','team','pricing','faq','request']);
- assert.deepEqual(sections(normal), ['intro','cases','process','team','pricing','request']);
+ assert.deepEqual(sections(normal), ['intro','process','cases','request']);
  assert.match(html, /<section id="process"(?:(?!<\/section>)[\s\S])*<section id="team"/);
  assert.doesNotMatch(normal, /diagnosis|Показать результат|Мои ответы|Черновик для Telegram/);
- assert.match(normal, /Доработаем код, который ты собрал с ИИ\./);
- assert.match(normal, /id="request-title" data-glyph>Что хочешь<br>исправить/);
+ assert.match(normal, /Исправили одно\. <span>Сломалось другое\?/);
+ assert.match(normal, /id="contact-title">Что перестало работать\?/);
  const matrixCat = 'src="/ai-code-matrix/cat.svg" width="480" height="410"';
- const originalCat = 'src="/ai-code/cat-static.svg" width="640" height="590"';
- assert.ok(html.includes(matrixCat));
- assert.ok(normal.includes(originalCat));
-
+ assert.ok(html.includes(matrixCat) && normal.includes(matrixCat));
  const fragment = variant => readFile(new URL(`../public/${variant}/nav.html`, import.meta.url), 'utf8');
  const links = await readFile(new URL('../public/ai-code-matrix/footer-links.html', import.meta.url), 'utf8');
  const matrixNav = (await fragment('ai-code-matrix')).replace('{{AI_CODE_FOOTER_LINKS}}', links);
@@ -73,7 +68,7 @@ test('Matrix keeps nine distinct sections while sharing contacts, founders, chap
  assert.match(html, /class="view-cases" href="#cases"/);
  assert.match(html, /href="\/ai-code">Обычная версия/);
  assert.doesNotMatch(html, /{{AI_CODE_/);
- assert.doesNotMatch(normal, /view-cases|matrix-theme-toggle|{{AI_CODE_/);
+ assert.doesNotMatch(normal, /view-cases|diagnosis-controls|{{AI_CODE_/);
  assert.ok(html.includes(links, html.indexOf('<footer')));
  assert.equal((html.match(/<h1 /g) || []).length, 1);
  assert.match(html, /href="#diagnosis" data-cta="diagnosis">Понять, что происходит с моим продуктом/);
@@ -90,9 +85,10 @@ test('Matrix keeps nine distinct sections while sharing contacts, founders, chap
  for (const id of ['situations','case-1','case-2','contact','access']) assert.ok(html.includes('id="' + id + '"'));
  const chapters = markup => [...markup.matchAll(/<div class="case-chapter">.*?<\/div>/g)].map(match => match[0]);
  assert.equal(chapters(html).length, 8);
- assert.deepEqual(chapters(html), chapters(normal));
- assert.equal(html.split('<div class="footer-legal">')[1].split('<div class="footer-bottom">')[0],
-   normal.split('<div class="footer-legal">')[1].split('<div class="footer-bottom">')[0]);
+ assert.equal(chapters(normal).length,0);
+ for(const page of [html,normal]){
+   for(const text of ['Еремин Илья Алексеевич','760418313060','319762700001572','https://t.me/evieer']) assert.ok(page.includes(text),text);
+ }
  const poster = await fetch(origin+'/ai-code-matrix/cat.svg');
  const {catPoster} = await import('../public/ai-code-matrix/cat.js');
  assert.equal(await poster.text(),catPoster(), 'static and interactive portraits share their geometry');

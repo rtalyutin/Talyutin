@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
+import { renderStudio } from '../studio.mjs';
 import { createHandler } from '../server.mjs';
 
 test('PHP2Shell landing and its assets work without the portfolio backend under the existing CSP', async t => {
@@ -14,9 +15,12 @@ test('PHP2Shell landing and its assets work without the portfolio backend under 
   const page = await fetch(origin + '/php2shell');
   assert.equal(page.status, 200);
   const html = await page.text();
-  const template = readFileSync(new URL('../public/php2shell/index.html', import.meta.url), 'utf8');
-  const portrait = readFileSync(new URL('../public/studio/portrait.html', import.meta.url), 'utf8');
-  assert.equal(html, template.replace('{{PORTRAIT}}', () => portrait));
+  assert.equal(html, renderStudio('', 'php2shell'));
+  assert.ok(html.includes(readFileSync(new URL('../public/studio/portrait.html', import.meta.url), 'utf8')));
+  assert.match(html,/id="provider"[\s\S]+id="hosting-question"[\s\S]+id="copy-hosting"/);
+  assert.match(html,/id="email-request">Открыть письмо/);
+  assert.equal((html.match(/№ 1042 · лампа · 3 200 ₽/g) || []).length,2);
+  assert.match(html,/id="answer"[^>]+required placeholder="shop.example.ru"/);
   assert.match(html, /data-service="php2shell"/);
   assert.match(html, /class="kot-patch"/);
   assert.doesNotMatch(html, /{{PORTRAIT}}/);

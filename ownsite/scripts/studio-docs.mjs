@@ -4,14 +4,17 @@ import { dirname, relative, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { HtmlValidate } from 'html-validate';
 import { marked } from 'marked';
-import { renderStudio } from '../studio.mjs';
+import { renderStudio, servicePaths } from '../studio.mjs';
 import {
   cleaning,
   departures,
   draftText,
   launchPrice,
   limits,
-  niches,
+  briefs,
+  shelfOrder,
+  updatePrice,
+  shopEmail,
   rental,
   shelves,
   supportPrice,
@@ -24,7 +27,21 @@ const root = resolve(import.meta.dirname, '..');
 const reference = resolve(root, 'docs/studio-contract.md');
 
 function contract() {
-  const demos = [cleaning(true), cleaning(false), ...departures.map(rental), shelves('oak'), shelves('ash')];
+  const demos = [
+    shelfOrder().summary,
+    shelfOrder('100', 'ash', 'city').summary,
+    cleaning(true).summary,
+    cleaning(false).summary,
+    ...departures.map(rental),
+    shelves('oak'),
+    shelves('ash'),
+  ];
+  const examples = {
+    marketplace: 'Дубовые полки с доставкой по Ярославлю',
+    direct: 'Уборка квартир после ремонта',
+    'ai-code': 'Клиент продлил подписку, доступ не открылся',
+    php2shell: 'магазин.рф',
+  };
   return [
     '# Условия и расчёты ИИ-КОТа',
     '',
@@ -32,28 +49,28 @@ function contract() {
     '',
     '| Параметр | Значение |',
     '| --- | --- |',
-    `| Запуск | ${launchPrice} разово |`,
+    `| Один товар или одна услуга | ${launchPrice} разово |`,
+    '| Доработка сервиса с ИИ | Цена по задаче |',
+    `| Обновление PHP для магазина | ${updatePrice} |`,
     `| Сопровождение | ${supportPrice} |`,
     `| Получатель | ${telegram} |`,
-    `| Сценарии | ${Object.values(niches).join(', ')} |`,
-    ...Object.entries(limits).map(([field, size]) => `| Лимит поля \`${field}\` | ${size} символов |`),
+    `| Почта по вопросам 1С-Битрикс | ${shopEmail} |`,
+    `| Первый ответ для товаров, объявлений и сервиса с ИИ | ${limits.answer} символов |`,
+    '| Первый ответ для 1С-Битрикс | Только домен, включая кириллицу |',
+    `| Каждое из пяти уточнений | ${limits.detail} символов |`,
     `| Предел длины полного URL после кодирования | ${telegramUrlLimit} символов |`,
     '',
     '## Варианты демонстраций',
     '',
-    ...demos.map((item) => '- ' + item.summary),
+    ...demos.map((item) => '- ' + item),
     '',
-    '## Примеры сообщений без ссылки',
+    '## Первое сообщение по каждой услуге',
     '',
-    ...['launch', 'support'].flatMap((topic) => [
+    ...Object.entries(examples).flatMap(([service, answer]) => [
+      `### /${service} · ${briefs[service].title}`,
+      '',
       '```text',
-      draftText({
-        topic,
-        niche: 'cleaning',
-        city: 'Ярославль',
-        link: '',
-        task: 'Заявки на уборку после ремонта',
-      }),
+      draftText({ service, answer }),
       '```',
       '',
     ]),
@@ -65,10 +82,9 @@ async function checkPage() {
   const counter = await readFile(resolve(root, 'public/studio/counter.html'), 'utf8');
   const yaroslavl = await readFile(resolve(root, 'public/yaroslavl/index.html'), 'utf8');
   for (const page of [
-    renderStudio(''),
-    renderStudio('12345'),
-    renderStudio('', 'direct'),
-    renderStudio('', 'marketplace'),
+    ...['home', ...servicePaths.map((path) => path.slice(1))].flatMap((kind) =>
+      ['', '12345'].map((id) => renderStudio(id, kind))
+    ),
     counter,
     yaroslavl,
   ]) {

@@ -1,58 +1,46 @@
-import { draftText, limits, niches, telegramDestination, validateBrief } from './model.js';
+import {
+  draftText,
+  fitsTelegram,
+  letterDestination,
+  limits,
+  telegramDestination,
+  validateBrief,
+} from './model.js';
 
 const byId = (id) => document.getElementById(id);
+const service = document.body.dataset.service;
 const form = byId('answers');
+const answer = byId('answer');
+const more = byId('details');
+const details = [...more.querySelectorAll('textarea')];
+const fields = [answer, ...details];
 const draft = byId('draft');
 const message = byId('message');
 const open = byId('open-chat');
+const email = byId('email-request');
 const copy = byId('copy');
 const warning = byId('replace-warning');
 const status = byId('copy-status');
-const fields = Object.keys(limits);
 let generated = null;
 let revision = 0;
 let copying = false;
 
 function answers() {
-  return {
-    topic: form.elements.topic.value,
-    niche: byId('niche').value,
-    city: byId('city').value,
-    link: byId('link').value,
-    task: byId('task').value,
-  };
+  return { service, answer: answer.value, details: details.map((field) => field.value) };
 }
 
-function fieldError(id, error = '') {
-  byId(id + '-error').textContent = error;
-  byId(id).setAttribute('aria-invalid', String(Boolean(error)));
-}
-
-function validate() {
-  const values = answers();
-  const errors = validateBrief(values);
-  for (const id of fields) fieldError(id, errors[id]);
-  const first = fields.find((id) => errors[id]);
-  if (first) {
-    byId(first).focus();
-    return null;
-  }
-  return draftText(values);
-}
-
-function showForm() {
-  revision++;
-  warning.hidden = true;
-  draft.hidden = true;
-  form.hidden = false;
+function fieldError(field, error = '') {
+  byId(field.id + '-error').textContent = error;
+  field.setAttribute('aria-invalid', String(Boolean(error)));
 }
 
 function refreshDraft() {
   revision++;
   status.textContent = '';
   const empty = !message.value.trim();
-  const tooLong = telegramDestination(message.value).mode === 'direct';
+  const tooLong = !fitsTelegram(message.value);
   open.disabled = empty;
+  if (email) email.disabled = empty;
   copy.disabled = empty || copying;
   byId('long-draft').hidden = !tooLong;
   byId('transfer').hidden = tooLong;
@@ -65,13 +53,21 @@ function showDraft() {
   warning.hidden = true;
   draft.hidden = false;
   refreshDraft();
-  byId('draft-title').focus({ preventScroll: true });
+  message.focus({ preventScroll: true });
   byId('brief').scrollIntoView({ block: 'start' });
 }
 
 function prepare(replace = false) {
-  const text = validate();
-  if (!text) return;
+  const values = answers();
+  const errors = validateBrief(values);
+  for (const field of fields) fieldError(field, errors[field.id]);
+  const first = fields.find((field) => errors[field.id]);
+  if (first) {
+    if (details.some((field) => errors[field.id])) more.open = true;
+    first.focus();
+    return;
+  }
+  const text = draftText(values);
   if (text !== generated) {
     if (!replace && generated !== null && message.value !== generated) {
       warning.hidden = false;
@@ -89,36 +85,28 @@ form.addEventListener('submit', (event) => {
   event.preventDefault();
   if (!form.hidden) prepare();
 });
-form.addEventListener('input', (event) => {
+form.addEventListener('input', ({ target }) => {
   warning.hidden = true;
-  const { id, value } = event.target;
-  if (!fields.includes(id)) return;
-  // Validate pasted text in full instead of letting maxlength silently clip the URL.
-  const length = Array.from(value).length;
-  const counter = byId(id + '-length');
-  counter.textContent = `${length} / ${limits[id]}`;
-  counter.classList.toggle('over', length > limits[id]);
-  fieldError(id, length > limits[id] ? validateBrief(answers())[id] : '');
-  if (id === 'task' && !byId('link').value.trim()) fieldError('link');
+  if (!fields.includes(target)) return;
+  const limit = target === answer ? limits.answer : limits.detail;
+  // Validate a paste intact. Native maxlength clips URLs and splits the Unicode count.
+  const length = Array.from(target.value.trim()).length;
+  const counter = byId(target.id + '-length');
+  if (counter) {
+    counter.textContent = `${length} / ${limit}`;
+    counter.classList.toggle('over', length > limit);
+  }
+  fieldError(target, counter && length > limit ? validateBrief(answers())[target.id] : '');
 });
 byId('replace').addEventListener('click', () => prepare(true));
 byId('keep').addEventListener('click', showDraft);
 byId('edit').addEventListener('click', () => {
-  showForm();
-  form.querySelector('input:checked').focus();
+  revision++;
+  draft.hidden = true;
+  form.hidden = false;
+  answer.focus();
 });
 message.addEventListener('input', refreshDraft);
-
-for (const link of document.querySelectorAll('a[href="#contact"][data-topic]')) {
-  link.addEventListener('click', (event) => {
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
-    showForm();
-    form.elements.topic.value = link.dataset.topic === 'support' ? 'support' : 'launch';
-    if (Object.hasOwn(niches, link.dataset.niche)) byId('niche').value = link.dataset.niche;
-    // Keep native hash navigation and Back. Focusing a text field would open the mobile keyboard.
-    requestAnimationFrame(() => form.querySelector('input:checked').focus({ preventScroll: true }));
-  });
-}
 
 copy.addEventListener('click', async () => {
   if (copying || !message.value.trim()) return;
@@ -140,12 +128,14 @@ copy.addEventListener('click', async () => {
   }
 });
 
-// Do not put an editable draft into a navigable href, the address bar or storage.
-// Build the exact Telegram destination only in response to an explicit action.
+// Never expose the editable draft in a navigable href, the address bar or storage.
 open.addEventListener('click', () => {
   if (!message.value.trim()) return;
   const { href, mode } = telegramDestination(message.value);
   window.open(href, '_blank', 'noopener,noreferrer');
   document.dispatchEvent(new CustomEvent('studio:telegram', { detail: mode }));
+});
+email?.addEventListener('click', () => {
+  if (message.value.trim()) location.href = letterDestination(message.value);
 });
 byId('brief').hidden = false;

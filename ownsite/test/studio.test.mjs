@@ -16,74 +16,190 @@ async function serve(t, env = {}, database = {}) {
     fetch(origin + path, { method, headers, redirect: 'manual' });
 }
 
-test('the direct service serves HTML and HEAD without a single portfolio read', async (t) => {
+test('four independent service pages include the offer, example and contact without the portfolio API', async (t) => {
   let calls = 0;
   function offline() {
     calls++;
     throw Error('unavailable');
   }
   const get = await serve(t, {}, { publicWorks: offline, publicContacts: offline });
-  const result = await get('/direct');
-  assert.equal(result.status, 200);
-  assert.equal(calls, 0);
-  assert.equal(result.headers.get('x-robots-tag'), 'noindex, nofollow');
-  assert.match(result.headers.get('content-security-policy'), /form-action 'none'/);
-  assert.doesNotMatch(result.headers.get('content-security-policy'), /unsafe-|yandex|webvisor/);
-  const html = await result.text();
-  assert.match(html, /<title>Сайт для прямых заказов из объявления \| ИИ-КОТ<\/title>/);
-  assert.match(html, /<html lang="ru"/);
-  assert.equal((html.match(/<h1\b/g) || []).length, 1);
-  assert.equal(
-    html
-      .match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/)[1]
-      .replace(/<[^>]+>/g, '')
-      .trim()
-      .replace(/\s+/g, ' '),
-    'Свой сайт. Заказы напрямую.'
-  );
-  assert.deepEqual(
-    [...html.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1]),
-    ['intro', 'examples', 'included', 'discovery', 'approach', 'pricing', 'works', 'faq', 'contact']
-  );
-  for (const id of ['works', 'contact']) {
-    const section = html.split('<section id="' + id + '"')[1].split('</section>')[0];
-    assert.ok(section.includes('href="/portfolio#' + id + '"'), 'Legacy link inside #' + id);
+  const services = {
+    marketplace: {
+      title: 'Сайт для товаров с маркетплейса, SEO и GEO',
+      h1: 'Маркетплейс поднял комиссию. Снова менять цены?',
+      sections: ['intro', 'included', 'examples', 'contact'],
+      anchors: ['examples', 'pricing', 'contact', 'brief', 'included'],
+      cta: 'Оценить перенос',
+      price: '19 900 ₽',
+      phrases: [
+        'Один товар, одна зона доставки, один способ заказа.',
+        'Перенос всего каталога оценим отдельно.',
+        'Дополнительные регионы и связь со складом',
+        'Позиции, рекомендации и продажи обещать нельзя.',
+        'Полка из дуба, 80 × 20 см. Самовывоз. Итого 2 900 ₽.',
+        'Условные цены. Заказ никуда не уйдёт',
+        'С какого товара начнём?',
+      ],
+    },
+    direct: {
+      title: 'Сайт из объявления на Авито для прямых заказов',
+      h1: 'Объявление ушло вниз. Заявки закончились?',
+      sections: ['intro', 'included', 'examples', 'contact'],
+      anchors: [
+        'examples',
+        'pricing',
+        'contact',
+        'faq-ai',
+        'rental',
+        'shelves',
+        'cleaning',
+        'faq-updates',
+        'discovery-example',
+        'works',
+      ],
+      cta: 'Разобрать объявление',
+      price: '19 900 ₽',
+      phrases: [
+        'Одна услуга, один город или район, один способ заказа.',
+        'Онлайн-оплату и подтверждённую бронь оценим отдельно.',
+        'связь с календарём, складом и запуск в других городах.',
+        'Гарантировать размещение и заказы нельзя.',
+        'Вымыть 3 окна',
+        '6 200 ₽',
+        '15–17 января 2027',
+        '83 × 27 см',
+        'Личные контакты Романа',
+        '/portfolio#works',
+        '/portfolio#contact',
+        'Что у вас заказывают?',
+      ],
+    },
+    'ai-code': {
+      title: 'Доработка сервиса, созданного с ИИ',
+      h1: 'Исправили одно. Сломалось другое?',
+      sections: ['intro', 'process', 'cases', 'request'],
+      anchors: [
+        'cases',
+        'pricing',
+        'request',
+        'contact',
+        'situations',
+        'case-1',
+        'case-2',
+        'team',
+        'access',
+        'result',
+      ],
+      cta: 'Описать сбой',
+      price: 'Стоимость и проверку согласуем до старта.',
+      phrases: [
+        'Цена по задаче',
+        'Доступ к коду на первом этапе не нужен.',
+        'проверку под нагрузкой и изменения за пределами выбранной функции',
+        'Роман Талютин',
+        'Илья Еремин',
+        'Что перестало работать?',
+      ],
+    },
+    php2shell: {
+      title: 'Проверка и обновление PHP для 1С-Битрикс',
+      h1: 'Как обновить PHP и не сорвать заказы?',
+      sections: ['intro', 'scope', 'report', 'request'],
+      anchors: ['provider', 'scope', 'request', 'questions'],
+      cta: 'Обсудить обновление',
+      price: 'от 5 000 ₽',
+      phrases: [
+        'Переход на новую версию PHP и восстановление после взлома оценим отдельно.',
+        'Доработку нестандартных модулей оценим отдельно.',
+        'Условный отчёт',
+        'Не пришло',
+        'Сообщаем владельцу о проблеме',
+        'Какой магазин проверить?',
+      ],
+    },
+  };
+  for (const [service, spec] of Object.entries(services)) {
+    const path = '/' + service;
+    const result = await get(path);
+    assert.equal(result.status, 200);
+    assert.equal(result.headers.get('x-robots-tag'), 'noindex, nofollow');
+    assert.equal(result.headers.get('referrer-policy'), 'no-referrer');
+    assert.match(result.headers.get('content-security-policy'), /form-action 'none'/);
+    assert.doesNotMatch(result.headers.get('content-security-policy'), /unsafe-|yandex|webvisor/);
+    const html = await result.text();
+    assert.equal((html.match(/<h1\b/g) || []).length, 1);
+    assert.equal(
+      html
+        .match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/)[1]
+        .replace(/<[^>]+>/g, '')
+        .trim()
+        .replace(/\s+/g, ' '),
+      spec.h1
+    );
+    assert.deepEqual(
+      [...html.matchAll(/<section\b[^>]*\bid="([^"]+)"/g)].map((m) => m[1]),
+      spec.sections
+    );
+    assert.ok(html.match(/<meta name="description" content="([^"]+)"/)[1].includes(spec.price));
+    assert.equal((html.match(/itemtype="https:\/\/schema.org\/Service"/g) || []).length, 1);
+    assert.equal((html.match(/data-cta="hero"/g) || []).length, 1);
+    assert.equal((html.match(/id="detail-\d"/g) || []).length, 5);
+    assert.equal((html.match(/\srequired\b/g) || []).length, 1);
+    for (const id of spec.anchors) assert.ok(html.includes('id="' + id + '"'), path + '#' + id);
+    for (const sibling of Object.keys(services).filter((k) => k !== service))
+      assert.ok(html.split('<footer>')[1].includes('href="/' + sibling + '"'));
+    for (const phrase of [
+      '<html lang="ru"',
+      '<title>' + spec.title + ' | ИИ-КОТ</title>',
+      'href="https://talyutin.ru' + path + '"',
+      'property="og:url" content="https://talyutin.ru' + path + '"',
+      'href="/#services">Все услуги',
+      'src="/ai-code-matrix/cat.svg"',
+      'href="/ai-code-matrix/mark.svg"',
+      'id="matrix-theme-toggle"',
+      'https://t.me/evieer',
+      'Написать @evieer',
+      'Подготовить сообщение',
+      'Без кода, паролей и данных клиентов.',
+      'href="/studio/landing.css"',
+      'src="/studio/request.js"',
+      'href="#' + spec.sections.at(-1) + '" data-cta="hero">' + spec.cta,
+      ...spec.phrases,
+    ])
+      assert.ok(html.includes(phrase), path + ' ' + phrase);
+    if (service === 'php2shell') {
+      assert.match(html, /Услугу оказывает Роман Талютин/);
+      assert.match(html, /mailto:R\.talyutin@gmail\.com/);
+      assert.doesNotMatch(html, /ИП Еремин/);
+      assert.match(html, /itemprop="minPrice" content="5000"/);
+    } else {
+      assert.match(html, /ИП Еремин Илья Алексеевич/);
+      assert.match(html, /760418313060.*319762700001572/);
+      assert.match(html, /mailto:r\.talyutin@gmail\.com/);
+      assert.doesNotMatch(html, /id="email-request"/);
+    }
+    if (['marketplace', 'direct'].includes(service)) {
+      assert.match(html, /itemprop="price" content="19900"/);
+      assert.match(html, /Запустим страницу на вашем домене и передадим вам доступы/);
+      assert.match(
+        html,
+        /Сопровождение по желанию <strong>от 9 900 ₽\/мес\.<\/strong> Домен, хостинг, реклама и платные размещения оплачиваются отдельно/
+      );
+      assert.match(
+        html,
+        /По желанию обновляем цены и условия, проверяем поиск, показываем обращения и согласуем план на месяц/
+      );
+    }
+    assert.doesNotMatch(
+      html,
+      /\{\{|schema\.org\/(?:Product|Review)|data-slide=|\/ai-code\/(?:events\.js|styles\.css)|Собрать из кода|Заявка отправлена|<script(?![^>]+\bsrc=)|\son\w+=|\sstyle=/i
+    );
+    const head = await get(path, 'HEAD');
+    assert.equal(head.status, 200);
+    assert.equal(await head.text(), '');
+    assert.equal((await get(path, 'POST')).status, 405);
+    assert.equal(calls, 0);
   }
-  for (const phrase of [
-    'Сайт из объявления',
-    'Запуск за 19 900 ₽',
-    'от 9 900 ₽/мес.',
-    'Обновляем условия на сайте, проверяем видимость в поиске и ответах ИИ, показываем, откуда приходят обращения',
-    'Демонстрация · данные условные',
-    'Мойка 3 окон',
-    '6 200 ₽',
-    '15–17 января 2027',
-    '83 × 27 см',
-    'Роман Талютин',
-    'Илья Еремин',
-    'Личные контакты Романа',
-    '/portfolio#works',
-    '/portfolio#contact',
-    'https://t.me/evieer',
-    'href="/ai-code"',
-    'href="https://talyutin.ru/direct"',
-    'property="og:url" content="https://talyutin.ru/direct"',
-    'src="/ai-code-matrix/cat.svg"',
-    'href="/ai-code-matrix/mark.svg"',
-    'id="matrix-theme-toggle"',
-    'Покажите ваше объявление',
-    'Нужно уходить с площадки?',
-    'Написать без анкеты',
-  ])
-    assert.ok(html.includes(phrase), phrase);
-  assert.doesNotMatch(
-    html,
-    /\{\{|\b(?:app|metrika)\.js|\/ai-code\/(?:events\.js|styles\.css)|Собрать из кода|Навайбкодил|Заявка отправлена|<script(?![^>]+\bsrc=)|\son\w+=|\sstyle=/i
-  );
-  const head = await get('/direct', 'HEAD');
-  assert.equal(head.status, 200);
-  assert.equal(await head.text(), '');
-  assert.equal(calls, 0);
   assert.equal((await get('/readyz')).status, 503);
   assert.equal(calls, 1);
   assert.equal((await get('/healthz')).status, 200);
@@ -198,6 +314,11 @@ test('studio assets and social image are allowlisted, compressed where useful an
   for (const path of [
     '/studio/styles.css',
     '/studio/examples.js',
+    '/studio/landing.css',
+    '/studio/market.css',
+    '/studio/market.js',
+    '/studio/navigation.js',
+    '/studio/model.js',
     '/studio/request.js',
     '/studio/events.js',
     '/studio/motion.js',
@@ -214,6 +335,8 @@ test('studio assets and social image are allowlisted, compressed where useful an
     ['/', 'home'],
     ['/direct', 'social'],
     ['/marketplace', 'marketplace'],
+    ['/ai-code', 'ai-code'],
+    ['/php2shell', 'php2shell'],
   ]) {
     const page = await (await get(path)).text();
     const card = '/studio/' + name + '-preview.png';
@@ -455,12 +578,15 @@ test('robots, sitemap and canonical URLs agree before and after the switch', asy
 test('analytics is off by default, invalid IDs cannot alter markup or CSP', async (t) => {
   for (const id of ['', '0', '-1', '12.3', '1234567890123', '5"><script>', '12345']) {
     const get = await serve(t, { AI_CODE_METRIKA_ID: id });
-    const result = await get('/');
-    const csp = result.headers.get('content-security-policy');
-    const html = await result.text();
-    assert.doesNotMatch(csp, /unsafe-|webvisor|yastatic|yandex/);
-    assert.ok(csp.includes(id === '12345' ? "frame-src 'self'" : "frame-src 'none'"));
-    assert.equal(html.match(/data-metrika-id="([^"]*)"/)?.[1], id === '12345' ? id : '');
+    for (const path of ['/', '/marketplace', '/direct', '/ai-code', '/php2shell']) {
+      const result = await get(path);
+      const csp = result.headers.get('content-security-policy');
+      const html = await result.text();
+      assert.doesNotMatch(csp, /unsafe-|webvisor|yastatic|yandex/);
+      assert.ok(csp.includes(id === '12345' ? "frame-src 'self'" : "frame-src 'none'"));
+      assert.equal(html.match(/data-metrika-id="([^"]*)"/)?.[1], id === '12345' ? id : '');
+      assert.doesNotMatch(html, /mc\.yandex|\/ai-code\/events\.js/);
+    }
     const frame = await get('/studio/counter.html');
     assert.equal(frame.status, id === '12345' ? 200 : 404);
     if (frame.ok) {

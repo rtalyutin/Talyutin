@@ -1,40 +1,12 @@
-.mp-kicker { margin-bottom: 20px; }
-.mp-intro { max-width: 57ch; }
-
-.mp-demo {
-  --pad: clamp(20px, 3vw, 42px);
-  display: grid;
-  grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr);
-  margin-top: clamp(24px, 3.5vw, 48px);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--panel);
-}
-.mp-demo .eyebrow { font-size: clamp(12px, 1vw, 15px); }
-.mp-product, .mp-receipt { padding: var(--pad); }
-.mp-product {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--radius) 0 0 var(--radius);
-  background: linear-gradient(140deg, #f8edda, #efdfc3 55%, #ead3ac);
-  color: #352716;
-  isolation: isolate;
-}
-.mp-product .eyebrow { color: inherit; }
-.mp-product-name { margin-top: 20px; }
-.mp-product-name p { margin-top: 6px; }
-.mp-caption { font-size: 15px; border-top: 1px solid #39200d4a; padding-top: 17px; }
-.mp-caption strong { display: block; font-size: clamp(20px, 1.85vw, 26px); margin-top: 4px; }
-.mp-shelf { flex: 1; display: grid; align-items: center; }
 .mp-shelf {
   --length: .8;
   --shift: 36px;
   --top: #d6a168;
   --face: #a6703d;
   --side: #7d4c2b;
-  color: #492d19;
-  margin-block: 18px;
+  color: var(--text);
+  width: min(100%, 380px);
+  margin: 16px auto 0;
 }
 .mp-shelf svg { display: block; width: 100%; }
 .mp-shelf text { fill: currentColor; stroke: none; text-anchor: middle; font: 680 27px Onest, sans-serif; }
@@ -52,17 +24,10 @@
 .mp-product[data-material="ash"] .mp-grain-ash, .mp-product[data-size="60"] .mp-length-60,
 .mp-product[data-size="100"] .mp-length-100 { display: inline; }
 @media (prefers-reduced-motion: no-preference) {
-  .mp-shelf :is(.mp-plank-span, .mp-plank-start, .mp-plank-end) { transition: transform .3s ease; }
-  .mp-shelf :is(.mp-plank-top, .mp-plank-face, .mp-plank-side) { transition: fill .25s ease; }
+  .mp-shelf :is(.mp-plank-span, .mp-plank-start, .mp-plank-end) { transition: transform .18s ease; }
+  .mp-shelf :is(.mp-plank-top, .mp-plank-face, .mp-plank-side) { transition: fill .18s ease; }
 }
 
-
-.mp-receipt h3 {
-  margin-block: 20px;
-  max-width: 28ch;
-  font-size: clamp(23px, 2.15vw, 32px);
-  text-wrap: pretty;
-}
 .mp-options {
   display: flex;
   gap: 8px;
@@ -74,7 +39,9 @@
   padding: 8px 5px;
   border: 1px solid var(--edge);
   border-radius: 8px;
-  font-size: clamp(15px, 1.18vw, 18px);
+  min-width: 0;
+  line-height: 1.35;
+  font-size: clamp(1rem, 1.18vw, 1.125rem);
   font-weight: 600;
 }
 .mp-options button[aria-pressed="true"], .mp-options button:hover {
@@ -82,7 +49,7 @@
   color: var(--green);
   background: var(--wash);
 }
-.mp-options button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px currentColor; }
+
 .mp-options button[data-wood]::before {
   content: "";
   display: inline-block;
@@ -95,71 +62,31 @@
   border: 1px solid #7d461e;
 }
 .mp-options button[data-wood="ash"]::before { background: linear-gradient(135deg, #e1b877, #ffedc8); }
-.mp-line strong { flex: none; }
-.mp-line {
-  color: var(--muted);
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 14px;
-  padding-block: 5px;
-  font-size: clamp(15px, 1.36vw, 20px);
+.option-title { font-weight: 600; font-size: clamp(1rem, 1.32vw, 1.125rem); }
+.mp-options button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px currentColor;
+  font-weight: 740;
+  text-decoration: underline;
+  text-underline-offset: .22em;
 }
-.mp-line strong { color: var(--text); font-weight: 600; text-align: right; }
-.mp-total {
-  margin-top: 16px;
-  border-top: 1px dashed var(--edge);
-  padding-block: 16px;
-  align-items: center;
-  color: var(--text);
-  font-weight: 580;
+.mp-options small { display: block; margin-top: .25em; font-weight: 520; font-size: .9em; }
+.mp-options button[data-wood] small { display: inline; }
+@media (max-width: 880px) {
+  .mp-shelf { width: min(70%, 300px); margin-top: 4px; }
 }
-.mp-total strong {
-  font-size: clamp(30px, 3vw, 42px);
-  font-weight: 720;
-  line-height: 1.15;
-  letter-spacing: -.04em;
-  color: var(--green);
-  white-space: nowrap;
-}
-.mp-sample summary, .mp-sample p { font-size: clamp(15px, 1.25vw, 18px); }
-.mp-scope p { color: var(--muted); text-wrap: pretty; }
-.mp-sample { margin-top: 14px; border-top: 1px solid var(--line); border-bottom: 0; }
-.mp-sample summary { padding: 17px 0 0; color: var(--green); min-height: 44px; }
-.mp-sample p { padding: 16px 0 0; color: var(--text); }
-.mp-scope > div { padding-bottom: 24px; border-bottom: 1px solid var(--line); }
-.mp-scope > div + div { padding-top: 24px; }
-.mp-scope h3 { font-size: clamp(23px, 1.95vw, 28px); }
-.mp-scope h3 span { color: var(--green); }
-.mp-scope p { margin-top: 10px; }
-
-@media (max-width: 960px) {
-  .mp-demo { grid-template-columns: 39% 61%; }
-
-
-  .mp-options { gap: 6px; }
-  .mp-options button { font-size: 14px; }
-}
-@media (max-width: 740px) {
-  .mp-demo { grid-template-columns: minmax(0, 1fr); }
-  .mp-kicker { margin-bottom: 12px; }
-  .mp-product { border-radius: var(--radius) var(--radius) 0 0; }
-  .mp-shelf { margin: 0 auto 6px; width: min(100%, 340px); }
-  .mp-product-name { margin-top: 10px; }
-  .mp-caption { display: flex; gap: 6px 12px; align-items: baseline; flex-wrap: wrap; padding-top: 10px; }
-  .mp-caption strong { font-size: 17px; }
-  .mp-options { margin-bottom: 16px; }
-  .mp-receipt h3 { margin: 14px 0; }
-}
-@media (max-width: 400px) {
-  .mp-demo { --pad: 15px; }
-  .mp-options { gap: 4px; }
-  .mp-options button { padding: 6px 2px; font-size: 13px; }
-  .mp-line { font-size: 14px; gap: 6px; }
-
+@media (max-width: 450px) {
+  .mp-options { gap: 6px; margin: 7px 0 16px; }
+  .mp-options button { padding-inline: 3px; }
+  .mp-shelf { width: min(100%, 264px); }
+  [aria-labelledby="mp-delivery-label"] { flex-direction: column; }
+  [aria-labelledby="mp-delivery-label"] button {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 1rem; padding-inline: 14px;
+  }
+  .mp-options small { margin: 0; }
+  .mp-options button[data-wood]::before { margin-right: .28em; }
 }
 @media (forced-colors: active) {
-  .mp-options button[aria-pressed="true"] { text-decoration: underline; border: 2px solid Highlight; }
+  .mp-options button[aria-pressed="true"] { border: 2px solid Highlight; }
   .mp-shelf { display: none; }
-  .mp-product { border: 1px solid CanvasText; display: block; }
 }

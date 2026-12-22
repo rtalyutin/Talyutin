@@ -1,13 +1,21 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
-import { renderStudio } from '../studio.mjs';
+import { renderStudio, servicePaths } from '../studio.mjs';
 import { catPoster } from '../public/ai-code-matrix/cat.js';
 import { makeStreams, streamHead } from '../public/ai-code-matrix/particles.js';
 
 // Render the brand, headlines and portrait with local assets and the same fixed crop on every run.
 const asset = (path) => new URL('../public/' + path, import.meta.url);
-const pages = { '/': 'home', '/marketplace': 'marketplace', '/direct': 'direct' };
-const sheets = ['/studio/styles.css', '/studio/services.css', '/studio/portrait.css', '/studio/market.css'];
+const pages = { '/': 'home', ...Object.fromEntries(servicePaths.map((path) => [path, path.slice(1)])) };
+const sheets = [
+  '/studio/styles.css',
+  '/studio/services.css',
+  '/studio/portrait.css',
+  '/studio/market.css',
+  '/studio/landing.css',
+  '/ai-code/service.css',
+  '/php2shell/styles.css',
+];
 const css = `
   body { width: 1200px; height: 630px; }
   .wrap { width: 1072px; }
@@ -26,7 +34,11 @@ const css = `
   h1 { margin-block: 22px 10px; font-size: 88px; letter-spacing: -.042em; }
   .hero .eyebrow { font: 580 20px Onest; letter-spacing: .015em; }
   [data-page] .portrait { width: 546px; justify-self: center; }
-  [data-page="marketplace"] h1 { font-size: 68px; letter-spacing: -.042em; }
+  [data-page]:not([data-page="home"]) .hero { grid-template-columns: 558px 490px; gap: 24px; }
+  [data-page]:not([data-page="home"]) .portrait { width: 490px; }
+  [data-page]:not([data-page="home"]) .hero h1 {
+    margin: 18px 0; font-size: 55px; line-height: 1.07; letter-spacing: -.045em;
+  }
   [data-page="home"] h1 { font-size: 79px; }
   [data-page="home"] h1 span:nth-child(2) { color: #76ff99; margin-bottom: 20px; }
   [data-page="home"] h1 span:last-child { color: #87c2ff; }
@@ -126,10 +138,9 @@ try {
       return route.fulfill({ contentType: 'image/svg+xml', body: catPoster() });
     if (sheets.includes(path)) {
       const sheet = await readFile(asset(path.slice(1)), 'utf8');
-      return route.fulfill({
-        contentType: 'text/css',
-        body: sheet + (path === '/studio/portrait.css' ? css : ''),
-      });
+      const home = new URL(page.url()).pathname === '/';
+      const coverSheet = home ? '/studio/portrait.css' : '/studio/landing.css';
+      return route.fulfill({ contentType: 'text/css', body: sheet + (path === coverSheet ? css : '') });
     }
     if (['/ai-code-matrix/mark.svg', '/ai-code/fonts/onest-latin-cyrillic.woff2'].includes(path)) {
       return route.fulfill({
@@ -153,10 +164,6 @@ try {
     if (!ready) throw Error('The local portrait, brand or font was unavailable.');
     if (kind === 'home') await ensemble(page);
     else await addStreams(page);
-    if (kind === 'marketplace')
-      await page.locator('.hero .eyebrow').evaluate((el) => {
-        el.lastChild.textContent = 'Интернет-магазин · SEO и GEO';
-      });
     const fits = await page.locator('.hero-copy, .portrait').evaluateAll((parts) =>
       parts.every((el) => {
         const bounds = el.getBoundingClientRect();

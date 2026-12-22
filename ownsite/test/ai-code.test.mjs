@@ -29,7 +29,7 @@ test("AI-code serves all assets under existing CSP without the portfolio backend
   const page = await fetch(base + "/ai-code");
   assert.equal(page.status, 200);
   const html = await page.text();
-  assert.equal((html.match(/<section /g) || []).length, 6);
+  assert.equal((html.match(/<section /g) || []).length, 4);
   assert.match(html, /href="#process"/);
   for (const path of ["/#services", "/marketplace", "/direct", "/php2shell", "/ai-code/service.css"]) {
     assert.ok(html.includes('href="' + path + '"'));
@@ -39,7 +39,7 @@ test("AI-code serves all assets under existing CSP without the portfolio backend
     page.headers.get("content-security-policy"),
     /unsafe-inline|unsafe-eval/,
   );
-  assert.match(html, /src="\/ai-code\/cat-static.svg" width="640" height="590" alt=""/);
+  assert.match(html, /src="\/ai-code-matrix\/cat.svg" width="480" height="410" alt=""/);
   assert.equal(readFileSync(new URL("../public/ai-code/cat-static.svg", import.meta.url), "utf8"), catSvg(), "static cat matches animation model");
   for (const file of [
     "styles.css",
@@ -98,12 +98,14 @@ test("AI-code serves all assets under existing CSP without the portfolio backend
     405,
   );
   assert.doesNotMatch(html, /МЕСТО ДЛЯ КЕЙСА|Здесь будет подтверждённый результат|{{AI_CODE_CASES}}/);
-  assert.equal((html.match(/class="case-card"/g) || []).length, 2);
-  assert.equal((html.match(/class="case-toggle"/g) || []).length, 2);
-  assert.equal((html.match(/data-case-cta=/g) || []).length, 2);
-  assert.match(html, /Доработали кодовую базу для дальнейшего сопровождения/);
+  assert.match(html, /id="team"[\s\S]*Кто отвечает за работу и доступы/);
+  assert.match(html, /id="case-1"[\s\S]*Основатель продолжил развивать сервис с ИИ\.[\s\S]*<details id="case-1-story">/);
+  assert.match(html, /id="case-2"[\s\S]*Сервис записи через VK доработали и вернули основателю/);
+  assert.doesNotMatch(html, /class="case-toggle"|data-case-cta=|\/ai-code\/events\.js/);
   for (const domain of ['яркиберсезон.рф', 'talyutin.online']) {
-    assert.ok(html.includes(`href="https://${domain}/" target="_blank" rel="noopener noreferrer" aria-label="${domain} — открыть в новой вкладке"`));
+    const link = html.split(`href="https://${domain}/"`)[1].split('>')[0];
+    assert.match(link, /target="_blank" rel="noopener noreferrer"/);
+    assert.match(link, /aria-label="[^"]+открыть в новой вкладке"/);
   }
   assert.equal(calls, 0);
 });

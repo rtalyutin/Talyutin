@@ -13,14 +13,13 @@ import { renderCatalogue, renderCase } from './public/registry.js';
 import { offlineWorks } from './public/offline-works.js';
 import { renderCases } from './ai-code-cases.mjs';
 import { catPoster } from './public/ai-code-matrix/cat.js';
-import { portrait, renderStudio, servicePaths } from './studio.mjs';
+import { renderStudio, servicePaths } from './studio.mjs';
 
 const matrixPortrait = catPoster();
 
 const root = resolve(import.meta.dirname, 'public');
 const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.txt': 'text/plain', '.vtt': 'text/vtt', '.woff2': 'font/woff2' };
 const staticFiles = new Set(['/favicon.svg', '/app.js', '/registry.js', '/offline-works.js', '/motion.js', '/metrika.js', '/styles.css', '/tool.html', '/tool.js', '/tool.css']);
-const php2shellFiles = new Set(['/php2shell', '/php2shell/styles.css', '/php2shell/app.js']);
 const simworldFiles = new Set([
   '/simworld', '/simworld/app.js', '/simworld/styles.css', '/simworld/icon.svg', '/simworld/cover.jpg', '/simworld/film.ru.vtt',
   '/simworld/fonts/lora-cyrillic.woff2', '/simworld/fonts/lora-latin.woff2', '/simworld/fonts/lora-OFL.txt',
@@ -28,7 +27,7 @@ const simworldFiles = new Set([
 ]);
 const simworldCsp = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; " +
   "img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-const aiCodeFiles = new Set(['/ai-code/service.css', '/ai-code/cat-static.svg', '/ai-code/rain.svg', '/ai-code/social-preview.png', '/ai-code', '/ai-code/styles.css', '/ai-code/boot.js', '/ai-code/main.js', '/ai-code/cases.js', '/ai-code/events.js', '/ai-code/founders.js', '/ai-code/ilya.jpg', '/ai-code/roman.jpg', '/ai-code/motion/studio.js', '/ai-code/fonts/onest-latin-cyrillic.woff2', '/ai-code/fonts/OFL.txt', '/ai-code/motion/config.js', '/ai-code/motion/cat-model.js', '/ai-code/motion/cat-volume.js', '/ai-code/motion/cat-gaze.js', '/ai-code/motion/glyph-renderer.js', '/ai-code/motion/sections.js']);
+const aiCodeFiles = new Set(['/ai-code/service.css', '/ai-code/cat-static.svg', '/ai-code/rain.svg', '/ai-code/social-preview.png', '/ai-code/styles.css', '/ai-code/boot.js', '/ai-code/main.js', '/ai-code/cases.js', '/ai-code/events.js', '/ai-code/founders.js', '/ai-code/ilya.jpg', '/ai-code/roman.jpg', '/ai-code/motion/studio.js', '/ai-code/fonts/onest-latin-cyrillic.woff2', '/ai-code/fonts/OFL.txt', '/ai-code/motion/config.js', '/ai-code/motion/cat-model.js', '/ai-code/motion/cat-volume.js', '/ai-code/motion/cat-gaze.js', '/ai-code/motion/glyph-renderer.js', '/ai-code/motion/sections.js']);
 const matrixFiles = new Set([
   '/ai-code-matrix', '/ai-code-matrix/boot.js', '/ai-code-matrix/theme.js',
   '/ai-code-matrix/mark.svg', '/ai-code-matrix/trophy.svg', '/ai-code-matrix/calendar.svg',
@@ -42,7 +41,8 @@ const modelerFiles = new Set([
 const plannerFiles = new Set(['/tool.html', '/tool.js', '/tool.css']);
 const studioFiles = new Set([
   '/studio/services.css', '/studio/portrait.css', '/studio/carousel.js', '/studio/market.css', '/studio/market.js',
-  '/studio/home-preview.png', '/studio/marketplace-preview.png',
+  '/studio/home-preview.png', '/studio/marketplace-preview.png', '/studio/ai-code-preview.png', '/studio/php2shell-preview.png',
+  '/studio/landing.css', '/php2shell/styles.css', '/php2shell/app.js',
   '/studio/styles.css', '/studio/model.js', '/studio/examples.js', '/studio/request.js',
   '/studio/events.js', '/studio/motion.js', '/studio/navigation.js', '/studio/social-preview.png',
 ]);
@@ -165,8 +165,8 @@ function send(res, code, type, body, extra = {}) {
 
 // Compose trusted HTML fragments first. Insert escaped case copy and metadata
 // last, so their contents cannot introduce more template substitutions.
-function renderAiCode(isMatrix, counter) {
-  const variant = isMatrix ? 'ai-code-matrix' : 'ai-code';
+function renderMatrix(counter) {
+  const variant = 'ai-code-matrix';
   const fragment = file => readFileSync(join(root, variant, file + '.html'), 'utf8');
   const fragments = {
     AI_CODE_NAV: fragment('nav'),
@@ -176,28 +176,24 @@ function renderAiCode(isMatrix, counter) {
   const page = readFileSync(join(root, 'ai-code/index.html'), 'utf8')
     .replace(/{{(AI_CODE_(?:NAV|OFFER|SECTIONS))}}/g, (_, key) => fragments[key]);
   const content = {
-    AI_CODE_SKIP: isMatrix ? 'diagnosis' : 'cases',
+    AI_CODE_SKIP: 'diagnosis',
     AI_CODE_FOOTER_LINKS: fragment('footer-links'),
     AI_CODE_VARIANT: variant,
-    AI_CODE_SUFFIX: isMatrix ? ' · Matrix' : '',
-    AI_CODE_COLOR: isMatrix ? '#080e0c' : '#080f19',
-    AI_CODE_ICON: isMatrix ? '/ai-code-matrix/mark.svg' : '/favicon.svg',
-    AI_CODE_EXTRA_HEAD: isMatrix ? [
+    AI_CODE_SUFFIX: ' · Matrix',
+    AI_CODE_COLOR: '#080e0c',
+    AI_CODE_ICON: '/ai-code-matrix/mark.svg',
+    AI_CODE_EXTRA_HEAD: [
       '<link rel="stylesheet" href="/ai-code-matrix/styles.css">',
       '<script defer src="/ai-code-matrix/theme.js"></script>',
       '<script type="module" src="/ai-code-matrix/interface.js"></script>',
-    ].join('\n') + '\n' : '<link rel="stylesheet" href="/ai-code/service.css">',
+    ].join('\n') + '\n',
     AI_CODE_METRIKA_ID: counter,
-    AI_CODE_PORTRAIT: isMatrix
-      ? 'src="/ai-code-matrix/cat.svg" width="480" height="410"'
-      : 'src="/ai-code/cat-static.svg" width="640" height="590"',
-    AI_CODE_CASES: renderCases(isMatrix),
+    AI_CODE_PORTRAIT: 'src="/ai-code-matrix/cat.svg" width="480" height="410"',
+    AI_CODE_CASES: renderCases(true),
     AI_CODE_FOUNDERS: readFileSync(join(root, 'ai-code/founders.html'), 'utf8')
-      .replace('{{AI_CODE_TEAM_LABEL}}', isMatrix ? 'КОМАНДА' : '04 / КОМАНДА')
-      .replace('{{AI_CODE_ROMAN_TASK}}', isMatrix
-        ? 'Помогает описать задачу и согласовать результат.'
-        : 'Разбирается в задаче и согласует ожидаемый результат.'),
-    AI_CODE_ALTERNATE: isMatrix ? '<a href="/ai-code">Обычная версия ↗</a>' : '',
+      .replace('{{AI_CODE_TEAM_LABEL}}', 'КОМАНДА')
+      .replace('{{AI_CODE_ROMAN_TASK}}', 'Помогает описать задачу и согласовать результат.'),
+    AI_CODE_ALTERNATE: '<a href="/ai-code">Обычная версия ↗</a>',
   };
   return page.replace(/{{(AI_CODE_[A-Z_]+)}}/g, (_, key) => content[key]);
 }
@@ -272,7 +268,7 @@ async function sendAtlas(req, res, city, url) {
 function studioCsp(counter) {
   const frames = counter ? "'self'" : "'none'";
   return "default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; " +
-    `script-src 'self'; frame-src ${frames}`;
+    `script-src 'self'; style-src 'self'; frame-src ${frames}`;
 }
 
 // Keep the vendor script and automatic DOM tracking out of the studio document.
@@ -383,7 +379,7 @@ async function handle(req, res, database, { studioHome, indexable, studioIndexin
   const studioCounter = studioHome && Number(counter) > 0 ? counter : '';
   const alias = url.pathname.match(/^\/(marketplace|direct)\/(?:index\.html)?$/);
   if (alias) return send(res, 308, 'text/plain', 'Moved', { Location: '/' + alias[1] + url.search });
-  if ((home && studioHome) || url.pathname === '/marketplace' || url.pathname === '/direct') {
+  if ((home && studioHome) || servicePaths.includes(url.pathname)) {
     return sendLanding(req, res, 'text/html', renderStudio(studioCounter, home ? 'home' : url.pathname.slice(1)), {
       'Content-Security-Policy': studioCsp(studioCounter),
       'Referrer-Policy': 'no-referrer',
@@ -416,11 +412,10 @@ async function handle(req, res, database, { studioHome, indexable, studioIndexin
   if (url.pathname === '/ai-code/' || url.pathname === '/ai-code/index.html') return send(res, 308, 'text/plain', 'Moved', { Location: '/ai-code' });
   if (url.pathname === '/ai-code-matrix/' || url.pathname === '/ai-code-matrix/index.html') return send(res, 308, 'text/plain', 'Moved', { Location: '/ai-code-matrix' });
   if (aiCodeFiles.has(url.pathname) || matrixFiles.has(url.pathname)) {
-    const isMatrix = url.pathname === '/ai-code-matrix';
     const path = url.pathname;
     try {
-      if (url.pathname === '/ai-code' || isMatrix) {
-        const html = renderAiCode(isMatrix, counter);
+      if (path === '/ai-code-matrix') {
+        const html = renderMatrix(counter);
         return sendLanding(req, res, 'text/html', html, {
           ...(counter ? { 'Content-Security-Policy': portfolioCsp } : {}),
         });
@@ -439,15 +434,7 @@ async function handle(req, res, database, { studioHome, indexable, studioIndexin
     }
   }
   if (url.pathname === '/php2shell/' || url.pathname === '/php2shell/index.html') return send(res, 308, 'text/plain', 'Moved', { Location: '/php2shell' });
-  if (php2shellFiles.has(url.pathname)) {
-    const path = url.pathname === '/php2shell' ? '/php2shell/index.html' : url.pathname;
-    try {
-      const file = readFileSync(resolve(root, '.' + path));
-      return sendLanding(req, res, mime[extname(path)], url.pathname === '/php2shell'
-        ? file.toString().replace('{{PORTRAIT}}', () => portrait) : file);
-    }
-    catch { return send(res, 404, 'text/plain', 'Not found'); }
-  }
+
   if (url.pathname === '/simworld/' || url.pathname === '/simworld/index.html') {
     return send(res, 308, 'text/plain', 'Moved', { Location: '/simworld' + url.search });
   }

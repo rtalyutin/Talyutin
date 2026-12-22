@@ -2,12 +2,14 @@
 const destinations = new Map([
   ['hero', { place: 'hero', target: 'contact' }],
   ['examples', { place: 'hero', target: 'examples' }],
-  ['demo', { place: 'examples', target: 'contact' }],
-  ['launch', { place: 'pricing', target: 'launch' }],
-  ['support', { place: 'pricing', target: 'support' }],
+  ['cases', { place: 'hero', target: 'cases' }],
+  ['provider', { place: 'hero', target: 'provider' }],
 ]);
+const services = ['marketplace', 'direct', 'ai-code', 'php2shell'];
 
 function enable(counter) {
+  const key = location.pathname.slice(1);
+  const service = services.includes(key) ? key : '';
   const { port1, port2 } = new MessageChannel();
   const frame = document.createElement('iframe');
   frame.title = 'Статистика ИИ-КОТа';
@@ -20,7 +22,7 @@ function enable(counter) {
     () => {
       // An opaque frame cannot be addressed by origin. Transfer a private port
       // to this frame only. No user values cross the channel.
-      const path = ['/marketplace', '/direct'].includes(location.pathname) ? location.pathname : '/';
+      const path = '/' + service;
       frame.contentWindow.postMessage({ id: counter, path }, '*', [port2]);
     },
     { once: true }
@@ -32,17 +34,23 @@ function enable(counter) {
     for (const goal of pending) port1.postMessage(goal);
     pending = null;
   };
-  function send(...goal) {
+  function send(name, params = {}) {
+    const goal = [name, service ? { ...params, service } : params];
     if (!pending) port1.postMessage(goal);
     else if (pending.length < 64) pending.push(goal);
   }
 
   const seen = new Set();
-  document.addEventListener('studio:example', ({ detail: niche }) => {
-    if (!['cleaning', 'rental', 'shelves'].includes(niche) || seen.has(niche)) return;
+  function example(niche) {
+    if (
+      !['cleaning', 'rental', 'shelves', 'yarkiberseason', 'talyutin-online', 'provider'].includes(niche) ||
+      seen.has(niche)
+    )
+      return;
     seen.add(niche);
     send('studio_example', { niche });
-  });
+  }
+  document.addEventListener('studio:example', ({ detail }) => example(detail));
   document.getElementById('answers')?.addEventListener(
     'input',
     () => {
@@ -56,11 +64,13 @@ function enable(counter) {
     if (mode === 'draft' || mode === 'direct') send('studio_tg', { mode });
   });
   document.addEventListener('click', (event) => {
+    const sample = event.target.closest?.('[data-example]');
+    if (sample && !sample.closest('details[open] > summary')) example(sample.dataset.example);
     const link = event.target.closest?.('a');
     if (!link) return;
     if (link.hasAttribute('data-telegram')) send('studio_tg', { mode: 'direct' });
     const service = link.dataset.open;
-    if (['marketplace', 'direct', 'ai-code', 'php2shell'].includes(service)) {
+    if (services.includes(service)) {
       send('studio_service', { service, place: link.closest('#intro') ? 'hero' : 'services' });
     }
     const destination = destinations.get(link.dataset.cta);

@@ -1,5 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { servicePaths } from '../studio.mjs';
 import { chromium } from 'playwright';
 import { startLocalStudio } from './studio-fixture.mjs';
 
@@ -24,7 +25,7 @@ try {
         new URL(route.request().url()).origin === server.origin ? route.continue() : route.abort()
       );
       await page.addInitScript((color) => localStorage.setItem('iikot-matrix-theme', color), theme);
-      for (const kind of ['home', 'marketplace', 'direct']) {
+      for (const kind of ['home', ...servicePaths.map((path) => path.slice(1))]) {
         await page.goto(server.origin + (kind === 'home' ? '/' : '/' + kind));
         await page.waitForSelector('html[data-matrix-theme="' + theme + '"] .code-rain');
         await page.waitForSelector(kind === 'home' ? '.picker' : '#brief');
