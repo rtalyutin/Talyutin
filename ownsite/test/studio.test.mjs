@@ -585,6 +585,7 @@ test('robots, sitemap and canonical URLs agree before and after the switch', asy
         '/ai-code-matrix',
         '/pereslavl',
         '/yaroslavl',
+        '/yaroslavl-walk',
         '/php2shell',
         '/support',
         '/simworld',
@@ -703,6 +704,7 @@ test('production sitemap and robots expose only the studio and research on the c
     '/support',
     '/pereslavl',
     '/yaroslavl',
+    '/yaroslavl-walk',
     '/simworld',
     '/cat-modeler',
   ];

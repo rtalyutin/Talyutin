@@ -1,0 +1,89 @@
+{
+  "format": 1,
+  "release": "aee60ff4036176241b59fc3ec23654404550dd97a809e56578b8a916073d2a74",
+  "world": "a2860b6018c61989a85f56bb83bde930a6e99fe322f2091543cafb1c8cd962cc",
+  "catalogue": "74cec68e3a5e3844cd5c8918d013bfa1e771de8bf283d332cae19461bdc702a9",
+  "years": [
+    1911
+  ],
+  "zone": {
+    "name": "strelka",
+    "bounds": [
+      628,
+      205,
+      944,
+      382
+    ],
+    "axes": "east,up,south/m"
+  },
+  "files": {
+    "mesh.bin.gz": {
+      "sha256": "a868fccbe3f6995a314baeedbf815ccba3b57b9f15c21a8e27e440b54615b848",
+      "bytes": 3235446
+    },
+    "scene.json": {
+      "sha256": "016f60991fc9ee391bf9a37f2321e3592912c4d30c07e80d267b8c631a5541a1",
+      "bytes": 186072
+    },
+    "cover.webp": {
+      "sha256": "c010392ac3a9b0c61f52014c6a29e4603b5c19adf1405a7f9ac5a24600929d77",
+      "bytes": 1703950
+    },
+    "mineral.webp": {
+      "sha256": "574d332c3eead0bcbbef97d6a9052c886df23c4506ba1fe0a16cf9b1f87c65d1",
+      "bytes": 672076
+    },
+    "relief.webp": {
+      "sha256": "323138c829f9da59ac12c3deb89a02d3024b703d23ec1478a00313383de54263",
+      "bytes": 706622
+    },
+    "herbs.webp": {
+      "sha256": "29c5e9d5ae8253ecc0328a86eb53cef465cb0546f2b1c4d92868493ee5b47041",
+      "bytes": 169304
+    },
+    "grove.webp": {
+      "sha256": "c61cf7dd7fe8893e1636bafc2301eefa3fafdc7b4d33f048556b5f5568459297",
+      "bytes": 40968
+    },
+    "clouds.webp": {
+      "sha256": "17fcdd7b0e3d84f4d785f53bbf8a5d73a36627fe9ae1b7462508d5400bbdea2e",
+      "bytes": 280258
+    },
+    "soil.webp": {
+      "sha256": "d182782830c882a5da43b1c34509cfe14d341f226109fd7cb707a7df1f62d17e",
+      "bytes": 1328610
+    },
+    "grass.webp": {
+      "sha256": "e852d0b3f7dfbcc7a80615161dc4acb89b290c3110109c362c7e2b3c4691768b",
+      "bytes": 1008012
+    },
+    "reflection.webp": {
+      "sha256": "fafdca18370e3e42e1cabd793af0d4aaeb3a365f537e35fc431a2f87ad26ed27",
+      "bytes": 79588
+    },
+    "landlight.webp": {
+      "sha256": "9abe6fccd8ddae22aebff29b02afef12e54a952c9fc403d19ad422272cf9b0e8",
+      "bytes": 1222826
+    },
+    "walls.webp": {
+      "sha256": "aa7061ef635d755f234daf7a0532a25fc0560efa331dfae87c96619e1be9cf36",
+      "bytes": 1312210
+    },
+    "GolosText.ttf": {
+      "sha256": "7beaf350d662e9304e61f0781d90ff340ed013c04b2e56607a160db444be2a4c",
+      "bytes": 180364
+    },
+    "Prata-Regular.ttf": {
+      "sha256": "3b2b880737be3bda5f03554297b758516876157c88f9e3b3bae8fa1fc96a2c2c",
+      "bytes": 101284
+    },
+    "OFL-golostext.txt": {
+      "sha256": "ff532f9e8789f09a9fdffc3c0954eedfb0a48be77b2e2eb90f5f82e4f347f50c",
+      "bytes": 4394
+    },
+    "OFL-prata.txt": {
+      "sha256": "1e055d25bde41906cc2e1a08bc156e7776d5084e1640d75dbd0065a937b488e3",
+      "bytes": 4476
+    }
+  }
+}

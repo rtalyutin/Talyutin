@@ -1,0 +1,200 @@
+import type { Barrier, Heights, Rect, Vec2 } from './contract.ts';
+
+export const radius = 0.32;
+export const eyeHeight = 1.7;
+export const stature = 1.86;
+export const stride = 0.0625;
+const cell = 8;
+export const shoreGuard = 0.045;
+const footRing = Array.from({ length: 12 }, (_, k) => {
+  // Circumscribed polygon covers the full support circle, including the toe.
+  const length = radius / Math.cos(Math.PI / 12);
+  return [length * Math.cos((k * Math.PI) / 6), length * Math.sin((k * Math.PI) / 6)];
+});
+type TerrainLimit = 'edge' | 'water' | 'slope' | 'unknown';
+export type Limit = TerrainLimit | 'wall' | null;
+export interface Foot {
+  x: number;
+  z: number;
+  level: number;
+}
+export type Step = Foot & { limit: Limit; object?: number };
+
+export function groundLevel(grid: Heights, x: number, z: number) {
+  const u = (x - grid.x) / grid.pitch;
+  const v = (z - grid.z) / grid.pitch;
+  const i = Math.floor(u),
+    j = Math.floor(v);
+  if (
+    !Number.isFinite(u) ||
+    !Number.isFinite(v) ||
+    i < 0 ||
+    j < 0 ||
+    i + 1 >= grid.width ||
+    j + 1 >= grid.depth
+  )
+    return null;
+  const a = u - i,
+    b = v - j;
+  const k = j * grid.width + i;
+  const h = grid.samples;
+  // Same diagonal as the indexed terrain. Bilinear interpolation would make a second surface.
+  const level =
+    (1 - Math.max(a, b)) * h[k] +
+    Math.min(a, b) * h[k + grid.width + 1] +
+    Math.abs(a - b) * h[k + (a > b ? 1 : grid.width)];
+  return Number.isFinite(level) ? level : null;
+}
+
+function closest(points: Vec2[], x: number, z: number) {
+  let inside = false;
+  let best = Number.POSITIVE_INFINITY,
+    dx = 0,
+    dz = 0;
+  let a = points.at(-1) as Vec2;
+  for (const b of points) {
+    const u = b[0] - a[0],
+      v = b[1] - a[1];
+    if (a[1] > z !== b[1] > z && x < a[0] + (u * (z - a[1])) / v) inside = !inside;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * u + (z - a[1]) * v) / (u * u + v * v)));
+    const px = x - (a[0] + t * u),
+      pz = z - (a[1] + t * v);
+    const d = px * px + pz * pz;
+    if (d < best) {
+      best = d;
+      dx = px;
+      dz = pz;
+    }
+    a = b;
+  }
+  return { inside, distance: Math.sqrt(best), dx, dz, needed: radius };
+}
+
+function contact(barrier: Barrier, x: number, z: number) {
+  if ('points' in barrier) return closest(barrier.points, x, z);
+  const [a, b, r] = barrier.circle,
+    dx = x - a,
+    dz = z - b;
+  const distance = Math.hypot(dx, dz);
+  return { inside: distance < r, distance, dx, dz, needed: radius + r };
+}
+function limits(shape: Barrier): Rect {
+  if ('circle' in shape) {
+    const [x, z, r] = shape.circle;
+    return [x - r, z - r, x + r, z + r];
+  }
+  const xs = shape.points.map((p) => p[0]),
+    zs = shape.points.map((p) => p[1]);
+  return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+}
+
+function key(i: number, j: number) {
+  return `${i},${j}`;
+}
+function clamp(t: number, lo: number, hi: number) {
+  return Math.max(lo, Math.min(t, hi));
+}
+
+/** A static barrier is the conservative footprint swept through the player's height at export. */
+export class Ground {
+  readonly grid: Heights;
+  readonly area: Rect;
+  readonly #cells = new Map<string, Barrier[]>();
+
+  constructor(grid: Heights, area: Rect, barriers: Barrier[]) {
+    this.grid = grid;
+    this.area = area;
+    for (const shape of barriers) {
+      const [x0, z0, x1, z1] = limits(shape);
+      for (let i = Math.floor((x0 - radius) / cell); i <= Math.floor((x1 + radius) / cell); i++) {
+        for (let j = Math.floor((z0 - radius) / cell); j <= Math.floor((z1 + radius) / cell); j++) {
+          const id = key(i, j);
+          const range = this.#cells.get(id) ?? [];
+          range.push(shape);
+          this.#cells.set(id, range);
+        }
+      }
+    }
+  }
+
+  #near(x: number, z: number) {
+    return this.#cells.get(key(Math.floor(x / cell), Math.floor(z / cell))) ?? [];
+  }
+
+  distanceToEdge(x: number, z: number) {
+    const [a, b, c, d] = this.area;
+    return Math.min(x - a, z - b, c - x, d - z) - radius;
+  }
+
+  support(x: number, z: number): Foot | TerrainLimit {
+    if (this.distanceToEdge(x, z) < -1e-8) return 'edge';
+    const level = groundLevel(this.grid, x, z);
+    if (level === null) return 'unknown';
+    if (level <= shoreGuard) return 'water';
+    for (const [u, v] of footRing) {
+      const foot = groundLevel(this.grid, x + u, z + v);
+      if (foot === null) return 'unknown';
+      if (foot <= shoreGuard) return 'water';
+      if (Math.abs(foot - level) > 0.347) return 'slope';
+    }
+    return { x, z, level };
+  }
+
+  #placement(x: number, z: number): Foot | NonNullable<Limit> {
+    const foot = this.support(x, z);
+    if (typeof foot === 'string') return foot;
+    for (const wall of this.#near(x, z)) {
+      const hit = contact(wall, x, z);
+      if (hit.inside || hit.distance < hit.needed - 1e-7) return 'wall';
+    }
+    return foot;
+  }
+
+  safe(x: number, z: number): Foot | null {
+    const result = this.#placement(x, z);
+    return typeof result === 'string' ? null : result;
+  }
+
+  // Substeps are shorter than the radius. Starting outside, a disc cannot jump a thin wall.
+  #advance(last: Foot, dx: number, dz: number): Step {
+    const [a, b, c, d] = this.area;
+    let x = clamp(last.x + dx, a + radius, c - radius);
+    let z = clamp(last.z + dz, b + radius, d - radius);
+    let limit: Limit = x !== last.x + dx || z !== last.z + dz ? 'edge' : null;
+    let object: number | undefined;
+    for (let i = 0; i < 4; i++) {
+      let obstructed = false;
+      for (const wall of this.#near(x, z)) {
+        const hit = contact(wall, x, z);
+        if (hit.distance >= hit.needed && !hit.inside) continue;
+        object = wall.id;
+        limit = 'wall';
+        if (hit.inside || hit.distance < 1e-9) return { ...last, limit, object };
+        const diff = (hit.needed - hit.distance + 1e-6) / hit.distance;
+        x += hit.dx * diff;
+        z += hit.dz * diff;
+        obstructed = true;
+        break;
+      }
+      if (!obstructed) break;
+    }
+    const foot = this.#placement(x, z);
+    if (typeof foot === 'string') {
+      return { x: last.x, z: last.z, level: last.level, limit: limit ?? foot, object };
+    }
+    if (
+      Math.abs(foot.level - last.level) > stride * 1.04 ||
+      Math.hypot(x - last.x, z - last.z) > Math.hypot(dx, dz) + 0.0001
+    )
+      return { x: last.x, z: last.z, level: last.level, limit: 'slope' };
+    return { ...foot, limit, object };
+  }
+  move(start: Foot, dx: number, dz: number): Step {
+    const length = Math.hypot(dx, dz);
+    if (!Number.isFinite(length) || length > 2) throw new RangeError('Недопустимый шаг');
+    const count = Math.max(1, Math.ceil(length / stride));
+    let point: Step = { x: start.x, z: start.z, level: start.level, limit: null };
+    for (let i = 0; i < count; i++) point = this.#advance(point, dx / count, dz / count);
+    return point;
+  }
+}

@@ -1,0 +1,400 @@
+import type { MapName, Pass } from './contract.ts';
+
+export const textureRules: Record<MapName, { repeat: boolean; mips: boolean }> = {
+  mineral: { repeat: true, mips: true },
+  relief: { repeat: true, mips: true },
+  cover: { repeat: false, mips: true },
+  herbs: { repeat: false, mips: true },
+  grove: { repeat: false, mips: true },
+  clouds: { repeat: false, mips: true },
+  reflection: { repeat: false, mips: true },
+  soil: { repeat: true, mips: true },
+  grass: { repeat: true, mips: true },
+  walls: { repeat: false, mips: false },
+  landlight: { repeat: false, mips: true },
+};
+
+// Stages are GLSL ES 3.00, in the same colour space on both rendering paths.
+const header = `
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+uniform mat4 clip;
+uniform vec3 eye;
+uniform vec3 sun;
+uniform vec3 rightAxis;
+uniform vec3 upAxis;
+uniform vec3 forwardAxis;
+uniform vec4 lightRect;
+uniform vec4 covering;
+uniform float time;
+`;
+
+const attributes = `
+layout(location=0) in vec3 point;
+layout(location=1) in vec4 normalCode;
+layout(location=2) in vec4 tint;
+layout(location=3) in vec2 st;
+layout(location=4) in vec4 anchor;
+layout(location=5) in vec4 stretch;
+`;
+const outputs = `
+out vec3 local;
+out vec3 n;
+out vec4 paint;
+out vec2 uv;
+flat out int kind;
+`;
+const vertexWorld = `
+void main(){
+  float a=anchor.w;
+  float c=cos(a),s=sin(a);
+  mat2 rotate=mat2(c,-s,s,c);
+  vec3 p=point*stretch.xyz;
+  p.xz=rotate*p.xz;
+  kind=int(normalCode.w);
+  n=normalCode.xyz/127.;
+  n.xz=rotate*n.xz;
+  uv=st;
+  paint=vec4(tint.rgb*stretch.w,tint.a);
+  if(kind==12){
+    float d=distance(eye.xz,anchor.xz);
+    p.y-=.50*smoothstep(29.,53.,d);
+  }
+  local=p+anchor.xyz;
+  gl_Position=clip*vec4(local-eye,1.);
+}`;
+const vertexSky = `
+void main(){
+  local=forwardAxis+point.x*rightAxis+point.y*upAxis;
+  gl_Position=vec4(point.xy,1.,1.);
+}`;
+
+const fragment = `
+in vec3 local;
+in vec3 n;
+in vec4 paint;
+in vec2 uv;
+flat in int kind;
+out vec4 finalColour;
+uniform sampler2D mineralTex;
+uniform sampler2D reliefTex;
+uniform sampler2D herbsTex;
+uniform sampler2D groveTex;
+uniform sampler2D coverTex;
+uniform sampler2D landlightTex;
+uniform sampler2D wallsTex;
+uniform sampler2D cloudsTex;
+uniform sampler2D soilTex;
+uniform sampler2D grassTex;
+uniform sampler2D reflectionTex;
+
+const vec3 warmth=vec3(1.15,.975,.742);
+float sat(float v){return clamp(v,0.,1.);}
+vec3 sq(vec3 v){return v*v;}
+vec3 finishColour(vec3 linearRGB){
+  // Shoulder preserves bright limestone details. All effects above it are in linear light.
+  vec3 base=max(vec3(.0),linearRGB);
+  vec3 excess=max(base-vec3(.69),vec3(.0));
+  base=base-excess+excess/(1.+excess*2.99);
+  return clamp(sqrt(base)*1.046-.037,0.,1.);
+}
+vec3 haze(vec3 ray){
+  float morning=pow(sat(dot(ray,sun)),4.);
+  return mix(vec3(.695,.773,.806),vec3(1.04,.881,.692),morning);
+}
+vec3 air(vec3 color,vec3 ray,float d){
+  // Across the Volga the low floodplain is 600–850 m away. Longer visibility
+  // keeps the opposite bank distinct, while the city still fades into haze.
+  float across=smoothstep(.22,.70,ray.x);
+  float low=1.-exp(-mix(.00078,.00051,across)*max(0.,d-10.));
+  float mist=smoothstep(435.+175.*across,1130.+300.*across,d);
+  return mix(color,haze(ray),mix(low,1.,mist));
+}
+vec3 sky(vec3 ray){
+  float y=sat(ray.y);
+  float glare=sat(dot(ray,sun));
+  vec3 horizon=haze(ray);
+  vec3 clear=mix(horizon,vec3(.033,.185,.411),1.-exp(-4.15*y));
+  clear+=vec3(.28,.164,.067)*pow(glare,9.);
+  vec2 cuv=vec2(atan(ray.z,ray.x)*.15915494+.5,asin(y)*.63661977);
+  // Avoid the longitude seam in implicit derivatives at the wrap point.
+  vec3 cloud=textureLod(cloudsTex,cuv,0.).rgb;
+  vec3 pure=mix(vec3(.183,.264,.415),vec3(1.34,1.21,.984),pow(cloud.g,3.8));
+  float fade=smoothstep(.01,.13,y);
+  clear=mix(clear,vec3(.84,.865,.904),cloud.b*fade);
+  clear=mix(clear,pure,cloud.r*fade);
+  clear+=vec3(1.72,1.37,.79)*(pow(glare,170.)+.39*pow(glare,22.))*(1.-cloud.r*.79);
+  clear+=vec3(4.0,3.8,2.7)*smoothstep(.99989,.99998,glare);
+  return clear;
+}
+vec3 naturalLight(vec3 norm,vec2 light){
+  float halfSky=.5+.5*norm.y;
+  vec3 diffuse=mix(vec3(.346,.265,.182),vec3(.267,.419,.638),halfSky);
+  float contact=.095+.92*light.y;
+  return diffuse*contact+warmth*1.12*max(0.,dot(norm,sun))*light.x;
+}
+vec3 landLight(vec2 xz){
+  vec2 v=(xz-lightRect.xy)/lightRect.zw;
+  vec3 sampleLight=texture(landlightTex,v).rgb;
+  vec2 margin=min(v,vec2(1.)-v)*lightRect.zw;
+  return mix(vec3(1.,.865,.0),sampleLight,smoothstep(.0,10.,min(margin.x,margin.y)));
+}
+`;
+
+const stone = `
+float fineBar(float along,float halfWidth){
+  float distanceToEdge=abs(fract(along+.5)-.5);
+  float aa=clamp(fwidth(along)*.62,.001,.55);
+  return (1.-smoothstep(halfWidth-aa,halfWidth+aa,distanceToEdge))*min(1.,.165/aa);
+}
+float glazing(vec3 param){
+  vec2 p=param.xy;
+  float aspect=param.z;
+  float root=1.-.5*aspect;
+  vec2 arch=vec2(p.x-.5,(p.y-root)/aspect);
+  float fan=atan(arch.y,arch.x)*1.2732395;
+  float rays=fineBar(fan,.015/max(.098,length(arch)));
+  float bars=max(fineBar(4.*p.x,.039),fineBar((p.y-root)*4./aspect,.036));
+  float ring=length(vec2(arch.x,max(.0,arch.y)));
+  float rim=1.-smoothstep(.017,.036+min(.04,fwidth(ring)),abs(.49-ring));
+  return max(rim,p.y>root?rays:bars);
+}
+void main(){
+  vec3 here=local-eye;
+  float d=length(here);
+  vec3 ray=here/d;
+  vec3 norm=normalize(n);
+  if(dot(norm,ray)>.0)norm=-norm;
+  vec2 light=uv.x>0.?texture(wallsTex,uv).rg:vec2(uv.y,paint.w);
+  vec3 absn=abs(norm);
+  vec2 coord=absn.y>.74?local.xz:vec2(absn.x>absn.z?local.z:local.x,local.y);
+  float detail=1.-smoothstep(38.,124.,d);
+  vec3 pat=texture(mineralTex,coord*.27).rgb-.5;
+  float grain=texture(reliefTex,coord*.84).b-.5;
+  float blot=texture(mineralTex,coord*.082).r-.5;
+  vec3 pigment=kind==16?vec3(.212,.263,.290):kind==17?vec3(.109,.13,.15):paint.rgb;
+  if(kind==1||kind==2){
+    float marks=pat.r*.119+blot*.105+grain*.20;
+    if(kind==2)marks+=pat.b*.08;
+    pigment*=1.+marks*detail;
+    pigment*=mix(vec3(.871,.857,.819),vec3(1.),smoothstep(.18,.58,light.g));
+  }
+  if(kind==3||kind==7||kind==8){
+    float wood=texture(mineralTex,coord*vec2(2.42,.19)).r-.5;
+    pigment*=1.+(wood*.33+grain*.29+pat.r*.16)*detail;
+  }
+  vec3 halfVector=normalize(sun-ray);
+  float shine=max(dot(norm,halfVector),0.);
+  vec3 reflection=reflect(ray,norm);
+  float fresnel=pow(1.-sat(dot(-ray,norm)),4.);
+  vec3 base=sq(pigment);
+  vec3 color=base*naturalLight(norm,light)+.025*warmth*light.r*pow(shine,13.);
+  if(kind==4){
+    // Gilding: a dark band below the skyline and a narrow, view-dependent glint.
+    float h=reflection.y;
+    float variation=.99+.024*sin(atan(norm.x,norm.z)*43.+pat.r)+grain*.069;
+    float field=.118+.25*sat(-h*2.5);
+    float dome=mix(1.49,.253,smoothstep(-.08,.88,h));
+    float env=mix(field,dome,smoothstep(-.095,.099,h+pat.r*.041));
+    float glare=pow(max(0.,dot(sun,reflection)),19.);
+    vec3 gilding=base*vec3(1.,.79,.49);
+    color=mix(gilding,vec3(1.,.83,.56),fresnel*.83)*variation*
+      ((.14+.88*light.g)*env+.48*light.r*max(.0,dot(norm,sun))+1.41*glare);
+    color+=light.r*warmth*vec3(5.1,4.2,2.1)*pow(shine,163.);
+  }else if(kind==6||kind==16||kind==17){
+    vec3 r=normalize(reflection+.039*vec3(pat.r,pat.g,blot));
+    vec2 sampleAt=vec2(atan(r.z,r.x)*.15915494+.5,asin(clamp(r.y,-1.,1.))*.31830989+.5);
+    vec4 probe=textureLod(reflectionTex,sampleAt,clamp(log2(d*.066),1.25,4.1));
+    vec3 mirrored=mix(sky(r),sq(probe.rgb),probe.a);
+    float mask=smoothstep(-.32,.19,r.y)*.65+.35;
+    color=base*.52+mirrored*vec3(.77,.87,1.)*(.25+.49*fresnel)*(.34+.68*light.y)*mask+warmth*light.x*pow(shine,113.);
+    if(kind==16||kind==17){
+      vec3 bar=sq(vec3(.84,.80,.71))*naturalLight(norm,light);
+      if(kind==17){color*=.46;bar*=.56;}
+      color=mix(color,bar,glazing(paint.rgb));
+    }
+  }else if(kind==5){
+    color*=1.+pat.r*.13;
+    color+=vec3(.078,.095,.15)*light.g*(.16+fresnel)+.37*warmth*light.x*pow(shine,55.);
+  }
+  finalColour=vec4(finishColour(air(color,ray,d)),1.);
+}`;
+
+const floorSource = `
+// Blend translated patches across a triangular lattice. Use gradients from
+// the unbroken coordinates so mip selection stays stable at each cell edge.
+vec2 phase(vec2 id){
+  vec3 v=fract(id.xyx*vec3(.1031,.1030,.0973));
+  v+=dot(v,v.yzx+33.33);
+  return fract((v.xx+v.yz)*v.zy);
+}
+vec3 fieldSample(sampler2D tile,vec2 p,vec3 average){
+  vec2 grid=mat2(1.,.0,-.57735,1.1547)*p*1.52;
+  vec2 base=floor(grid);
+  vec2 cell=grid-base;
+  bool lower=cell.x+cell.y<=1.;
+  vec3 weights=lower?vec3(1.-cell.x-cell.y,cell):vec3(cell.x+cell.y-1.,1.-cell.yx);
+  weights=weights*weights;
+  weights/=max(dot(weights,vec3(1.)),.001);
+  vec2 dx=dFdx(p)*.821;
+  vec2 dy=dFdy(p)*.821;
+  vec2 u=p+phase(base+(lower?vec2(0.):vec2(1.)));
+  vec2 v=p+phase(base+vec2(1.,0.));
+  vec2 w=p+phase(base+vec2(0.,1.));
+#ifdef SHARED_MIP
+  // Isotropic filtering has the same footprint for all three translations.
+  // SwiftShader benefits from computing a single level instead of three.
+  vec2 size=vec2(textureSize(tile,0));
+  float level=.5*log2(max(1.,max(dot(size*dx,size*dx),dot(size*dy,size*dy))));
+  vec3 a=textureLod(tile,u,level).rgb;
+  vec3 b=textureLod(tile,v,level).rgb;
+  vec3 c=textureLod(tile,w,level).rgb;
+#else
+  vec3 a=textureGrad(tile,u,dx,dy).rgb;
+  vec3 b=textureGrad(tile,v,dx,dy).rgb;
+  vec3 c=textureGrad(tile,w,dx,dy).rgb;
+#endif
+  return average+(a*weights.x+b*weights.y+c*weights.z-average)*inversesqrt(dot(weights,weights));
+}
+void main(){
+  vec3 here=local-eye;
+  float d=length(here);
+  vec2 p=local.xz;
+  vec3 flux=landLight(p);
+  vec2 field=mat2(.7174,-.6967,.6967,.7174)*p;
+  vec2 drift=vec2(textureLod(mineralTex,p*.0068,6.).r,
+                   textureLod(mineralTex,field*.0113,6.65).r)-.5;
+  vec3 broad=texture(mineralTex,(field+drift*14.)*.0278).rgb-.5;
+  vec3 mid=texture(mineralTex,(p+drift*2.7)*.148).rgb-.5;
+  vec3 grit=texture(mineralTex,p*.588).rgb-.5;
+  vec3 bump=texture(reliefTex,p*.148).rgb-.5;
+  vec2 edge=p+(broad.rb+mid.rg+grit.br*.48)*1.72;
+  vec3 source=texture(coverTex,(edge-covering.xy)*covering.zw).rgb;
+  float meadow=smoothstep(-.035,.10,source.g-source.r+.077*mid.r+.11*grit.b);
+  float shore=1.-smoothstep(.05,1.4,local.y);
+  float dry=smoothstep(.045,.61,local.y);
+  float worn=sat(.50+broad.x+mid.r*1.3);
+  float stones=(1.-meadow)*(1.-shore)*(1.-flux.b)*(.73+.27*worn);
+  vec3 norm=normalize(n+vec3(bump.x,0.,bump.y)*stones*.71);
+  // Perturb the field on two different scales to break up parallel bands
+  // at grazing angles without changing the route, the shoreline or the light.
+  vec2 groundUV=mat2(.921,.389,-.389,.921)*p+7.5*drift;
+  vec3 soil=fieldSample(soilTex,groundUV*.237,vec3(.698,.592,.451));
+  soil*=mix(vec3(.942,.926,.867),vec3(1.069,1.105,1.164),worn);
+  soil*=1.+.162*broad.r+.13*mid.r+.084*grit.r+.10*grit.b+.127*bump.z;
+  soil*=1.+.49*stones*mid.g;
+  vec3 leaf=fieldSample(grassTex,groundUV*.252,vec3(.384,.451,.247));
+  leaf=mix(leaf,vec3(.384,.451,.247),.66*smoothstep(29.,90.,d));
+  leaf*=mix(vec3(.692,.74,.72),vec3(1.284,1.235,1.18),sat(.40+broad.r+drift.x*.9+.67*mid.r));
+  leaf*=1.+.104*grit.r+.125*mid.b+.118*grit.b+.107*bump.z;
+  vec3 pigment=mix(soil,leaf,meadow*(1.-shore));
+  pigment=mix(pigment,source,smoothstep(23.,165.,d)*.84);
+  pigment*=.73+.27*dry;
+  vec3 result=sq(pigment)*naturalLight(norm,flux.xy);
+  result*=1.-.21*meadow*smoothstep(36.,280.,d);
+  result+=vec3(.022,.016,.009)*flux.y*meadow;
+  result*=1.-.38*smoothstep(390.,655.,d)*meadow;
+  result*=1.+(.63*drift.y-.40*drift.x)*meadow*smoothstep(15.,70.,d);
+  finalColour=vec4(finishColour(air(result,here/d,d)),1.);
+}`;
+
+const cutout = `
+void main(){
+  vec4 texel=kind==13?texture(groveTex,uv):texture(herbsTex,uv);
+  if(texel.a<(kind==12?.39:.36))discard;
+  vec3 here=local-eye;
+  float d=length(here);
+  vec3 ray=here/d;
+  vec3 pigment=paint.rgb;
+  vec3 color;
+  if(kind==13){
+    color=sq(texel.rgb*pigment)*1.08;
+  }else if(kind==11){
+    float lambert=dot(n,sun);
+    float through=pow(sat(dot(ray,sun)),3.);
+    vec3 lighting=vec3(.34,.403,.411)*(.82+.43*n.y)+warmth*(.15+max(.0,lambert)*.91);
+    lighting+=vec3(.95,.88,.33)*through*.67;
+    pigment*=mix(texel.rrr,texel.rgb,.47)*vec3(1.48,1.40,1.53);
+    color=sq(pigment)*lighting;
+  }else{
+    vec2 flux=landLight(local.xz).rg;
+    float top=sat(2.*(1.-uv.y));
+    pigment*=texel.rgb*1.56;
+    float flower=smoothstep(.69,.78,texel.b);
+    pigment=mix(pigment,texel.rgb,flower);
+    color=sq(pigment)*naturalLight(vec3(0.,1.,0.),flux)*(.53+top*.91);
+  }
+  finalColour=vec4(finishColour(air(color,ray,d)),1.);
+}`;
+
+const river = `
+uniform sampler2D mirrorTex;
+uniform bool hasMirror;
+void main(){
+  vec3 here=local-eye;
+  float d=length(here);
+  vec3 ray=here/d;
+  vec2 p=local.xz;
+  vec2 course=mat2(.792,.611,-.611,.792)*p;
+  vec2 wind=textureLod(mineralTex,course*.009+time*vec2(.0013,-.0017),4.).rb-.5;
+  float level=clamp(log2(.076*d),.89,5.6);
+  vec2 ripple=textureLod(reliefTex,course*vec2(.027,.071)+wind*.015+time*vec2(.012,.009),level*.63).rg-.5;
+  vec2 swell=textureLod(mineralTex,p*vec2(.029,.067)+time*vec2(.006,-.007),level).rb-.5;
+  vec2 q=(.26*ripple+.17*swell)*(.89+wind.x*1.12);
+  vec2 slope=q*mix(.98,.33,smoothstep(34.,250.,d));
+  vec3 norm=normalize(vec3(slope.x,1.,slope.y));
+  vec3 reflected=reflect(ray,norm);
+  float f=pow(1.-sat(-dot(norm,ray)),4.);
+  vec3 incoming=sky(reflected);
+  if(hasMirror){
+    vec4 projected=clip*vec4(here,1.);
+    vec2 sampleAt=.5+.5*projected.xy/projected.w;
+    // The alpha channel represents coverage, with black outside the silhouettes.
+    vec4 boat=textureLod(mirrorTex,sampleAt+q*vec2(.09,.27),0.);
+    vec2 margin=min(sampleAt,vec2(1.)-sampleAt);
+    float amount=.76*smoothstep(.0,.02,min(margin.x,margin.y));
+    incoming=incoming*(1.-amount*boat.a)+boat.rgb*amount;
+  }
+  vec3 water=mix(vec3(.037,.125,.150),incoming,.115+.53*f);
+  water*=.98+.11*swell.x+.14*wind.x;
+  water+=vec3(2.9,2.36,1.77)*pow(sat(dot(reflected,sun)),299.);
+  finalColour=vec4(finishColour(air(water,ray,d)),1.);
+}`;
+
+const mirror = {
+  vertex: `${header + attributes}
+ out vec3 tintMirror;
+ out float height;
+ void main(){
+   // Vessel coordinates are already in the world frame in YW01.
+   vec3 norm=normalCode.xyz/127.;
+   height=point.y;
+   tintMirror=tint.rgb*tint.rgb*(.28+max(.0,dot(norm,sun))*.8);
+   gl_Position=clip*vec4(point*vec3(1.,-1.,1.)-eye,1.);
+ }`,
+  fragment: `${header}
+ in vec3 tintMirror;
+ in float height;
+ out vec4 colour;
+ void main(){
+   if(height<.0)discard;
+   colour=vec4(tintMirror,1.);
+ }`,
+};
+export function shader(pass: Pass | 'mirror', softwareSampling: boolean) {
+  if (pass === 'mirror') return mirror;
+  const main = {
+    masonry: stone,
+    land: floorSource,
+    grove: cutout,
+    meadow: cutout,
+    water: river,
+    sky: 'void main(){finalColour=vec4(finishColour(sky(normalize(local))),1.);}',
+  };
+  return {
+    vertex: header + attributes + outputs + (pass === 'sky' ? vertexSky : vertexWorld),
+    fragment:
+      header + fragment + (softwareSampling && pass === 'land' ? '\n#define SHARED_MIP\n' : '') + main[pass],
+  };
+}

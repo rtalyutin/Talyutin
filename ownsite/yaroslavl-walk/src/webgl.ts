@@ -1,0 +1,249 @@
+import { camera, frame, mirrorSize, type Pose, type Renderer } from './camera.ts';
+import { maps, type Pass, passes, type WorldData } from './contract.ts';
+import { frameGate } from './pacing.ts';
+import { shader, textureRules } from './shaders.ts';
+
+// Adapted from the atlas WebGL2 painter. Use metric geometry and a perspective
+// transform here. A card's unit-box fit and synthetic shadow plane do not apply.
+export const contextOptions: WebGLContextAttributes = {
+  alpha: false,
+  antialias: false,
+  depth: true,
+  stencil: false,
+  powerPreference: 'high-performance',
+  preserveDrawingBuffer: false,
+  premultipliedAlpha: false,
+};
+
+export function openContext(canvas: HTMLCanvasElement) {
+  const gl = canvas.getContext('webgl2', contextOptions);
+  if (!gl)
+    throw new Error(
+      'Для прогулки нужен WebGL 2. Проверьте аппаратное ускорение в настройках браузера или откройте приложение в свежей версии Chrome, Firefox или Edge.'
+    );
+  if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096)
+    throw new Error('Для этого квартала нужна поддержка текстур 4096 × 4096 в WebGL 2.');
+  return gl;
+}
+
+export function software(gl: WebGL2RenderingContext) {
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return Boolean(
+    info && /swiftshader|llvmpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
+  );
+}
+
+function pipeline(gl: WebGL2RenderingContext, pass: Pass | 'mirror', softwareSampling: boolean) {
+  const source = shader(pass, softwareSampling);
+  const program = gl.createProgram();
+  if (!program) throw new Error('Не удалось создать графическую программу.');
+  function stage(type: number, code: string) {
+    const sh = gl.createShader(type);
+    if (!sh) throw new Error('Не удалось создать шейдер.');
+    gl.shaderSource(sh, `#version 300 es\n${code}`);
+    gl.compileShader(sh);
+    gl.attachShader(program, sh);
+    gl.deleteShader(sh);
+  }
+  stage(gl.VERTEX_SHADER, source.vertex);
+  stage(gl.FRAGMENT_SHADER, source.fragment);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    const info = gl
+      .getAttachedShaders(program)
+      ?.map((s) => gl.getShaderInfoLog(s))
+      .join('\n');
+    const detail = gl.getProgramInfoLog(program);
+    gl.deleteProgram(program);
+    throw new Error(`Ошибка WebGL 2 (${pass}). ${info || detail}`);
+  }
+  return program;
+}
+
+export function projectCover(cover: WorldData['scene']['cover']): [number, number, number, number] {
+  const [x, z, step, w, h] = cover;
+  return [x - step / 2, z - step / 2, 1 / (w * step), 1 / (h * step)];
+}
+
+export function webgl(canvas: HTMLCanvasElement, world: WorldData): Renderer {
+  const gl = openContext(canvas);
+  const { mesh, images, scene } = world;
+  const release: Array<() => void> = [];
+  const gate = frameGate(gl);
+  release.push(gate.clear);
+  function dispose() {
+    for (const action of release.splice(0).reverse()) action();
+  }
+  function allocate<T>(object: T | null, free: (value: T) => void): T {
+    if (!object) throw new Error('Не хватило графической памяти для квартала.');
+    release.push(() => free(object));
+    return object;
+  }
+  function upload(target: number, bytes: ArrayBufferView<ArrayBufferLike>) {
+    const buffer = allocate(gl.createBuffer(), (b) => gl.deleteBuffer(b));
+    gl.bindBuffer(target, buffer);
+    gl.bufferData(target, bytes, gl.STATIC_DRAW);
+    return buffer;
+  }
+  try {
+    const vao = allocate(gl.createVertexArray(), (v) => gl.deleteVertexArray(v));
+    gl.bindVertexArray(vao);
+    upload(gl.ELEMENT_ARRAY_BUFFER, mesh.indices);
+    function attribute(
+      index: number,
+      bytes: ArrayBufferView<ArrayBufferLike>,
+      size: number,
+      type: number,
+      normalized: boolean
+    ) {
+      upload(gl.ARRAY_BUFFER, bytes);
+      gl.enableVertexAttribArray(index);
+      gl.vertexAttribPointer(index, size, type, normalized, 0, 0);
+    }
+    attribute(0, mesh.xyz, 3, gl.FLOAT, false);
+    attribute(1, mesh.normals, 4, gl.BYTE, false);
+    attribute(2, mesh.paint, 4, gl.UNSIGNED_BYTE, true);
+    attribute(3, mesh.uv, 2, gl.UNSIGNED_SHORT, true);
+    const instances = upload(gl.ARRAY_BUFFER, mesh.instances);
+    for (const i of [4, 5]) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribDivisor(i, 1);
+    }
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    const softwareSampling = software(gl);
+    const aniso = softwareSampling ? null : gl.getExtension('EXT_texture_filter_anisotropic');
+    maps.forEach((key, unit) => {
+      const rule = textureRules[key];
+      const tex = allocate(gl.createTexture(), (t) => gl.deleteTexture(t));
+      const target = gl.TEXTURE_2D;
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(target, tex);
+      gl.texImage2D(target, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, images[key]);
+      gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, rule.mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+      gl.texParameteri(
+        target,
+        gl.TEXTURE_WRAP_S,
+        rule.repeat || key === 'clouds' || key === 'reflection' ? gl.REPEAT : gl.CLAMP_TO_EDGE
+      );
+      gl.texParameteri(target, gl.TEXTURE_WRAP_T, rule.repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      if (rule.mips) gl.generateMipmap(target);
+      if (aniso && (key === 'soil' || key === 'grass'))
+        gl.texParameterf(
+          target,
+          aniso.TEXTURE_MAX_ANISOTROPY_EXT,
+          Math.min(4, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT))
+        );
+    });
+    const mirror = allocate(gl.createFramebuffer(), (f) => gl.deleteFramebuffer(f));
+    const surface = allocate(gl.createTexture(), (t) => gl.deleteTexture(t));
+    const depth = allocate(gl.createRenderbuffer(), (b) => gl.deleteRenderbuffer(b));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, mirror);
+    gl.activeTexture(gl.TEXTURE0 + maps.length);
+    gl.bindTexture(gl.TEXTURE_2D, surface);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, mirrorSize.width, mirrorSize.height);
+    for (const direction of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+      gl.texParameteri(gl.TEXTURE_2D, direction, gl.CLAMP_TO_EDGE);
+    for (const filter of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+      gl.texParameteri(gl.TEXTURE_2D, filter, gl.LINEAR);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, surface, 0);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, mirrorSize.width, mirrorSize.height);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+      throw new Error('Не удалось подготовить отражения на воде.');
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const steps = (['mirror', ...passes] as const).map((pass) => {
+      const program = allocate(pipeline(gl, pass, softwareSampling), (p) => gl.deleteProgram(p));
+      const locate = (key: string) => gl.getUniformLocation(program, key);
+      gl.useProgram(program);
+      maps.forEach((key, i) => {
+        gl.uniform1i(locate(`${key}Tex`), i);
+      });
+      gl.uniform1i(locate('mirrorTex'), maps.length);
+      gl.uniform3fv(locate('sun'), scene.sun);
+      gl.uniform4fv(locate('lightRect'), scene.lightRect);
+      gl.uniform4fv(locate('covering'), projectCover(scene.cover));
+      return {
+        pass,
+        program,
+        hasMirror: locate('hasMirror'),
+        clip: locate('clip'),
+        eye: locate('eye'),
+        forward: locate('forwardAxis'),
+        up: locate('upAxis'),
+        right: locate('rightAxis'),
+        time: locate('time'),
+      };
+    });
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.disable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
+    gl.frontFace(gl.CCW);
+    let culling = false;
+    gl.disable(gl.BLEND);
+    gl.clearColor(0, 0, 0, 0);
+    function finish() {
+      gl.finish();
+      const error = gl.getError();
+      if (error !== gl.NO_ERROR) throw new Error(`Сбой графики WebGL 2. Код ${error}.`);
+    }
+    function render(pose: Pose, time: number) {
+      const view = camera(pose, canvas.width / canvas.height);
+      const batches = frame(scene.draws, view);
+      const reflect = batches.mirror.length > 0;
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, instances);
+      let offset = -1;
+      let calls = 0;
+      for (const p of steps) {
+        // The reflection pass writes an offscreen image. Only the river
+        // samples it, so the land and its depth buffer always mask the result.
+        if (p.pass === 'mirror' && reflect) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, mirror);
+          gl.viewport(0, 0, mirrorSize.width, mirrorSize.height);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        }
+        if (p.pass === passes[0]) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        }
+        const list = batches[p.pass];
+        if (!list.length) continue;
+        gl.useProgram(p.program);
+        if (p.hasMirror) gl.uniform1i(p.hasMirror, Number(reflect));
+        gl.uniform3fv(p.eye, view.eye);
+        gl.uniformMatrix4fv(p.clip, false, view.clip);
+        gl.uniform3fv(p.forward, view.forward);
+        gl.uniform3fv(p.up, view.up);
+        gl.uniform3fv(p.right, view.right);
+        gl.uniform1f(p.time, time);
+        for (const draw of list) {
+          const exterior = draw.cull === 'back';
+          if (culling !== exterior) {
+            if (exterior) gl.enable(gl.CULL_FACE);
+            else gl.disable(gl.CULL_FACE);
+            culling = exterior;
+          }
+          if (draw.offset !== offset) {
+            offset = draw.offset;
+            gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 32, offset * 32);
+            gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, offset * 32 + 16);
+          }
+          gl.drawElementsInstanced(gl.TRIANGLES, draw.length, gl.UNSIGNED_INT, 4 * draw.start, draw.count);
+          calls++;
+        }
+      }
+      gate.mark();
+      return calls;
+    }
+    return { render, dispose, finish, available: gate.available };
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+}

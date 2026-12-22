@@ -1,0 +1,95 @@
+import type { Box, Draw, Pass, Vec3 } from './contract.ts';
+
+export interface Pose {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  pitch: number;
+}
+export const fieldOfView = 60;
+export const radians = Math.PI / 180;
+const near = 0.115,
+  far = 1500,
+  half = Math.tan((fieldOfView * radians) / 2);
+export interface View {
+  eye: Vec3;
+  right: Vec3;
+  up: Vec3;
+  forward: Vec3;
+  clip: Float32Array;
+}
+
+export function camera(pose: Pose, aspect: number): View {
+  const { x, y, z, yaw, pitch } = pose;
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw),
+    a = Math.cos(pitch),
+    b = Math.sin(pitch);
+  const forward: Vec3 = [s * a, b, -c * a];
+  const right: Vec3 = [c, 0, s];
+  const up: Vec3 = [-s * b, a, c * b];
+  const clip = new Float32Array(16);
+  for (let i = 0; i < 3; i++) {
+    clip[i * 4] = right[i] / (half * aspect);
+    clip[i * 4 + 1] = up[i] / half;
+    clip[i * 4 + 2] = (forward[i] * (far + near)) / (far - near);
+    clip[i * 4 + 3] = forward[i];
+    right[i] *= half * aspect;
+    up[i] *= half;
+  }
+  clip[14] = (-2 * near * far) / (far - near);
+  return { eye: [x, y, z], right, up, forward, clip };
+}
+
+function visible(box: Box, view: View) {
+  const m = view.clip,
+    eye = view.eye;
+  for (let i = 0; i < 3; i++) {
+    for (let sign = -1; sign <= 1; sign += 2) {
+      const a = m[3] + sign * m[i],
+        b = m[7] + sign * m[4 + i],
+        c = m[11] + sign * m[8 + i];
+      const distance =
+        (box[a > 0 ? 3 : 0] - eye[0]) * a +
+        (box[b > 0 ? 4 : 1] - eye[1]) * b +
+        (box[c > 0 ? 5 : 2] - eye[2]) * c;
+      if (distance + sign * m[12 + i] < -0.05) return false;
+    }
+  }
+  return true;
+}
+export function distanceSquared(box: Box, eye: Vec3) {
+  const x = Math.max(box[0] - eye[0], 0, eye[0] - box[3]);
+  const z = Math.max(box[2] - eye[2], 0, eye[2] - box[5]);
+  return x * x + z * z;
+}
+
+// A separate small render target is shared by the vessels and sampled only by water.
+// Its aspect ratio is independent of the projection, which follows the main view.
+export const mirrorSize = { width: 768, height: 432 };
+export type Batches = Record<Pass | 'mirror', Draw[]>;
+export function frame(draws: Draw[], view: View): Batches {
+  const result: Batches = { masonry: [], land: [], grove: [], meadow: [], water: [], sky: [], mirror: [] };
+  for (const draw of draws) {
+    const [x0, y0, z0, x1, y1, z1] = draw.box;
+    // In this release only hulls cross the waterline. Test reflected bounds
+    // independently: the sail may be above the screen while its image is visible.
+    if (draw.pass === 'masonry' && y0 < 0 && y1 > 0 && visible([x0, -y1, z0, x1, 0, z1], view))
+      result.mirror.push(draw);
+    if (draw.pass === 'meadow' && distanceSquared(draw.box, view.eye) > 54 ** 2) continue;
+    if (draw.pass === 'sky' || visible(draw.box, view)) result[draw.pass].push(draw);
+  }
+  if (!result.water.length) result.mirror.length = 0;
+  for (const list of Object.values(result)) {
+    list.sort((a, b) => distanceSquared(a.box, view.eye) - distanceSquared(b.box, view.eye));
+  }
+  return result;
+}
+
+export interface Renderer {
+  render(pose: Pose, time: number): number;
+  available(): boolean;
+  finish(): void;
+  dispose(): void;
+}

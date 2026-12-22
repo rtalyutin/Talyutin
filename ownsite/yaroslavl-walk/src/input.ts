@@ -1,0 +1,134 @@
+import type { World } from './world.ts';
+import { keyboard, sensitivity } from './world.ts';
+
+const motion = new Set([
+  'KeyW',
+  'KeyA',
+  'KeyS',
+  'KeyD',
+  'ArrowUp',
+  'ArrowLeft',
+  'ArrowDown',
+  'ArrowRight',
+  'KeyI',
+  'KeyJ',
+  'KeyK',
+  'KeyL',
+]);
+
+/** Only the walk owns motion. Pointer lock is optional and is never reacquired by a timer. */
+export function bindInput(
+  canvas: HTMLCanvasElement,
+  actions: {
+    active: () => World | null;
+    pause: () => void;
+    map: () => void;
+    hint: (text: string) => void;
+  }
+) {
+  const keys = new Set<string>();
+  let dragging: { id: number; x: number; y: number; moved: boolean } | null = null;
+  let changed = false;
+  let locked = false;
+  const clear = () => {
+    keys.clear();
+    dragging = null;
+    changed = false;
+    locked = false;
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
+  };
+  document.addEventListener('keydown', (event) => {
+    if (!actions.active() || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.code === 'Escape' || event.code === 'KeyP') {
+      event.preventDefault();
+      actions.pause();
+      return;
+    }
+    if (event.code === 'KeyM' && !event.repeat) {
+      event.preventDefault();
+      actions.map();
+      return;
+    }
+    if (motion.has(event.code)) {
+      event.preventDefault();
+      if (!event.repeat) keys.add(event.code);
+    }
+  });
+  document.addEventListener('keyup', (event) => keys.delete(event.code));
+  window.addEventListener('blur', actions.pause);
+  window.addEventListener('pagehide', actions.pause);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) actions.pause();
+  });
+  canvas.addEventListener('pointerdown', (event) => {
+    if (!actions.active() || event.button !== 0 || document.pointerLockElement === canvas) return;
+    canvas.focus({ preventScroll: true });
+    canvas.setPointerCapture(event.pointerId);
+    dragging = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+  });
+  const dragHint = () => {
+    if (actions.active()) actions.hint('Для обзора ведите мышь с нажатой кнопкой или используйте I J K L');
+  };
+  canvas.addEventListener('pointerup', (event) => {
+    if (!dragging || dragging.id !== event.pointerId) return;
+    const click = !dragging.moved;
+    dragging = null;
+    if (!actions.active() || !click || event.pointerType !== 'mouse') return;
+    if (!canvas.requestPointerLock) {
+      dragHint();
+      return;
+    }
+    try {
+      canvas.requestPointerLock()?.catch(dragHint);
+    } catch {
+      dragHint();
+    }
+  });
+  canvas.addEventListener('pointercancel', () => {
+    dragging = null;
+  });
+  canvas.addEventListener('lostpointercapture', () => {
+    dragging = null;
+  });
+  document.addEventListener('pointerlockerror', dragHint);
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement === canvas) {
+      if (!actions.active()) {
+        document.exitPointerLock();
+        return;
+      }
+      locked = true;
+      dragging = null;
+      actions.hint('');
+    } else if (locked) {
+      locked = false;
+      actions.pause();
+    }
+  });
+  document.addEventListener('mousemove', (event) => {
+    const world = actions.active();
+    if (world && document.pointerLockElement === canvas) {
+      world.look(event.movementX * sensitivity, -event.movementY * sensitivity);
+      changed = true;
+    }
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    const world = actions.active();
+    if (!world || !dragging || dragging.id !== event.pointerId || document.pointerLockElement === canvas)
+      return;
+    const dx = event.clientX - dragging.x,
+      dy = event.clientY - dragging.y;
+    if (!dragging.moved && Math.hypot(dx, dy) < 3) return;
+    world.look(dx * sensitivity, -dy * sensitivity);
+    dragging = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: true };
+    changed = true;
+    actions.hint('');
+  });
+  function advance(world: World, seconds: number) {
+    world.step(keyboard(keys), seconds);
+    const moving = changed || keys.size > 0;
+    changed = false;
+    return moving;
+  }
+  return { advance, clear };
+}

@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="theme-color" content="#172324">
+    <meta name="referrer" content="no-referrer">
+    <title>Ярославль в 1911 году · Прогулка по Стрелке от первого лица</title>
+    <meta name="description" content="Пройдите от Успенского собора и колокольни к Волге. Трёхмерная реконструкция Ярославля 1911 года для компьютера с клавиатурой и мышью.">
+    <link rel="canonical" href="https://talyutin.ru/yaroslavl-walk">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="ru_RU">
+    <meta property="og:title" content="Ярославль, 1911 · Прогулка по Стрелке">
+    <meta property="og:description" content="От старого Успенского собора к Волге. Свободная прогулка от первого лица на компьютере.">
+    <meta property="og:url" content="https://talyutin.ru/yaroslavl-walk">
+    <meta property="og:image" content="https://talyutin.ru/yaroslavl-walk/share.jpg">
+    <meta property="og:image:alt" content="Колокольня и старый Успенский собор с лужайки на Стрелке">
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%231a2828'/%3E%3Cpath d='M32 6v14m-5-9h10M17 51V36Q12 28 32 17Q52 28 47 36V51M10 51h44M24 50V38q8-11 16 0v12' stroke='%23f8dda3' stroke-width='3' fill='none'/%3E%3C/svg%3E"
+    >
+    <link rel="stylesheet" href="/yaroslavl-walk/style.css?v=e46b34bfbbb35421">
+  </head>
+  <body id="app" data-mode="loading">
+    <canvas
+      id="view"
+      tabindex="-1"
+      aria-label="Стрелка в Ярославле. Трёхмерная прогулка от первого лица"
+    ></canvas>
+    <div class="shade" aria-hidden="true"></div>
+    <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="pin" viewBox="0 0 24 24">
+        <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/>
+        <circle cx="12" cy="10" r="2.7"/>
+      </symbol>
+      <symbol id="fold" viewBox="0 0 24 24">
+        <path d="M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21zM9 3v15.5M15 5.5V21"/>
+      </symbol>
+      <symbol id="i" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.5"/>
+        <path d="M11 11h1v5.5m-1.6 0h3.2M12 7.6v.2"/>
+      </symbol>
+      <symbol id="expand" viewBox="0 0 24 24">
+        <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>
+      </symbol>
+      <symbol id="shrink" viewBox="0 0 24 24">
+        <path d="M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3"/>
+      </symbol>
+      <symbol id="cross" viewBox="0 0 24 24">
+        <path d="m5 5 14 14m-14 0L19 5"/>
+      </symbol>
+      <symbol id="pause-icon" viewBox="0 0 24 24">
+        <path d="M8.5 5.5v13m7-13v13" stroke-width="2.7"/>
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 28 22">
+        <path d="M2 11h23m-8-8 8 8-8 8"/>
+      </symbol>
+    </svg>
+    <header id="top">
+      <a class="brand" href="/yaroslavl" aria-label="К историческому атласу Ярославля">
+        <svg
+          viewBox="0 0 62 60"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.45"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path
+            d="M3 49h56M9 45V31h11v14m22 0V31h11v14M24 45V23h14v22M18 45h7m12 0h7M29 45V34q2-6 4 0v11M14 37v6m34-6v6M27 27h8M23 23h16M8 31h13m20 0h13"
+          />
+          <path
+            d="M25 22c-6-7 5-9 6-14 1 5 12 7 6 14m-27 8c-5-5 3-7 4.5-11 1.5 4 9.5 6 4.5 11m24 0c-5-5 3-7 4.5-11 1.5 4 9.5 6 4.5 11M31 2v7m-2.7-4h5.4M14.5 14v5m-2-3h4m31-2v5m-2-3h4"
+          />
+          <path d="M5 54q6-3 13 0t13 0 13 0 13 0M16 58q6-2 12 0t13 0"/>
+        </svg>
+        <div>
+          Атлас
+          <br>
+          Ярославля
+        </div>
+      </a>
+      <div class="navigation">
+        <button type="button" id="about" class="plain" aria-haspopup="dialog" aria-label="О реконструкции">
+          <svg>
+            <use href="#i"/>
+          </svg>
+          <span>О реконструкции</span>
+        </button>
+        <button type="button" id="screen" class="square" title="На весь экран" aria-label="На весь экран">
+          <svg>
+            <use href="#expand"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+    <main id="menu">
+      <div class="date">
+        <i></i><span>1911 год</span><i></i>
+      </div>
+      <h1>Ярославль</h1>
+      <div class="location">
+        <svg>
+          <use href="#pin"/>
+        </svg>
+        Стрелка <span>·</span>Успенский собор
+      </div>
+      <div id="actions" hidden>
+        <button type="button" id="begin" class="primary">
+          <span>Начать прогулку</span>
+          <svg viewBox="0 0 28 22">
+            <use href="#arrow"/>
+          </svg>
+        </button>
+        <button type="button" id="map" class="plain" aria-label="Карта квартала" aria-haspopup="dialog">
+          <svg>
+            <use href="#fold"/>
+          </svg>
+          Карта квартала
+        </button>
+      </div>
+      <div id="loading" role="status">
+        <span>Загружаем квартал</span>
+        <progress id="progress" max="100" value="0"></progress>
+      </div>
+      <div id="failure" hidden>
+        <p id="reason" role="alert"></p>
+        <button type="button" id="retry" class="primary">Повторить</button>
+      </div>
+      <noscript>Для прогулки включите JavaScript и откройте страницу заново.</noscript>
+    </main>
+    <footer id="commands" aria-label="Управление">
+      <p class="touch-help">Осмотритесь движением пальца. Для ходьбы нужна клавиатура.</p>
+      <div>
+        <div class="keys" lang="en">
+          <kbd>W</kbd>
+          <kbd>A</kbd>
+          <kbd>S</kbd>
+          <kbd>D</kbd>
+        </div>
+        Ходьба
+      </div>
+      <div>
+        <svg class="mouse" viewBox="0 0 18 26">
+          <rect x="1" y="1" width="16" height="24" rx="8"/>
+          <path d="M9 6v4"/>
+        </svg>
+        Обзор
+      </div>
+      <div>
+        <kbd lang="en">Esc</kbd>Пауза
+      </div>
+    </footer>
+    <div id="walk" hidden>
+      <div id="badge">
+        <svg>
+          <use href="#pin"/>
+        </svg>
+        <span>Стрелка</span><span class="year"></span>
+      </div>
+      <div class="navigation">
+        <button type="button" id="quickMap" class="square" aria-label="Карта квартала" title="Карта квартала (M)">
+          <svg>
+            <use href="#fold"/>
+          </svg>
+        </button>
+        <button type="button" id="pause" class="square" title="Пауза (Esc)" aria-label="Пауза">
+          <svg>
+            <use href="#pause-icon"/>
+          </svg>
+        </button>
+      </div>
+      <div id="notice" role="status" hidden></div>
+      <div id="hint" role="status" hidden></div>
+    </div>
+    <div class="compass" aria-hidden="true">
+      <svg viewBox="0 0 104 104">
+        <g fill="none" stroke="currentColor" stroke-width=".8">
+          <circle cx="52" cy="52" r="34" opacity=".53"/>
+          <circle cx="52" cy="52" r="30.6" stroke-dasharray=".8 3.205" stroke-width="3"/>
+          <path d="M52 13v12m0 54v12M13 52h12m54 0h12M28 28l5 5m38 38 5 5M28 76l5-5m38-38 5-5"/>
+        </g>
+        <g id="needle">
+          <text x="52" y="11" text-anchor="middle" fill="currentColor">С</text>
+          <path d="M52 22 58 52 52 82 46 52Z" fill="#fff5da"/>
+          <path d="M52 22 46 52h12Z" fill="#e1ae62"/>
+          <path d="M52 22 58 52 52 82Z" fill="#151d20" opacity=".28"/>
+          <circle cx="52" cy="52" r="3" fill="#253033" stroke="#f4e3ba"/>
+        </g>
+      </svg>
+    </div>
+    <dialog id="details" aria-labelledby="dialogTitle">
+      <button type="button" id="close" class="square" aria-label="Закрыть" autofocus>
+        <svg>
+          <use href="#cross"/>
+        </svg>
+      </button>
+      <div class="kicker">Ярославль · 1911 год</div>
+      <h2 id="dialogTitle">О реконструкции</h2>
+      <section id="history">
+        <p>
+          Перед вами Стрелка у слияния Волги и Которосли. В 1911 году рядом со старым Успенским собором
+          стояла отдельная колокольня. Собор разрушили в 1937 году.
+        </p>
+        <p>
+          Основа квартала — данные исторического атласа. Оконные переплёты и вход в собор воссозданы
+          приблизительно по фотографиям начала XX века. Росписи под карнизом и часть декора опущены. Фактура
+          земли, листва и освещение передают возможный вид летнего дня.
+        </p>
+        <h3>Как гулять</h3>
+        <p>
+          Вы можете свободно обойти собор и спуститься к Волге. Границы квартала видны на карте. В здания
+          войти нельзя.
+        </p>
+        <p>
+          <b>WASD</b>&nbsp;или стрелки — ходьба. Для обзора щёлкните по сцене и двигайте мышью. Можно также
+          вести мышь с нажатой кнопкой или использовать <b>I J K L</b>. <b>M</b>&nbsp;открывает карту, <b
+            >Esc</b
+          >&nbsp;ставит прогулку на паузу.
+        </p>
+        <h3>Источники</h3>
+        <p class="links">
+          <a href="/yaroslavl" target="_blank" rel="noopener noreferrer"
+            >Атлас Ярославля</a
+          >&nbsp;· <a
+            href="https://commons.wikimedia.org/wiki/File:Plan_of_Yaroslavl,_1911.jpg"
+            target="_blank"
+            rel="noopener noreferrer"
+            >План 1911 года</a
+          >&nbsp;·
+          <a
+            href="https://yarwiki.ru/article/165/sobor-uspenskij-v-yaroslavle"
+            target="_blank"
+            rel="noopener noreferrer"
+            >История собора</a
+          >
+        </p>
+        <small
+          >Геоданные ©
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer"
+            >участники OpenStreetMap</a
+          >, ODbL 1.0. Шрифты Prata и Golos Text, SIL OFL 1.1. Ссылки открываются через интернет.</small
+        >
+        <details>
+          <summary>Лицензии шрифтов</summary>
+          <pre lang="en">Copyright 2011 The Prata Project Authors (https://github.com/cyrealtype/Prata)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://openfontlicense.org
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION &amp; CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+Copyright 2019 The Golos Text Project Authors (https://github.com/googlefonts/golos-text)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION &amp; CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+</pre>
+        </details>
+      </section>
+      <section id="district" hidden>
+        <canvas
+          id="plan"
+          role="img"
+          width="1140"
+          height="650"
+          aria-label="План доступной части Стрелки с текущей позицией, собором, колокольней и Волгой"
+        ></canvas>
+        <p class="legend">
+          <span>Вы здесь</span><span>Граница участка</span>
+        </p>
+        <p>
+          От колокольни пройдите вдоль южной стены собора. За углом поверните на север, к Митрополичьим
+          палатам. Справа, за склоном, видна Волга.
+        </p>
+        <p class="footnote">
+          Доступна территория в пределах контура, 316 × 177 м. У воды и стен движение останавливается.
+        </p>
+      </section>
+    </dialog>
+    <script type="module" src="/yaroslavl-walk/walk.js?v=eb358ac2d5b761a0"></script>
+  </body>
+</html>

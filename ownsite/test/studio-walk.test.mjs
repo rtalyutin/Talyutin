@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import test from 'node:test';
+import { createHandler } from '../server.mjs';
+
+const path = '/yaroslavl-walk';
+const dir = new URL('../public/yaroslavl-walk/', import.meta.url);
+
+async function start(t) {
+  const calls = [];
+  const fail = () => {
+    calls.push('portfolio');
+    throw new Error('Offline');
+  };
+  const server = createServer(
+    createHandler({ publicWorks: fail, publicContacts: fail }, { STUDIO_INDEXING: '1' })
+  );
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  t.after(() => assert.deepEqual(calls, []));
+  return (endpoint, method = 'GET', headers = {}) =>
+    fetch('http://127.0.0.1:' + server.address().port + endpoint, {
+      method,
+      headers: { 'x-forwarded-host': 'talyutin.ru', ...headers },
+      redirect: 'manual',
+    });
+}
+
+test('the studio and the Yaroslavl atlas each link directly to the 1911 walk', async (t) => {
+  const get = await start(t);
+  for (const site of ['/', '/yaroslavl']) {
+    const response = await get(site);
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    const links = [...html.matchAll(/<a\b[^>]*href="\/yaroslavl-walk"[^>]*>([\s\S]*?)<\/a>/g)];
+    assert.equal(links.length, 1, site);
+    assert.match(links[0][1], /1911/);
+    assert.match(links[0][1], /прогулка/i);
+    assert.doesNotMatch(html, /<(?:script|link)\b[^>]*(?:src|href)="\/yaroslavl-walk\//);
+  }
+});
+
+test('one public walk with a canonical URL, a strict policy and no portfolio calls', async (t) => {
+  const get = await start(t);
+  const response = await get(path + '?from=atlas');
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /^text\/html/);
+  assert.equal(response.headers.get('x-robots-tag'), null);
+  const policy = response.headers.get('content-security-policy');
+  for (const item of [
+    "default-src 'none'",
+    "script-src 'self'",
+    "connect-src 'self'",
+    "font-src 'self'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+  ])
+    assert.ok(policy.includes(item), item);
+  assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval/);
+  const html = await response.text();
+  assert.ok(html.includes('rel="canonical" href="https://talyutin.ru/yaroslavl-walk"'));
+  assert.ok(html.includes('href="/yaroslavl"'));
+  assert.match(html, /Начать прогулку/);
+  assert.match(html, /OpenStreetMap/);
+  assert.match(html, /SIL OPEN FONT LICENSE/i);
+  assert.doesNotMatch(html, /mc\.yandex|\/studio\/counter|api\/portfolio/);
+  for (const suffix of ['/', '/index.html']) {
+    const alias = await get(path + suffix + '?from=atlas&x=1');
+    assert.equal(alias.status, 308);
+    assert.equal(alias.headers.get('location'), path + '?from=atlas&x=1');
+  }
+  assert.equal((await get(path, 'POST')).status, 405);
+  for (const file of [
+    'manifest.json',
+    'README.txt',
+    'start.py',
+    'survey.json',
+    'placements.json.gz',
+    'server.mjs',
+    'src/main.ts',
+    '__proto__',
+    'mesh.bin.gz/',
+    'extra.webp',
+    '%2e%2e%2fserver.mjs',
+  ]) {
+    assert.equal((await get(path + '/' + file)).status, 404, file);
+  }
+  assert.equal((await get(path + 'x')).status, 404);
+});
+
+test('the walk serves only one checked release, preserving gzip and conditional caching', async (t) => {
+  const get = await start(t);
+  const { files } = JSON.parse(await readFile(new URL('manifest.json', dir), 'utf8'));
+  const published = await readdir(dir, { withFileTypes: true });
+  assert.ok(published.every((f) => f.isFile()));
+  assert.deepEqual(published.map((f) => f.name).sort(), [...Object.keys(files), 'manifest.json'].sort());
+  const types = {
+    html: 'text/html',
+    js: 'text/javascript',
+    css: 'text/css',
+    json: 'application/json',
+    gz: 'application/gzip',
+    webp: 'image/webp',
+    jpg: 'image/jpeg',
+    ttf: 'font/ttf',
+    txt: 'text/plain',
+  };
+  for (const [file, hash] of Object.entries(files)) {
+    const index = file === 'index.html';
+    const endpoint = index ? path : path + '/' + file;
+    const url = index ? endpoint : endpoint + '?v=' + hash.slice(0, 16);
+    const response = await get(url);
+    assert.equal(response.status, 200, file);
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(response.headers.get('content-type').split(';')[0], types[file.split('.').at(-1)], file);
+    assert.ok(response.headers.get('cache-control').includes(index ? 'no-cache' : 'immutable'));
+    if (file.endsWith('.gz')) assert.equal(response.headers.get('content-encoding'), null);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), hash, file);
+    const etag = response.headers.get('etag');
+    assert.equal(etag, 'W/"' + hash + '"');
+    const head = await get(endpoint, 'HEAD');
+    assert.equal(head.status, 200);
+    assert.equal(head.headers.get('etag'), etag);
+    assert.ok(head.headers.get('cache-control').includes('no-cache'));
+    assert.equal((await head.arrayBuffer()).byteLength, 0);
+    assert.equal((await get(url, 'GET', { 'if-none-match': etag })).status, 304);
+    if (!index) {
+      const stale = await get(endpoint + '?v=outdated');
+      assert.equal(stale.status, 410);
+      assert.equal(stale.headers.get('cache-control'), 'no-store');
+    }
+  }
+});

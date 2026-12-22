@@ -18,7 +18,7 @@ import { renderStudio, servicePaths } from './studio.mjs';
 const matrixPortrait = catPoster();
 
 const root = resolve(import.meta.dirname, 'public');
-const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.txt': 'text/plain', '.vtt': 'text/vtt', '.woff2': 'font/woff2' };
+const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.txt': 'text/plain', '.vtt': 'text/vtt', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.json': 'application/json' };
 const staticFiles = new Set(['/favicon.svg', '/app.js', '/registry.js', '/offline-works.js', '/motion.js', '/metrika.js', '/styles.css', '/tool.html', '/tool.js', '/tool.css']);
 const simworldFiles = new Set([
   '/simworld', '/simworld/app.js', '/simworld/styles.css', '/simworld/icon.svg', '/simworld/cover.jpg', '/simworld/film.ru.vtt',
@@ -218,9 +218,9 @@ function sendLanding(req, res, type, body, extra = {}) {
   return send(res, 200, type, bytes, headers);
 }
 
-// Frames share filenames across cities. Keep separate allowlists and ETags.
+// The atlases and the walk have independent asset allowlists and ETags.
 // Load each manifest lazily so other routes work even if one release is missing.
-const atlasCities = ['pereslavl', 'yaroslavl'];
+const atlasRoutes = ['pereslavl', 'yaroslavl', 'yaroslavl-walk'];
 const atlasReleases = new Map();
 async function sendAtlas(req, res, city, url) {
   const prefix = '/' + city;
@@ -235,14 +235,15 @@ async function sendAtlas(req, res, city, url) {
   const name = url.pathname === prefix ? 'index.html' : url.pathname.slice(prefix.length + 1);
   if (!Object.hasOwn(atlasFiles, name)) return send(res, 404, 'text/plain', 'Not found');
   const type = name.endsWith('.bin') || name.endsWith('.gz') ? 'application/gzip' : mime[extname(name)];
-  const versioned = city === 'yaroslavl' && name !== 'index.html' && url.searchParams.has('v');
+  const walk = city === 'yaroslavl-walk';
+  const versioned = (city === 'yaroslavl' || walk) && name !== 'index.html' && url.searchParams.has('v');
   // An older open tab must never pick a new building from yesterday's pixel indices.
   if (versioned && url.searchParams.get('v') !== atlasFiles[name].slice(0, 16)) {
     return send(res, 410, 'text/plain', 'Atlas updated. Reload the page.', { 'Cache-Control': 'no-store' });
   }
   const etag = 'W/"' + atlasFiles[name] + '"';
   const headers = {
-    'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src data:; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'",
+    'Content-Security-Policy': `default-src 'none'; script-src 'self'; style-src 'self'; font-src ${walk ? "'self'" : 'data:'}; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'`,
     'Referrer-Policy': 'no-referrer',
     'Cache-Control': versioned ? 'public, max-age=31536000, immutable' : 'public, no-cache',
     ETag: etag,
@@ -311,9 +312,9 @@ async function sendFilm(req, res) {
   }
 }
 
-const publicPages = [...servicePaths, ...atlasCities.map(city => '/' + city), '/simworld', '/cat-modeler'];
+const publicPages = [...servicePaths, ...atlasRoutes.map(city => '/' + city), '/simworld', '/cat-modeler'];
 const publicAssets = ['/studio/', '/ai-code/', '/ai-code-matrix/', '/php2shell/', '/simworld/', '/cat-modeler/',
-  ...atlasCities.map(city => '/' + city + '/')];
+  ...atlasRoutes.map(city => '/' + city + '/')];
 
 function productionRobots(paths) {
   return ['User-agent: *', 'Disallow: /', ...paths.map(path => 'Allow: ' + path + '$'),
@@ -428,7 +429,7 @@ async function handle(req, res, database, { studioHome, indexable, studioIndexin
   if (url.pathname === '/Yaroslavl' || url.pathname === '/Yaroslavl/' || url.pathname === '/Yaroslavl/index.html') {
     return send(res, 308, 'text/plain', 'Moved', { Location: '/yaroslavl' + url.search });
   }
-  for (const city of atlasCities) {
+  for (const city of atlasRoutes) {
     if (url.pathname === '/' + city || url.pathname.startsWith('/' + city + '/')) {
       return sendAtlas(req, res, city, url);
     }

@@ -1,0 +1,28 @@
+{
+  "source": "aee60ff4036176241b59fc3ec23654404550dd97a809e56578b8a916073d2a74",
+  "files": {
+    "GolosText.ttf": "7beaf350d662e9304e61f0781d90ff340ed013c04b2e56607a160db444be2a4c",
+    "OFL-golostext.txt": "ff532f9e8789f09a9fdffc3c0954eedfb0a48be77b2e2eb90f5f82e4f347f50c",
+    "OFL-prata.txt": "1e055d25bde41906cc2e1a08bc156e7776d5084e1640d75dbd0065a937b488e3",
+    "Prata-Regular.ttf": "3b2b880737be3bda5f03554297b758516876157c88f9e3b3bae8fa1fc96a2c2c",
+    "clouds.webp": "17fcdd7b0e3d84f4d785f53bbf8a5d73a36627fe9ae1b7462508d5400bbdea2e",
+    "cover.webp": "c010392ac3a9b0c61f52014c6a29e4603b5c19adf1405a7f9ac5a24600929d77",
+    "grass.webp": "e852d0b3f7dfbcc7a80615161dc4acb89b290c3110109c362c7e2b3c4691768b",
+    "grove.webp": "c61cf7dd7fe8893e1636bafc2301eefa3fafdc7b4d33f048556b5f5568459297",
+    "herbs.webp": "29c5e9d5ae8253ecc0328a86eb53cef465cb0546f2b1c4d92868493ee5b47041",
+    "index.html": "70a1986c27bc04885d3f6b3dce749bb00a714cad094b35c2db2bb8cb72890ffa",
+    "landlight.webp": "9abe6fccd8ddae22aebff29b02afef12e54a952c9fc403d19ad422272cf9b0e8",
+    "mesh.bin.gz": "a868fccbe3f6995a314baeedbf815ccba3b57b9f15c21a8e27e440b54615b848",
+    "mineral.webp": "574d332c3eead0bcbbef97d6a9052c886df23c4506ba1fe0a16cf9b1f87c65d1",
+    "preview.webp": "f300d6d4a3cb091da584f6f24ab844ed2a84575b0c78ae61e1dfa685c23bc3cd",
+    "reflection.webp": "fafdca18370e3e42e1cabd793af0d4aaeb3a365f537e35fc431a2f87ad26ed27",
+    "relief.webp": "323138c829f9da59ac12c3deb89a02d3024b703d23ec1478a00313383de54263",
+    "scene.json": "016f60991fc9ee391bf9a37f2321e3592912c4d30c07e80d267b8c631a5541a1",
+    "share.jpg": "0aaf06d2d6c6b3bc311abf815984b21f6cbfa5300629c42f8211fa8d351970fd",
+    "soil.webp": "d182782830c882a5da43b1c34509cfe14d341f226109fd7cb707a7df1f62d17e",
+    "style.css": "e46b34bfbbb35421e18e3d3306cd70156ad6e5a4f2ee10d98561d72ac3026e63",
+    "walk.js": "eb358ac2d5b761a07b30ba766e4ce09ae6d580f7afce86aef14b76db4d98a039",
+    "walk.json": "3d95e5eeb4041c74fcf0f6055fde9f119156d602c0c16b7d236cd5ab3be63ce7",
+    "walls.webp": "aa7061ef635d755f234daf7a0532a25fc0560efa331dfae87c96619e1be9cf36"
+  }
+}

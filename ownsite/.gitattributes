@@ -1,0 +1,6 @@
+# Release hashes refer to the exact published bytes, including OFL license text.
+public/yaroslavl-walk/** -text
+public/yaroslavl-walk/OFL-*.txt binary
+public/yaroslavl/index.html text eol=lf
+public/yaroslavl/style.css text eol=lf
+yaroslavl-walk/** text eol=lf

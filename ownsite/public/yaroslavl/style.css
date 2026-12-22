@@ -2204,3 +2204,47 @@
 		}
 	}
 }
+/* 1911-walk:start */
+@layer atlas {
+	.strelka-walk {
+		display: flex;
+		align-items: center;
+		gap: clamp(9px, 1vw, 14px);
+		margin-bottom: 14px;
+		padding: 6px 12px 6px 6px;
+		border: 1px solid var(--edge);
+		border-radius: 12px;
+		background: var(--page);
+		text-decoration: none;
+		color: var(--ink);
+		font-size: 15px;
+		font-weight: 600;
+		line-height: 1.25;
+	}
+	.strelka-walk:hover,
+	.strelka-walk:focus-visible {
+		border-color: var(--copper);
+		background: #fffaf0;
+	}
+	.strelka-walk img {
+		width: clamp(56px, 23%, 96px);
+		height: 54px;
+		border-radius: 7px;
+		object-fit: cover;
+	}
+	.strelka-walk small {
+		display: block;
+		font-size: 12px;
+		font-weight: 400;
+		margin-top: 4px;
+		color: var(--muted);
+	}
+	.strelka-walk svg {
+		flex: none;
+		width: 20px;
+		height: 20px;
+		margin-left: auto;
+		color: var(--copper);
+	}
+}
+/* 1911-walk:end */
