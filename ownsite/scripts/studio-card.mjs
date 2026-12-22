@@ -42,8 +42,14 @@ const css = `
   [data-page="home"] h1 { font-size: 79px; }
   [data-page="home"] h1 span:nth-child(2) { color: #76ff99; margin-bottom: 20px; }
   [data-page="home"] h1 span:last-child { color: #87c2ff; }
-  [data-page="home"] .cat-stage { width: 264px; height: 226px; }
-  .ensemble { display: grid; grid-template-columns: repeat(2, 264px); gap: 18px; }
+  [data-page="home"] .cat-stage { width: 176px; height: 150px; }
+  .ensemble { position: relative; top: -12px; height: 468px; }
+  .ensemble img { position: absolute; width: 176px; height: 150px; }
+  .ensemble img:nth-child(odd) { left: 28px; }
+  .ensemble img:nth-child(even) { right: 28px; }
+  .ensemble img:nth-child(-n+2) { top: 0; }
+  .ensemble img:nth-child(n+3) { bottom: 0; }
+  .ensemble img:last-child { inset: 0; margin: auto; }
   .cat-stage .stream {
     position: absolute;
     color: var(--kot-ink);
@@ -55,7 +61,7 @@ const css = `
   }
 `;
 
-// Four static frames let the cover share one set of SVG filters and one portrait with the carousel.
+// Four portraits frame the support cat. Capture each using the carousel’s shared SVG filters.
 async function ensemble(page) {
   const frames = [];
   const services = await page
@@ -82,7 +88,7 @@ async function ensemble(page) {
     const heading = document.querySelector('h1');
     heading.classList.remove('reader');
     heading.replaceChildren(
-      ...['Сайты для', 'продаж.', 'Поддержка', 'кода.'].map((text) => {
+      ...['Сайты для', 'продаж.', 'Поддержка', 'и развитие.'].map((text) => {
         const line = document.createElement('span');
         line.textContent = text;
         return line;

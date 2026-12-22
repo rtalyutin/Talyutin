@@ -22,7 +22,7 @@ import {
 } from '../public/studio/model.js';
 import { renderStudio } from '../studio.mjs';
 
-const services = ['marketplace', 'direct', 'ai-code', 'php2shell'];
+const services = ['marketplace', 'direct', 'ai-code', 'php2shell', 'support'];
 const initial = (service) => (service === 'php2shell' ? 'магазин.рф' : 'Есть задача');
 
 test('cleaning, nights and wood variants calculate the exact unconfirmed request', () => {
@@ -147,7 +147,7 @@ test('the Bitrix answer accepts a domain, not credentials, paths, query strings 
 });
 
 test('validation accepts description or public HTTP(S), never userinfo or repaired malformed URLs', () => {
-  for (const service of ['marketplace', 'direct']) {
+  for (const service of ['marketplace', 'direct', 'support']) {
     assert.deepEqual(validateBrief({ service, answer: 'Уборка' }), {});
     for (const link of [
       'http://example.test',

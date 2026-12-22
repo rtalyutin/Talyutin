@@ -41,7 +41,7 @@ const modelerFiles = new Set([
 const plannerFiles = new Set(['/tool.html', '/tool.js', '/tool.css']);
 const studioFiles = new Set([
   '/studio/services.css', '/studio/portrait.css', '/studio/carousel.js', '/studio/market.css', '/studio/market.js',
-  '/studio/home-preview.png', '/studio/marketplace-preview.png', '/studio/ai-code-preview.png', '/studio/php2shell-preview.png',
+  '/studio/home-preview.png', '/studio/marketplace-preview.png', '/studio/ai-code-preview.png', '/studio/php2shell-preview.png', '/studio/support-preview.png',
   '/studio/landing.css', '/php2shell/styles.css', '/php2shell/app.js',
   '/studio/styles.css', '/studio/model.js', '/studio/examples.js', '/studio/request.js',
   '/studio/events.js', '/studio/motion.js', '/studio/navigation.js', '/studio/social-preview.png',
@@ -377,7 +377,7 @@ async function handle(req, res, database, { studioHome, indexable, studioIndexin
   }
   if (url.pathname === '/index.html') return send(res, 302, 'text/plain', 'Found', { Location: '/' + url.search });
   const studioCounter = studioHome && Number(counter) > 0 ? counter : '';
-  const alias = url.pathname.match(/^\/(marketplace|direct)\/(?:index\.html)?$/);
+  const alias = url.pathname.match(/^\/(marketplace|direct|support)\/(?:index\.html)?$/);
   if (alias) return send(res, 308, 'text/plain', 'Moved', { Location: '/' + alias[1] + url.search });
   if ((home && studioHome) || servicePaths.includes(url.pathname)) {
     return sendLanding(req, res, 'text/html', renderStudio(studioCounter, home ? 'home' : url.pathname.slice(1)), {

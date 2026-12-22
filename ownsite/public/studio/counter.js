@@ -7,7 +7,7 @@ function receiveCounter(event) {
   } = event;
   if (parent === window || event.source !== parent || event.origin !== location.origin) return;
   const { id, path } = data ?? {};
-  if (!['/', '/direct', '/marketplace', '/ai-code', '/php2shell'].includes(path)) return;
+  if (!['/', '/direct', '/marketplace', '/ai-code', '/php2shell', '/support'].includes(path)) return;
   if (!port || !Number.isSafeInteger(id) || id < 1 || id > 999999999999) return;
   window.removeEventListener('message', receiveCounter);
 

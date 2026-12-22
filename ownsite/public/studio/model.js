@@ -65,6 +65,21 @@ export const briefs = {
       'Когда меньше всего заказов?',
     ],
   },
+  support: {
+    title: 'Какой сайт взять на сопровождение?',
+    reply: 'Предложим план на первый месяц и назовём стоимость.',
+    label: 'Ссылка на сайт или описание задачи',
+    placeholder: 'Например, у нас сайт мастерской. Иногда пропадают заявки.',
+    error: 'Добавьте ссылку на сайт или опишите задачу.',
+    greeting: 'Здравствуйте! Хочу обсудить ежемесячное сопровождение сайта.',
+    questions: [
+      'На чём работает сайт?',
+      'Где сейчас размещён сайт и зарегистрирован домен?',
+      'Что нужно исправить в первую очередь?',
+      'Какие товары или услуги должны находить клиенты?',
+      'Что важно видеть в ежемесячном отчёте?',
+    ],
+  },
 };
 
 const amount = new Intl.NumberFormat('ru-RU');
@@ -74,8 +89,10 @@ function rubles(value) {
 
 export const launchAmount = 19900;
 export const updateAmount = 5000;
+export const supportAmount = 9900;
 export const launchPrice = rubles(launchAmount);
-export const supportPrice = 'от ' + rubles(9900) + '/мес.';
+export const supportRate = 'от ' + rubles(supportAmount);
+export const supportPrice = supportRate + '/мес.';
 export const updatePrice = 'от ' + rubles(updateAmount);
 
 const lengths = { 60: 2400, 80: 2900, 100: 3400 };
@@ -179,7 +196,7 @@ export function validateBrief({ service, answer, details = [] }) {
   } else if (service !== 'php2shell' && Array.from(value).length > limits.answer) {
     errors.answer = `Укажите не больше ${limits.answer} символов.`;
   } else if (
-    ['marketplace', 'direct'].includes(service) &&
+    ['marketplace', 'direct', 'support'].includes(service) &&
     /^(?:[a-z][a-z0-9+.-]*:(?!\s)|https?:|\/\/)/i.test(value) &&
     !isPublicLink(value)
   ) {

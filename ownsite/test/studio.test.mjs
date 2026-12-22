@@ -16,7 +16,7 @@ async function serve(t, env = {}, database = {}) {
     fetch(origin + path, { method, headers, redirect: 'manual' });
 }
 
-test('four independent service pages include the offer, example and contact without the portfolio API', async (t) => {
+test('five independent service pages include the offer, example and contact without the portfolio API', async (t) => {
   let calls = 0;
   function offline() {
     calls++;
@@ -117,6 +117,28 @@ test('four independent service pages include the offer, example and contact with
         'Какой магазин проверить?',
       ],
     },
+    support: {
+      title: 'Сопровождение сайта, техподдержка, SEO и GEO',
+      h1: 'Сайт запущен. Кто за ним следит?',
+      sections: ['intro', 'scope', 'report', 'contact'],
+      anchors: ['scope', 'pricing', 'report', 'method', 'visibility', 'contact', 'brief'],
+      cta: 'Обсудить сопровождение',
+      price: 'от 9 900 ₽/мес.',
+      phrases: [
+        'Техподдержка, домен и хостинг включены.',
+        'SEO · Поиск',
+        'GEO · Ответы ИИ',
+        'Пример ежемесячного отчёта',
+        'Реклама и платные размещения оплачиваются отдельно.',
+        'Какой сайт взять на сопровождение?',
+        'Ссылка на сайт или описание задачи',
+        'Условный пример',
+        'itemtype="https://schema.org/UnitPriceSpecification"',
+        'itemprop="minPrice" content="9900"',
+        'itemprop="priceCurrency" content="RUB"',
+        'itemprop="unitCode" content="MON"',
+      ],
+    },
   };
   for (const [service, spec] of Object.entries(services)) {
     const path = '/' + service;
@@ -181,14 +203,20 @@ test('four independent service pages include the offer, example and contact with
     if (['marketplace', 'direct'].includes(service)) {
       assert.match(html, /itemprop="price" content="19900"/);
       assert.match(html, /Запустим страницу на вашем домене и передадим вам доступы/);
+      assert.match(html, /Подключаем по желанию\. Домен и хостинг включены\./);
+      assert.match(html, /Техподдержка, работы по SEO и GEO с ежемесячным отчётом/);
+      assert.match(html, /Если нужен только запуск, домен и хостинг вы оплачиваете сами/);
+      assert.match(html, /Реклама и платные размещения — отдельно/);
+    }
+    assert.doesNotMatch(html, /Домен, хостинг, реклама и платные размещения оплачиваются отдельно/);
+    if (service !== 'support') {
       assert.match(
-        html,
-        /Сопровождение по желанию <strong>от 9 900 ₽\/мес\.<\/strong> Домен, хостинг, реклама и платные размещения оплачиваются отдельно/
+        html.split('</main>')[0],
+        /class="support-link" href="\/support"><span>Сопровождение сайта <strong>от 9 900 ₽\/мес\.<\/strong>/
       );
-      assert.match(
-        html,
-        /По желанию обновляем цены и условия, проверяем поиск, показываем обращения и согласуем план на месяц/
-      );
+    } else {
+      assert.doesNotMatch(html, /href="\/support"|19 900 ₽|5 000 ₽/);
+      assert.match(html, /<strong>от 9 900 ₽<\/strong> <span>в месяц<\/span>/);
     }
     assert.doesNotMatch(
       html,
@@ -265,6 +293,7 @@ for (const mode of [undefined, '1', '0']) {
         '/ai-code',
         '/ai-code-matrix',
         '/php2shell',
+        '/support',
         '/tochki/',
         '/api/works',
         '/api/works/dashboard',
@@ -337,6 +366,7 @@ test('studio assets and social image are allowlisted, compressed where useful an
     ['/marketplace', 'marketplace'],
     ['/ai-code', 'ai-code'],
     ['/php2shell', 'php2shell'],
+    ['/support', 'support'],
   ]) {
     const page = await (await get(path)).text();
     const card = '/studio/' + name + '-preview.png';
@@ -554,6 +584,7 @@ test('robots, sitemap and canonical URLs agree before and after the switch', asy
         '/pereslavl',
         '/yaroslavl',
         '/php2shell',
+        '/support',
         '/simworld',
         '/tochki/',
       ].sort()
@@ -578,7 +609,7 @@ test('robots, sitemap and canonical URLs agree before and after the switch', asy
 test('analytics is off by default, invalid IDs cannot alter markup or CSP', async (t) => {
   for (const id of ['', '0', '-1', '12.3', '1234567890123', '5"><script>', '12345']) {
     const get = await serve(t, { AI_CODE_METRIKA_ID: id });
-    for (const path of ['/', '/marketplace', '/direct', '/ai-code', '/php2shell']) {
+    for (const path of ['/', '/marketplace', '/direct', '/ai-code', '/php2shell', '/support']) {
       const result = await get(path);
       const csp = result.headers.get('content-security-policy');
       const html = await result.text();
@@ -604,21 +635,24 @@ test('analytics is off by default, invalid IDs cannot alter markup or CSP', asyn
   }
 });
 
-test('all four services and studies have plain HTML links, independent of the portfolio API', async (t) => {
+test('all five services and studies have plain HTML links, independent of the portfolio API', async (t) => {
   const get = await serve(t);
   const html = await (await get('/')).text();
-  const offer = 'Перенесём ваши товары с маркетплейса на отдельный сайт и возьмём на себя SEO и GEO.';
+  const offer = 'Перенесём товары с маркетплейса на ваш сайт. При запуске настроим SEO и GEO.';
   assert.ok(html.includes(offer));
   assert.equal((html.match(/<h1\b/g) || []).length, 1);
-  assert.equal((html.match(/data-slide=/g) || []).length, 4);
-  for (const key of ['marketplace', 'direct', 'ai-code', 'php2shell']) {
+  assert.equal((html.match(/data-slide=/g) || []).length, 5);
+  for (const key of ['marketplace', 'direct', 'ai-code', 'php2shell', 'support']) {
     assert.ok(html.includes('data-slide="' + key + '"'));
     assert.ok(html.includes('data-pick="' + key + '"'));
     assert.ok(html.includes('href="/' + key + '" class="entry"'));
   }
+  assert.match(html, /aria-label="5 из 5"/);
+  assert.match(html, /href="\/support#report">Пример отчёта/);
+  assert.match(html, /<strong>от 9 900 ₽\/мес\.<\/strong>/);
   for (const study of ['yaroslavl', 'pereslavl', 'simworld', 'cat-modeler'])
     assert.ok(html.includes('href="/' + study + '"'));
-  for (const service of ['/marketplace', '/direct']) {
+  for (const service of ['/marketplace', '/direct', '/support']) {
     for (const suffix of ['/', '/index.html']) {
       const moved = await get(service + suffix + '?test=a%20b');
       assert.equal(moved.status, 308);
@@ -664,6 +698,7 @@ test('production sitemap and robots expose only the studio and research on the c
     '/direct',
     '/ai-code',
     '/php2shell',
+    '/support',
     '/pereslavl',
     '/yaroslavl',
     '/simworld',

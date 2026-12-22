@@ -11,7 +11,9 @@ import {
   shelves,
   shelfOrder,
   shopEmail,
+  supportAmount,
   supportPrice,
+  supportRate,
   telegram,
   updateAmount,
   updatePrice,
@@ -26,6 +28,8 @@ const copy = {
   LAUNCH: launchPrice,
   LAUNCH_AMOUNT: launchAmount,
   SUPPORT: supportPrice,
+  SUPPORT_RATE: supportRate,
+  SUPPORT_AMOUNT: supportAmount,
   UPDATE_PRICE: updatePrice,
   UPDATE_AMOUNT: updateAmount,
   TELEGRAM: telegram,
@@ -47,7 +51,7 @@ const copy = {
   SHELF_ORDER: order.summary,
 };
 
-const promise = 'Перенесём ваши товары с маркетплейса на отдельный сайт и возьмём на себя SEO и GEO.';
+const promise = 'Перенесём товары с маркетплейса на ваш сайт. При запуске настроим SEO и GEO.';
 const services = [
   {
     key: 'marketplace',
@@ -113,6 +117,22 @@ const services = [
     rate: 'От 5 000 ₽',
     icon: 'M24 5q8 6 17 6v11q0 12-17 21Q7 34 7 22V11q9 0 17-6Zm-7 18 5 5 10-10',
   },
+  {
+    key: 'support',
+    short: 'Сопровождение',
+    label: 'Сопровождение сайта',
+    eyebrow: 'Сопровождение сайта',
+    heading: ['Сайт запущен.', 'Кто за ним', 'следит?'],
+    text: 'Берём на себя техподдержку, домен и хостинг. Работаем с SEO и GEO. Каждый месяц показываем, что сделали и откуда пришли заявки.',
+    cta: 'Обсудить сопровождение',
+    more: 'Пример отчёта',
+    anchor: 'report',
+    name: 'Сопровождение сайта',
+    description:
+      'Техподдержка, хостинг, домен, SEO и GEO. Каждый месяц вы получаете отчёт о работах, видимости сайта и заявках.',
+    rate: supportPrice,
+    icon: 'M6 26v-4a18 18 0 0 1 36 0v9q0 10-12 10h-2M6 22h7v13H9q-3 0-3-3Zm36 0h-7v13h5M21 39h7v4h-7Z',
+  },
 ];
 const number = (i) => String(i + 1).padStart(2, '0');
 const slides = services
@@ -130,7 +150,7 @@ const slides = services
   )
   .join('');
 const carousel = `<div class="hero-copy">
-  <h1 class="reader" id="headline">ИИ-КОТ — сайты для прямых продаж, доработка кода и поддержка Битрикса</h1>
+  <h1 class="reader" id="headline">ИИ-КОТ — создание и сопровождение сайтов, доработка кода и поддержка Битрикса</h1>
   <div id="slides" aria-live="polite" aria-atomic="true">${slides}</div>
 </div>`;
 const controls = `<div class="picker" hidden>
@@ -162,6 +182,8 @@ const team = fragment('team');
 const commonNav =
   '<a href="/#services">Все услуги</a><a href="#examples">Пример</a><a href="#pricing">Стоимость</a>';
 const launchScope = fragment('launch');
+const supportLink =
+  '<a class="support-link" href="/support"><span>Сопровождение сайта <strong>{{SUPPORT}}</strong></span> <span aria-hidden="true">→</span></a>';
 const launch =
   '<div><meta itemprop="price" content="{{LAUNCH_AMOUNT}}"><meta itemprop="priceCurrency" content="RUB"><strong>{{LAUNCH}}</strong> <span>разово</span></div>';
 const request = fragment('request');
@@ -169,10 +191,10 @@ const legal = fragment('legal').trimEnd();
 const shopLegal = fragment('legal', 'php2shell');
 const pages = {
   home: {
-    title: 'ИИ-КОТ — сайты для продаж, SEO и GEO, доработка кода и Битрикс',
+    title: 'ИИ-КОТ — создание и сопровождение сайтов, SEO и GEO',
     description:
-      'Переносим товары с маркетплейсов на отдельные сайты, создаём страницы из объявлений, дорабатываем код после ИИ и обновляем PHP на 1С-Битрикс.',
-    alt: 'ИИ-КОТ. Сайты для продаж и поддержка кода.',
+      'Создаём сайты из карточек товаров и объявлений, дорабатываем код после ИИ и обновляем PHP на Битриксе. Сопровождение сайтов с техподдержкой, SEO и GEO.',
+    alt: 'ИИ-КОТ. Сайты для продаж. Поддержка и развитие.',
     nav: '<a href="#services">Услуги</a><a href="#works">Команда</a><a href="#research">Исследования</a><a href="#contact">Контакты</a>',
     hero: carousel,
     page: fragment('home').replace('{{CARDS}}', () => cards),
@@ -225,6 +247,16 @@ const pages = {
     form: 'request',
     css: '/php2shell/styles.css',
     scripts: ['/php2shell/app.js', '/studio/request.js'],
+  },
+  support: {
+    title: 'Сопровождение сайта, техподдержка, SEO и GEO | ИИ-КОТ',
+    description: `Сопровождение сайта ${supportPrice} В стоимость входят техническая поддержка, хостинг, домен, работы по SEO и GEO и ежемесячный отчёт.`,
+    nav: '<a href="/#services">Все услуги</a><a href="#scope">Что входит</a><a href="#report">Пример отчёта</a>',
+    alt: 'ИИ-КОТ. Сопровождение сайта с ежемесячным отчётом.',
+    hero: fragment('support-hero'),
+    page: fragment('support'),
+    form: 'contact',
+    scripts: ['/studio/request.js'],
   },
 };
 export const servicePaths = services.map((s) => '/' + s.key);
@@ -281,7 +313,11 @@ export function renderStudio(counter, kind = 'home') {
     CONTROLS: home ? controls : '',
     PAGE: home
       ? page.page.replace('{{TEAM}}', () => team)
-      : page.page.replace('{{LAUNCH_SCOPE}}', () => launchScope) + '\n' + formMarkup(kind),
+      : page.page
+          .replace('{{LAUNCH_SCOPE}}', () => launchScope)
+          .replace('{{SUPPORT_LINK}}', () => supportLink) +
+        '\n' +
+        formMarkup(kind),
     EXTRA_CSS: home
       ? ''
       : ['/studio/landing.css', page.css]

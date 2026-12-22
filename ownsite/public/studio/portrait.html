@@ -10,6 +10,9 @@
     <filter id="kot-copper" color-interpolation-filters="sRGB">
       <feColorMatrix values="0 1.18 -.18 0 0   .58 .49 -.07 0 0   .72 -.12 .4 0 0   0 0 0 1 0"/>
     </filter>
+    <filter id="kot-violet" color-interpolation-filters="sRGB">
+      <feColorMatrix values=".45 .73 -.13 0 0   .55 .46 -.08 0 0   -.22 1.13 .16 0 0   0 0 0 1 0"/>
+    </filter>
     <linearGradient id="kot-glass" x1="0" y1="0" x2="1" y2="1">
       <stop stop-color="currentColor" stop-opacity=".3"/>
       <stop offset=".35" stop-color="currentColor" stop-opacity=".08"/>
@@ -49,6 +52,12 @@
     <g class="kot-surface">
       <circle cx="95" cy="129" r="5"/><circle cx="162" cy="76" r="5"/><circle cx="384" cy="264" r="5"/><circle cx="311" cy="362" r="5"/>
     </g>
+  </g>
+  <g class="kot-support" stroke="currentColor">
+    <circle cx="240" cy="205" r="189" stroke-dasharray="1 9" opacity=".55" stroke-width="4"/>
+    <path d="M75 230v-27a165 165 0 0 1 330 0v27" stroke="url(#kot-rim)" stroke-width="11"/>
+    <path d="M88 215v-12a152 152 0 0 1 304 0v12" stroke-width="2" opacity=".65"/>
+    <path d="M19 219h9m8-25v51m9-39v25m9-33v40m372-39v40m9-33v25m9-37v51m8-26h9" stroke-width="3" stroke-linecap="round"/>
   </g>
   <g class="kot-patch" stroke="currentColor">
     <path d="M240 16 432 85v107c0 100-77 165-192 206C125 357 48 292 48 192V85Z" fill="url(#kot-glass)" stroke="url(#kot-rim)" stroke-width="3"/>
@@ -101,6 +110,20 @@
       <path d="m222 49-11 9 11 9M260 49l11 9-11 9M247 43l-12 30"/>
       <path d="M53 328h45m-45 12h70m-46 12h29M377 67h21m-23 12h49m-49 12h29" opacity=".72"/>
     </g>
+  </g>
+  <g class="kot-support" stroke="currentColor" stroke-linejoin="round">
+    <g id="kot-earpiece" stroke-width="2.5">
+      <rect x="67" y="185" width="44" height="93" rx="20" fill="var(--kot-card)"/>
+      <rect x="67" y="185" width="44" height="93" rx="20" fill="url(#kot-glass)"/>
+      <rect x="88" y="174" width="30" height="115" rx="14" fill="var(--kot-card)"/>
+      <rect x="88" y="174" width="30" height="115" rx="14" fill="url(#kot-glass)"/>
+      <path d="M99 193v77m7-71v65" stroke-opacity=".55" stroke-linecap="round"/>
+      <circle cx="78" cy="231" r="4" fill="currentColor"/>
+    </g>
+    <use href="#kot-earpiece" transform="translate(480 0) scale(-1 1)"/>
+    <path d="M390 275q-11 60-99 52" stroke="url(#kot-rim)" stroke-width="7" stroke-linecap="round"/>
+    <rect x="244" y="315" width="55" height="22" rx="11" stroke-width="3" class="kot-surface"/>
+    <path d="M256 326h17" stroke-width="4" stroke-linecap="round"/>
   </g>
   <g class="kot-patch" stroke="currentColor" stroke-linejoin="round">
     <path d="m240 29 180 65v98c0 92-71 155-180 193C131 347 60 284 60 192V94Z" fill="url(#kot-glass)" fill-opacity=".42" stroke-opacity=".4"/>

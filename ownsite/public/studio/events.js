@@ -3,9 +3,10 @@ const destinations = new Map([
   ['hero', { place: 'hero', target: 'contact' }],
   ['examples', { place: 'hero', target: 'examples' }],
   ['cases', { place: 'hero', target: 'cases' }],
+  ['report', { place: 'hero', target: 'report' }],
   ['provider', { place: 'hero', target: 'provider' }],
 ]);
-const services = ['marketplace', 'direct', 'ai-code', 'php2shell'];
+const services = ['marketplace', 'direct', 'ai-code', 'php2shell', 'support'];
 
 function enable(counter) {
   const key = location.pathname.slice(1);
@@ -43,7 +44,15 @@ function enable(counter) {
   const seen = new Set();
   function example(niche) {
     if (
-      !['cleaning', 'rental', 'shelves', 'yarkiberseason', 'talyutin-online', 'provider'].includes(niche) ||
+      ![
+        'cleaning',
+        'rental',
+        'shelves',
+        'yarkiberseason',
+        'talyutin-online',
+        'provider',
+        'monthly-report',
+      ].includes(niche) ||
       seen.has(niche)
     )
       return;

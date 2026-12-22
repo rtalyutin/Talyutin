@@ -47,11 +47,18 @@
 [data-service="php2shell"] .portrait .cat-stage #cat > :is(img, .matrix-portrait) {
   transform: translateY(-4%) scale(var(--kot-scale));
 }
+[data-service="support"] .portrait .cat-stage {
+  --kot-ink: #cfb2ff;
+  --kot-card: #201430;
+  --kot-tone: url(#kot-violet);
+  --kot-scale: .84;
+}
 .portrait .cat-stage :is(#cat, .code-rain) { filter: var(--kot-tone, none); }
 [data-service="marketplace"] .portrait .kot-market,
 [data-service="direct"] .portrait .kot-direct,
 [data-service="ai-code"] .portrait .kot-code,
-[data-service="php2shell"] .portrait .kot-patch { display: inline; }
+[data-service="php2shell"] .portrait .kot-patch,
+[data-service="support"] .portrait .kot-support { display: inline; }
 [data-matrix-theme="light"] .portrait .cat-stage {
   --kot-ink: #137848;
   --kot-card: #f6fff9;
@@ -67,6 +74,10 @@
 [data-matrix-theme="light"] [data-service="php2shell"] .portrait .cat-stage {
   --kot-ink: #a94821;
   --kot-card: #fff9f6;
+}
+[data-matrix-theme="light"] [data-service="support"] .portrait .cat-stage {
+  --kot-ink: #6735ab;
+  --kot-card: #fbf8ff;
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .portrait .cat-front > g { animation: kot-settle .42s cubic-bezier(.15,.7,.25,1) both; }

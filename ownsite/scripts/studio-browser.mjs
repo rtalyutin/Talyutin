@@ -786,7 +786,7 @@ async function checkLinks(page) {
   assert.deepEqual(errors, []);
 }
 
-const catalogue = ['marketplace', 'direct', 'ai-code', 'php2shell'];
+const catalogue = ['marketplace', 'direct', 'ai-code', 'php2shell', 'support'];
 const submit = (page) => page.click('#answers [type="submit"]');
 const focusId = (page) => page.evaluate(() => document.activeElement.id);
 const answerFor = {
@@ -794,6 +794,7 @@ const answerFor = {
   direct: 'Чистка мебели',
   'ai-code': 'После продления подписки нет доступа',
   php2shell: 'магазин.рф',
+  support: 'Требуется сопровождение сайта мастерской',
 };
 
 test('all internal links resolve and a blocked brief leaves the examples and direct contact usable', async (t) => {
@@ -893,13 +894,14 @@ for (const service of catalogue) {
     assert.equal(calls[1][2], cleanURL);
     for (const key of ['webvisor', 'clickmap', 'trackLinks', 'trackHash'])
       assert.equal(calls[0][2][key], false);
-    const target = service === 'ai-code' ? 'cases' : service === 'php2shell' ? 'provider' : 'examples';
+    const target = { 'ai-code': 'cases', php2shell: 'provider', support: 'report' }[service] ?? 'examples';
     await page.click('[data-cta="' + target + '"]');
     const sample = {
       marketplace: 'shelves',
       direct: 'cleaning',
       'ai-code': 'yarkiberseason',
       php2shell: 'provider',
+      support: 'monthly-report',
     }[service];
     if (service === 'direct') {
       await page.uncheck('#windows');
@@ -910,6 +912,11 @@ for (const service of catalogue) {
     } else if (service === 'ai-code') {
       await page.click('#case-1-story summary');
       assert.ok(await page.isVisible('#case-1-story p'));
+    } else if (service === 'support') {
+      assert.equal(new URL(page.url()).hash, '#report');
+      assert.ok(await page.isVisible('.report-results'));
+      await page.click('#method summary');
+      assert.ok(await page.isVisible('#method p'));
     } else {
       await page.waitForSelector('#provider[open]');
       assert.ok(await page.isVisible('#hosting-question'));
@@ -1062,7 +1069,7 @@ for (const service of catalogue) {
 }
 
 test(
-  'real Metrica tag is isolated on all four pages with one view, six goal types and no form data',
+  'real Metrica tag is isolated on all five pages with one view, six goal types and no form data',
   {
     skip:
       !process.env.METRIKA_TAG_FILE && 'Supply a local tag.js snapshot to exercise the provider SDK offline',
@@ -1093,7 +1100,7 @@ test(
       await page.click('#details summary');
       await page.fill('#detail-0', 'CITY_AUDIT_1288');
       const marker = service === 'php2shell' ? 'studio-audit-456.example.test' : 'STUDIO_AUDIT_456';
-      const answer = ['marketplace', 'direct'].includes(service)
+      const answer = ['marketplace', 'direct', 'support'].includes(service)
         ? `https://example.test/путь?x=${marker}&b=7#контакт`
         : marker;
       await page.fill('#answer', answer);
@@ -1253,6 +1260,13 @@ test('JS disabled, blocked storage, missing modules, forced colors and reduced m
     assert.equal(await plain.locator('details details').count(), 0);
     if (service === 'marketplace') assert.equal(await plain.textContent('#mp-total'), '2 900 ₽');
     if (service === 'ai-code') assert.ok(await plain.isVisible('#case-1 .outcome'));
+    if (service === 'support') {
+      assert.equal((await plain.textContent('#pricing div')).trim(), 'от 9 900 ₽ в месяц');
+      assert.equal(await plain.locator('.support-scope dt:visible').count(), 3);
+      assert.equal(await plain.locator('.report-results dd:visible').count(), 3);
+      await plain.click('#method summary');
+      assert.ok(await plain.isVisible('#method p'));
+    }
     if (service === 'php2shell') {
       await plain.click('#provider summary');
       assert.ok(await plain.isVisible('#hosting-question'));
@@ -1453,7 +1467,13 @@ test('keyboard navigation reaches the brief, details, errors and editable draft 
 test('each catalogue entry and carousel example opens the right service and supports Back', async (t) => {
   const { page } = await session(t);
   await page.goto(origin + '/#services');
-  const anchors = { marketplace: 'examples', direct: 'examples', 'ai-code': 'cases', php2shell: 'scope' };
+  const anchors = {
+    marketplace: 'examples',
+    direct: 'examples',
+    'ai-code': 'cases',
+    php2shell: 'scope',
+    support: 'report',
+  };
   for (const service of catalogue) {
     await page.click('#services a[href="/' + service + '"]');
     await page.waitForURL(origin + '/' + service);
@@ -1471,6 +1491,34 @@ test('each catalogue entry and carousel example opens the right service and supp
     await page.waitForURL(origin + '/#services');
     await checkCatalogue(page);
   }
+});
+
+test('the optional support offer is reachable from all four services and keeps the monthly brief separate', async (t) => {
+  const { page } = await session(t, { viewport: { width: 360, height: 740 }, hasTouch: true });
+  for (const service of catalogue.filter((key) => key !== 'support')) {
+    await page.goto(origin + '/' + service);
+    const link = page.locator('main a[href="/support"]');
+    assert.equal(await link.count(), 1);
+    assert.ok(await link.isVisible());
+    assert.match(await link.innerText(), /от 9 900 ₽\/мес\./);
+    assert.equal(await page.locator('footer a[href="/support"]').count(), 1);
+    await link.click();
+    await page.waitForURL(origin + '/support');
+    assert.equal((await page.textContent('#pricing div')).trim(), 'от 9 900 ₽ в месяц');
+    await page.goBack();
+    await page.waitForURL(origin + '/' + service);
+  }
+  await page.click('footer a[href="/support"]');
+  await page.waitForURL(origin + '/support');
+  await page.click('[data-cta="report"]');
+  await page.click('#method summary');
+  await page.click('[data-cta="hero"]');
+  await page.fill('#answer', 'https://пример.рф');
+  await submit(page);
+  assert.equal(
+    await page.inputValue('#message'),
+    'Здравствуйте! Хочу обсудить ежемесячное сопровождение сайта.\nhttps://пример.рф'
+  );
 });
 
 test('the Bitrix hosting question can be selected manually even when the clipboard is denied', async (t) => {
@@ -1512,6 +1560,8 @@ test('direct, repeated and history links reveal the correct question and focus i
     ['ai-code', 'access', 'team'],
     ['ai-code', 'team', 'team'],
     ['ai-code', 'case-1-story', 'case-1-story'],
+    ['support', 'visibility', 'visibility'],
+    ['support', 'method', 'method'],
     ['php2shell', 'questions', 'provider'],
     ['php2shell', 'provider', 'provider'],
   ]) {
@@ -1787,12 +1837,16 @@ for (const mobile of [false, true]) {
       await page.click('[data-step="1"]');
       await checkSlide(page, 'marketplace');
       await page.click('[data-step="-1"]');
-      await checkSlide(page, 'php2shell');
+      await checkSlide(page, 'support');
     }
+    await page.click('[data-pick="php2shell"]');
+    await checkSlide(page, 'php2shell');
     await page.press('[data-pick="php2shell"]', 'ArrowRight');
+    await checkSlide(page, 'support');
+    await page.press('[data-pick="support"]', 'ArrowRight');
     await checkSlide(page, 'marketplace');
     await page.press('[data-pick="marketplace"]', 'ArrowLeft');
-    await checkSlide(page, 'php2shell');
+    await checkSlide(page, 'support');
     await checkCatalogue(page);
     // Keep this document alive long enough to inspect both events on its private port.
     for (const selector of ['[data-slide]:visible [data-open]', '#services a[href="/direct"]']) {
@@ -1804,7 +1858,7 @@ for (const mobile of [false, true]) {
     assert.deepEqual(
       (await goals('studio_service', 2)).map((item) => item[3]),
       [
-        { service: 'php2shell', place: 'hero' },
+        { service: 'support', place: 'hero' },
         { service: 'direct', place: 'services' },
       ]
     );
