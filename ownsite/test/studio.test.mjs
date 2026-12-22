@@ -441,6 +441,8 @@ test('Yaroslavl has its own allowlist, handles HEAD and never touches the portfo
     ['/atlas.js', 'text/javascript'],
     ['/mesh-elijah.bin', 'application/gzip'],
     ['/mesh-veles.bin', 'application/gzip'],
+    ['/detail-3-0-0.bin', 'application/gzip'],
+    ['/detail-6-0-0.bin', 'application/gzip'],
     ['/landmarks.webp', 'image/webp'],
     ['/city-uglich-bridge.webp', 'image/webp'],
     ['/city-volkov-1882.webp', 'image/webp'],

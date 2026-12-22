@@ -7,6 +7,59 @@ import { gunzipSync } from 'node:zlib';
 const dir = new URL('../public/yaroslavl/', import.meta.url);
 const read = (file) => readFile(new URL(file, dir));
 
+// Decode the public header independently of the Python writer and TS viewer.
+// Every region must be seekable over the whole calendar, including its last date.
+function detailPackets(data) {
+  const { detail, calendar, assets } = data;
+  assert.equal(detail?.format, 'YHD2');
+  assert.equal(detail.samples, 12);
+  const keys = ['profiles.bin', ...calendar.map((y) => y + '.webp')];
+  const signature = JSON.stringify([calendar, keys.map((key) => assets[key])]);
+  assert.equal(detail.registration, createHash('sha256').update(signature).digest('hex'));
+  assert.deepEqual(Object.keys(detail.levels), ['3', '6']);
+  const packets = new Map();
+  for (const scale of [3, 6]) {
+    const tiles = detail.levels[scale];
+    assert.equal(tiles.length, ((data.width * scale) / 648) * ((data.height * scale) / 720));
+    for (const [region, starts] of tiles.entries()) {
+      assert.equal(starts[0], 0);
+      for (const [i, start] of starts.entries()) {
+        const end = starts[i + 1] ?? calendar.length;
+        assert.ok(Number.isInteger(start) && start < end && end <= calendar.length);
+        packets.set(`detail-${scale}-${region}-${start}.bin`, [scale, region, start, end]);
+      }
+    }
+  }
+  return packets;
+}
+
+function checkPacket(bytes, expected) {
+  const payload = gunzipSync(bytes, { maxOutputLength: 8 * 1024 * 1024 });
+  assert.equal(payload.toString('ascii', 0, 4), 'YHD2');
+  assert.deepEqual(
+    [4, 6, 8, 10].map((i) => payload.readUInt16LE(i)),
+    expected
+  );
+  const count = payload.readUInt16LE(12);
+  assert.ok(count <= 720);
+  let frame = expected[2],
+    position = 360;
+  for (let i = 14; i < 14 + count * 4; i += 4) {
+    const next = payload.readUInt16LE(i),
+      cell = payload.readUInt16LE(i + 2);
+    assert.ok(next > frame || (frame === next && cell > position));
+    assert.ok(next < expected[3] && cell < 360);
+    frame = next;
+    position = cell;
+  }
+  const webp = payload.subarray(14 + count * 4);
+  assert.equal(webp.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(webp.readUInt32LE(4) + 8, webp.length);
+  assert.equal(webp.toString('ascii', 8, 16), 'WEBPVP8 ');
+  assert.equal(webp.readUInt16LE(26), 672);
+  assert.equal(webp.readUInt16LE(28), 736 + 48 * Math.ceil(count / 14));
+}
+
 test('Yaroslavl serves exactly one complete, self-consistent atlas edition', async () => {
   const { source, files } = JSON.parse(await read('manifest.json'));
   assert.match(source, /^[a-f0-9]{64}$/);
@@ -189,7 +242,9 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
     assert.ok(area > 0 && start <= data.districts[key] && data.districts[key] < end);
     assert.ok(data.models[key].triangles > 0);
   }
+  const packets = detailPackets(data);
   const required = new Set([
+    ...packets.keys(),
     'profiles.bin',
     'centre.json.gz',
     'plan-18.jpg',
@@ -221,6 +276,7 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
     assert.match(name, /^[a-z0-9][a-z0-9_-]*\.(?:html|css|js|webp|jpg|bin|json\.gz)$/);
     const bytes = await read(name);
     assert.equal(createHash('sha256').update(bytes).digest('hex'), sha, name);
+    if (packets.has(name)) checkPacket(bytes, packets.get(name));
     if (required.has(name)) assert.equal(data.assets[name], sha, name);
     if (name.endsWith('.webp')) assert.equal(bytes.toString('ascii', 8, 12), 'WEBP', name);
     if (name.startsWith('mesh-')) assert.equal(gunzipSync(bytes).toString('ascii', 0, 4), 'YAR1', name);

@@ -83,8 +83,11 @@
     for (let i = 0; i < str.length; i++) buf[i] = str.charCodeAt(i);
     return buf.buffer;
   }
-  async function inflate(name) {
+  async function inflate(name, signal) {
+    signal?.throwIfAborted();
     const controller = new AbortController();
+    const cancel = () => controller.abort();
+    signal?.addEventListener("abort", cancel, { once: true });
     const timeout = setTimeout(() => controller.abort(), 3e4);
     try {
       let stream;
@@ -103,6 +106,7 @@
       ).arrayBuffer();
     } finally {
       clearTimeout(timeout);
+      signal?.removeEventListener("abort", cancel);
     }
   }
   async function decoded(name) {
@@ -700,7 +704,7 @@ void main(){
           b[j + 1] = (1 - dy - sy * (u * along + v * a[i + 2])) * 0.5 * h;
           b[j + 2] = v * along - u * a[i + 2];
         }
-        for (let k = 0, paint = 3; k < b.length; k += 9, paint += 21) {
+        for (let k = 0, paint2 = 3; k < b.length; k += 9, paint2 += 21) {
           const x = b[k], y = b[k + 1], depth = b[k + 2];
           const ax = b[k + 3] - x, ay = b[k + 4] - y, az = b[k + 5] - depth;
           const bx = b[k + 6] - x, by = b[k + 7] - y, bz = b[k + 8] - depth;
@@ -717,7 +721,7 @@ void main(){
             (0.59 * nx + 0.61 * ny + 0.53) / Math.sqrt(nx * nx + ny * ny + 1)
           );
           const shade = 255 * (0.66 + 0.48 * lit);
-          const red = a[paint] * shade, green = a[paint + 1] * shade, blue = a[paint + 2] * shade;
+          const red = a[paint2] * shade, green = a[paint2 + 1] * shade, blue = a[paint2 + 2] * shade;
           for (let j = t; j <= f; j++)
             for (let i = l; i <= r; i++) {
               const px = i + 0.5 - x, py = j + 0.5 - y;
@@ -920,7 +924,7 @@ void main(){
     }
     failed = false;
     async set(key) {
-      const revision = ++this.revision;
+      const revision2 = ++this.revision;
       this.key = key;
       this.mesh = void 0;
       const hasDistrict = Object.hasOwn(edition.districts, key);
@@ -930,7 +934,7 @@ void main(){
       button("places").hidden = !hasPlaces;
       this.chooser.hidden = !hasDistrict && !hasPlaces;
       this.preview.onerror = () => {
-        if (revision === this.revision && !this.preview.hidden)
+        if (revision2 === this.revision && !this.preview.hidden)
           this.spin.textContent = "Не удалось загрузить вид";
       };
       this.show(
@@ -938,7 +942,7 @@ void main(){
       );
       try {
         const mesh = await meshFor(key);
-        if (this.revision !== revision) return;
+        if (this.revision !== revision2) return;
         const engine = this.init();
         engine.upload(mesh);
         this.mesh = mesh;
@@ -946,7 +950,7 @@ void main(){
         this.reset();
         this.show(this.contextView);
       } catch {
-        if (this.revision === revision) {
+        if (this.revision === revision2) {
           this.failed = true;
           if (!this.contextView)
             this.spin.textContent = "Поворот недоступен. Повторите попытку.";
@@ -1314,9 +1318,343 @@ void main(){
     }
   }
 
+  // detail.ts
+  var COLS = 18;
+  var ROWS = 20;
+  var CELL = 36;
+  var BORDER = 6;
+  var STEP = CELL + 2 * BORDER;
+  var PATCH_COLS = 14;
+  var SHEET_WIDTH = PATCH_COLS * STEP;
+  var WIDTH = COLS * CELL;
+  var HEIGHT = ROWS * CELL;
+  var COUNT = COLS * ROWS;
+  var KEY_HEIGHT = HEIGHT + 16;
+  var KEY_X = (SHEET_WIDTH - WIDTH) / 2;
+  var KEY_Y = (KEY_HEIGHT - HEIGHT) / 2;
+  var PARALLEL = 4;
+  var MAX_BITMAP_PIXELS = 8e6;
+  function visible(view, frame, scale, regions) {
+    const across = edition.width * scale / WIDTH, down = edition.height * scale / HEIGHT;
+    const tiles = [];
+    const left = -view.x * across / view.scale, top = -view.y * down / view.scale;
+    const right = left + across / view.scale, bottom = top + down / view.scale;
+    for (let y = Math.max(0, Math.floor(top)); y < Math.min(down, bottom); y++) {
+      for (let x = Math.max(0, Math.floor(left)); x < Math.min(across, right); x++) {
+        const id = y * across + x;
+        const starts = regions[id];
+        let slot = 0;
+        while (starts[slot + 1] <= frame) slot++;
+        const start2 = starts[slot];
+        tiles.push({
+          name: `detail-${scale}-${id}-${start2}.bin`,
+          scale,
+          id,
+          start: start2,
+          end: starts[slot + 1] ?? years.length,
+          across,
+          down,
+          priority: Math.hypot(
+            2 * x + 1 - left - right,
+            2 * y + 1 - top - bottom
+          )
+        });
+      }
+    }
+    return tiles;
+  }
+  function surface(tile, frame, layer, refresh2) {
+    const canvas = make("canvas");
+    canvas.hidden = true;
+    canvas.dataset.scale = String(tile.scale);
+    canvas.width = WIDTH + 2;
+    canvas.height = HEIGHT + 2;
+    const x = tile.id % tile.across, y = Math.floor(tile.id / tile.across);
+    canvas.style.left = `${(x - 1 / WIDTH) * 100 / tile.across}%`;
+    canvas.style.top = `${(y - 1 / HEIGHT) * 100 / tile.down}%`;
+    canvas.style.width = `${(WIDTH + 2) * 100 / (WIDTH * tile.across)}%`;
+    canvas.style.height = `${(HEIGHT + 2) * 100 / (HEIGHT * tile.down)}%`;
+    const dest = { canvas, scale: tile.scale, frame, revision: -1 };
+    canvas.addEventListener("contextlost", () => {
+      canvas.hidden = true;
+      dest.revision = -1;
+      dest.cells = void 0;
+    });
+    canvas.addEventListener("contextrestored", refresh2);
+    layer.append(canvas);
+    return dest;
+  }
+  function unpack2(tile, raw) {
+    const data = new DataView(raw);
+    const word = (offset2) => data.getUint16(offset2, true);
+    const size = word(12);
+    const offset = 14 + size * 4;
+    if (data.getUint32(0) !== 1497908274 || word(4) !== tile.scale || word(6) !== tile.id || word(8) !== tile.start || word(10) !== tile.end || size > COUNT * 2 || offset >= raw.byteLength)
+      throw new Error("Incorrect detail header");
+    const dates = [], positions = [];
+    let last = tile.start, pos = COUNT;
+    for (let i = 14; i < offset; i += 4) {
+      const next = word(i), cell = word(i + 2);
+      if (next < last || next >= tile.end || cell >= COUNT || next === last && cell <= pos)
+        throw new Error("Invalid detail timeline");
+      last = next;
+      pos = cell;
+      dates.push(next);
+      positions.push(cell);
+    }
+    return {
+      dates,
+      positions,
+      image: new Blob([new Uint8Array(raw, offset)], { type: "image/webp" })
+    };
+  }
+  function revision(packet, frame) {
+    const next = packet.dates.findIndex((i) => i > frame);
+    return next < 0 ? packet.dates.length : next;
+  }
+  function paint(dest, pack, image) {
+    const current = revision(pack, dest.frame);
+    const ctx = dest.canvas.getContext("2d", { alpha: false });
+    if (!ctx || ctx.isContextLost?.()) return;
+    const cells = Uint16Array.from({ length: COUNT }, (_, i) => i);
+    for (let i = 0; i < current; i++) cells[pack.positions[i]] = COUNT + i;
+    if (!dest.cells) {
+      ctx.drawImage(
+        image,
+        KEY_X - 1,
+        KEY_Y - 1,
+        WIDTH + 2,
+        HEIGHT + 2,
+        0,
+        0,
+        WIDTH + 2,
+        HEIGHT + 2
+      );
+    }
+    for (let pos = 0; pos < COUNT; pos++) {
+      const src = cells[pos];
+      if ((dest.cells?.[pos] ?? pos) === src) continue;
+      const x = pos % COLS, y = Math.floor(pos / COLS);
+      const left = Number(x === 0), top = Number(y === 0);
+      const w = CELL + left + Number(x === COLS - 1), h = CELL + top + Number(y === ROWS - 1);
+      const patch = src - COUNT;
+      const u = patch < 0 ? KEY_X + x * CELL : patch % PATCH_COLS * STEP + BORDER;
+      const v = patch < 0 ? KEY_Y + y * CELL : KEY_HEIGHT + Math.floor(patch / PATCH_COLS) * STEP + BORDER;
+      ctx.drawImage(
+        image,
+        u - left,
+        v - top,
+        w,
+        h,
+        x * CELL + 1 - left,
+        y * CELL + 1 - top,
+        w,
+        h
+      );
+    }
+    dest.cells = cells;
+    dest.revision = current;
+    dest.canvas.dataset.year = String(years[dest.frame]);
+    dest.canvas.hidden = false;
+  }
+  function startDetails(shots, signal) {
+    const detail = edition.detail;
+    if (detail?.format !== "YHD2" || typeof createImageBitmap !== "function")
+      return;
+    const levels = detail.levels;
+    const sides2 = Object.values(shots).map((shot) => {
+      const layer = make("span", void 0, "detail-layer");
+      layer.setAttribute("aria-hidden", "true");
+      shot.node.after(layer);
+      return { shot, layer, drawn: /* @__PURE__ */ new Map() };
+    });
+    const tasks = /* @__PURE__ */ new Map();
+    const decoded2 = /* @__PURE__ */ new Map();
+    let pixels = 0;
+    let running = 0;
+    let waiting = [];
+    let timer2 = 0;
+    let view = { x: 0, y: 0, scale: 1 };
+    function release(task) {
+      const bitmap = decoded2.get(task);
+      if (bitmap) {
+        decoded2.delete(task);
+        pixels -= bitmap.width * bitmap.height;
+        bitmap.close();
+      }
+    }
+    function forget(task) {
+      task.controller.abort();
+      release(task);
+      tasks.delete(task.tile.name);
+    }
+    function remove(surfaces, name, dest) {
+      dest.canvas.remove();
+      dest.canvas.width = 0;
+      surfaces.delete(name);
+    }
+    function discardPreviews() {
+      for (const { drawn } of sides2) {
+        const high = [...drawn.values()].filter((dest) => dest.scale === 6);
+        if (!high.length || high.some((dest) => dest.canvas.hidden)) continue;
+        for (const [name, dest] of drawn)
+          if (dest.scale === 3) remove(drawn, name, dest);
+      }
+    }
+    function draw(task, packet, image) {
+      for (const dest of task.targets)
+        if (dest.canvas.hidden) paint(dest, packet, image);
+    }
+    async function run(task) {
+      const { tile, controller } = task;
+      running++;
+      task.busy = true;
+      try {
+        const packet = task.packet ?? unpack2(tile, await inflate(tile.name, controller.signal));
+        if (controller.signal.aborted) return;
+        task.packet = packet;
+        const image = await createImageBitmap(packet.image);
+        if (controller.signal.aborted) {
+          image.close();
+          return;
+        }
+        if (image.width !== SHEET_WIDTH || image.height !== KEY_HEIGHT + STEP * Math.ceil(packet.dates.length / PATCH_COLS)) {
+          image.close();
+          throw new Error("Wrong detail dimensions");
+        }
+        decoded2.set(task, image);
+        pixels += image.width * image.height;
+        draw(task, packet, image);
+        discardPreviews();
+        if (!packet.dates.length) release(task);
+        for (const old of decoded2.keys()) {
+          if (pixels <= MAX_BITMAP_PIXELS) break;
+          release(old);
+        }
+      } catch {
+        release(task);
+        task.packet = void 0;
+        task.retryAt = performance.now() + 15e3;
+      } finally {
+        task.busy = false;
+        running--;
+        pump();
+      }
+    }
+    function pump() {
+      while (running < PARALLEL) {
+        const task = waiting.shift();
+        if (!task) return;
+        void run(task);
+      }
+    }
+    function refresh2() {
+      if (signal.aborted) return;
+      for (const task of tasks.values()) task.targets = [];
+      for (const side of sides2) {
+        const { drawn, layer, shot } = side;
+        const frame = shot.shown;
+        const width = shot.node.clientWidth;
+        const target = width * window.devicePixelRatio * view.scale;
+        const enabled = width > 0 && frame >= 0 && view.scale >= 1.35 && (target > edition.width || view.scale >= 2);
+        const scale = view.scale >= 5 || view.scale >= 3.5 && target > edition.width * 3 ? 6 : 3;
+        const keep = /* @__PURE__ */ new Set();
+        if (enabled)
+          for (const tile of visible(view, frame, scale, levels[scale])) {
+            const { name } = tile;
+            keep.add(name);
+            let task = tasks.get(name);
+            if (!task) {
+              task = {
+                tile,
+                controller: new AbortController(),
+                busy: false,
+                targets: [],
+                retryAt: 0
+              };
+              tasks.set(name, task);
+            }
+            task.tile = tile;
+            let dest = drawn.get(name);
+            if (!dest) {
+              dest = surface(tile, frame, layer, refresh2);
+              drawn.set(name, dest);
+            }
+            if (dest.frame !== frame) {
+              dest.frame = frame;
+              dest.canvas.hidden = !task.packet || revision(task.packet, frame) !== dest.revision;
+              if (!dest.canvas.hidden)
+                dest.canvas.dataset.year = String(years[frame]);
+            }
+            task.targets.push(dest);
+          }
+        if (enabled && scale === 6) {
+          for (const { name } of visible(view, frame, 3, levels[3])) {
+            const dest = drawn.get(name);
+            if (dest && !dest.canvas.hidden && dest.frame === frame)
+              keep.add(name);
+          }
+        }
+        for (const [name, dest] of drawn)
+          if (!keep.has(name)) remove(drawn, name, dest);
+      }
+      waiting = [];
+      for (const task of tasks.values()) {
+        if (!task.targets.length) {
+          forget(task);
+          continue;
+        }
+        if (task.busy || task.retryAt > performance.now() || task.targets.every((dest) => !dest.canvas.hidden))
+          continue;
+        const image = decoded2.get(task);
+        if (image && task.packet) {
+          decoded2.delete(task);
+          decoded2.set(task, image);
+          draw(task, task.packet, image);
+        } else waiting.push(task);
+      }
+      discardPreviews();
+      waiting.sort((a, b) => a.tile.priority - b.tile.priority);
+      pump();
+    }
+    window.addEventListener(
+      "online",
+      () => {
+        for (const task of tasks.values()) task.retryAt = 0;
+        refresh2();
+      },
+      { signal }
+    );
+    const observer = new ResizeObserver(refresh2);
+    for (const side of sides2) observer.observe(side.shot.node);
+    signal.addEventListener(
+      "abort",
+      () => {
+        observer.disconnect();
+        clearTimeout(timer2);
+        waiting = [];
+        for (const task of tasks.values()) forget(task);
+        for (const side of sides2) {
+          for (const dest of side.drawn.values()) dest.canvas.width = 0;
+          side.layer.remove();
+        }
+      },
+      { once: true }
+    );
+    return {
+      refresh: refresh2,
+      move(next) {
+        view = next;
+        clearTimeout(timer2);
+        if (view.scale === 1) refresh2();
+        else timer2 = window.setTimeout(refresh2, 100);
+      }
+    };
+  }
+
   // camera.ts
   var MAX_ZOOM = 6;
-  var STEP = 1.4;
+  var STEP2 = 1.4;
   var centre = { x: 0.5, y: 0.5 };
   var fullFrame = { x: 0, y: 0, scale: 1 };
   function focus(a, b = a) {
@@ -1326,9 +1664,10 @@ void main(){
       span: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
     };
   }
-  function startCamera() {
+  function startCamera(shots) {
     const controller = new AbortController();
     const { signal } = controller;
+    const details = startDetails(shots, signal);
     const pair2 = element("pair");
     const closer = button("camera-in");
     const farther = button("camera-out");
@@ -1349,6 +1688,7 @@ void main(){
           `translate3d(${x * 100}%, ${y * 100}%, 0) scale(${scale})`
         );
       else pair2.style.removeProperty("--camera");
+      if (!signal.aborted) details?.move(view);
       if (scale === previous.scale) return;
       pair2.toggleAttribute("data-zoomed", scale > 1);
       closer.disabled = scale === MAX_ZOOM;
@@ -1360,15 +1700,15 @@ void main(){
       }
     }
     const reset = () => adjust(0);
-    closer.addEventListener("click", () => adjust(STEP), { signal });
-    farther.addEventListener("click", () => adjust(1 / STEP), { signal });
+    closer.addEventListener("click", () => adjust(STEP2), { signal });
+    farther.addEventListener("click", () => adjust(1 / STEP2), { signal });
     fit2.addEventListener("click", reset, { signal });
     window.addEventListener(
       "keydown",
       (e) => {
         if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-        if (e.key === "+" || e.key === "=") adjust(STEP);
-        else if (e.key === "-") adjust(1 / STEP);
+        if (e.key === "+" || e.key === "=") adjust(STEP2);
+        else if (e.key === "-") adjust(1 / STEP2);
         else if (e.key === "0") reset();
         else return;
         e.preventDefault();
@@ -1473,23 +1813,26 @@ void main(){
       },
       { capture: true, signal }
     );
-    return () => {
-      controller.abort();
-      cancel();
-      reset();
+    return {
+      refresh: details?.refresh,
+      stop() {
+        controller.abort();
+        cancel();
+        reset();
+      }
     };
   }
 
   // timelapse.ts
   var atlas = element("atlas");
   var inTimelapse = () => atlas.hasAttribute("data-screen");
-  function setupTimelapse(onEnter, onExit) {
+  function setupTimelapse(onEnter, onExit, shots) {
     const trigger = button("timelapse");
     const mode = button("screen-mode");
     const timeline2 = input("year");
     let scrollTop = 0;
     let entering;
-    let stopCamera;
+    let camera;
     function setMode(single) {
       atlas.dataset.screen = single ? "single" : "pair";
       const curtain2 = $doc.dataset.view === "curtain";
@@ -1503,8 +1846,8 @@ void main(){
     }
     async function close(navigating = false) {
       if (!inTimelapse()) return;
-      stopCamera?.();
-      stopCamera = void 0;
+      camera?.stop();
+      camera = void 0;
       delete atlas.dataset.screen;
       onExit(navigating);
       trigger.disabled = true;
@@ -1525,7 +1868,7 @@ void main(){
       setMode(
         $doc.dataset.view === "side" && matchMedia("(orientation: portrait)").matches
       );
-      stopCamera = startCamera();
+      camera = startCamera(shots);
       timeline2.focus({ preventScroll: true });
       if (document.fullscreenEnabled && !document.fullscreenElement && typeof atlas.requestFullscreen === "function")
         entering = atlas.requestFullscreen({ navigationUI: "hide" }).catch(() => {
@@ -1547,6 +1890,7 @@ void main(){
       } else return;
       event.preventDefault();
     });
+    return () => camera?.refresh?.();
   }
 
   // comparison.ts
@@ -1583,6 +1927,7 @@ void main(){
   var problem = "Не удалось загрузить данные. Попробуйте ещё раз.";
   var scheduledChange = 0;
   var previewTimer = 0;
+  var refreshDetails;
   function showDialog(id) {
     pause();
     picking++;
@@ -1695,6 +2040,7 @@ void main(){
     node.setAttribute("aria-busy", "true");
     try {
       const commit = await plates[s].prepare(index);
+      const changed = plates[s].shown !== index;
       if (chosen[s] !== index || !commit?.()) return false;
       const year = String(years[index]);
       element(`stamp-${s}`).textContent = year;
@@ -1703,6 +2049,7 @@ void main(){
       node.setAttribute("aria-label", `${sideName(s)} вид, ${year} год`);
       if (active === s) button("expand").disabled = false;
       if (active === s && auto && inTimelapse()) refresh();
+      if (changed) refreshDetails?.();
       return true;
     } catch {
       if (chosen[s] !== index) return false;
@@ -1856,7 +2203,7 @@ void main(){
   }
   function setupComparison() {
     seamControls();
-    setupTimelapse(beginSelection, settleTimelapse);
+    refreshDetails = setupTimelapse(beginSelection, settleTimelapse, plates);
     for (const s of sides) {
       button(`tab-${s}`).onclick = () => changeSide(s);
       button(`picture-${s}`).onclick = (e) => {

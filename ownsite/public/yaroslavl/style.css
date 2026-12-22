@@ -1908,9 +1908,18 @@
 		filter: none;
 		-webkit-tap-highlight-color: transparent;
 	}
-	#atlas[data-screen] .picture img {
+	#atlas[data-screen] .picture img,
+	#atlas[data-screen] .detail-layer {
 		transform-origin: 0 0;
 		transform: var(--camera, none);
+	}
+	#atlas[data-screen] .detail-layer {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+	}
+	.detail-layer canvas {
+		position: absolute;
 	}
 	#atlas[data-screen] #pair[data-zoomed] .picture {
 		cursor: grab;

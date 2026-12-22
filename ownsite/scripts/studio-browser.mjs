@@ -484,6 +484,259 @@ test('Yaroslavl camera pinches and pans on a phone without scaling the controls'
   await cdp.detach();
 });
 
+const detailPath = /\/yaroslavl\/detail-/;
+
+async function detailedPhoto(page, year, side = 'b') {
+  await page.waitForFunction(
+    ({ side, year }) => {
+      const tiles = document.querySelectorAll('#picture-' + side + ' canvas');
+      return (
+        tiles.length > 0 && [...tiles].every((tile) => !tile.hidden && tile.dataset.year === String(year))
+      );
+    },
+    { side, year }
+  );
+}
+
+test('Yaroslavl resolves the 1745 church on a phone and requests only the visible area', async (t) => {
+  const { page, requests } = await session(t, {
+    viewport: { width: 360, height: 800 },
+    deviceScaleFactor: 1.6,
+    isMobile: true,
+    hasTouch: true,
+  });
+  await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', { value: false }));
+  await page.goto(origin + '/yaroslavl#compare=1010,1745');
+  await page.waitForSelector('#picture-b:enabled');
+  await page.tap('#timelapse');
+  const slider = await page.locator('#year').boundingBox();
+  const box = await page.locator('#picture-b').boundingBox();
+  assert.ok(!requests.some(({ url }) => detailPath.test(url)));
+  // A 180 × 320 crop of the original photo starting at (454, 842).
+  const x = box.x + (454 / 900) * box.width,
+    y = box.y + (842 / 1600) * box.height;
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, d) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: d
+        ? [
+            { id: 0, x: x - d, y },
+            { id: 1, x: x + d, y },
+          ]
+        : [],
+    });
+  await touch('touchStart', 20);
+  await touch('touchMove', 120);
+  await touch('touchEnd');
+  await cdp.detach();
+  assert.equal((await camera(page)).scale, 6);
+  await detailedPhoto(page, 1745);
+  const paths = requests.filter(({ url }) => detailPath.test(url)).map(({ url }) => new URL(url));
+  assert.equal(paths.length, 6);
+  assert.deepEqual(
+    paths.map((url) => Number(url.pathname.split('-')[2])).sort((a, b) => a - b),
+    [74, 75, 84, 85, 94, 95]
+  );
+  assert.ok(
+    paths.every(
+      (url) =>
+        url.pathname.startsWith('/yaroslavl/detail-6-') && /^[a-f0-9]{16}$/.test(url.searchParams.get('v'))
+    )
+  );
+  assert.equal(await page.locator('#picture-a canvas').count(), 0);
+  assert.deepEqual(await page.locator('#year').boundingBox(), slider);
+
+  // The actual composition must contain fine edges missing from a stretched
+  // 1080px photograph. A CSS scale or a canvas copy alone fails this check.
+  const [base, detail] = await page.locator('#picture-b').evaluate((frame) => {
+    const box = frame.getBoundingClientRect();
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    ctx.canvas.width = 1080;
+    ctx.canvas.height = 1920;
+    function draw(source) {
+      const r = source.getBoundingClientRect();
+      ctx.drawImage(
+        source,
+        ((r.left - box.left) * 1080) / box.width,
+        ((r.top - box.top) * 1920) / box.height,
+        (r.width * 1080) / box.width,
+        (r.height * 1920) / box.height
+      );
+    }
+    function edges() {
+      const pixels = ctx.getImageData(340, 900, 260, 320).data;
+      let count = 0;
+      for (let i = 4; i < pixels.length; i += 4) if (Math.abs(pixels[i + 1] - pixels[i - 3]) > 32) count++;
+      return count;
+    }
+    draw(frame.querySelector('img'));
+    const low = edges();
+    frame.querySelectorAll('canvas').forEach(draw);
+    return [low, edges()];
+  });
+  assert.ok(detail > base * 2 && detail > 300, `Fine detail missing: ${base} vs ${detail}`);
+  await page.press('#year', 'End');
+  await detailedPhoto(page, 2026);
+  await page.tap('#camera-reset');
+  assert.equal(await page.locator('.picture canvas').count(), 0);
+});
+
+test('Yaroslavl keeps slow detail synchronized and discards it on exit', async (t) => {
+  const { page, requests } = await session(t);
+  await page.goto(origin + '/yaroslavl#compare=1010,1010');
+  await page.waitForSelector('#picture-b:enabled');
+  await page.click('#timelapse');
+  const pending = Promise.withResolvers();
+  await page.route(detailPath, (route) => pending.resolve(route), { times: 1 });
+  const firstDetail = page.waitForRequest(detailPath);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('=');
+  await firstDetail;
+  const paused = await pending.promise;
+  assert.ok(paused.request().url().includes('detail-3-'));
+  await page.press('#year', 'ArrowRight');
+  await page.waitForFunction(() => document.querySelector('#stamp-b').textContent === '1015');
+  assert.equal(new URL(paused.request().url()).origin, origin);
+  await paused.continue();
+  await detailedPhoto(page, 1010, 'a');
+  await detailedPhoto(page, 1015);
+  const names = requests.filter(({ url }) => detailPath.test(url)).map(({ url }) => url);
+  assert.equal(names.length, new Set(names).size);
+  await page.keyboard.press('0');
+
+  const next = Promise.withResolvers();
+  await page.route(detailPath, (route) => next.resolve(route), { times: 1 });
+  const secondDetail = page.waitForRequest(detailPath);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('=');
+  await secondDetail;
+  const late = await next.promise;
+  await page.click('#screen-close');
+  assert.equal(new URL(late.request().url()).origin, origin);
+  await late.continue();
+  await page.waitForSelector('#timelapse:focus');
+  assert.equal(await page.locator('.detail-layer').count(), 0);
+  assert.equal(await page.textContent('#stamp-b'), '1015');
+});
+
+test('Yaroslavl keeps the medium crop while a slow network fetches the highest resolution', async (t) => {
+  const { page } = await session(t, {
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 2.625,
+  });
+  await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', { value: false }));
+  await page.goto(origin + '/yaroslavl#compare=1010,1065');
+  await page.waitForSelector('#picture-b:enabled');
+  await page.tap('#timelapse');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('=');
+  await detailedPhoto(page, 1065);
+  const previews = page.locator('#picture-b canvas[data-scale="3"]:not([hidden])');
+  assert.ok(await previews.count());
+  const release = Promise.withResolvers();
+  const high = /\/yaroslavl\/detail-6-/;
+  let queued = 0;
+  await page.route(high, async (route) => {
+    queued++;
+    await release.promise;
+    await route.fallback();
+  });
+  const start = page.waitForRequest(high);
+  try {
+    for (let i = 0; i < 3; i++) await page.keyboard.press('=');
+    await start;
+    assert.ok(await previews.count());
+    assert.ok(queued <= 4);
+  } finally {
+    release.resolve();
+  }
+  await detailedPhoto(page, 1065);
+  assert.equal(await previews.count(), 0);
+  assert.ok(await page.locator('#picture-b canvas[data-scale="6"]:not([hidden])').count());
+});
+
+test('Yaroslavl restores the same pixels on a reverse seek and only repaints changed cells', async (t) => {
+  const { page } = await session(t, {
+    viewport: { width: 360, height: 800 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  await page.goto(origin + '/yaroslavl#compare=1010,1040');
+  await page.waitForSelector('#picture-b:enabled');
+  await page.tap('#timelapse');
+  for (let i = 0; i < 6; i++) await page.keyboard.press('=');
+  await detailedPhoto(page, 1040);
+  const pixels = () =>
+    page.locator('#picture-b canvas').evaluateAll((tiles) =>
+      Promise.all(
+        tiles.map(async (tile) => {
+          const bytes = tile.getContext('2d').getImageData(0, 0, tile.width, tile.height).data;
+          return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)));
+        })
+      )
+    );
+  const before = await pixels();
+  const counter = await page.evaluateHandle(() => {
+    let count = 0;
+    for (const tile of document.querySelectorAll('#picture-b canvas')) {
+      const context = tile.getContext('2d');
+      const draw = context.drawImage.bind(context);
+      context.drawImage = (...args) => {
+        count++;
+        draw(...args);
+      };
+    }
+    return () => count;
+  });
+  await page.press('#year', 'ArrowRight');
+  await detailedPhoto(page, 1045);
+  assert.notDeepEqual(await pixels(), before);
+  const draws = await counter.evaluate((read) => read());
+  // Only a few cells of the central crop change here. A full region has 360.
+  assert.ok(draws > 0 && draws < 360, `Unexpected paint count: ${draws}`);
+  await page.press('#year', 'ArrowLeft');
+  await detailedPhoto(page, 1040);
+  assert.deepEqual(await pixels(), before);
+  await counter.dispose();
+  // Browsers can drop a canvas backing store under memory pressure.
+  const hidden = await page
+    .locator('#picture-b canvas')
+    .first()
+    .evaluate((tile) => {
+      tile.getContext('2d').clearRect(0, 0, tile.width, tile.height);
+      tile.dispatchEvent(new Event('contextlost'));
+      const hidden = tile.hidden;
+      tile.dispatchEvent(new Event('contextrestored'));
+      return hidden;
+    });
+  assert.ok(hidden);
+  await detailedPhoto(page, 1040);
+  assert.deepEqual(await pixels(), before);
+});
+
+test('Yaroslavl remains usable when detail is unavailable', async (t) => {
+  const { page } = await session(t);
+  await page.route(detailPath, (route) => route.fulfill({ status: 503, body: 'Unavailable' }));
+  await page.goto(origin + '/yaroslavl#compare=1010,1745&view=curtain');
+  await page.waitForSelector('#picture-b:enabled');
+  await page.click('#timelapse');
+  const failed = page.waitForResponse((r) => detailPath.test(r.url()) && r.status() === 503);
+  for (let i = 0; i < 6; i++) await page.keyboard.press('=');
+  await failed;
+  await page.press('#year', 'Home');
+  await page.waitForFunction(() => document.getElementById('stamp-b').textContent === '1010');
+  assert.equal(await page.locator('.picture canvas:not([hidden])').count(), 0);
+  assert.ok(await page.locator('#shot-b').evaluate((img) => img.complete && img.naturalWidth === 1080));
+  assert.equal((await camera(page)).scale, 6);
+  assert.ok(await page.isHidden('#failure'));
+  await page.unroute(detailPath);
+  await page.keyboard.press('0');
+  for (let i = 0; i < 6; i++) await page.keyboard.press('=');
+  await detailedPhoto(page, 1010, 'a');
+  await detailedPhoto(page, 1010);
+  assert.deepEqual(await camera(page, 'a'), await camera(page));
+});
+
 test('Yaroslavl camera keeps the curtain independent and resets on re-entry', async (t) => {
   const { page } = await session(t);
   await page.goto(origin + '/yaroslavl#compare=1911,1957&view=curtain');
