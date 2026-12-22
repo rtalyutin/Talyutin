@@ -330,11 +330,19 @@ function sitemap(paths) {
     ...paths.map(path => `  <url><loc>https://talyutin.ru${path}</loc></url>`), '</urlset>', ''].join('\n');
 }
 
+// Only use the public host to decide crawler directives. It never forms a URL,
+// changes access checks or selects data. A reverse proxy may rewrite Host.
+function isStudioHost(req) {
+  const forwarded = req.headers['x-forwarded-host']?.split(',')[0].trim();
+  return [req.headers.host, forwarded].some(host => /^talyutin\.ru(?::\d+)?$/i.test(host || ''));
+}
+
 export function createHandler(database, env = process.env) {
   const settings = {
     studioHome: env.STUDIO_HOME === undefined || env.STUDIO_HOME === '1',
-    indexable: env.ALLOW_INDEXING === '1',
-    production: env.NODE_ENV === 'production' && env.ALLOW_INDEXING !== '0',
+    // The deployable image opts into the public list separately from the legacy all-site switch.
+    indexable: env.STUDIO_INDEXING === undefined && env.ALLOW_INDEXING === '1',
+    studioIndexing: env.STUDIO_INDEXING === '1',
     counter: /^\d{1,12}$/.test(env.AI_CODE_METRIKA_ID || '') ? env.AI_CODE_METRIKA_ID : '',
   };
   return (req, res) => {
@@ -346,10 +354,10 @@ export function createHandler(database, env = process.env) {
   };
 }
 
-async function handle(req, res, database, { studioHome, indexable, production, counter }) {
+async function handle(req, res, database, { studioHome, indexable, studioIndexing, counter }) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'text/plain', 'Method not allowed');
   const url = new URL(req.url, 'http://localhost');
-  const scoped = !indexable && production && /^talyutin\.ru(?::\d+)?$/i.test(req.headers.host || '');
+  const scoped = studioIndexing && isStudioHost(req);
   const pages = indexable
     ? ['/', ...(studioHome ? ['/portfolio'] : []), ...publicPages, '/ai-code-matrix', '/tochki/']
     : [...(studioHome ? ['/'] : []), ...publicPages];

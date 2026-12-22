@@ -506,20 +506,31 @@ test('all four services and studies have plain HTML links, independent of the po
 
 test('production sitemap and robots expose only the studio and research on the canonical domain', async (t) => {
   const server = createServer(
-    createHandler({ publicWorks: () => [], publicContacts: () => [] }, { NODE_ENV: 'production' })
+    createHandler(
+      { publicWorks: () => [], publicContacts: () => [] },
+      { NODE_ENV: 'production', ALLOW_INDEXING: '0', STUDIO_INDEXING: '1' }
+    )
   );
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
-  const get = (path, host = 'talyutin.ru') =>
+  const get = (path, host = 'talyutin.ru', forwarded) =>
     new Promise((resolve, reject) => {
-      httpGet({ hostname: '127.0.0.1', port: server.address().port, path, headers: { host } }, (res) => {
-        let text = '';
-        res.setEncoding('utf8');
-        res.on('data', (chunk) => {
-          text += chunk;
-        });
-        res.on('end', () => resolve({ status: res.statusCode, robots: res.headers['x-robots-tag'], text }));
-      }).on('error', reject);
+      httpGet(
+        {
+          hostname: '127.0.0.1',
+          port: server.address().port,
+          path,
+          headers: { host, ...(forwarded ? { 'x-forwarded-host': forwarded } : {}) },
+        },
+        (res) => {
+          let text = '';
+          res.setEncoding('utf8');
+          res.on('data', (chunk) => {
+            text += chunk;
+          });
+          res.on('end', () => resolve({ status: res.statusCode, robots: res.headers['x-robots-tag'], text }));
+        }
+      ).on('error', reject);
     });
   const expected = [
     '/',
@@ -532,6 +543,20 @@ test('production sitemap and robots expose only the studio and research on the c
     '/simworld',
     '/cat-modeler',
   ];
+  assert.match(await readFile(new URL('../Dockerfile', import.meta.url), 'utf8'), /\bSTUDIO_INDEXING=1\b/);
+  assert.equal((await get('/marketplace', 'proxy.internal:4173', 'talyutin.ru')).robots, undefined);
+  assert.equal((await get('/yaroslavl', 'proxy.internal:4173', 'talyutin.ru:443')).robots, undefined);
+  assert.equal((await get('/portfolio', 'proxy.internal:4173', 'talyutin.ru')).robots, 'noindex, nofollow');
+  assert.equal(
+    (await get('/marketplace', 'proxy.internal:4173', 'talyutin.ru.example.com')).robots,
+    'noindex, nofollow'
+  );
+  assert.equal(
+    (await get('/robots.txt', 'proxy.internal:4173', 'preview.talyutin.ru')).text,
+    'User-agent: *\nDisallow: /\n'
+  );
+  const stop = await serve(t, { STUDIO_INDEXING: '0', ALLOW_INDEXING: '1' });
+  assert.equal((await stop('/marketplace')).headers.get('x-robots-tag'), 'noindex, nofollow');
   const map = await get('/sitemap.xml');
   const robots = await get('/robots.txt');
   assert.equal(map.robots, undefined);
