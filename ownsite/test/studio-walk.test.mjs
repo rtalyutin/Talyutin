@@ -28,7 +28,7 @@ async function start(t) {
     });
 }
 
-test('the studio and the Yaroslavl atlas each link directly to the 1911 walk', async (t) => {
+test('the studio and the Yaroslavl atlas each link directly to the three-epoch walk', async (t) => {
   const get = await start(t);
   for (const site of ['/', '/yaroslavl']) {
     const response = await get(site);
@@ -36,7 +36,7 @@ test('the studio and the Yaroslavl atlas each link directly to the 1911 walk', a
     const html = await response.text();
     const links = [...html.matchAll(/<a\b[^>]*href="\/yaroslavl-walk"[^>]*>([\s\S]*?)<\/a>/g)];
     assert.equal(links.length, 1, site);
-    assert.match(links[0][1], /1911/);
+    assert.match(links[0][1], /1911.*1962.*2026/);
     assert.match(links[0][1], /прогулка/i);
     assert.doesNotMatch(html, /<(?:script|link)\b[^>]*(?:src|href)="\/yaroslavl-walk\//);
   }
@@ -63,6 +63,16 @@ test('one public walk with a canonical URL, a strict policy and no portfolio cal
   assert.ok(html.includes('rel="canonical" href="https://talyutin.ru/yaroslavl-walk"'));
   assert.ok(html.includes('href="/yaroslavl"'));
   assert.match(html, /Начать прогулку/);
+  assert.deepEqual(
+    [...html.matchAll(/data-year="(\d{4})"/g)].map((item) => item[1]),
+    ['1911', '1962', '2026']
+  );
+  const release = await (await get(path + '/walk.json')).json();
+  assert.equal(release.format, 2);
+  assert.deepEqual(release.years, [1911, 1962, 2026]);
+  assert.equal(new Set(Object.values(release.editions).map((record) => record.light)).size, 3);
+  assert.equal(Object.keys(release.files).length, 29);
+  assert.ok(Object.keys(release.files).every((name) => !/survey|placements/.test(name)));
   assert.match(html, /OpenStreetMap/);
   assert.match(html, /SIL OPEN FONT LICENSE/i);
   assert.doesNotMatch(html, /mc\.yandex|\/studio\/counter|api\/portfolio/);
@@ -78,6 +88,9 @@ test('one public walk with a canonical URL, a strict policy and no portfolio cal
     'start.py',
     'survey.json',
     'placements.json.gz',
+    '1962-survey.json',
+    '2026-placements.json.gz',
+    'Yaroslavl-Walk.html',
     'server.mjs',
     'src/main.ts',
     '__proto__',

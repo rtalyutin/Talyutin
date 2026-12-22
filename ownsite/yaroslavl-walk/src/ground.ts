@@ -19,6 +19,12 @@ export interface Foot {
   level: number;
 }
 export type Step = Foot & { limit: Limit; object?: number };
+export type Landing =
+  | { kind: 'kept'; foot: Foot }
+  | { kind: 'moved'; foot: Foot; reason: NonNullable<Limit> }
+  | { kind: 'blocked' };
+// At the smallest examined rectangle, even its full diagonal is < 8 mm.
+const searchPrecision = 0.0075;
 
 export function groundLevel(grid: Heights, x: number, z: number) {
   const u = (x - grid.x) / grid.pitch;
@@ -153,6 +159,101 @@ export class Ground {
   safe(x: number, z: number): Foot | null {
     const result = this.#placement(x, z);
     return typeof result === 'string' ? null : result;
+  }
+
+  /** Bounds on the horizontal gradient of either triangle in any cell, in metres per metre. */
+  #gradient() {
+    const { samples, width, pitch } = this.grid;
+    let dx = 0,
+      dz = 0,
+      max = -Infinity;
+    for (let i = 0; i < samples.length; i++) {
+      const y = samples[i];
+      if (!Number.isFinite(y)) return null;
+      max = Math.max(max, y);
+      if (i % width > 0) dx = Math.max(dx, Math.abs(y - samples[i - 1]));
+      if (i >= width) dz = Math.max(dz, Math.abs(y - samples[i - width]));
+    }
+    return max > shoreGuard ? Math.hypot(dx, dz) / pitch : null;
+  }
+
+  // A centre test can discard a whole rectangle only when a wall or the
+  // terrain rules exclude its circumscribed disc, including the player's feet.
+  #excluded(x: number, z: number, reach: number, gradient: number) {
+    for (const shape of this.#near(x, z)) {
+      const hit = contact(shape, x, z);
+      const clearance = hit.inside && 'points' in shape ? -hit.distance : hit.distance;
+      if (clearance + reach < hit.needed - 1e-7) return true;
+    }
+    const rise = reach * gradient;
+    const y = groundLevel(this.grid, x, z);
+    if (y === null) return false;
+    if (y + rise <= shoreGuard) return true;
+    for (const [u, v] of footRing) {
+      const foot = groundLevel(this.grid, x + u, z + v);
+      if (foot !== null && (foot + rise <= shoreGuard || Math.abs(foot - y) > 0.347 + 2 * rise)) return true;
+    }
+    return false;
+  }
+
+  /** Nearest horizontal support. Never snap to a spawn point on failure. */
+  landing(x: number, z: number): Landing {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return { kind: 'blocked' };
+    const at = this.#placement(x, z);
+    if (typeof at !== 'string') return { kind: 'kept', foot: at };
+    const gradient = this.#gradient();
+    const [west, north, east, south] = this.area;
+    if (gradient === null || east - west < 2 * radius || south - north < 2 * radius)
+      return { kind: 'blocked' };
+    let best: Foot | null = null;
+    let distance = Infinity;
+    // The total ordering resolves exact ties independently of asset / grid order.
+    const visit = (u: number, v: number) => {
+      const d = (u - x) ** 2 + (v - z) ** 2;
+      if (d > distance + 1e-10) return false;
+      const foot = this.safe(u, v);
+      if (!foot) return false;
+      if (
+        !best ||
+        d < distance - 1e-10 ||
+        (Math.abs(d - distance) <= 1e-10 && (u < best.x || (u === best.x && v < best.z)))
+      ) {
+        best = foot;
+        distance = d;
+      }
+      return true;
+    };
+    const search = (a: number, b: number, c: number, d: number) => {
+      const u = clamp(x, a, c),
+        v = clamp(z, b, d);
+      if ((u - x) ** 2 + (v - z) ** 2 > distance + 1e-10 || visit(u, v)) return;
+      const mx = (a + c) * 0.5,
+        mz = (b + d) * 0.5;
+      const diameter = Math.hypot(c - a, d - b);
+      if (this.#excluded(mx, mz, diameter * 0.5, gradient)) return;
+      visit(mx, mz);
+      if (diameter <= searchPrecision) {
+        visit(a, b);
+        visit(c, b);
+        visit(a, d);
+        visit(c, d);
+        visit(mx, v);
+        visit(u, mz);
+        return;
+      }
+      // Enter the half containing the old point first, tightening the distance bound.
+      if (c - a >= d - b) {
+        if (x <= mx) search(a, b, mx, d);
+        search(mx, b, c, d);
+        if (x > mx) search(a, b, mx, d);
+      } else {
+        if (z <= mz) search(a, b, c, mz);
+        search(a, mz, c, d);
+        if (z > mz) search(a, b, c, mz);
+      }
+    };
+    search(west + radius, north + radius, east - radius, south - radius);
+    return best ? { kind: 'moved', foot: best, reason: at } : { kind: 'blocked' };
   }
 
   // Substeps are shorter than the radius. Starting outside, a disc cannot jump a thin wall.

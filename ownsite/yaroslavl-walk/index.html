@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <meta name="theme-color" content="#172324">
     <meta name="referrer" content="no-referrer">
-    <title>Ярославль в 1911 году · Прогулка по Стрелке от первого лица</title>
-    <meta name="description" content="Пройдите от Успенского собора и колокольни к Волге. Трёхмерная реконструкция Ярославля 1911 года для компьютера с клавиатурой и мышью.">
+    <title>Ярославль · Прогулка по Стрелке в 1911, 1962 и 2026 годах</title>
+    <meta name="description" content="Пройдите от Успенского собора к Волге. Переключайтесь между 1911, 1962 и 2026 годами и сравнивайте Ярославль с одной точки. Для ходьбы нужна клавиатура.">
     <link rel="canonical" href="https://talyutin.ru/yaroslavl-walk">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="ru_RU">
-    <meta property="og:title" content="Ярославль, 1911 · Прогулка по Стрелке">
-    <meta property="og:description" content="От старого Успенского собора к Волге. Свободная прогулка от первого лица на компьютере.">
+    <meta property="og:title" content="Ярославль · Прогулка по Стрелке в трёх эпохах">
+    <meta property="og:description" content="Старый собор с колокольней, парк и новый храм. Сравните Стрелку с одной точки в 1911, 1962 и 2026 годах.">
     <meta property="og:url" content="https://talyutin.ru/yaroslavl-walk">
     <meta property="og:image" content="https://talyutin.ru/yaroslavl-walk/share.jpg">
     <meta property="og:image:alt" content="Колокольня и старый Успенский собор с лужайки на Стрелке">
@@ -96,15 +96,16 @@
       </div>
     </header>
     <main id="menu">
-      <div class="date">
-        <i></i><span>1911 год</span><i></i>
-      </div>
+      <button type="button" id="yearMenu" class="date" aria-haspopup="dialog" aria-controls="eras" disabled>
+        <span>1911 год</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+        <small>Сменить год</small>
+      </button>
       <h1>Ярославль</h1>
       <div class="location">
         <svg>
           <use href="#pin"/>
         </svg>
-        Стрелка <span>·</span>Успенский собор
+        Стрелка <span>·</span><span id="landmark">Успенский собор</span>
       </div>
       <div id="actions" hidden>
         <button type="button" id="begin" class="primary">
@@ -131,7 +132,6 @@
       <noscript>Для прогулки включите JavaScript и откройте страницу заново.</noscript>
     </main>
     <footer id="commands" aria-label="Управление">
-      <p class="touch-help">Осмотритесь движением пальца. Для ходьбы нужна клавиатура.</p>
       <div>
         <div class="keys" lang="en">
           <kbd>W</kbd>
@@ -151,14 +151,18 @@
       <div>
         <kbd lang="en">Esc</kbd>Пауза
       </div>
+      <div class="time-key"><kbd lang="en">T</kbd>Сменить год
+      </div>
+      <p class="touch-help">Осмотритесь движением пальца. Для ходьбы нужна клавиатура.</p>
     </footer>
     <div id="walk" hidden>
-      <div id="badge">
+      <button type="button" id="badge" aria-label="Сменить год" title="Сменить год (T)" aria-controls="eras" aria-haspopup="dialog">
         <svg>
           <use href="#pin"/>
         </svg>
         <span>Стрелка</span><span class="year"></span>
-      </div>
+        <svg class="caret" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+      </button>
       <div class="navigation">
         <button type="button" id="quickMap" class="square" aria-label="Карта квартала" title="Карта квартала (M)">
           <svg>
@@ -190,28 +194,41 @@
         </g>
       </svg>
     </div>
+    <div id="storage" role="status" hidden></div>
+    <div id="feedback" hidden>
+      <span id="message" role="status"></span>
+      <button type="button" id="again" hidden>Повторить</button>
+      <button type="button" id="dismiss" aria-label="Скрыть сообщение"><svg><use href="#cross"/></svg></button>
+    </div>
+    <dialog id="eras" aria-labelledby="eraTitle">
+      <button type="button" id="eraClose" class="square" aria-label="Закрыть выбор года"><svg><use href="#cross"/></svg></button>
+      <div class="kicker" id="now">Стрелка · 1911 год</div>
+      <h2 id="eraTitle">Год прогулки</h2>
+      <div id="eraList" role="group" aria-label="Доступные годы"><!--DATES--></div>
+      <div class="era-footer">
+        <p id="awaiting" role="status">Выберите год, чтобы увидеть, как изменилась Стрелка.</p>
+        <button type="button" id="stop" hidden>Отменить</button>
+      </div>
+    </dialog>
     <dialog id="details" aria-labelledby="dialogTitle">
       <button type="button" id="close" class="square" aria-label="Закрыть" autofocus>
         <svg>
           <use href="#cross"/>
         </svg>
       </button>
-      <div class="kicker">Ярославль · 1911 год</div>
+      <div id="detailsYear" class="kicker">Ярославль · 1911 год</div>
       <h2 id="dialogTitle">О реконструкции</h2>
       <section id="history">
+        <p id="chapter"></p>
         <p>
-          Перед вами Стрелка у слияния Волги и Которосли. В 1911 году рядом со старым Успенским собором
-          стояла отдельная колокольня. Собор разрушили в 1937 году.
-        </p>
-        <p>
-          Основа квартала — данные исторического атласа. Оконные переплёты и вход в собор воссозданы
-          приблизительно по фотографиям начала XX века. Росписи под карнизом и часть декора опущены. Фактура
-          земли, листва и освещение передают возможный вид летнего дня.
+          В основе прогулки — исторический атлас Ярославля. Мелкие детали фасадов, фактура земли,
+          листва и освещение передают возможный вид летнего дня.
         </p>
         <h3>Как гулять</h3>
         <p>
-          Вы можете свободно обойти собор и спуститься к Волге. Границы квартала видны на карте. В здания
-          войти нельзя.
+          Границы квартала видны на карте. Нажмите на год или клавишу <b>T</b>, чтобы открыть выбор эпох.
+          Клавиши <b>1</b>, <b>2</b> и <b>3</b> переключают годы. Если под ногами окажется вода или
+          здание, вы переместитесь на ближайший свободный участок.
         </p>
         <p>
           <b>WASD</b>&nbsp;или стрелки — ходьба. Для обзора щёлкните по сцене и двигайте мышью. Можно также
@@ -253,15 +270,12 @@
           role="img"
           width="1140"
           height="650"
-          aria-label="План доступной части Стрелки с текущей позицией, собором, колокольней и Волгой"
+          aria-label="План доступной части Стрелки с текущей позицией и берегом Волги"
         ></canvas>
         <p class="legend">
           <span>Вы здесь</span><span>Граница участка</span>
         </p>
-        <p>
-          От колокольни пройдите вдоль южной стены собора. За углом поверните на север, к Митрополичьим
-          палатам. Справа, за склоном, видна Волга.
-        </p>
+        <p id="directions"></p>
         <p class="footnote">
           Доступна территория в пределах контура, 316 × 177 м. У воды и стен движение останавливается.
         </p>

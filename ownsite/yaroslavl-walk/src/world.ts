@@ -56,7 +56,7 @@ export class World {
     this.ground = new Ground(scene.heights, scene.bounds, scene.barriers);
     const pos = this.ground.safe(origin.x, origin.z);
     if (!pos || !Number.isFinite(origin.yaw) || !Number.isFinite(origin.pitch))
-      throw new Error('Начальная точка недоступна. Попробуйте обновить страницу.');
+      throw new Error('Начальная точка недоступна. Проверьте комплект квартала.');
     this.year = scene.year;
     this.#place = pos;
     this.#yaw = origin.yaw;
@@ -105,4 +105,13 @@ export class World {
     this.#contact = moved.limit;
     this.#obstacle = moved.object;
   }
+}
+
+export function arrive(scene: Scene, from: Viewpoint) {
+  const ground = new Ground(scene.heights, scene.bounds, scene.barriers);
+  const landing = ground.landing(from.x, from.z);
+  if (landing.kind === 'blocked') return landing;
+  const { x, z } = landing.foot;
+  const world = new World(scene, { x, z, yaw: from.yaw, pitch: from.pitch });
+  return { ...landing, world };
 }

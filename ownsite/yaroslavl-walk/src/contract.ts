@@ -1,4 +1,10 @@
-/** Version 1 of the limited, metric Strelka export. Runtime data always enters here. */
+/** Scene format 1, multi-epoch manifest 2. Runtime data always enters here. */
+export const years = [1911, 1962, 2026] as const;
+export type Year = (typeof years)[number];
+export const initialYear = years[0];
+export function isYear(value: unknown): value is Year {
+  return years.some((year) => year === value);
+}
 export type Vec2 = [number, number];
 export type Vec3 = [number, number, number];
 export type Rect = [number, number, number, number];
@@ -25,7 +31,7 @@ export interface Draw {
 }
 export interface Scene {
   version: 1;
-  year: 1911;
+  year: Year;
   coordinates: 'east,up,south/m';
   bounds: Rect;
   lightRect: Rect;
@@ -60,25 +66,50 @@ export const maps = [
 export type MapName = (typeof maps)[number];
 export type Images = Record<MapName, ImageBitmap>;
 export type WorldData = { scene: Scene; mesh: Mesh; images: Images };
-export const httpFiles = [
-  'mesh.bin.gz',
-  'scene.json',
-  ...maps.map((name) => `${name}.webp` as const),
+export const datedMaps = ['cover', 'reflection', 'landlight', 'walls'] as const;
+export type DatedMap = (typeof datedMaps)[number];
+export type EpochData = Omit<WorldData, 'images'> & { images: Pick<Images, DatedMap> & Partial<Images> };
+export const isDatedMap = (key: MapName): key is DatedMap => datedMaps.some((name) => name === key);
+const shared = [
+  ...maps.filter((key) => !isDatedMap(key)).map((key) => `${key}.webp` as const),
   'GolosText.ttf',
   'Prata-Regular.ttf',
   'OFL-golostext.txt',
   'OFL-prata.txt',
 ] as const;
+const dated = ['mesh.bin.gz', 'scene.json', ...datedMaps.map((name) => `${name}.webp` as const)] as const;
+const records = ['placements.json.gz', 'survey.json'] as const;
+type DatedName = (typeof dated)[number] | (typeof records)[number];
+type YearFile<T extends DatedName> = T | `${Year}-${T}`;
+export function byYear<T extends DatedName>(year: Year, name: T): YearFile<T> {
+  return year === initialYear ? name : `${year}-${name}`;
+}
+export function textureName(year: Year, key: MapName) {
+  return isDatedMap(key) ? byYear(year, `${key}.webp`) : (`${key}.webp` as const);
+}
+export const publicFiles = [...shared, ...years.flatMap((year) => dated.map((file) => byYear(year, file)))];
+export const httpFiles = [
+  ...publicFiles,
+  ...years.flatMap((year) => records.map((file) => byYear(year, file))),
+];
+export type PublicFile = (typeof publicFiles)[number];
 export type FileName = (typeof httpFiles)[number];
 export type FileInfo = { sha256: string; bytes: number };
+export interface Edition {
+  scene: YearFile<'scene.json'>;
+  geometry: YearFile<'mesh.bin.gz'>;
+  light: string;
+  terrain: number;
+}
 export interface Manifest {
-  format: 1;
+  format: 2;
   release: string;
   world: string;
   catalogue: string;
-  years: [1911];
+  years: typeof years;
   zone: { name: 'strelka'; bounds: Rect; axes: Scene['coordinates'] };
-  files: Record<FileName, FileInfo>;
+  editions: Record<Year, Edition>;
+  files: Record<PublicFile, FileInfo> & Partial<Record<FileName, FileInfo>>;
 }
 
 export function requireData(test: unknown, item: string): asserts test {
@@ -102,27 +133,44 @@ function digest(value: unknown): value is string {
 function bounds(value: unknown): value is Rect {
   return vector(value, 4) && value[0] < value[2] && value[1] < value[3];
 }
-export function readManifest(value: unknown): Manifest {
+export function readManifest(value: unknown, distribution: 'local' | 'web' = 'local'): Manifest {
   requireData(
     object(value) &&
-      value.format === 1 &&
+      value.format === 2 &&
       digest(value.release) &&
       digest(value.world) &&
       digest(value.catalogue) &&
-      vector(value.years, 1) &&
-      value.years[0] === 1911 &&
+      vector(value.years, years.length) &&
+      value.years.every((v, i) => v === years[i]) &&
       object(value.zone) &&
       value.zone.name === 'strelka' &&
       value.zone.axes === 'east,up,south/m' &&
       bounds(value.zone.bounds) &&
+      object(value.editions) &&
+      Object.keys(value.editions).length === years.length &&
       object(value.files),
     'манифест'
   );
-  for (const key of httpFiles) {
+  const lights = new Set<string>();
+  for (const year of years) {
+    const entry = value.editions[year];
+    requireData(
+      object(entry) &&
+        entry.scene === byYear(year, 'scene.json') &&
+        entry.geometry === byYear(year, 'mesh.bin.gz') &&
+        natural(entry.terrain, 1, year) &&
+        digest(entry.light) &&
+        !lights.has(entry.light),
+      `эпоха ${year}`
+    );
+    lights.add(entry.light);
+  }
+  const names = distribution === 'web' ? publicFiles : httpFiles;
+  for (const key of names) {
     const file = value.files[key];
     requireData(object(file) && digest(file.sha256) && natural(file.bytes, 1, 16_777_216), key);
   }
-  requireData(Object.keys(value.files).length === httpFiles.length, 'набор файлов');
+  requireData(Object.keys(value.files).length === names.length, 'набор файлов');
   return value as unknown as Manifest;
 }
 function validGrid(h: unknown, box: Rect): h is Heights {
@@ -177,12 +225,12 @@ function validDraw(draw: unknown): draw is Draw {
     return false;
   return b[0] <= b[3] && b[1] <= b[4] && b[2] <= b[5];
 }
-export function readScene(scene: unknown): Scene {
+export function readScene(scene: unknown, year: Year = initialYear): Scene {
   requireData(
     object(scene) &&
       scene.version === 1 &&
       scene.coordinates === 'east,up,south/m' &&
-      scene.year === 1911 &&
+      scene.year === year &&
       bounds(scene.bounds) &&
       natural(scene.byteLength, 16, 64 * 1024 * 1024),
     'версия и границы'

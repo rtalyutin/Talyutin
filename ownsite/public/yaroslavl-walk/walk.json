@@ -1,11 +1,33 @@
 {
-  "format": 1,
-  "release": "aee60ff4036176241b59fc3ec23654404550dd97a809e56578b8a916073d2a74",
+  "format": 2,
+  "release": "a4952989971c31a4db733f7ed90e5085aa7a693dde9b0854310964e6814362bb",
   "world": "a2860b6018c61989a85f56bb83bde930a6e99fe322f2091543cafb1c8cd962cc",
   "catalogue": "74cec68e3a5e3844cd5c8918d013bfa1e771de8bf283d332cae19461bdc702a9",
   "years": [
-    1911
+    1911,
+    1962,
+    2026
   ],
+  "editions": {
+    "1911": {
+      "scene": "scene.json",
+      "geometry": "mesh.bin.gz",
+      "light": "57692a9174e7929cc268e639f857ea9972939b446e3bbf72a8cf0cc9d3b13a24",
+      "terrain": 1873
+    },
+    "1962": {
+      "scene": "1962-scene.json",
+      "geometry": "1962-mesh.bin.gz",
+      "light": "87bab8900db3cc3544fd4e6e351fb54531360bd1e26d5d7d7feeec2495982296",
+      "terrain": 1962
+    },
+    "2026": {
+      "scene": "2026-scene.json",
+      "geometry": "2026-mesh.bin.gz",
+      "light": "926ff0e91695666a47513f11183df84ea5cca0fa64a413613b4c080cd8a97853",
+      "terrain": 2010
+    }
+  },
   "zone": {
     "name": "strelka",
     "bounds": [
@@ -17,18 +39,6 @@
     "axes": "east,up,south/m"
   },
   "files": {
-    "mesh.bin.gz": {
-      "sha256": "a868fccbe3f6995a314baeedbf815ccba3b57b9f15c21a8e27e440b54615b848",
-      "bytes": 3235446
-    },
-    "scene.json": {
-      "sha256": "016f60991fc9ee391bf9a37f2321e3592912c4d30c07e80d267b8c631a5541a1",
-      "bytes": 186072
-    },
-    "cover.webp": {
-      "sha256": "c010392ac3a9b0c61f52014c6a29e4603b5c19adf1405a7f9ac5a24600929d77",
-      "bytes": 1703950
-    },
     "mineral.webp": {
       "sha256": "574d332c3eead0bcbbef97d6a9052c886df23c4506ba1fe0a16cf9b1f87c65d1",
       "bytes": 672076
@@ -57,18 +67,6 @@
       "sha256": "e852d0b3f7dfbcc7a80615161dc4acb89b290c3110109c362c7e2b3c4691768b",
       "bytes": 1008012
     },
-    "reflection.webp": {
-      "sha256": "fafdca18370e3e42e1cabd793af0d4aaeb3a365f537e35fc431a2f87ad26ed27",
-      "bytes": 79588
-    },
-    "landlight.webp": {
-      "sha256": "9abe6fccd8ddae22aebff29b02afef12e54a952c9fc403d19ad422272cf9b0e8",
-      "bytes": 1222826
-    },
-    "walls.webp": {
-      "sha256": "aa7061ef635d755f234daf7a0532a25fc0560efa331dfae87c96619e1be9cf36",
-      "bytes": 1312210
-    },
     "GolosText.ttf": {
       "sha256": "7beaf350d662e9304e61f0781d90ff340ed013c04b2e56607a160db444be2a4c",
       "bytes": 180364
@@ -84,6 +82,78 @@
     "OFL-prata.txt": {
       "sha256": "1e055d25bde41906cc2e1a08bc156e7776d5084e1640d75dbd0065a937b488e3",
       "bytes": 4476
+    },
+    "mesh.bin.gz": {
+      "sha256": "a868fccbe3f6995a314baeedbf815ccba3b57b9f15c21a8e27e440b54615b848",
+      "bytes": 3235446
+    },
+    "scene.json": {
+      "sha256": "016f60991fc9ee391bf9a37f2321e3592912c4d30c07e80d267b8c631a5541a1",
+      "bytes": 186072
+    },
+    "cover.webp": {
+      "sha256": "c010392ac3a9b0c61f52014c6a29e4603b5c19adf1405a7f9ac5a24600929d77",
+      "bytes": 1703950
+    },
+    "reflection.webp": {
+      "sha256": "fafdca18370e3e42e1cabd793af0d4aaeb3a365f537e35fc431a2f87ad26ed27",
+      "bytes": 79588
+    },
+    "landlight.webp": {
+      "sha256": "9abe6fccd8ddae22aebff29b02afef12e54a952c9fc403d19ad422272cf9b0e8",
+      "bytes": 1222826
+    },
+    "walls.webp": {
+      "sha256": "aa7061ef635d755f234daf7a0532a25fc0560efa331dfae87c96619e1be9cf36",
+      "bytes": 1312210
+    },
+    "1962-mesh.bin.gz": {
+      "sha256": "cb31ab05ebf27b36fb395674578ccede1647a282117e343cc9310c3189f44fd8",
+      "bytes": 1906878
+    },
+    "1962-scene.json": {
+      "sha256": "085b79b0a467be0505b9b3d8a667d893eade7dafab5f655003f7b8fde35f6a0b",
+      "bytes": 165064
+    },
+    "1962-cover.webp": {
+      "sha256": "d98a42b4d336ff461c9d6434194c8c20537379104e7db36274c6e08647191c56",
+      "bytes": 1837190
+    },
+    "1962-reflection.webp": {
+      "sha256": "baab6fcba6906c40c1c6e2bf0b6c1fbf8fc573d34e1458fafb19ca70d4b6cc50",
+      "bytes": 81586
+    },
+    "1962-landlight.webp": {
+      "sha256": "648941004637e3c962922780cbe2330737671407ef0ea65e63414796459d99bd",
+      "bytes": 1300386
+    },
+    "1962-walls.webp": {
+      "sha256": "561cde310da6f8168e40b0bb94979b553d8a25a46a1cab582b21f22298d5a9b9",
+      "bytes": 152794
+    },
+    "2026-mesh.bin.gz": {
+      "sha256": "61b3c4a7480274ce6bb26137e2132fedfedb6fceddf03e7a853c0220e6e19584",
+      "bytes": 3135220
+    },
+    "2026-scene.json": {
+      "sha256": "0cb0dea7ae59947df374f285723c47d00c11c57f4d7b5452e4bc372518609d69",
+      "bytes": 179098
+    },
+    "2026-cover.webp": {
+      "sha256": "0695b6804a093a662c6f886b0f5159f949f7f3ed8639a5cc4cbe463bbd1a1dcc",
+      "bytes": 1814610
+    },
+    "2026-reflection.webp": {
+      "sha256": "4bf9153fe436397e1a59207e48245467f9c96c8e3f4317ef7ef6fdc46e2c4274",
+      "bytes": 86264
+    },
+    "2026-landlight.webp": {
+      "sha256": "90c0b53d31118825cba5b86408e3022d2a4cf34123e6a1d4fba72cc0def55640",
+      "bytes": 1372830
+    },
+    "2026-walls.webp": {
+      "sha256": "587795973a76516cbaa4947f563f63232087cb162ab16e0d062b349a41a06ca3",
+      "bytes": 1502878
     }
   }
 }

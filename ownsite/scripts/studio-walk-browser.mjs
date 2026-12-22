@@ -13,7 +13,7 @@ async function capture(page, name) {
   if (shots) await page.screenshot({ path: folder + '/' + name + '.png' });
 }
 
-async function ready(page) {
+async function ready(page, year = 1911) {
   await page.waitForSelector('body[data-mode="ready"],body[data-mode="error"]', { timeout: 65_000 });
   assert.equal(
     await page.locator('body').getAttribute('data-mode'),
@@ -25,10 +25,10 @@ async function ready(page) {
   assert.equal(await page.locator('h1').innerText(), 'Ярославль');
   assert.equal(
     await page
-      .locator('.date')
+      .locator('.date span')
       .textContent()
       .then((s) => s.trim()),
-    '1911 год'
+    `${year} год`
   );
   assert.ok(
     await page.evaluate(() => document.fonts.check('16px Prata') && document.fonts.check('16px Golos'))
@@ -59,18 +59,76 @@ function watchCamera() {
   };
 }
 
+async function setup(t) {
+  const server = live ? undefined : await startLocalStudio({});
+  if (server) t.after(() => server.close());
+  if (shots) await mkdir(folder, { recursive: true });
+  const browser = await chromium.launch({
+    args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+  });
+  t.after(() => browser.close());
+  return { origin: server?.origin ?? 'https://talyutin.ru', browser };
+}
+
+test('one tap opens the map after a fast touch pan', { timeout: 100_000 }, async (t) => {
+  const { browser, origin } = await setup(t);
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    locale: 'ru-RU',
+    reducedMotion: 'reduce',
+  });
+  const errors = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  await page.goto(origin + '/yaroslavl-walk');
+  await ready(page);
+  assert.ok(await page.locator('.touch-help').isVisible());
+  await capture(page, 'phone');
+  await page.locator('#begin').tap();
+  await page.waitForSelector('body[data-mode="walking"]');
+  const initial = await page.locator('#needle').evaluate((node) => node.style.transform);
+  // Browser-level events exercise native gesture handling and click synthesis.
+  const session = await page.context().newCDPSession(page);
+  for (const x of [70, 110, 185, 300]) {
+    await session.send('Input.dispatchTouchEvent', {
+      type: x === 70 ? 'touchStart' : 'touchMove',
+      touchPoints: [{ x, y: 413 }],
+    });
+  }
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForFunction(
+    (before) => document.querySelector('#needle').style.transform !== before,
+    initial,
+    { timeout: 6000 }
+  );
+  await page.locator('#quickMap').tap();
+  await page.waitForSelector('#details[open] #district', { timeout: 6000 });
+  await capture(page, 'phone-map');
+  await page.locator('#close').tap();
+  await page.waitForSelector('body[data-mode="paused"]');
+  assert.ok(await page.locator('#begin').isVisible());
+  const rotated = await page.locator('#needle').evaluate((node) => node.style.transform);
+  await page.locator('#yearMenu').tap();
+  await page.locator('[data-year="1962"]').tap();
+  await page.locator('#eras').waitFor({ state: 'hidden', timeout: 45000 });
+  assert.equal(await page.locator('.year').textContent(), '1962');
+  assert.equal(await page.locator('#needle').evaluate((node) => node.style.transform), rotated);
+  await page.locator('#begin').tap();
+  await page.locator('#badge').tap();
+  await capture(page, 'phone-years');
+  await page.locator('[data-year="2026"]').tap();
+  await page.locator('#eras').waitFor({ state: 'hidden', timeout: 45000 });
+  assert.equal(await page.locator('.year').textContent(), '2026');
+  assert.equal(await page.locator('#needle').evaluate((node) => node.style.transform), rotated);
+  assert.deepEqual(errors, []);
+});
+
 test(
   'the studio and atlas open a playable walk without preloading the scene',
   { timeout: 180_000 },
   async (t) => {
-    const server = live ? undefined : await startLocalStudio({});
-    const origin = server?.origin ?? 'https://talyutin.ru';
-    if (server) t.after(() => server.close());
-    if (shots) await mkdir(folder, { recursive: true });
-    const browser = await chromium.launch({
-      args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
-    });
-    t.after(() => browser.close());
+    const { browser, origin } = await setup(t);
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       locale: 'ru-RU',
@@ -103,7 +161,7 @@ test(
       if (!home) await page.waitForSelector('#picture-b:enabled');
       const target = page.locator(link);
       assert.equal(await target.count(), 1);
-      assert.match(await target.innerText(), /1911/);
+      assert.match(await target.innerText(), /1911.*1962.*2026/);
       await target.scrollIntoViewIfNeeded();
       if (home) await page.locator('#research').evaluate((node) => node.scrollIntoView());
       else await target.locator('img').evaluate((image) => image.decode());
@@ -116,6 +174,10 @@ test(
       await page.waitForURL(origin + '/yaroslavl-walk');
       await ready(page);
       const resources = assets.filter((url) => url.pathname !== '/yaroslavl-walk/preview.webp');
+      assert.ok(
+        resources.every((url) => !/(1962|2026)-/.test(url.pathname)),
+        'An unselected epoch was loaded'
+      );
       assert.ok(resources.every((url) => /^[0-9a-f]{16}$/.test(url.searchParams.get('v'))));
       for (const name of [
         'mesh.bin.gz',
@@ -154,13 +216,37 @@ test(
       await page.waitForSelector('body[data-mode="paused"]');
       assert.match(await page.locator('#begin').innerText(), /Продолжить/);
       assert.deepEqual(await page.evaluate(() => window.walkTest.violations), []);
-      console.log(
-        'Walk confirmed on',
-        origin,
-        '·',
-        await page.evaluate(() => window.walkTest.distance.toFixed(2)),
-        'm'
-      );
+      const walked = await page.evaluate(() => window.walkTest.distance.toFixed(2));
+      await page.locator('#begin').click();
+      const checkpoint = () =>
+        page.evaluate(() => JSON.parse(localStorage.getItem('yaroslavl-walk:strelka')));
+      const previous = await checkpoint();
+      await page.locator('#badge').click();
+      await capture(page, 'years');
+      for (const year of [1962, 2026, 1911]) {
+        if (year === 1962) await page.locator('[data-year="1962"]').click();
+        else await page.keyboard.press(year === 2026 ? '3' : '1');
+        await page.locator('#eras').waitFor({ state: 'hidden', timeout: 60000 });
+        assert.equal(await page.locator('.year').textContent(), String(year));
+        assert.equal(await page.evaluate(() => document.activeElement?.id), 'view');
+        const point = await checkpoint();
+        for (const key of ['x', 'z', 'yaw', 'pitch']) assert.equal(previous[key], point[key], key);
+        assert.equal(point.year, year);
+        assert.deepEqual(await page.evaluate(() => window.walkTest.violations), []);
+        await capture(page, 'year-' + year);
+        if (year === 2026) {
+          const selected = assets.filter((url) => /(1962|2026)-/.test(url.pathname));
+          assert.equal(selected.length, 12);
+          assert.equal(new Set(selected.map((url) => url.pathname)).size, 12);
+          assert.ok(selected.every((url) => /^[0-9a-f]{16}$/.test(url.searchParams.get('v'))));
+          await page.reload();
+          await ready(page, 2026);
+          assert.match(await page.locator('#begin').innerText(), /Продолжить/);
+          assert.deepEqual(await checkpoint(), point);
+          await page.locator('#begin').click();
+        }
+      }
+      console.log('Walk confirmed on', origin, '·', walked, 'm · 1911 → 1962 → 2026 → reload → 1911');
     }
     assert.deepEqual(errors, []);
   }

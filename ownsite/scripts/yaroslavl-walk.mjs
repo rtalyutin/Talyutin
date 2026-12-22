@@ -4,7 +4,15 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { build } from 'esbuild';
-import { httpFiles, readManifest, readScene, readMesh } from '../yaroslavl-walk/src/contract.ts';
+import {
+  byYear,
+  publicFiles,
+  readManifest,
+  readScene,
+  readMesh,
+  years,
+} from '../yaroslavl-walk/src/contract.ts';
+import { yearOption } from '../yaroslavl-walk/src/history.ts';
 
 const site = resolve(import.meta.dirname, '..');
 const source = resolve(site, 'yaroslavl-walk');
@@ -38,28 +46,50 @@ async function sceneData() {
   const root = importing ? resolve(input) : output;
   const raw = JSON.parse(await readText(root, importing ? 'manifest.json' : 'walk.json'));
   // Only runtime files are exported. No calibration data, placement tables, launchers or reports.
-  if (importing) raw.files = Object.fromEntries(httpFiles.map((key) => [key, raw.files[key]]));
-  const manifest = readManifest(raw);
+  if (importing) {
+    readManifest(raw, 'local');
+    raw.files = Object.fromEntries(publicFiles.map((key) => [key, raw.files[key]]));
+  }
+  const manifest = readManifest(raw, 'web');
   const bytes = new Map();
-  for (const name of httpFiles) {
+  for (const name of publicFiles) {
     const value = await readData(root, name);
     assert.equal(value.length, manifest.files[name].bytes, name);
     assert.equal(sha(value), manifest.files[name].sha256, name);
     bytes.set(name, value);
     if (importing) put(output, name, value);
   }
-  const scene = readScene(JSON.parse(bytes.get('scene.json')));
-  assert.deepEqual(scene.bounds, manifest.zone.bounds);
-  const mesh = gunzipSync(bytes.get('mesh.bin.gz'), { maxOutputLength: scene.byteLength });
-  readMesh(mesh.buffer.slice(mesh.byteOffset, mesh.byteOffset + mesh.byteLength), scene);
+  for (const year of years) {
+    const scene = readScene(JSON.parse(bytes.get(byYear(year, 'scene.json'))), year);
+    assert.deepEqual(scene.bounds, manifest.zone.bounds);
+    const mesh = gunzipSync(bytes.get(byYear(year, 'mesh.bin.gz')), { maxOutputLength: scene.byteLength });
+    readMesh(mesh.buffer.slice(mesh.byteOffset, mesh.byteOffset + mesh.byteLength), scene);
+  }
+  // Take only the image bytes from the offline build. All markup and labels are generated locally.
+  const cards = [];
+  const snapshots = importing
+    ? [
+        ...(await readText(root, 'index.html')).matchAll(
+          /<img alt="" width="104" height="65" src="data:image\/webp;base64,([A-Za-z0-9+/=]+)">/g
+        ),
+      ]
+    : [];
+  if (importing) assert.equal(snapshots.length, years.length, 'Expected one view per year');
+  for (const [index, year] of years.entries()) {
+    const name = `strelka-${year}.webp`;
+    const image = importing ? Buffer.from(snapshots[index][1], 'base64') : await readData(source, name);
+    assert.ok(image.length < 32768 && image.subarray(8, 12).toString() === 'WEBP', name);
+    if (importing) put(source, name, image);
+    cards.push(yearOption(year, index + 1, image.toString('base64')));
+  }
   const walk = serialize(manifest);
   put(output, 'walk.json', walk);
   bytes.set('walk.json', Buffer.from(walk));
-  return { bytes, manifest };
+  return { bytes, manifest, cards };
 }
 
 async function prepareWalk() {
-  const { bytes, manifest } = await sceneData();
+  const { bytes, manifest, cards } = await sceneData();
   const bundle = await build({
     absWorkingDir: site,
     entryPoints: ['yaroslavl-walk/src/main.ts'],
@@ -71,7 +101,7 @@ async function prepareWalk() {
     charset: 'utf8',
     minify: true,
     legalComments: 'none',
-    define: { __MANIFEST_SHA__: JSON.stringify(sha(bytes.get('walk.json'))) },
+    define: { __MANIFEST_SHA__: JSON.stringify(sha(bytes.get('walk.json'))), __WEB_RELEASE__: 'true' },
   });
   assert.ok(Object.keys(bundle.metafile.inputs).every((path) => path.startsWith('yaroslavl-walk/src/')));
   const code = bundle.outputFiles[0].contents;
@@ -88,6 +118,7 @@ async function prepareWalk() {
   page = replaceOnce(page, '{{STYLE}}', `/yaroslavl-walk/style.css?v=${version(css)}`);
   page = replaceOnce(page, '{{BUNDLE}}', `/yaroslavl-walk/walk.js?v=${version(code)}`);
   page = replaceOnce(page, '<!--OFL-->', escape(licenses));
+  page = replaceOnce(page, '<!--DATES-->', cards.join('\n'));
   for (const [name, data] of [
     ['index.html', page],
     ['style.css', css],

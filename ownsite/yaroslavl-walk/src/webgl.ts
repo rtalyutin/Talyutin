@@ -1,5 +1,13 @@
 import { camera, frame, mirrorSize, type Pose, type Renderer } from './camera.ts';
-import { maps, type Pass, passes, type WorldData } from './contract.ts';
+import {
+  type EpochData,
+  isDatedMap,
+  type MapName,
+  maps,
+  type Pass,
+  passes,
+  type WorldData,
+} from './contract.ts';
 import { frameGate } from './pacing.ts';
 import { shader, textureRules } from './shaders.ts';
 
@@ -40,24 +48,31 @@ function pipeline(gl: WebGL2RenderingContext, pass: Pass | 'mirror', softwareSam
   function stage(type: number, code: string) {
     const sh = gl.createShader(type);
     if (!sh) throw new Error('Не удалось создать шейдер.');
-    gl.shaderSource(sh, `#version 300 es\n${code}`);
-    gl.compileShader(sh);
-    gl.attachShader(program, sh);
-    gl.deleteShader(sh);
+    try {
+      gl.shaderSource(sh, `#version 300 es\n${code}`);
+      gl.compileShader(sh);
+      gl.attachShader(program, sh);
+    } finally {
+      gl.deleteShader(sh);
+    }
   }
-  stage(gl.VERTEX_SHADER, source.vertex);
-  stage(gl.FRAGMENT_SHADER, source.fragment);
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    const info = gl
-      .getAttachedShaders(program)
-      ?.map((s) => gl.getShaderInfoLog(s))
-      .join('\n');
-    const detail = gl.getProgramInfoLog(program);
+  try {
+    stage(gl.VERTEX_SHADER, source.vertex);
+    stage(gl.FRAGMENT_SHADER, source.fragment);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      const info = gl
+        .getAttachedShaders(program)
+        ?.map((s) => gl.getShaderInfoLog(s))
+        .join('\n');
+      const detail = gl.getProgramInfoLog(program);
+      throw new Error(`Ошибка WebGL 2 (${pass}). ${info || detail}`);
+    }
+    return program;
+  } catch (error) {
     gl.deleteProgram(program);
-    throw new Error(`Ошибка WebGL 2 (${pass}). ${info || detail}`);
+    throw error;
   }
-  return program;
 }
 
 export function projectCover(cover: WorldData['scene']['cover']): [number, number, number, number] {
@@ -65,7 +80,9 @@ export function projectCover(cover: WorldData['scene']['cover']): [number, numbe
   return [x - step / 2, z - step / 2, 1 / (w * step), 1 / (h * step)];
 }
 
-export function webgl(canvas: HTMLCanvasElement, world: WorldData): Renderer {
+/** Owned by one release and one context. A cancelled preparation may never dispose the front frame. */
+export type TextureBank = Map<MapName, { texture: WebGLTexture; users: number }>;
+export function webgl(canvas: HTMLCanvasElement, world: EpochData, bank: TextureBank = new Map()): Renderer {
   const gl = openContext(canvas);
   const { mesh, images, scene } = world;
   const release: Array<() => void> = [];
@@ -113,13 +130,29 @@ export function webgl(canvas: HTMLCanvasElement, world: WorldData): Renderer {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     const softwareSampling = software(gl);
     const aniso = softwareSampling ? null : gl.getExtension('EXT_texture_filter_anisotropic');
-    maps.forEach((key, unit) => {
+    const bindings = maps.map((key, unit) => {
       const rule = textureRules[key];
-      const tex = allocate(gl.createTexture(), (t) => gl.deleteTexture(t));
+      const shared = !isDatedMap(key);
+      const old = shared ? bank.get(key) : undefined;
+      const tex = old?.texture ?? gl.createTexture();
+      if (!tex) throw new Error('Не хватило памяти для материалов квартала.');
+      const resource = old ?? { texture: tex, users: 0 };
+      if (shared && !old) bank.set(key, resource);
+      resource.users++;
+      release.push(() => {
+        if (--resource.users === 0) {
+          if (shared) bank.delete(key);
+          gl.deleteTexture(tex);
+        }
+      });
+      if (old) return tex;
+      const bitmap = images[key];
+      if (!bitmap) throw new Error('Пропущен материал квартала.');
+
       const target = gl.TEXTURE_2D;
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(target, tex);
-      gl.texImage2D(target, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, images[key]);
+      gl.texImage2D(target, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
       gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, rule.mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
       gl.texParameteri(
@@ -135,6 +168,7 @@ export function webgl(canvas: HTMLCanvasElement, world: WorldData): Renderer {
           aniso.TEXTURE_MAX_ANISOTROPY_EXT,
           Math.min(4, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT))
         );
+      return tex;
     });
     const mirror = allocate(gl.createFramebuffer(), (f) => gl.deleteFramebuffer(f));
     const surface = allocate(gl.createTexture(), (t) => gl.deleteTexture(t));
@@ -183,7 +217,6 @@ export function webgl(canvas: HTMLCanvasElement, world: WorldData): Renderer {
     gl.disable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);
     gl.frontFace(gl.CCW);
-    let culling = false;
     gl.disable(gl.BLEND);
     gl.clearColor(0, 0, 0, 0);
     function finish() {
@@ -195,6 +228,15 @@ export function webgl(canvas: HTMLCanvasElement, world: WorldData): Renderer {
       const view = camera(pose, canvas.width / canvas.height);
       const batches = frame(scene.draws, view);
       const reflect = batches.mirror.length > 0;
+      // Preparation and rollback can change context-wide state while the original scene survives.
+      gl.disable(gl.CULL_FACE);
+      let culling = false;
+      for (const [unit, texture] of bindings.entries()) {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+      }
+      gl.activeTexture(gl.TEXTURE0 + maps.length);
+      gl.bindTexture(gl.TEXTURE_2D, surface);
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, instances);
       let offset = -1;

@@ -30,9 +30,12 @@ export function bindInput(
   let dragging: { id: number; x: number; y: number; moved: boolean } | null = null;
   let changed = false;
   let locked = false;
+  let lockOrigin: { x: number; y: number } | null = null;
   const clear = () => {
     keys.clear();
+    if (dragging && canvas.hasPointerCapture(dragging.id)) canvas.releasePointerCapture(dragging.id);
     dragging = null;
+    lockOrigin = null;
     changed = false;
     locked = false;
     if (document.pointerLockElement === canvas) document.exitPointerLock();
@@ -60,6 +63,15 @@ export function bindInput(
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) actions.pause();
   });
+  // A fast camera turn can start a native fling even with touch-action: none.
+  // Keep the next tap for map/pause/year. Only the scene owns this gesture.
+  canvas.addEventListener(
+    'touchstart',
+    (event) => {
+      if (event.cancelable && actions.active()) event.preventDefault();
+    },
+    { passive: false }
+  );
   canvas.addEventListener('pointerdown', (event) => {
     if (!actions.active() || event.button !== 0 || document.pointerLockElement === canvas) return;
     canvas.focus({ preventScroll: true });
@@ -78,10 +90,18 @@ export function bindInput(
       dragHint();
       return;
     }
+    const request = { x: event.clientX, y: event.clientY };
+    lockOrigin = request;
+    const failed = () => {
+      if (lockOrigin === request) {
+        lockOrigin = null;
+        dragHint();
+      }
+    };
     try {
-      canvas.requestPointerLock()?.catch(dragHint);
+      canvas.requestPointerLock()?.catch(failed);
     } catch {
-      dragHint();
+      failed();
     }
   });
   canvas.addEventListener('pointercancel', () => {
@@ -90,10 +110,15 @@ export function bindInput(
   canvas.addEventListener('lostpointercapture', () => {
     dragging = null;
   });
-  document.addEventListener('pointerlockerror', dragHint);
+  document.addEventListener('pointerlockerror', () => {
+    if (lockOrigin) {
+      lockOrigin = null;
+      dragHint();
+    }
+  });
   document.addEventListener('pointerlockchange', () => {
     if (document.pointerLockElement === canvas) {
-      if (!actions.active()) {
+      if (!actions.active() || !lockOrigin) {
         document.exitPointerLock();
         return;
       }
@@ -107,7 +132,15 @@ export function bindInput(
   });
   document.addEventListener('mousemove', (event) => {
     const world = actions.active();
-    if (world && document.pointerLockElement === canvas) {
+    if (world && document.pointerLockElement === canvas && locked) {
+      if (!event.movementX && !event.movementY) return;
+      // Chromium can report one cursor warp from the click point to the origin at lock time.
+      // Ignore only this exact delta, preserving even the first intentional movement.
+      if (lockOrigin) {
+        const { x, y } = lockOrigin;
+        lockOrigin = null;
+        if (event.movementX === -x && event.movementY === -y) return;
+      }
       world.look(event.movementX * sensitivity, -event.movementY * sensitivity);
       changed = true;
     }

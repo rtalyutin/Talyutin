@@ -1,16 +1,24 @@
 import {
+  type EpochData,
   type FileInfo,
-  type FileName,
   type Images,
+  initialYear,
+  isDatedMap,
+  type Manifest,
+  type MapName,
   maps,
+  type PublicFile,
   readManifest,
   readMesh,
   readScene,
   requireData,
+  textureName,
   type WorldData,
+  type Year,
 } from './contract.ts';
 
 declare const __MANIFEST_SHA__: string;
+declare const __WEB_RELEASE__: boolean;
 const text = new TextDecoder('utf-8', { fatal: true });
 
 function json(buffer: ArrayBuffer): unknown {
@@ -51,25 +59,45 @@ export async function bounded(stream: ReadableStream<Uint8Array>, maximum: numbe
   return length === maximum ? data.buffer : data.slice(0, length).buffer;
 }
 
-// The page URL has no trailing slash. Resolve data next to the module, not at the site root.
 async function source(
-  key: FileName | 'walk.json',
+  key: PublicFile | 'manifest.json',
   digest: string,
   limit: number,
   signal: AbortSignal
 ): Promise<ArrayBuffer> {
-  const url = new URL(key, import.meta.url);
-  url.searchParams.set('v', digest.slice(0, 16));
+  const payload = document.getElementById(`file-${key}`);
+  if (payload) {
+    const value = payload.textContent.trim();
+    requireData(value.length <= Math.ceil(limit / 3) * 4, key);
+    const binary = atob(value);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes.buffer;
+  }
+  if (location.protocol === 'file:')
+    throw new Error('Запустите start.py из папки приложения или откройте автономный файл прогулки.');
   let response: Response;
   try {
-    response = await fetch(url, { signal, credentials: 'omit', redirect: 'error' });
+    const path = __WEB_RELEASE__
+      ? `/yaroslavl-walk/${key === 'manifest.json' ? 'walk.json' : key}?v=${digest.slice(0, 16)}`
+      : key;
+    response = await fetch(path, {
+      signal,
+      credentials: 'omit',
+      redirect: 'error',
+      cache: __WEB_RELEASE__ ? 'default' : 'no-cache',
+    });
   } catch {
-    throw new Error('Связь прервалась. Проверьте подключение и повторите загрузку.');
+    signal.throwIfAborted();
+    throw new Error(
+      __WEB_RELEASE__
+        ? 'Связь прервалась. Проверьте подключение и повторите загрузку.'
+        : `Не удалось получить ${key}. Проверьте локальный сервер.`
+    );
   }
-  if (response.status === 410) {
+  if (response.status === 410)
     throw new Error('Прогулка обновилась. Перезагрузите страницу, чтобы открыть новую версию.');
-  }
-  if (!response.ok || !response.body) throw new Error('Не удалось загрузить квартал. Попробуйте ещё раз.');
+  if (!response.ok || !response.body) throw new Error(`Файл ${key} недоступен. Повторите загрузку.`);
   return bounded(response.body, limit);
 }
 
@@ -85,42 +113,63 @@ async function limited<T>(list: readonly T[], signal: AbortSignal, run: (value: 
 }
 
 /** The GPU owns a copy after upload. The plan is the only remaining CPU consumer. */
-export function keepPlan(images: Images): ImageBitmap {
+export function keepPlan(images: EpochData['images']): ImageBitmap {
   for (const image of Object.values(images)) if (image !== images.cover) image.close();
   return images.cover;
 }
 
-export async function load(signal: AbortSignal, progress: (percent: number) => void): Promise<WorldData> {
+export async function openRelease(signal: AbortSignal): Promise<Manifest> {
   if (!globalThis.crypto?.subtle || !globalThis.DecompressionStream || !globalThis.createImageBitmap)
-    throw new Error('Откройте ссылку в актуальной версии браузера с поддержкой WebGL 2 по HTTPS.');
-  const bytes = await source('walk.json', __MANIFEST_SHA__, 16_384, signal);
-  const manifest = readManifest(
-    json(await checked(bytes, { sha256: __MANIFEST_SHA__, bytes: bytes.byteLength }, 'манифест'))
+    throw new Error(
+      __WEB_RELEASE__
+        ? 'Для прогулки нужен современный браузер с WebGL 2 и подключение по HTTPS.'
+        : 'Откройте прогулку в современном браузере на этом компьютере через localhost или автономный файл.'
+    );
+  const bytes = await source('manifest.json', __MANIFEST_SHA__, 16_384, signal);
+  return readManifest(
+    json(await checked(bytes, { sha256: __MANIFEST_SHA__, bytes: bytes.byteLength }, 'манифест')),
+    __WEB_RELEASE__ ? 'web' : 'local'
   );
-  progress(7);
-  const get = async (key: FileName) => {
+}
+
+/** Only an existing texture on this context can satisfy a shared resource. */
+export async function loadEpoch(
+  manifest: Manifest,
+  year: Year,
+  parent: AbortSignal,
+  progress: (percent: number) => void,
+  resident?: (name: MapName) => boolean
+): Promise<EpochData> {
+  const local = new AbortController();
+  const signal = AbortSignal.any([parent, local.signal]);
+  signal.throwIfAborted();
+  const entry = manifest.editions[year];
+  const get = async (key: PublicFile) => {
     const info = manifest.files[key];
     return checked(await source(key, info.sha256, info.bytes, signal), info, key);
   };
-  const scene = readScene(json(await get('scene.json')));
+  const scene = readScene(json(await get(entry.scene)), year);
   requireData(
     scene.bounds.every((coord, i) => coord === manifest.zone.bounds[i]),
     'контур'
   );
+  signal.throwIfAborted();
   progress(14);
+  const needed = maps.filter((key) => isDatedMap(key) || !resident?.(key));
   const images: Partial<Images> = {};
   let mesh: WorldData['mesh'] | undefined;
   let completed = 0;
   let failed = false;
   try {
-    await limited(['geometry', ...maps] as const, signal, async (key) => {
+    await limited(['geometry', ...needed] as const, signal, async (key) => {
       if (key === 'geometry') {
-        const stream = new Blob([await get('mesh.bin.gz')])
+        const stream = new Blob([await get(entry.geometry)])
           .stream()
           .pipeThrough(new DecompressionStream('gzip'));
         mesh = readMesh(await bounded(stream, scene.byteLength), scene);
       } else {
-        const data = await get(`${key}.webp`);
+        const data = await get(textureName(year, key));
+        signal.throwIfAborted();
         const bitmap = await createImageBitmap(new Blob([data], { type: 'image/webp' }), {
           colorSpaceConversion: 'none',
           premultiplyAlpha: 'none',
@@ -141,14 +190,27 @@ export async function load(signal: AbortSignal, progress: (percent: number) => v
             'координаты земли'
           );
       }
-      if (!failed && !signal.aborted) progress(14 + Math.round(70 * (++completed / (maps.length + 1))));
+      if (!failed && !signal.aborted) progress(14 + Math.round(70 * (++completed / (needed.length + 1))));
     });
     signal.throwIfAborted();
-    requireData(mesh && maps.every((key) => images[key]), 'комплект');
-    return { scene, mesh, images: images as Images };
+    requireData(mesh && needed.every((key) => images[key]), 'комплект');
+    return { scene, mesh, images: images as EpochData['images'] };
   } catch (error) {
     failed = true;
+    local.abort();
     for (const image of Object.values(images)) image.close();
     throw error;
   }
+}
+
+/** Standalone benchmark renderers receive a complete first epoch, with no external texture pool. */
+export async function load(signal: AbortSignal, progress: (percent: number) => void): Promise<WorldData> {
+  const manifest = await openRelease(signal);
+  progress(7);
+  const data = await loadEpoch(manifest, initialYear, signal, progress);
+  requireData(
+    maps.every((key) => data.images[key]),
+    'материалы'
+  );
+  return { ...data, images: data.images as Images };
 }
