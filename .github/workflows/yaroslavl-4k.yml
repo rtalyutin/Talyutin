@@ -1,0 +1,37 @@
+name: Upload verified Yaroslavl 4K master
+on:
+  push:
+    branches: [release/yaroslavl-4k]
+    paths:
+      - 'release/yaroslavl-4k/**'
+      - '.github/workflows/yaroslavl-4k.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    if: github.repository == 'rtalyutin/Talyutin'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      MOVIE: Yaroslavl_1010-2026_4K.mp4
+      SHA256: e5ba3a0507f8cddf25d7745cb6b950578dea6c7b9cd7febaa417e0f67fd12a39
+      TAG: yaroslavl-1010-2026-4k
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: release/yaroslavl-4k
+      - name: Join the original bytes and verify the master
+        run: |
+          cat release/yaroslavl-4k/part-0{0,1,2,3,4} > "$MOVIE"
+          echo "$SHA256  $MOVIE" | sha256sum --check
+      - name: Attach the master to the existing draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/rtalyutin/Talyutin/releases/492063062 | jq -e --arg tag "$TAG" '
+            .draft and .tag_name == $tag and (.assets | length == 0)
+            and .target_commitish == "22b6b9508e391e82f0ef4f82eb0de48b973742a2"'
+          gh release upload "$TAG" "$MOVIE" --repo rtalyutin/Talyutin
