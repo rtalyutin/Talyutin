@@ -163,3 +163,13 @@ test('liveness stays independent from a failed database; readiness reports failu
     assert.equal((await fetch(origin + '/api/works')).status, 503);
   } finally { await new Promise(resolve => server.close(resolve)); }
 });
+
+test('Yandex verification is served at the exact root path', async () => {
+  await serve(openDatabase(':memory:'), async origin => {
+    const response = await fetch(origin + '/yandex_0c716af9a9778dd2.html', { redirect: 'manual' });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8');
+    assert.match(await response.text(), /<body>Verification: 0c716af9a9778dd2<\/body>/);
+    assert.equal((await fetch(origin + '/yandex_unknown.html')).status, 404);
+  });
+});

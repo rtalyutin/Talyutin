@@ -20,6 +20,7 @@ const matrixPortrait = catPoster();
 const root = resolve(import.meta.dirname, 'public');
 const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.txt': 'text/plain', '.vtt': 'text/vtt', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.json': 'application/json' };
 const staticFiles = new Set([
+  '/yandex_0c716af9a9778dd2.html',
   '/favicon.svg', '/app.js', '/registry.js', '/offline-works.js', '/motion.js', '/metrika.js', '/styles.css',
   '/portfolio/mark.svg', '/portfolio/cormorant-italic.woff2', '/portfolio/cormorant-OFL.txt',
   '/portfolio/relief.js', '/portfolio/relief.webp', '/portfolio/marks.svg',
