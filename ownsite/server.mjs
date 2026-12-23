@@ -198,7 +198,10 @@ function renderMatrix(counter) {
     AI_CODE_CASES: renderCases(true),
     AI_CODE_FOUNDERS: readFileSync(join(root, 'ai-code/founders.html'), 'utf8')
       .replace('{{AI_CODE_TEAM_LABEL}}', 'КОМАНДА')
-      .replace('{{AI_CODE_ROMAN_TASK}}', 'Помогает описать задачу и согласовать результат.'),
+      .replace(
+        '{{AI_CODE_ROMAN_TASK}}',
+        'Помогает описать задачу и согласовать результат. Занимается SEO и GEO.'
+      ),
     AI_CODE_ALTERNATE: '<a href="/ai-code">Обычная версия ↗</a>',
   };
   return page.replace(/{{(AI_CODE_[A-Z_]+)}}/g, (_, key) => content[key]);

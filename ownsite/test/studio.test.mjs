@@ -16,6 +16,19 @@ async function serve(t, env = {}, database = {}) {
     fetch(origin + path, { method, headers, redirect: 'manual' });
 }
 
+test('Roman lists SEO and GEO on the studio and both AI code pages', async (t) => {
+  const get = await serve(t);
+  for (const [path, marker, end] of [
+    ['/', 'id="team-roman"', '</article>'],
+    ['/ai-code', 'id="founder-roman"', '</div>'],
+    ['/ai-code-matrix', 'id="founder-roman"', '</article>'],
+  ]) {
+    const html = await (await get(path)).text();
+    const profile = html.split(marker)[1]?.split(end)[0];
+    assert.equal(profile?.match(/Занимается SEO и GEO\./g)?.length, 1, path);
+  }
+});
+
 test('five independent service pages include the offer, example and contact without the portfolio API', async (t) => {
   let calls = 0;
   function offline() {
