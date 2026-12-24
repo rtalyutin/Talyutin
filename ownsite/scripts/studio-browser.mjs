@@ -2314,3 +2314,34 @@ test('without scripts the service directory and default shelf order stay availab
   assert.equal(await page.textContent('#mp-total'), '2 900 ₽');
   assert.equal(await page.getAttribute('#contact [data-telegram]', 'href'), 'https://t.me/evieer');
 });
+
+test('production records one view and each brief action once without draft contents', async (t) => {
+  const site = await startLocalStudio({ STUDIO_INDEXING: '1', SITE_WEBVISOR: '1' });
+  t.after(() => site.close());
+  const { page } = await session(t, { base: site.origin });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } });
+    window.open = () => null;
+  });
+  for (const service of ['marketplace', 'direct', 'ai-code', 'php2shell', 'support']) {
+    const url = site.origin + '/' + service;
+    await page.goto(url + '?private=PRIVATE_STRING#contact');
+    await page.fill('#answer', 'audit-example.test');
+    await page.click('#answers button[type=submit]');
+    await page.fill('#message', 'PRIVATE_DRAFT');
+    await page.click('#copy');
+    await page.click('#open-chat');
+    const calls = await page.evaluate(() => window.ym.a.map((args) => Array.from(args)));
+    assert.deepEqual(
+      calls.filter(([, method]) => method === 'hit'),
+      [[113739633, 'hit', url]]
+    );
+    for (const goal of ['studio_brief_start', 'studio_draft_ready', 'studio_copy', 'studio_tg']) {
+      const events = calls.filter(([, method, name]) => method === 'reachGoal' && name === goal);
+      assert.equal(events.length, 1, service + ' ' + goal);
+      assert.equal(events[0][0], 113739633);
+      assert.equal(events[0][3].service, service);
+    }
+    assert.doesNotMatch(JSON.stringify(calls), /PRIVATE_STRING|PRIVATE_DRAFT|audit-example/);
+  }
+});

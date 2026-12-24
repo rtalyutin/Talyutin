@@ -260,9 +260,6 @@ function atlasPolicy(walk) {
 }
 async function sendAtlas(req, res, city, url, webvisor) {
   const prefix = '/' + city;
-  if (url.pathname === prefix + '/' || url.pathname === prefix + '/index.html') {
-    return send(res, 308, 'text/plain', 'Moved', { Location: prefix + url.search });
-  }
   const directory = join(root, city);
   if (!atlasReleases.has(city)) {
     atlasReleases.set(city, JSON.parse(readFileSync(join(directory, 'manifest.json'), 'utf8')).files);
@@ -359,8 +356,22 @@ const publicPages = [...servicePaths, ...atlasRoutes.map(city => '/' + city), '/
 const publicAssets = ['/studio/', '/ai-code/', '/ai-code-matrix/', '/php2shell/', '/simworld/', '/cat-modeler/',
   ...atlasRoutes.map(city => '/' + city + '/')];
 
+// Redirect only known document aliases. Asset paths remain case-sensitive.
+const pageAliases = new Map([['/index.html', '/']]);
+for (const path of publicPages) {
+  pageAliases.set(path + '/', path);
+  pageAliases.set(path + '/index.html', path);
+}
+
 function productionRobots(paths) {
-  return ['User-agent: *', 'Disallow: /', ...paths.map(path => 'Allow: ' + path + '$'),
+  const documents = new Set(paths);
+  for (const [alias, target] of pageAliases) {
+    if (documents.has(target)) documents.add(alias);
+  }
+  for (const suffix of ['', '/', '/index.html']) documents.add('/Yaroslavl' + suffix);
+  return ['User-agent: *', 'Disallow: /',
+    ...Array.from(documents).flatMap(path => ['Allow: ' + path + '$', 'Allow: ' + path + '?']),
+    'Disallow: /?work=', 'Disallow: /?*&work=', 'Disallow: /index.html?work=', 'Disallow: /index.html?*&work=',
     ...publicAssets.map(path => 'Allow: ' + path), 'Disallow: /studio/counter.',
     'Allow: /favicon.svg$', 'Allow: /sitemap.xml$', 'Sitemap: https://talyutin.ru/sitemap.xml', ''].join('\n');
 }
@@ -370,11 +381,15 @@ function sitemap(paths) {
     ...paths.map(path => `  <url><loc>https://talyutin.ru${path}</loc></url>`), '</urlset>', ''].join('\n');
 }
 
-// Only use the public host to decide crawler directives. It never forms a URL,
-// changes access checks or selects data. A reverse proxy may rewrite Host.
-function isStudioHost(req) {
+// Never construct a redirect origin from a request header.
+function studioHost(req) {
+  const host = req.headers.host;
   const forwarded = req.headers['x-forwarded-host']?.split(',')[0].trim();
-  return [req.headers.host, forwarded].some(host => /^talyutin\.ru(?::\d+)?$/i.test(host || ''));
+  for (const value of [host, forwarded]) {
+    if (/^talyutin\.ru(?::\d+)?$/i.test(value)) return 'canonical';
+    if (/^www\.talyutin\.ru(?::\d+)?$/i.test(value)) return 'www';
+  }
+  return 'other';
 }
 
 export function createHandler(database, env = process.env) {
@@ -398,12 +413,24 @@ export function createHandler(database, env = process.env) {
 async function handle(req, res, database, { studioHome, indexable, studioIndexing, counter, webvisor }) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'text/plain', 'Method not allowed');
   const url = new URL(req.url, 'http://localhost');
-  const scoped = studioIndexing && isStudioHost(req);
+  const host = studioHost(req);
+  const scoped = studioIndexing && host === 'canonical';
   const pages = indexable
     ? ['/', ...(studioHome ? ['/portfolio'] : []), ...publicPages, '/ai-code-matrix', '/tochki/']
     : [...(studioHome ? ['/'] : []), ...publicPages];
-  if (scoped && (pages.includes(url.pathname) || ['/robots.txt', '/sitemap.xml'].includes(url.pathname))) {
+  const lower = url.pathname.toLowerCase();
+  const target = pageAliases.get(lower) ?? (publicPages.includes(lower) ? lower : url.pathname);
+  const legacyWork = target === '/' && url.searchParams.has('work');
+  const mirror = studioIndexing && host === 'www';
+  if ((scoped || mirror) && !legacyWork && (pages.includes(target) || ['/robots.txt', '/sitemap.xml'].includes(target))) {
     res.removeHeader('X-Robots-Tag');
+  }
+  const prefix = mirror ? 'https://talyutin.ru' : '';
+  if (legacyWork || url.pathname === '/portfolio/') {
+    return send(res, 302, 'text/plain', 'Found', { Location: prefix + '/portfolio' + url.search });
+  }
+  if (mirror || target !== url.pathname) {
+    return send(res, 308, 'text/plain', 'Moved', { Location: prefix + target + url.search });
   }
   if (url.pathname === '/healthz') {
     return send(res, 200, 'text/plain', 'OK');
@@ -415,15 +442,8 @@ async function handle(req, res, database, { studioHome, indexable, studioIndexin
   }
   if (url.pathname === '/sitemap.xml') return send(res, 200, 'application/xml', sitemap(pages));
 
-  // Never take a redirect destination from the query. Leave the fragment to the browser.
-  const home = url.pathname === '/' || url.pathname === '/index.html';
-  if ((home && url.searchParams.has('work')) || url.pathname === '/portfolio/') {
-    return send(res, 302, 'text/plain', 'Found', { Location: '/portfolio' + url.search });
-  }
-  if (url.pathname === '/index.html') return send(res, 302, 'text/plain', 'Found', { Location: '/' + url.search });
+  const home = url.pathname === '/';
   const studioCounter = !webvisor && studioHome && Number(counter) > 0 ? counter : '';
-  const alias = url.pathname.match(/^\/(marketplace|direct|support)\/(?:index\.html)?$/);
-  if (alias) return send(res, 308, 'text/plain', 'Moved', { Location: '/' + alias[1] + url.search });
   if ((home && studioHome) || servicePaths.includes(url.pathname)) {
     return sendProject(req, res, webvisor, 'text/html', renderStudio(studioCounter, home ? 'home' : url.pathname.slice(1)), {
       'Content-Security-Policy': studioCsp(studioCounter),
@@ -443,9 +463,6 @@ async function handle(req, res, database, { studioHome, indexable, studioIndexin
   if (studioFiles.has(url.pathname)) {
     return sendLanding(req, res, mime[extname(url.pathname)], readFileSync(join(root, url.pathname)));
   }
-  if (url.pathname === '/cat-modeler/' || url.pathname === '/cat-modeler/index.html') {
-    return send(res, 308, 'text/plain', 'Moved', { Location: '/cat-modeler' });
-  }
   if (url.pathname === '/cat-modeler' || modelerFiles.has(url.pathname)) {
     const path = url.pathname === '/cat-modeler' ? '/cat-modeler/index.html' : url.pathname;
     return sendProject(req, res, webvisor, mime[extname(path)], readFileSync(join(root, path)), {
@@ -454,7 +471,6 @@ async function handle(req, res, database, { studioHome, indexable, studioIndexin
       'Referrer-Policy': 'no-referrer',
     });
   }
-  if (url.pathname === '/ai-code/' || url.pathname === '/ai-code/index.html') return send(res, 308, 'text/plain', 'Moved', { Location: '/ai-code' });
   if (url.pathname === '/ai-code-matrix/' || url.pathname === '/ai-code-matrix/index.html') return send(res, 308, 'text/plain', 'Moved', { Location: '/ai-code-matrix' });
   if (aiCodeFiles.has(url.pathname) || matrixFiles.has(url.pathname)) {
     const path = url.pathname;
@@ -470,18 +486,10 @@ async function handle(req, res, database, { studioHome, indexable, studioIndexin
     }
     catch { return send(res, 404, 'text/plain', 'Not found'); }
   }
-  if (url.pathname === '/Yaroslavl' || url.pathname === '/Yaroslavl/' || url.pathname === '/Yaroslavl/index.html') {
-    return send(res, 308, 'text/plain', 'Moved', { Location: '/yaroslavl' + url.search });
-  }
   for (const city of atlasRoutes) {
     if (url.pathname === '/' + city || url.pathname.startsWith('/' + city + '/')) {
       return sendAtlas(req, res, city, url, webvisor);
     }
-  }
-  if (url.pathname === '/php2shell/' || url.pathname === '/php2shell/index.html') return send(res, 308, 'text/plain', 'Moved', { Location: '/php2shell' });
-
-  if (url.pathname === '/simworld/' || url.pathname === '/simworld/index.html') {
-    return send(res, 308, 'text/plain', 'Moved', { Location: '/simworld' + url.search });
   }
   if (url.pathname === '/simworld/film.mp4') return sendFilm(req, res);
   if (simworldFiles.has(url.pathname)) {

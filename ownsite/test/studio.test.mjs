@@ -265,7 +265,8 @@ for (const mode of [undefined, '1', '0']) {
       ]) {
         for (const method of ['GET', 'HEAD']) {
           const response = await get(from, method);
-          assert.equal(response.status, 302, method + ' ' + from);
+          const permanent = from.startsWith('/index.html') && !from.includes('work=');
+          assert.equal(response.status, permanent ? 308 : 302, method + ' ' + from);
           assert.equal(response.headers.get('location'), to);
         }
       }
@@ -704,7 +705,14 @@ test('production sitemap and robots expose only the studio and research on the c
           res.on('data', (chunk) => {
             text += chunk;
           });
-          res.on('end', () => resolve({ status: res.statusCode, robots: res.headers['x-robots-tag'], text }));
+          res.on('end', () =>
+            resolve({
+              status: res.statusCode,
+              location: res.headers.location,
+              robots: res.headers['x-robots-tag'],
+              text,
+            })
+          );
         }
       ).on('error', reject);
     });
@@ -743,6 +751,38 @@ test('production sitemap and robots expose only the studio and research on the c
     Array.from(map.text.matchAll(/<loc>https:\/\/talyutin\.ru([^<]+)<\/loc>/g), (m) => m[1]).sort(),
     [...expected].sort()
   );
+  const query = '?utm_source=search&utm_campaign=a%20b&x=%2F%26';
+  for (const path of expected) {
+    for (const suffix of path === '/' ? ['index.html'] : ['/', '/index.html']) {
+      const alias = path + suffix;
+      const moved = await get(alias + query);
+      assert.equal(moved.status, 308, alias);
+      assert.equal(moved.location, path + query, alias);
+      assert.equal(moved.robots, undefined, alias);
+    }
+    assert.ok(robots.text.includes('Allow: ' + path + '?\n'));
+    const tagged = await get(path + query);
+    assert.equal(tagged.status, 200);
+    assert.ok(tagged.text.includes('rel="canonical" href="https://talyutin.ru' + path + '"'));
+    const mirror = await get(path + query, 'www.talyutin.ru');
+    assert.equal(mirror.status, 308);
+    assert.equal(mirror.location, 'https://talyutin.ru' + path + query);
+  }
+  for (const path of ['/index.html', '/support/', '/direct/index.html', '/marketplace/', '/Yaroslavl']) {
+    assert.ok(robots.text.includes('Allow: ' + path + '$\n'), path);
+  }
+  assert.equal((await get('/AI-CODE/index.html' + query)).location, '/ai-code' + query);
+  assert.equal(
+    (await get('/support/' + query, 'www.talyutin.ru')).location,
+    'https://talyutin.ru/support' + query
+  );
+  assert.equal(
+    (await get('/support', 'proxy.internal', 'www.talyutin.ru')).location,
+    'https://talyutin.ru/support'
+  );
+  assert.equal((await get('/support', 'www.talyutin.ru.example.org')).location, undefined);
+  assert.equal((await get('/support', 'talyutin.ru', 'www.talyutin.ru')).location, undefined);
+  assert.equal((await get('/?work=x')).robots, 'noindex, nofollow');
   assert.ok(robots.text.includes('Sitemap: https://talyutin.ru/sitemap.xml'));
   for (const url of expected) {
     const result = await get(url);
