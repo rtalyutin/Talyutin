@@ -7,6 +7,7 @@ import {
   launchAmount,
   launchPrice,
   limits,
+  marketplaceIntents,
   rental,
   shelves,
   shelfOrder,
@@ -23,7 +24,13 @@ const fragment = (name, folder = 'studio') =>
   readFileSync(new URL('./public/' + folder + '/' + name + '.html', import.meta.url), 'utf8');
 const template = fragment('index');
 const clean = cleaning(true);
-const order = shelfOrder();
+const order = shelfOrder('100', 'ash', 'city');
+const marketplaceName = 'Свой сайт для прямых заказов';
+const marketplaceDescription =
+  'Начнём с одной карточки на маркетплейсе. Покупатель выберет вариант, увидит стоимость и отправит вам заявку. Дальше можем взять на себя продвижение в поиске и проверку видимости в ответах ИИ';
+const marketplaceRate = `Запуск одного товара — ${launchPrice}. Развитие по желанию — ${supportPrice}`;
+const supportDescription =
+  'Следим за работой сайта, улучшаем его по вопросам покупателей и проверяем видимость в Яндексе, Google, Алисе и ChatGPT';
 const copy = {
   LAUNCH: launchPrice,
   LAUNCH_AMOUNT: launchAmount,
@@ -46,27 +53,29 @@ const copy = {
   LAST_DEPARTURE: departures[1],
   RENTAL_QUESTION: rental(departures[0]),
   SHELVES_QUESTION: shelves('oak'),
-  SHELF_PRICE: order.price,
+  SHELF_BASE: order.base,
+  SHELF_MATERIAL: order.materialFee,
+  SHELF_FEE: order.fee,
   SHELF_TOTAL: order.total,
   SHELF_ORDER: order.summary,
+  SUPPORT_SCOPE:
+    'Включены домен, хостинг, устранение сбоев, проверка формы, работа по одному согласованному приоритету и ежемесячный отчёт.',
 };
 
-const promise = 'Перенесём товары с маркетплейса на ваш сайт. При запуске настроим SEO и GEO.';
 const services = [
   {
     key: 'marketplace',
     short: 'Маркетплейсы',
     label: 'Товары с маркетплейса',
     eyebrow: 'Интернет-магазин · SEO и GEO',
-    heading: ['Ваши товары.', 'Ваш сайт.', 'Ваши клиенты.'],
-    text: promise,
-    cta: 'Перенести товары',
-    more: 'Пример переноса',
+    heading: ['Свой сайт для', 'прямых заказов'],
+    text: marketplaceDescription,
+    cta: 'Как это работает',
+    more: 'Пример с полкой',
     anchor: 'examples',
-    name: 'Перенос товаров на свой сайт',
-    description:
-      'Соберём каталог из ваших карточек, покажем стоимость и зоны доставки. Подготовим сайт к поиску в Яндексе, Google, Алисе и ChatGPT.',
-    rate: 'Одна позиция — ' + launchPrice,
+    name: marketplaceName,
+    description: marketplaceDescription,
+    rate: marketplaceRate,
     icon: 'M8 16 24 7l16 9-16 9Zm0 0v17l16 9 16-9V16M24 25v17M16 11.5l16 9V27',
   },
   {
@@ -141,7 +150,11 @@ const slides = services
   <div id="slide-${s.key}" class="service-slide" data-slide="${s.key}" role="group" aria-roledescription="слайд" aria-label="${i + 1} из ${services.length}"${i ? ' inert' : ''}>
     <p class="eyebrow"><span aria-hidden="true"></span>${s.eyebrow}</p>
     <h2 class="slide-title">${s.heading.map((t) => '<span>' + t + '</span>').join(' ')}</h2>
-    <p class="hero-text">${s.text}</p>
+    ${
+      s.key === 'marketplace'
+        ? `<div class="hero-text"><p>${s.text}</p><p class="slide-rate"><strong>${s.rate}</strong></p></div>`
+        : `<p class="hero-text">${s.text}</p>`
+    }
     <div class="hero-actions">
       <a class="button primary" data-open="${s.key}" href="/${s.key}">${s.cta} <span aria-hidden="true">↗</span></a>
       <a class="text-link" href="/${s.key}#${s.anchor}">${s.more} <span aria-hidden="true">→</span></a>
@@ -172,8 +185,8 @@ const cards = services
       <div class="entry-cap" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="${s.icon}"></path></svg><span>↗</span></div>
       <h3 itemprop="name">${s.name}</h3>
       <p itemprop="description">${s.description}</p>
-      <strong>${s.rate}</strong>
-    </a>
+      <strong>${s.rate}</strong>${s.key === 'marketplace' ? '\n      <span class="entry-action">Как это работает</span>' : ''}
+    </a>${s.key === 'marketplace' ? '\n    <a class="text-link entry-example" href="/marketplace#examples">Пример с полкой <span aria-hidden="true">→</span></a>' : ''}
   </article>`
   )
   .join('');
@@ -193,7 +206,7 @@ const pages = {
   home: {
     title: 'ИИ-КОТ — создание и сопровождение сайтов, SEO и GEO',
     description:
-      'Создаём сайты из карточек товаров и объявлений, дорабатываем код после ИИ и обновляем PHP на Битриксе. Сопровождение сайтов с техподдержкой, SEO и GEO.',
+      'Создаём сайты для прямых заявок из карточек товаров и объявлений. Сопровождаем сайты, дорабатываем код после ИИ и обновляем PHP на Битриксе.',
     alt: 'ИИ-КОТ. Сайты для продаж. Поддержка и развитие.',
     nav: '<a href="#services">Услуги</a><a href="#works">Команда</a><a href="#research">Исследования</a><a href="#contact">Контакты</a>',
     hero: carousel,
@@ -213,13 +226,12 @@ const pages = {
     scripts: ['/studio/examples.js', '/studio/request.js'],
   },
   marketplace: {
-    title: 'Сайт для товаров с маркетплейса, SEO и GEO | ИИ-КОТ',
-    description: `${promise} Запуск с одним товаром — ${launchPrice} разово. Каталог оценим отдельно.`,
-    nav: commonNav,
-    alt: 'ИИ-КОТ. Свой сайт для продавцов на маркетплейсах.',
+    title: marketplaceName + ' | ИИ-КОТ',
+    description: `Сайт для продавцов WB, Ozon и Яндекс Маркета. ${marketplaceRate} Каталог рассчитывается отдельно.`,
+    nav: '<a href="/#services">Все услуги</a><a href="#examples">Пример</a><a href="#terms">Условия</a>',
+    alt: 'ИИ-КОТ. «А у вас напрямую можно?» Ответьте ссылкой на свой сайт.',
     hero: fragment('market-hero'),
     page: fragment('market'),
-    additional: 'Дополнительные регионы и связь со складом рассчитаем отдельно.',
     form: 'contact',
     css: '/studio/market.css',
     scripts: ['/studio/market.js', '/studio/request.js'],
@@ -250,9 +262,9 @@ const pages = {
   },
   support: {
     title: 'Сопровождение сайта, техподдержка, SEO и GEO | ИИ-КОТ',
-    description: `Сопровождение сайта ${supportPrice} В стоимость входят техническая поддержка, хостинг, домен, работы по SEO и GEO и ежемесячный отчёт.`,
+    description: `Сопровождение сайта ${supportPrice} ${supportDescription}.`,
     nav: '<a href="/#services">Все услуги</a><a href="#scope">Что входит</a><a href="#report">Пример отчёта</a>',
-    alt: 'ИИ-КОТ. Сопровождение сайта с ежемесячным отчётом.',
+    alt: 'ИИ-КОТ. Кто будет развивать сайт после запуска?',
     hero: fragment('support-hero'),
     page: fragment('support'),
     form: 'contact',
@@ -261,12 +273,12 @@ const pages = {
 };
 export const servicePaths = services.map((s) => '/' + s.key);
 
-function field(id, label, { placeholder = '', domain = false } = {}) {
+function field(id, label, { placeholder = '', domain = false, hint = '' } = {}) {
   const first = id === 'answer';
   const limit = first ? limits.answer : limits.detail;
-  const attrs = `id="${id}" aria-describedby="${id}-error${domain ? '' : ' ' + id + '-length'}${first ? ' privacy' : ''}" autocomplete="off" spellcheck="false"${first ? ' required placeholder="' + escapeHtml(placeholder) + '"' : ''}`;
+  const attrs = `id="${id}" aria-describedby="${id}-error${domain ? '' : ' ' + id + '-length'}${hint ? ' ' + id + '-hint' : ''}${first ? ' privacy' : ''}" autocomplete="off" spellcheck="false"${first ? ' required placeholder="' + escapeHtml(placeholder) + '"' : ''}`;
   return `<div class="field">
-    <label for="${id}">${escapeHtml(label)}</label>
+    <label for="${id}">${escapeHtml(label)}</label>${hint ? '\n    <p class="hint" id="' + id + '-hint">' + escapeHtml(hint) + '</p>' : ''}
     ${domain ? '<input type="text" inputmode="url" autocapitalize="none" ' + attrs + '>' : '<textarea rows="' + (first ? 3 : 2) + '" ' + attrs + '></textarea>'}
     <div class="field-info">
       <span class="error" id="${id}-error" role="alert"></span>
@@ -278,8 +290,25 @@ function field(id, label, { placeholder = '', domain = false } = {}) {
 function formMarkup(kind) {
   const brief = briefs[kind];
   const shop = kind === 'php2shell';
+  const market = kind === 'marketplace';
   const parts = {
-    ANSWER: field('answer', brief.label, { placeholder: brief.placeholder, domain: shop }),
+    CONTACT_COPY: market
+      ? '<p id="market-brief-reply">' +
+        escapeHtml(brief.reply) +
+        '</p><p id="market-review-terms">Ответим в Telegram. Разбор бесплатный, запуск заказывать необязательно.</p>'
+      : '<p>{{REPLY}}</p>',
+    INTENTS: market
+      ? '<div class="market-intents mp-options" role="group" aria-label="Цель обращения">' +
+        Object.entries(marketplaceIntents)
+          .map(
+            ([intent, { label }]) =>
+              `<button type="button" data-intent="${intent}" aria-pressed="${intent === 'review'}">${escapeHtml(label)}</button>`
+          )
+          .join('') +
+        '</div>'
+      : '',
+    SUBMIT: market ? 'Проверить текст' : 'Подготовить сообщение',
+    ANSWER: field('answer', brief.label, { placeholder: brief.placeholder, domain: shop, hint: brief.hint }),
     QUESTIONS: brief.questions.map((label, i) => field('detail-' + i, label)).join('\n'),
     REQUEST_ALIAS:
       kind === 'ai-code'
@@ -342,7 +371,6 @@ export function renderStudio(counter, kind = 'home') {
     CARD_ALT: page.alt,
     SERVICE: home ? 'marketplace' : kind,
     KIND: kind,
-    PROMISE: promise,
     EMAIL: kind === 'php2shell' ? shopEmail : 'r.talyutin@gmail.com',
     ADDITIONAL: page.additional,
     FORM_ANCHOR: page.form,

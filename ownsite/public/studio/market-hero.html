@@ -1,14 +1,20 @@
-<p class="eyebrow"><span aria-hidden="true"></span>Продавцам на маркетплейсах</p>
-<h1 id="headline">Маркетплейс поднял комиссию. <span>Снова менять цены?</span></h1>
+<p class="eyebrow"><span aria-hidden="true"></span>Продавцам на WB, Ozon и Яндекс Маркете</p>
+<h1 id="headline">«А у вас напрямую можно?»<br> <span>Ответьте ссылкой на свой сайт.</span></h1>
 <div class="hero-text" itemprop="description">
-  <p>{{PROMISE}}</p>
-  <p>Покупатели из поиска и чатов с ИИ смогут заказать напрямую. Магазин на площадке продолжит работать.</p>
+  <p>Из вашей карточки сделаем страницу для прямых заявок. Подготовим её для поиска. По подписке будем улучшать страницу и проверять, что о товаре отвечают Алиса и ChatGPT.</p>
 </div>
-<div class="service-price" id="pricing" itemprop="offers" itemscope itemtype="https://schema.org/Offer">
-  {{LAUNCH_PRICE}}
-  <p>Один товар, одна зона доставки, один способ заказа. Перенос всего каталога оценим отдельно.</p>
+<div class="service-price" id="pricing">
+  <div itemprop="offers" itemscope itemtype="https://schema.org/Offer">
+    <meta itemprop="price" content="{{LAUNCH_AMOUNT}}">
+    <meta itemprop="priceCurrency" content="RUB">
+    Запуск одного товара — <strong>{{LAUNCH}}</strong> разово.
+  </div>
+  <p>Развитие по желанию со второго месяца — <b>{{SUPPORT}}</b></p>
+  <p>Один товар с вариантами, одна зона доставки, один способ получения заявки. Полный каталог рассчитывается отдельно.</p>
+  <p class="market-review-note">Для бесплатного разбора хватит ссылки или описания. Результат пришлём в Telegram.</p>
 </div>
 <div class="hero-actions">
-  <a class="button primary" href="#contact" data-cta="hero">Оценить перенос <span aria-hidden="true">↓</span></a>
-  <a class="text-link" href="#examples" data-cta="examples">Пример с полкой <span aria-hidden="true">↓</span></a>
+  <a class="button primary" href="#contact" data-cta="hero" data-request-intent="review">Получить бесплатный разбор <span aria-hidden="true">↓</span></a>
+  <a class="text-link" href="#examples" data-cta="examples">Посмотреть пример <span aria-hidden="true">↓</span></a>
+  <a class="text-link market-launch-link" href="#contact" data-cta="launch" data-request-intent="launch">Обсудить запуск за {{LAUNCH}} <span aria-hidden="true">↓</span></a>
 </div>

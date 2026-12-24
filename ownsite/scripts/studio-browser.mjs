@@ -1113,6 +1113,9 @@ test('three independent direct examples recalculate in place and never prefill t
 for (const service of catalogue) {
   test('private editable draft, one isolated hit and only fixed event codes for /' + service, async (t) => {
     const { page, metrics, requests, goals } = await session(t);
+    const last = briefs[service].questions.length - 1;
+    const tail = '#detail-' + last;
+    const intent = service === 'marketplace' ? { intent: 'review' } : {};
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'clipboard', {
         configurable: true,
@@ -1200,7 +1203,7 @@ for (const service of catalogue) {
     await page.fill('#answer', '  ' + answer + '  ');
     await page.click('#details summary');
     await page.fill('#detail-1', ' STUDIO_PRIVATE_78 ');
-    await page.fill('#detail-4', 'вечером');
+    await page.fill(tail, 'вечером');
     await page.click('#details summary');
     await submit(page);
     const draft = await page.inputValue('#message');
@@ -1211,7 +1214,7 @@ for (const service of catalogue) {
         briefs[service].greeting,
         answer,
         briefs[service].questions[1] + ' STUDIO_PRIVATE_78',
-        briefs[service].questions[4] + ' вечером',
+        briefs[service].questions[last] + ' вечером',
       ].join('\n')
     );
     const edited = draft + '\n& # <i>мои правки</i>';
@@ -1267,24 +1270,28 @@ for (const service of catalogue) {
     assert.deepEqual(
       (await goals('studio_tg', 2)).map((args) => args[3]),
       [
-        { service, mode: 'draft' },
+        { service, mode: 'draft', ...intent },
         { service, mode: 'direct' },
       ]
     );
-    await goals('studio_copy', 1);
+    assert.deepEqual((await goals('studio_copy', 1))[0][3], { service, mode: 'draft', ...intent });
     await page.click('#edit');
     await page.click('#details summary');
-    assert.equal(await page.inputValue('#detail-4'), 'вечером');
-    await page.fill('#detail-4', 'утром');
+    assert.equal(await page.inputValue(tail), 'вечером');
+    await page.fill(tail, 'утром');
     await submit(page);
     assert.equal(await focusId(page), 'warning');
     await page.click('#keep');
     assert.equal(await page.inputValue('#message'), edited);
     await page.click('#edit');
-    assert.equal(await page.inputValue('#detail-4'), 'утром');
+    assert.equal(await page.inputValue(tail), 'утром');
+    if (service === 'marketplace') await page.fill(tail, 'днём');
     await submit(page);
     await page.click('#replace');
-    assert.equal(await page.inputValue('#message'), draft.replace('вечером', 'утром'));
+    assert.equal(
+      await page.inputValue('#message'),
+      draft.replace('вечером', service === 'marketplace' ? 'днём' : 'утром')
+    );
     await goals('studio_draft_ready', 2);
     await goals('studio_brief_start', 1);
     assert.deepEqual(
@@ -1315,7 +1322,7 @@ for (const service of catalogue) {
       /STUDIO_PRIVATE_78|PRIVATE_STRING|PRIVATE_HASH|вечером|пример|правки|окна|магазин|xn--|contact#|https:\/\/t.me/
     );
     await page.reload();
-    for (const id of ['answer', 'detail-1', 'detail-4', 'message'])
+    for (const id of ['answer', 'detail-1', tail.slice(1), 'message'])
       assert.equal(await page.inputValue('#' + id), '');
     assert.ok(await page.isHidden('#draft'));
   });
@@ -1392,7 +1399,7 @@ test(
   }
 );
 
-test('mobile validation preserves full input, failed copy selects text, long links open an empty chat', async (t) => {
+test('mobile marketplace validation preserves full input, failed copy selects text, long links open an empty chat', async (t) => {
   const { page, goals } = await session(t, {
     viewport: { width: 390, height: 844 },
     isMobile: true,
@@ -1408,36 +1415,36 @@ test('mobile validation preserves full input, failed copy selects text, long lin
       },
     });
   });
-  await page.goto(origin + '/direct');
+  await page.goto(origin + '/marketplace');
   const submit = () => page.click('#answers [type="submit"]');
   await page.tap('[data-cta="hero"]');
   await submit();
-  assert.equal(await page.textContent('#answer-error'), briefs.direct.error);
+  assert.equal(await page.textContent('#answer-error'), briefs.marketplace.error);
   assert.equal(await focusId(page), 'answer');
   await page.fill('#answer', 'javascript:void(0)');
   await submit();
   assert.match(await page.textContent('#answer-error'), /https:\/\/ или http:\/\//);
-  await page.fill('#answer', 'т'.repeat(701));
+  await page.fill('#answer', 'т'.repeat(700) + '🏡');
   await page.click('#details summary');
-  await page.fill('#detail-2', 'я'.repeat(251));
+  await page.fill('#detail-2', 'я'.repeat(250) + '🏡');
   await page.click('#details summary');
   await submit();
   assert.equal(await focusId(page), 'answer');
   assert.match(await page.textContent('#answer-error'), /700/);
   assert.match(await page.textContent('#detail-2-error'), /250/);
-  assert.equal((await page.inputValue('#answer')).length, 701);
-  assert.equal((await page.inputValue('#detail-2')).length, 251);
-  await page.fill('#answer', 'ю'.repeat(700));
+  assert.equal((await page.inputValue('#answer')).match(/./gu).length, 701);
+  assert.equal((await page.inputValue('#detail-2')).match(/./gu).length, 251);
+  await page.fill('#answer', 'ю'.repeat(699) + '🏡');
   await page.click('#details summary');
   await submit();
   assert.equal(await focusId(page), 'detail-2');
   assert.ok(await page.isVisible('#detail-2-error'));
   await goals('studio_draft_ready', 0);
-  await page.fill('#detail-2', 'д'.repeat(250));
+  await page.fill('#detail-2', 'д'.repeat(249) + '🏡');
   await page.click('#details summary');
   await submit();
-  assert.ok((await page.inputValue('#message')).includes('ю'.repeat(700)));
-  assert.ok((await page.inputValue('#message')).includes('д'.repeat(250)));
+  assert.ok((await page.inputValue('#message')).includes('ю'.repeat(699) + '🏡'));
+  assert.ok((await page.inputValue('#message')).includes('д'.repeat(249) + '🏡'));
   await page.fill('#message', 'Запрос на доставку');
   assert.ok(await page.isHidden('#long-draft'));
   await page.click('#copy');
@@ -1458,7 +1465,7 @@ test('mobile validation preserves full input, failed copy selects text, long lin
   assert.equal(await page.inputValue('#message'), long);
   assert.deepEqual(
     (await goals('studio_tg', 1)).map((args) => args[3]),
-    [{ mode: 'direct', service: 'direct' }]
+    [{ mode: 'direct', service: 'marketplace', intent: 'review' }]
   );
   await page.fill('#message', '');
   assert.ok(await page.isDisabled('#copy'));
@@ -1511,7 +1518,7 @@ test('JS disabled, blocked storage, missing modules, forced colors and reduced m
       'https://t.me/evieer'
     );
     assert.equal(await plain.locator('details details').count(), 0);
-    if (service === 'marketplace') assert.equal(await plain.textContent('#mp-total'), '2 900 ₽');
+    if (service === 'marketplace') assert.equal(await plain.textContent('#mp-total'), '4 300 ₽');
     if (service === 'ai-code') assert.ok(await plain.isVisible('#case-1 .outcome'));
     if (service === 'support') {
       assert.equal((await plain.textContent('#pricing div')).trim(), 'от 9 900 ₽ в месяц');
@@ -1812,6 +1819,7 @@ test('direct, repeated and history links reveal the correct question and focus i
     ['direct', 'discovery-example', 'faq-ai'],
     ['direct', 'faq-updates', 'maintenance'],
     ['marketplace', 'maintenance', 'maintenance'],
+    ['marketplace', 'faq-updates', 'maintenance'],
     ['marketplace', 'quantity', 'details'],
     ['ai-code', 'access', 'team'],
     ['ai-code', 'team', 'team'],
@@ -1888,8 +1896,11 @@ test('both themes reflow at the breakpoints, short screens, double text size and
         assert.ok(data.bottom <= height, service + ' ' + width + ' CTA ' + data.bottom);
         if (width < 600) {
           assert.ok(data.catAbove && data.full, service + ' mobile hero');
+          // The marketplace and support offers disclose the commercial terms and report method.
+          const [heroLimit, totalLimit] =
+            service === 'marketplace' ? [105, 480] : service === 'support' ? [65, 285] : [65, 220];
           assert.ok(
-            data.hero <= 65 && data.total <= 220,
+            data.hero <= heroLimit && data.total <= totalLimit,
             service + ' reading length ' + JSON.stringify(data)
           );
         } else assert.ok(data.catRight, service + ' desktop portrait');
@@ -2003,7 +2014,7 @@ test('automated WCAG checks cover dark and light content, errors, expanded examp
 });
 
 async function checkCatalogue(page) {
-  const links = page.locator('#services a:visible');
+  const links = page.locator('#services a.entry:visible');
   assert.deepEqual(
     await links.evaluateAll((items) => items.map((item) => item.getAttribute('href'))),
     catalogue.map((service) => '/' + service)
@@ -2032,14 +2043,17 @@ async function checkShelf(page, length, wood, delivery, total) {
     assert.equal(await active.count(), 1);
     assert.equal(await active.getAttribute(attribute), value);
   }
-  const fees = { pickup: '0 ₽', city: '500 ₽', region: '900 ₽' };
-  const routes = { pickup: /самовывоз/i, city: /Ярославл|по городу/i, region: /област/i };
+  const fees = { pickup: '0 ₽', city: '500 ₽' };
+  const routes = { pickup: /самовывоз/i, city: /Ярославл/i };
   assert.equal(
     (await page.textContent('[data-delivery="' + delivery + '"] small')).replace('+', ''),
     fees[delivery]
   );
   assert.equal(await page.getAttribute('.mp-product', 'data-size'), length);
   assert.equal(await page.getAttribute('.mp-product', 'data-material'), wood);
+  assert.equal(await page.textContent('#mp-fee'), fees[delivery]);
+  assert.equal(await page.textContent('#mp-material'), wood === 'ash' ? '400 ₽' : '0 ₽');
+  assert.ok(await page.locator('.mp-length-' + length).isVisible());
   assert.equal(await page.textContent('#mp-total'), total);
   const order = await page.textContent('#mp-order');
   assert.ok(order.includes(length + ' × 20 см'), order);
@@ -2233,7 +2247,8 @@ for (const mobile of [false, true]) {
     if (!mobile) await checkLinks(page);
     await page.click('[data-cta="examples"]');
     assert.ok(await page.isVisible('#mp-order'));
-    await checkShelf(page, '80', 'oak', 'pickup', '2 900 ₽');
+    await checkShelf(page, '100', 'ash', 'city', '4 300 ₽');
+    assert.equal(await page.locator('[data-delivery=region]').count(), 0);
     for (const [length, price] of [
       ['60', 2400],
       ['80', 2900],
@@ -2245,7 +2260,6 @@ for (const mobile of [false, true]) {
         for (const [delivery, fee] of [
           ['pickup', 0],
           ['city', 500],
-          ['region', 900],
         ]) {
           const option = page.locator(`#mp-options [data-delivery="${delivery}"]`);
           await option.press('Space');
@@ -2262,6 +2276,13 @@ for (const mobile of [false, true]) {
       }
     }
     await checkAccessibility(page);
+    const choices = await page.textContent('#mp-order');
+    await page.evaluate(() => {
+      location.hash = 'terms';
+    });
+    await page.goBack();
+    assert.equal(new URL(page.url()).hash, '#examples');
+    assert.equal(await page.textContent('#mp-order'), choices);
     await page.click('#matrix-theme-toggle');
     assert.equal(await page.getAttribute('html', 'data-matrix-theme'), 'light');
     await page.click('[data-cta="hero"]');
@@ -2279,7 +2300,7 @@ for (const mobile of [false, true]) {
     await submit(page);
     const draft = await page.inputValue('#message');
     assert.ok(draft.includes(link));
-    assert.match(draft, /оценить перенос товаров[\s\S]*32[\s\S]*Кострома/);
+    assert.match(draft, /Хочу бесплатный разбор товара[\s\S]*32[\s\S]*Кострома/);
     assert.doesNotMatch(draft, /дуба|ясеня|× 20 см|2 900 ₽|4 700 ₽|самовывоз|Ярославской области/i);
     await checkAccessibility(page);
     assert.doesNotMatch(JSON.stringify(requests), /SHOP_PRIVATE|t\.me\//);
@@ -2308,11 +2329,91 @@ test('without scripts the service directory and default shelf order stay availab
   assert.ok(await page.locator('#brief').isHidden());
   assert.ok(await page.isVisible('#mp-order'));
   const order = await page.textContent('#mp-order');
-  assert.match(order, /80 × 20 см/);
-  assert.match(order, /дуба/i);
-  assert.match(order, /2 900 ₽/);
-  assert.equal(await page.textContent('#mp-total'), '2 900 ₽');
+  assert.match(order, /100 × 20 см/);
+  assert.match(order, /ясеня/i);
+  assert.match(order, /4 300 ₽/);
+  assert.equal(await page.textContent('#mp-total'), '4 300 ₽');
+  assert.match(await page.innerText('#pricing'), /19 900 ₽[\s\S]*со второго месяца[\s\S]*от 9 900 ₽/);
+  assert.match(await page.innerText('#terms'), /Один товар с вариантами/);
   assert.equal(await page.getAttribute('#contact [data-telegram]', 'href'), 'https://t.me/evieer');
+});
+
+test('marketplace keeps separate drafts for review and launch with a private encoded handoff', async (t) => {
+  const { page, requests, metrics, goals } = await session(t, { viewport: { width: 768, height: 1024 } });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async () => {} },
+    });
+  });
+  await page.goto(origin + '/marketplace#contact');
+  const selection = (mode) => page.locator('#brief [data-intent="' + mode + '"]');
+  assert.equal(await selection('review').getAttribute('aria-pressed'), 'true');
+  await page.fill('#answer', 'TEST_PRIVATE товар');
+  await submit(page);
+  const edited = (await page.inputValue('#message')) + '\nРучная правка';
+  await page.fill('#message', edited);
+  await page.click('[data-request-intent="launch"]');
+  await page.waitForSelector('#answer:focus');
+  assert.equal(await focusId(page), 'answer');
+  assert.equal(await page.textContent('#contact-title'), 'Обсудим запуск сайта');
+  assert.ok(await page.isHidden('#draft'));
+  await submit(page);
+  assert.match(await page.inputValue('#message'), /запуск за 19 900 ₽/);
+  assert.doesNotMatch(await page.inputValue('#message'), /Ручная правка/);
+  await page.click('#copy');
+  await selection('review').click();
+  assert.equal(await page.inputValue('#message'), edited);
+
+  await page.click('#edit');
+  await page.fill('#answer', 'Второй TEST_PRIVATE товар');
+  await submit(page);
+  assert.equal(await focusId(page), 'warning');
+  assert.ok(await page.isHidden('#open-chat'));
+  await page.click('#keep');
+  assert.equal(await page.inputValue('#message'), edited);
+  await page.click('#edit');
+  await page.fill('#answer', 'Третий TEST_PRIVATE товар');
+  await submit(page);
+  await page.click('#replace');
+  assert.match(await page.inputValue('#message'), /Третий TEST_PRIVATE товар/);
+  assert.doesNotMatch(await page.inputValue('#message'), /Ручная правка/);
+  // The untouched launch draft must regenerate after shared answers change.
+  await selection('launch').click();
+  assert.ok(await page.isHidden('#draft'));
+  await submit(page);
+  assert.match(await page.inputValue('#message'), /запуск за 19 900 ₽[\s\S]*Третий TEST_PRIVATE товар/);
+  await page.fill('#message', '   ');
+  assert.ok(await page.isDisabled('#open-chat'));
+  assert.ok(await page.isDisabled('#copy'));
+  const prefix = 'https://t.me/evieer?text=';
+  const boundary = '🏡' + 'x'.repeat(1800 - prefix.length - encodeURIComponent('🏡').length);
+  await page.fill('#message', boundary);
+  assert.ok(await page.isHidden('#long-draft'));
+  assert.doesNotMatch(JSON.stringify(requests), /TEST_PRIVATE|t\.me\//);
+  assert.doesNotMatch(JSON.stringify(await metrics()), /TEST_PRIVATE|Ручная правка/);
+  assert.equal((await chat(page, '#open-chat')).href.length, 1800);
+  await page.fill('#message', boundary + 'x');
+  assert.ok(await page.isVisible('#long-draft'));
+  assert.equal((await chat(page, '#open-chat')).href, 'https://t.me/evieer');
+  assert.equal((await chat(page, '.header-chat')).href, 'https://t.me/evieer');
+  assert.deepEqual(
+    (await goals('studio_draft_ready', 4)).map((call) => call[3].intent),
+    ['review', 'launch', 'review', 'launch']
+  );
+  assert.deepEqual((await goals('studio_copy', 1))[0][3], {
+    service: 'marketplace',
+    mode: 'draft',
+    intent: 'launch',
+  });
+  assert.deepEqual(
+    (await goals('studio_tg', 3)).map((call) => call[3]),
+    [
+      { service: 'marketplace', mode: 'draft', intent: 'launch' },
+      { service: 'marketplace', mode: 'direct', intent: 'launch' },
+      { service: 'marketplace', mode: 'direct' },
+    ]
+  );
 });
 
 test('production records one view and each brief action once without draft contents', async (t) => {

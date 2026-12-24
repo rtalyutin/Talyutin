@@ -4,21 +4,45 @@ export const telegramUrlLimit = 1800;
 export const shopEmail = 'R.talyutin@gmail.com';
 export const limits = Object.freeze({ answer: 700, detail: 250 });
 
+const amount = new Intl.NumberFormat('ru-RU');
+function rubles(value) {
+  return amount.format(value).replace(/\u00a0/g, ' ') + ' ₽';
+}
+
+export const launchAmount = 19900;
+export const updateAmount = 5000;
+export const supportAmount = 9900;
+export const launchPrice = rubles(launchAmount);
+export const supportRate = 'от ' + rubles(supportAmount);
+export const supportPrice = supportRate + '/мес.';
+export const updatePrice = 'от ' + rubles(updateAmount);
+
+export const marketplaceIntents = Object.freeze({
+  review: {
+    label: 'Бесплатный разбор',
+    title: 'Разберём ваш товар',
+    greeting:
+      'Роман, добрый день! Хочу бесплатный разбор товара. Покажите пример поиска, экран сайта и заявку.',
+  },
+  launch: {
+    label: 'Запуск за ' + launchPrice,
+    title: 'Обсудим запуск сайта',
+    greeting: `Роман, добрый день! Хочу обсудить запуск за ${launchPrice}. Давайте сверим объём, дополнительные расходы и дату старта.`,
+    reply: 'Сверим объём, расходы и дату старта в открываемом чате Telegram.',
+  },
+});
+
 export const briefs = {
   marketplace: {
-    title: 'С какого товара начнём?',
-    reply: 'Предложим первый товар для запуска и оценим объём переноса.',
+    title: marketplaceIntents.review.title,
+    greeting: marketplaceIntents.review.greeting,
+    reply:
+      'Пришлите ссылку или опишите товар. Бесплатно покажем один пример поиска, первый экран сайта и заявку, которую мог бы получить ваш магазин. Предложим первый шаг по продвижению. Ничего не публикуем.',
     label: 'Ссылка на карточку или описание товара',
-    placeholder: 'Например, дубовые полки с доставкой по Ярославлю',
+    placeholder: 'Например, керамическая кружка 350 мл за 900 ₽',
+    hint: 'Нет ссылки? Напишите название, варианты и цену',
     error: 'Добавьте ссылку на товар или пару слов о нём.',
-    greeting: 'Здравствуйте! Хочу оценить перенос товаров на свой сайт.',
-    questions: [
-      'Сколько товаров хотите перенести?',
-      'Где и как доставляете?',
-      'Что изменилось на площадке?',
-      'Как сейчас идут продажи?',
-      'Что нужно после запуска?',
-    ],
+    questions: ['Что спрашивает покупатель?', 'Где и как доставляете?', 'Как хотите получать заявки?'],
   },
   direct: {
     title: 'Что у вас заказывают?',
@@ -82,19 +106,6 @@ export const briefs = {
   },
 };
 
-const amount = new Intl.NumberFormat('ru-RU');
-function rubles(value) {
-  return amount.format(value).replace(/\u00a0/g, ' ') + ' ₽';
-}
-
-export const launchAmount = 19900;
-export const updateAmount = 5000;
-export const supportAmount = 9900;
-export const launchPrice = rubles(launchAmount);
-export const supportRate = 'от ' + rubles(supportAmount);
-export const supportPrice = supportRate + '/мес.';
-export const updatePrice = 'от ' + rubles(updateAmount);
-
 const lengths = { 60: 2400, 80: 2900, 100: 3400 };
 const methods = {
   pickup: ['Самовывоз', 0],
@@ -108,12 +119,16 @@ export function shelfOrder(length = '80', wood = 'oak', method = 'pickup') {
   }
   const [delivery, fee] = methods[method];
   const ash = wood === 'ash';
-  const price = lengths[length] + (ash ? 400 : 0);
+  const base = lengths[length];
+  const material = ash ? 400 : 0;
+  const price = base + material;
   const dimensions = `${length} × 20 см`;
   const item = (ash ? 'из ясеня' : 'из дуба') + ', ' + dimensions;
   const total = rubles(price + fee);
   return {
     price: rubles(price),
+    base: rubles(base),
+    materialFee: rubles(material),
     delivery,
     fee: rubles(fee),
     total,
@@ -197,7 +212,8 @@ export function validateBrief({ service, answer, details = [] }) {
     errors.answer = `Укажите не больше ${limits.answer} символов.`;
   } else if (
     ['marketplace', 'direct', 'support'].includes(service) &&
-    /^(?:[a-z][a-z0-9+.-]*:(?!\s)|https?:|\/\/)/i.test(value) &&
+    (/^(?:[a-z][a-z0-9+.-]*:(?!\s)|https?:|\/\/)/i.test(value) ||
+      (service === 'marketplace' && /^(?:javascript|data|file|ftp|mailto|tel|vbscript):/i.test(value))) &&
     !isPublicLink(value)
   ) {
     errors.answer =
@@ -211,8 +227,15 @@ export function validateBrief({ service, answer, details = [] }) {
   return errors;
 }
 
-export function draftText({ service, answer, details = [] }) {
-  const { greeting, questions } = briefs[service];
+export function getBrief(service, intent) {
+  const brief = briefs[service];
+  if (service !== 'marketplace' || intent !== 'launch') return brief;
+  const { title, greeting, reply } = marketplaceIntents.launch;
+  return { ...brief, title, greeting, reply };
+}
+
+export function draftText({ service, answer, details = [], intent }) {
+  const { greeting, questions } = getBrief(service, intent);
   const lines = [greeting, answer.trim()];
   questions.forEach((question, i) => {
     const value = details[i]?.trim();

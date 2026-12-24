@@ -1,6 +1,7 @@
 // Only small, fixed codes cross the analytics boundary, never labels, URLs or form values.
 const destinations = new Map([
   ['hero', { place: 'hero', target: 'contact' }],
+  ['launch', { place: 'hero', target: 'contact' }],
   ['examples', { place: 'hero', target: 'examples' }],
   ['cases', { place: 'hero', target: 'cases' }],
   ['report', { place: 'hero', target: 'report' }],
@@ -48,6 +49,12 @@ function enable(counter, direct) {
   function send(name, params = {}) {
     deliver([name, service ? { ...params, service } : params]);
   }
+  function draftIntent() {
+    const intent =
+      service === 'marketplace' &&
+      document.querySelector('#brief [data-intent][aria-pressed="true"]')?.dataset.intent;
+    return intent === 'review' || intent === 'launch' ? { intent } : {};
+  }
 
   const seen = new Set();
   function example(niche) {
@@ -75,10 +82,10 @@ function enable(counter, direct) {
     },
     { once: true }
   );
-  document.addEventListener('studio:draft', () => send('studio_draft_ready'));
-  document.addEventListener('studio:copy', () => send('studio_copy', { mode: 'draft' }));
+  document.addEventListener('studio:draft', () => send('studio_draft_ready', draftIntent()));
+  document.addEventListener('studio:copy', () => send('studio_copy', { mode: 'draft', ...draftIntent() }));
   document.addEventListener('studio:telegram', ({ detail: mode }) => {
-    if (mode === 'draft' || mode === 'direct') send('studio_tg', { mode });
+    if (mode === 'draft' || mode === 'direct') send('studio_tg', { mode, ...draftIntent() });
   });
   document.addEventListener('click', (event) => {
     const sample = event.target.closest?.('[data-example]');

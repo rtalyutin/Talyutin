@@ -66,9 +66,14 @@ body:not([data-page="direct"]) {
 .slide-title span { display: block; }
 .slide-title span:last-child { color: var(--green); }
 .service-slide .hero-text { max-width: 29em; color: var(--muted); line-height: 1.42; }
+.service-slide .slide-rate { margin-top: .65em; color: var(--text); }
 .service-slide .hero-actions { margin-top: clamp(20px, 2.5vw, 34px); }
 .service-slide .hero-actions .button { min-width: min(52%, 310px); }
 .service-slide .hero-actions .text-link { color: var(--text); }
+.entry .entry-action { margin-top: 8px; color: var(--green); font-weight: 650; }
+.service-list article:has(.entry-example) { display: flex; flex-direction: column; }
+.entry[data-open="marketplace"] { flex: 1; height: auto; }
+.entry-example { margin: 6px 12px 0; }
 .picker {
   grid-column: 1 / -1;
   display: flex;

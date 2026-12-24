@@ -3,10 +3,11 @@
     <div class="section-copy">
       {{REQUEST_ALIAS}}
       <h2 id="contact-title">{{QUESTION}}</h2>
-      <p>{{REPLY}}</p>
+      {{CONTACT_COPY}}
     </div>
     <div class="request-body">
       <div id="brief" class="ym-hide-content ym-disable-keys" hidden>
+        {{INTENTS}}
         <form id="answers" autocomplete="off" novalidate aria-labelledby="contact-title">
           {{ANSWER}}
           <details id="details">
@@ -14,7 +15,7 @@
             {{QUESTIONS}}
           </details>
           <p class="hint" id="privacy">Без кода, паролей и данных клиентов. Перед отправкой вы увидите текст.</p>
-          <button type="submit" class="button primary">Подготовить сообщение <span aria-hidden="true">→</span></button>
+          <button type="submit" class="button primary">{{SUBMIT}} <span aria-hidden="true">→</span></button>
           <div id="replace-warning" role="group" aria-labelledby="warning" hidden>
             <p id="warning" tabindex="-1">Вы правили черновик вручную. Заменить ваши правки текстом из новых ответов?</p>
             <button type="button" class="button outline" id="replace">Заменить текст</button>

@@ -74,7 +74,7 @@ test('each service asks for just one answer and omits empty details and demo dat
   for (const service of services) {
     const { greeting, reply, questions, label, placeholder, error } = briefs[service];
     const html = renderStudio('', service);
-    assert.equal(questions.length, 5);
+    assert.equal(questions.length, service === 'marketplace' ? 3 : 5);
     for (const fragment of [reply, label, placeholder, telegram, ...questions])
       assert.ok(html.includes(fragment), fragment);
     assert.deepEqual(validateBrief({ service, answer: '  \n ' }), { answer: error });
@@ -83,12 +83,38 @@ test('each service asks for just one answer and omits empty details and demo dat
     const text = draftText({ service, answer });
     assert.equal(text, greeting + '\n' + answer.trim());
     assert.doesNotMatch(text, /6 200|5 000|окна|ноч[ьи]|83 × 27|января|Ссылка|Город|undefined/);
-    const details = [' ', ' второй ответ ', '', '🧶', ' пятый '];
+    const details = [' ', ' второй ответ ', '', '🧶', ' пятый '].slice(0, questions.length);
     assert.equal(
       draftText({ service, answer, details }),
-      [text, questions[1] + ' второй ответ', questions[3] + ' 🧶', questions[4] + ' пятый'].join('\n')
+      [
+        text,
+        ...(service === 'marketplace'
+          ? [questions[1] + ' второй ответ']
+          : [questions[1] + ' второй ответ', questions[3] + ' 🧶', questions[4] + ' пятый']),
+      ].join('\n')
     );
   }
+});
+
+test('only marketplace honors launch intent; unknown intent uses the free review', () => {
+  const values = { service: 'marketplace', answer: 'Полки', details: ['Размер?', '', 'Telegram'] };
+  const expected = 'Полки\nЧто спрашивает покупатель? Размер?\nКак хотите получать заявки? Telegram';
+  assert.equal(
+    draftText(values),
+    'Роман, добрый день! Хочу бесплатный разбор товара. Покажите пример поиска, экран сайта и заявку.\n' +
+      expected
+  );
+  assert.equal(
+    draftText({ ...values, intent: 'launch' }),
+    'Роман, добрый день! Хочу обсудить запуск за 19 900 ₽. Давайте сверим объём, дополнительные расходы и дату старта.\n' +
+      expected
+  );
+  assert.equal(draftText({ ...values, intent: '__proto__' }), draftText(values));
+  for (const service of services.filter((key) => key !== 'marketplace')) {
+    const other = { service, answer: initial(service) };
+    assert.equal(draftText({ ...other, intent: 'launch' }), draftText(other));
+  }
+  assert.match(validateBrief({ ...values, answer: 'javascript: void(0)' }).answer, /публичную ссылку/);
 });
 
 test('the Bitrix answer accepts a domain, not credentials, paths, query strings or addresses', () => {
@@ -200,10 +226,10 @@ test('trim before counting Unicode code points and keep the unabridged input', (
         answer: 'Укажите не больше 700 символов.',
       });
     }
-    const details = Array(5).fill(' ' + 'я'.repeat(249) + '🏡 ');
+    const details = Array(briefs[service].questions.length).fill(' ' + 'я'.repeat(249) + '🏡 ');
     const data = { service, answer: initial(service), details };
     assert.deepEqual(validateBrief(data), {});
-    assert.equal(draftText(data).split('\n').length, 7);
+    assert.equal(draftText(data).split('\n').length, 2 + details.length);
     for (let i = 0; i < details.length; i++) {
       const changed = details.with(i, details[i].trim() + 'ю');
       assert.deepEqual(validateBrief({ ...data, details: changed }), {

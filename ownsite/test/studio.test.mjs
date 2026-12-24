@@ -38,20 +38,23 @@ test('five independent service pages include the offer, example and contact with
   const get = await serve(t, {}, { publicWorks: offline, publicContacts: offline });
   const services = {
     marketplace: {
-      title: 'Сайт для товаров с маркетплейса, SEO и GEO',
-      h1: 'Маркетплейс поднял комиссию. Снова менять цены?',
-      sections: ['intro', 'included', 'examples', 'contact'],
-      anchors: ['examples', 'pricing', 'contact', 'brief', 'included'],
-      cta: 'Оценить перенос',
+      title: 'Свой сайт для прямых заказов',
+      h1: '«А у вас напрямую можно?» Ответьте ссылкой на свой сайт.',
+      sections: ['intro', 'examples', 'development', 'terms', 'contact'],
+      anchors: ['examples', 'pricing', 'terms', 'contact', 'brief', 'included', 'maintenance', 'faq-updates'],
+      cta: 'Получить бесплатный разбор',
       price: '19 900 ₽',
       phrases: [
-        'Один товар, одна зона доставки, один способ заказа.',
-        'Перенос всего каталога оценим отдельно.',
-        'Дополнительные регионы и связь со складом',
-        'Позиции, рекомендации и продажи обещать нельзя.',
-        'Полка из дуба, 80 × 20 см. Самовывоз. Итого 2 900 ₽.',
-        'Условные цены. Заказ никуда не уйдёт',
-        'С какого товара начнём?',
+        'Один товар с вариантами, одна зона доставки, один способ получения заявки.',
+        'Полный каталог рассчитывается отдельно.',
+        'Развитие по желанию со второго месяца — <b>от 9 900 ₽/мес.</b>',
+        'Каталог, дополнительные зоны, интеграция со складом, онлайн-оплата и реклама рассчитываются отдельно.',
+        'Полка из ясеня, 100 × 20 см. Доставка по Ярославлю. Итого 4 300 ₽.',
+        'Демо. Условные цены. Без отправки и оплаты',
+        'Разберём ваш товар',
+        'href="/support#report">Посмотреть пример отчёта',
+        'data-request-intent="launch">Обсудить запуск за 19 900 ₽',
+        'itemprop="price" content="19900"',
       ],
     },
     direct: {
@@ -132,17 +135,17 @@ test('five independent service pages include the offer, example and contact with
     },
     support: {
       title: 'Сопровождение сайта, техподдержка, SEO и GEO',
-      h1: 'Сайт запущен. Кто за ним следит?',
+      h1: 'Кто будет развивать сайт после запуска?',
       sections: ['intro', 'scope', 'report', 'contact'],
       anchors: ['scope', 'pricing', 'report', 'method', 'visibility', 'contact', 'brief'],
       cta: 'Обсудить сопровождение',
       price: 'от 9 900 ₽/мес.',
       phrases: [
-        'Техподдержка, домен и хостинг включены.',
-        'SEO · Поиск',
-        'GEO · Ответы ИИ',
+        'Продлеваем домен и хостинг, устраняем сбои и проверяем форму заявки.',
+        'Один приоритет месяца',
+        'Для действующего сайта достаточно согласовать сопровождение.',
         'Пример ежемесячного отчёта',
-        'Реклама и платные размещения оплачиваются отдельно.',
+        'Новую функциональность, рекламу и платные размещения оценим отдельно.',
         'Какой сайт взять на сопровождение?',
         'Ссылка на сайт или описание задачи',
         'Условный пример',
@@ -178,7 +181,9 @@ test('five independent service pages include the offer, example and contact with
     assert.ok(html.match(/<meta name="description" content="([^"]+)"/)[1].includes(spec.price));
     assert.equal((html.match(/itemtype="https:\/\/schema.org\/Service"/g) || []).length, 1);
     assert.equal((html.match(/data-cta="hero"/g) || []).length, 1);
-    assert.equal((html.match(/id="detail-\d"/g) || []).length, 5);
+    assert.equal((html.match(/id="detail-\d"/g) || []).length, service === 'marketplace' ? 3 : 5);
+    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
+    assert.equal(new Set(ids).size, ids.length, path + ' duplicate ID');
     assert.equal((html.match(/\srequired\b/g) || []).length, 1);
     for (const id of spec.anchors) assert.ok(html.includes('id="' + id + '"'), path + '#' + id);
     for (const sibling of Object.keys(services).filter((k) => k !== service))
@@ -194,11 +199,16 @@ test('five independent service pages include the offer, example and contact with
       'id="matrix-theme-toggle"',
       'https://t.me/evieer',
       'Написать @evieer',
-      'Подготовить сообщение',
+      service === 'marketplace' ? 'Проверить текст' : 'Подготовить сообщение',
       'Без кода, паролей и данных клиентов.',
       'href="/studio/landing.css"',
       'src="/studio/request.js"',
-      'href="#' + spec.sections.at(-1) + '" data-cta="hero">' + spec.cta,
+      'href="#' +
+        spec.sections.at(-1) +
+        '" data-cta="hero"' +
+        (service === 'marketplace' ? ' data-request-intent="review"' : '') +
+        '>' +
+        spec.cta,
       ...spec.phrases,
     ])
       assert.ok(html.includes(phrase), path + ' ' + phrase);
@@ -213,7 +223,7 @@ test('five independent service pages include the offer, example and contact with
       assert.match(html, /mailto:r\.talyutin@gmail\.com/);
       assert.doesNotMatch(html, /id="email-request"/);
     }
-    if (['marketplace', 'direct'].includes(service)) {
+    if (service === 'direct') {
       assert.match(html, /itemprop="price" content="19900"/);
       assert.match(html, /Запустим страницу на вашем домене и передадим вам доступы/);
       assert.match(html, /Подключаем по желанию\. Домен и хостинг включены\./);
@@ -655,8 +665,10 @@ test('analytics is off by default, invalid IDs cannot alter markup or CSP', asyn
 test('all five services and studies have plain HTML links, independent of the portfolio API', async (t) => {
   const get = await serve(t);
   const html = await (await get('/')).text();
-  const offer = 'Перенесём товары с маркетплейса на ваш сайт. При запуске настроим SEO и GEO.';
-  assert.ok(html.includes(offer));
+  const rate = 'Запуск одного товара — 19 900 ₽. Развитие по желанию — от 9 900 ₽/мес.';
+  assert.equal(html.split(rate).length - 1, 2);
+  assert.match(html, /data-open="marketplace" href="\/marketplace">Как это работает/);
+  assert.match(html, /href="\/marketplace#examples">Пример с полкой/);
   assert.equal((html.match(/<h1\b/g) || []).length, 1);
   assert.equal((html.match(/data-slide=/g) || []).length, 5);
   for (const key of ['marketplace', 'direct', 'ai-code', 'php2shell', 'support']) {
@@ -677,7 +689,6 @@ test('all five services and studies have plain HTML links, independent of the po
     }
     const body = await (await get(service)).text();
     assert.doesNotMatch(body, /\{\{|\son\w+=|\sstyle=/i);
-    if (service === '/marketplace') assert.ok(body.includes(offer));
   }
 });
 
