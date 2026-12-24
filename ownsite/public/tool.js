@@ -72,6 +72,8 @@
       try{
         const [css,js]=await Promise.all([sourceText(document.getElementById('tool-style')),sourceText(document.getElementById('tool-runtime'))]);
         const copy=document.documentElement.cloneNode(true);
+        // Export only the planner runtime, without online analytics or injected scripts.
+        copy.querySelectorAll('noscript, script:not(#state):not(#tool-runtime), iframe').forEach(node=>node.remove());
         copy.querySelector('body').classList.remove('embedded');
         copy.querySelector('.origin')?.remove();
         copy.querySelector('#state').textContent=JSON.stringify(state);

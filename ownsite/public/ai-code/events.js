@@ -4,17 +4,6 @@ export function trackGoal(name, params) {
   if (!Number.isSafeInteger(id) || id <= 0 || typeof window.ym !== 'function') return;
   try { window.ym(id, 'reachGoal', name, params); } catch { /* Analytics cannot block an action. */ }
 }
-const counter = Number(document.documentElement.dataset.metrikaId);
-if (Number.isSafeInteger(counter) && counter > 0) {
-  window.ym = window.ym || function () { (window.ym.a = window.ym.a || []).push(arguments); };
-  window.ym.l = Date.now();
-  const script = document.createElement('script');
-  script.src = 'https://mc.yandex.ru/metrika/tag.js';
-  script.async = true;
-  window.ym(counter, 'init', { defer: true, webvisor: false, clickmap: false, trackLinks: false, trackHash: false });
-  window.ym(counter, 'hit', location.origin + (location.pathname === '/ai-code-matrix' ? '/ai-code-matrix' : '/ai-code'));
-  document.head.append(script);
-}
 const matrix = location.pathname === '/ai-code-matrix';
 if (matrix) {
   document.addEventListener('diagnosis_start', () => trackGoal('diagnosis_start'));

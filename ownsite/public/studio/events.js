@@ -8,9 +8,7 @@ const destinations = new Map([
 ]);
 const services = ['marketplace', 'direct', 'ai-code', 'php2shell', 'support'];
 
-function enable(counter) {
-  const key = location.pathname.slice(1);
-  const service = services.includes(key) ? key : '';
+function isolatedSender(counter, service) {
   const { port1, port2 } = new MessageChannel();
   const frame = document.createElement('iframe');
   frame.title = 'Статистика ИИ-КОТа';
@@ -35,10 +33,20 @@ function enable(counter) {
     for (const goal of pending) port1.postMessage(goal);
     pending = null;
   };
-  function send(name, params = {}) {
-    const goal = [name, service ? { ...params, service } : params];
+  return (goal) => {
     if (!pending) port1.postMessage(goal);
     else if (pending.length < 64) pending.push(goal);
+  };
+}
+
+function enable(counter, direct) {
+  const key = location.pathname.slice(1);
+  const service = services.includes(key) ? key : '';
+  const deliver = direct
+    ? (goal) => window.ym?.(counter, 'reachGoal', ...goal)
+    : isolatedSender(counter, service);
+  function send(name, params = {}) {
+    deliver([name, service ? { ...params, service } : params]);
   }
 
   const seen = new Set();
@@ -88,4 +96,5 @@ function enable(counter) {
 }
 
 const id = document.documentElement.dataset.metrikaId;
-if (/^\d{1,12}$/.test(id) && Number(id) > 0 && window.MessageChannel) enable(Number(id));
+const direct = Boolean(document.querySelector('script[src="/metrika.js"]'));
+if (/^\d{1,12}$/.test(id) && Number(id) > 0 && (direct || window.MessageChannel)) enable(Number(id), direct);

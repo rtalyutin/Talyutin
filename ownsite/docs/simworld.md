@@ -31,7 +31,7 @@ npm run check
 
 ## Доставка и проверка
 
-[Сервер](../server.mjs) принимает GET и HEAD на `/simworld`. Варианты с завершающим слешем и `/index.html` отвечают 308 и сохраняют строку запроса. Для ресурсов действует список `simworldFiles`. Флаг `ALLOW_INDEXING` и карта сайта общие со студией. Метрика и API портфолио в симуляции не используются. Шрифты поставляются с лицензиями [Lora](../public/simworld/fonts/lora-OFL.txt) и [Manrope](../public/simworld/fonts/manrope-OFL.txt).
+[Сервер](../server.mjs) принимает GET и HEAD на `/simworld`. Варианты с завершающим слешем и `/index.html` отвечают 308 и сохраняют строку запроса. Для ресурсов действует список `simworldFiles`. Флаг `ALLOW_INDEXING` и карта сайта общие со студией. При `SITE_WEBVISOR=1` сервер добавляет [Метрику с Вебвизором](studio.md) в HTML. Симуляция работает без API портфолио. Шрифты поставляются с лицензиями [Lora](../public/simworld/fonts/lora-OFL.txt) и [Manrope](../public/simworld/fonts/manrope-OFL.txt).
 
 Плеер загружает MP4 только по запросу зрителя. Прямая ссылка доступна и без JavaScript. Файл длится 75 секунд, содержит H.264 и AAC, [субтитры](../public/simworld/film.ru.vtt) передают высоту нот. При замене видео переместите индекс MP4 в начало файла и синхронизируйте субтитры. [Тест маршрутов](../test/simworld.test.mjs) проверяет байты файла, перемотку и ошибки. [Браузерный сценарий](../scripts/simworld-browser.mjs) также проходит охоту и доставку песни.
 

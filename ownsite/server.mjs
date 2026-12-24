@@ -207,6 +207,30 @@ function renderMatrix(counter) {
   return page.replace(/{{(AI_CODE_[A-Z_]+)}}/g, (_, key) => content[key]);
 }
 
+// Decorate only public HTML before compression. Keep each project's resource restrictions.
+function sendProject(req, res, webvisor, type, body, headers) {
+  if (!webvisor || type !== 'text/html') return sendLanding(req, res, type, body, headers);
+  const html = body.toString()
+    .replace('</head>', '<script src="/metrika.js" data-pageview-only defer></script></head>')
+    .replace(/<body[^>]*>/, '$&<noscript><div hidden><img src="https://mc.yandex.ru/watch/113739633" alt=""></div></noscript>');
+  const directives = new Map(headers['Content-Security-Policy'].split('; ').map(rule => {
+    const [name, ...values] = rule.split(' ');
+    return [name, values];
+  }));
+  function allow(name, origins) {
+    const current = directives.get(name) || directives.get('default-src');
+    directives.set(name, [...current.filter(value => value !== "'none'"), origins]);
+  }
+  allow('script-src', metrikaHttps + ' https://yastatic.net');
+  allow('connect-src', metrikaHttps + ' ' + metrikaWss);
+  allow('img-src', metrikaHttps);
+  allow('frame-src', 'blob: ' + metrikaHttps);
+  // Preserve the original worker policy even where it falls back to script-src.
+  directives.set('worker-src', ["'self'"]);
+  const policy = Array.from(directives, ([key, values]) => [key, ...values].join(' ')).join('; ');
+  return sendLanding(req, res, type, html, { ...headers, 'Content-Security-Policy': policy });
+}
+
 // Compress static landing pages without changing the API or data-backed catalogue.
 // A bounded entry per allowlisted path keeps repeated requests inexpensive.
 const landingCompression = new Map();
@@ -231,7 +255,10 @@ function sendLanding(req, res, type, body, extra = {}) {
 // Load each manifest lazily so other routes work even if one release is missing.
 const atlasRoutes = ['pereslavl', 'yaroslavl', 'yaroslavl-walk'];
 const atlasReleases = new Map();
-async function sendAtlas(req, res, city, url) {
+function atlasPolicy(walk) {
+  return `default-src 'none'; script-src 'self'; style-src 'self'; font-src ${walk ? "'self'" : 'data:'}; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'`;
+}
+async function sendAtlas(req, res, city, url, webvisor) {
   const prefix = '/' + city;
   if (url.pathname === prefix + '/' || url.pathname === prefix + '/index.html') {
     return send(res, 308, 'text/plain', 'Moved', { Location: prefix + url.search });
@@ -250,9 +277,16 @@ async function sendAtlas(req, res, city, url) {
   if (versioned && url.searchParams.get('v') !== atlasFiles[name].slice(0, 16)) {
     return send(res, 410, 'text/plain', 'Atlas updated. Reload the page.', { 'Cache-Control': 'no-store' });
   }
+  if (webvisor && name === 'index.html') {
+    // The manifest hash identifies the original file, not the HTML with analytics.
+    return sendProject(req, res, true, type, await readFile(join(directory, name)), {
+      'Content-Security-Policy': atlasPolicy(walk),
+      'Referrer-Policy': 'no-referrer',
+    });
+  }
   const etag = 'W/"' + atlasFiles[name] + '"';
   const headers = {
-    'Content-Security-Policy': `default-src 'none'; script-src 'self'; style-src 'self'; font-src ${walk ? "'self'" : 'data:'}; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'`,
+    'Content-Security-Policy': atlasPolicy(walk),
     'Referrer-Policy': 'no-referrer',
     'Cache-Control': versioned ? 'public, max-age=31536000, immutable' : 'public, no-cache',
     ETag: etag,
@@ -345,6 +379,7 @@ function isStudioHost(req) {
 
 export function createHandler(database, env = process.env) {
   const settings = {
+    webvisor: env.SITE_WEBVISOR === '1',
     studioHome: env.STUDIO_HOME === undefined || env.STUDIO_HOME === '1',
     // The deployable image opts into the public list separately from the legacy all-site switch.
     indexable: env.STUDIO_INDEXING === undefined && env.ALLOW_INDEXING === '1',
@@ -360,7 +395,7 @@ export function createHandler(database, env = process.env) {
   };
 }
 
-async function handle(req, res, database, { studioHome, indexable, studioIndexing, counter }) {
+async function handle(req, res, database, { studioHome, indexable, studioIndexing, counter, webvisor }) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'text/plain', 'Method not allowed');
   const url = new URL(req.url, 'http://localhost');
   const scoped = studioIndexing && isStudioHost(req);
@@ -386,11 +421,11 @@ async function handle(req, res, database, { studioHome, indexable, studioIndexin
     return send(res, 302, 'text/plain', 'Found', { Location: '/portfolio' + url.search });
   }
   if (url.pathname === '/index.html') return send(res, 302, 'text/plain', 'Found', { Location: '/' + url.search });
-  const studioCounter = studioHome && Number(counter) > 0 ? counter : '';
+  const studioCounter = !webvisor && studioHome && Number(counter) > 0 ? counter : '';
   const alias = url.pathname.match(/^\/(marketplace|direct|support)\/(?:index\.html)?$/);
   if (alias) return send(res, 308, 'text/plain', 'Moved', { Location: '/' + alias[1] + url.search });
   if ((home && studioHome) || servicePaths.includes(url.pathname)) {
-    return sendLanding(req, res, 'text/html', renderStudio(studioCounter, home ? 'home' : url.pathname.slice(1)), {
+    return sendProject(req, res, webvisor, 'text/html', renderStudio(studioCounter, home ? 'home' : url.pathname.slice(1)), {
       'Content-Security-Policy': studioCsp(studioCounter),
       'Referrer-Policy': 'no-referrer',
     });
@@ -413,7 +448,7 @@ async function handle(req, res, database, { studioHome, indexable, studioIndexin
   }
   if (url.pathname === '/cat-modeler' || modelerFiles.has(url.pathname)) {
     const path = url.pathname === '/cat-modeler' ? '/cat-modeler/index.html' : url.pathname;
-    return sendLanding(req, res, mime[extname(path)], readFileSync(join(root, path)), {
+    return sendProject(req, res, webvisor, mime[extname(path)], readFileSync(join(root, path)), {
       'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; " +
         "img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       'Referrer-Policy': 'no-referrer',
@@ -427,7 +462,7 @@ async function handle(req, res, database, { studioHome, indexable, studioIndexin
       if (path === '/ai-code-matrix') {
         const html = renderMatrix(counter);
         return sendLanding(req, res, 'text/html', html, {
-          ...(counter ? { 'Content-Security-Policy': portfolioCsp } : {}),
+          'Content-Security-Policy': portfolioCsp,
         });
       }
       if (path === '/ai-code-matrix/cat.svg') return sendLanding(req, res, mime['.svg'], matrixPortrait);
@@ -440,7 +475,7 @@ async function handle(req, res, database, { studioHome, indexable, studioIndexin
   }
   for (const city of atlasRoutes) {
     if (url.pathname === '/' + city || url.pathname.startsWith('/' + city + '/')) {
-      return sendAtlas(req, res, city, url);
+      return sendAtlas(req, res, city, url, webvisor);
     }
   }
   if (url.pathname === '/php2shell/' || url.pathname === '/php2shell/index.html') return send(res, 308, 'text/plain', 'Moved', { Location: '/php2shell' });
@@ -451,7 +486,7 @@ async function handle(req, res, database, { studioHome, indexable, studioIndexin
   if (url.pathname === '/simworld/film.mp4') return sendFilm(req, res);
   if (simworldFiles.has(url.pathname)) {
     const path = url.pathname === '/simworld' ? '/simworld/index.html' : url.pathname;
-    return sendLanding(req, res, mime[extname(path)], readFileSync(join(root, path)), {
+    return sendProject(req, res, webvisor, mime[extname(path)], readFileSync(join(root, path)), {
       'Content-Security-Policy': simworldCsp,
       'Referrer-Policy': 'no-referrer',
     });
@@ -459,7 +494,8 @@ async function handle(req, res, database, { studioHome, indexable, studioIndexin
   if (url.pathname === '/tochki') return send(res, 308, 'text/plain', 'Moved', { Location: '/tochki/' });
   if (tochkiFiles.has(url.pathname)) {
     const path = url.pathname === '/tochki/' ? '/tochki/index.html' : url.pathname;
-    try { return send(res, 200, mime[extname(path)], readTochkiFile(path)); }
+    try { return send(res, 200, mime[extname(path)], readTochkiFile(path),
+      path === '/tochki/index.html' ? { 'Content-Security-Policy': portfolioCsp } : {}); }
     catch { return send(res, 404, 'text/plain', 'Not found'); }
   }
   if (url.pathname === '/readyz') {
@@ -487,7 +523,8 @@ async function handle(req, res, database, { studioHome, indexable, studioIndexin
     const safe = resolve(root, '.' + url.pathname);
     const within = relative(root, safe);
     if (within.startsWith('..') || isAbsolute(within)) return send(res, 404, 'text/plain', 'Not found');
-    try { return send(res, 200, mime[extname(safe)] || 'application/octet-stream', readFileSync(safe)); }
+    try { return send(res, 200, mime[extname(safe)] || 'application/octet-stream', readFileSync(safe),
+      url.pathname === '/tool.html' ? { 'Content-Security-Policy': portfolioCsp } : {}); }
     catch { return send(res, 404, 'text/plain', 'Not found'); }
   }
   return send(res, 404, 'text/plain', 'Not found');

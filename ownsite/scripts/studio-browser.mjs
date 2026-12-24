@@ -1664,9 +1664,12 @@ test('the studio code page and Matrix keep independent cases, Telegram drafts an
     assert.equal(await page.getAttribute('link[rel="canonical"]', 'href'), 'https://talyutin.ru' + path);
     if (path === '/ai-code-matrix') {
       const hits = await page.evaluate(() =>
-        (window.ym.a ?? []).filter((call) => call[1] === 'hit').map((call) => call[2])
+        (window.ym.a ?? []).filter((call) => call[1] === 'hit').map((call) => [call[0], call[2]])
       );
-      assert.deepEqual(hits, [origin + path]);
+      assert.deepEqual(hits, [
+        [113739633, origin + path],
+        [12345, origin + path],
+      ]);
       assert.equal(await page.locator('[src^="/studio/"]').count(), 0);
       await page.locator('#diagnosis-controls label').first().click();
       await page.click('#show-result');
