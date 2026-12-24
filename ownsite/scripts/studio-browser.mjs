@@ -2070,7 +2070,8 @@ test('home team shows both profiles and the CRM example in both themes and at do
     'Илья Еремин',
   ]);
   assert.equal(await profiles.getByRole('heading', { name: 'В ИИ-КОТе' }).count(), 2);
-  assert.equal(await profiles.nth(0).getByRole('listitem').count(), 3);
+  assert.equal(await profiles.nth(0).getByRole('listitem').count(), 4);
+  assert.ok(await profiles.nth(0).getByText('Занимается SEO и GEO.', { exact: true }).isVisible());
   assert.equal(await profiles.nth(1).getByRole('listitem').count(), 3);
   assert.ok(await team.getByText('Пример задачи', { exact: true }).isVisible());
   assert.ok(await team.getByText(/что тестовая заявка дошла до менеджера/).isVisible());
