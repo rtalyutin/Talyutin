@@ -1,4 +1,5 @@
 'use strict';
+import { bake, detailedPipelines, materialGLSL } from './materials.js';
 import { watchTransfer } from './download.js';
 import {
   WinterLayer,
@@ -3254,7 +3255,9 @@ vec3 shadowClip(vec3 p){
     return fragment.replace('#version 300 es\n', '#version 300 es\n#define NAVIGATION\n');
   }
   var air = `
-#ifdef NAVIGATION
+#ifdef HISTORICAL_FINISH
+uniform bool moving;
+#elif defined(NAVIGATION)
 const bool moving=true;
 #else
 const bool moving=false;
@@ -3341,6 +3344,10 @@ void main(){
 }
 `;
   var landFragment = `${header + lens + air + lighting + winterLighting}
+#ifdef HISTORICAL_FINISH
+${materialGLSL}
+uniform vec3 pavingRGB;
+#endif
 uniform sampler2D firstCover,secondCover,elevation,gardenCover;
 uniform vec4 gardenBounds;
 uniform float blend;
@@ -3361,6 +3368,20 @@ void main(){
     vec2 gardenUV=(world.xy-gardenBounds.xy)/gardenBounds.zw;
     vec4 garden=texture(gardenCover,gardenUV);
     paint=mix(paint,garden.rgb,garden.a);
+#ifdef HISTORICAL_FINISH
+    float strength=1.-smoothstep(detailRange*.23,detailRange,dist);
+    if(z>.13 && strength>0.){
+      // Only mapped garden paving gets setts. Earth and compacted paths
+      // retain their actual footprint and colour, including the bare banks.
+      bool paved=garden.a>.95 && distance(garden.rgb,pavingRGB)<.008;
+      float grass=smoothstep(.005,.07,paint.g-paint.r);
+      float reliefWeight=strength*mix(1.,.34,grass)*smoothstep(.13,.5,z);
+      float rough;
+      relief(paved?5:4,world.xy,world,reliefWeight,paint,n,rough);
+      c=max(0.,dot(n,sun));
+      paint+=sheen(n,viewDir,rough)*shadow*reliefWeight;
+    }
+#endif
     if(december){
       vec3 ground=snow(world,paint,shadow,dist);
       vec3 river=vec3(.024,.048,.090)+.037*noiseAt(world.xy*.014);
@@ -3380,6 +3401,9 @@ void main(){
 		float close=1.-smoothstep(5.,58.,dist);
 		vec2 p=world.xy;
 		grain=(hash(floor(p*47.))-.5)*close;
+#ifdef HISTORICAL_FINISH
+        grain*=1.-strength*.86;
+#endif
 		float mottling=(noiseAt(p*1.14)-.5)*.8+(noiseAt(p*4.93)-.5)*.52;
 		paint+=(grain*.85+mottling*(1.-smoothstep(38.,175.,dist)))*(.059+.097*verdant);
 	}
@@ -3432,6 +3456,11 @@ void main(){
 }`;
   var depthFragment = `${header}void main(){}`;
   var objectVertex = `${header + lens + instances}
+#ifdef HISTORICAL_FINISH
+// HISTORICAL_CLASSIFIER
+flat out int surface;
+out vec3 metres;
+#endif
 out vec3 world;
 out vec3 local;
 out vec2 pane;
@@ -3444,6 +3473,11 @@ void main(){
   landmark=int(texelFetch(poses,ivec2((int(row)&255)*4,int(row)>>8),0).w);
 	local=point;
 	kind=int(paint.w)&15;
+#ifdef HISTORICAL_FINISH
+  surface=surfaceIndex(kind,paint.rgb);
+  vec3 scale=texelFetch(poses,ivec2((int(row)&255)*4+1,int(row)>>8),0).xyz;
+  metres=point*scale;
+#endif
 	pane=vec2((int(paint.w)>>4)&1,(int(paint.w)>>5)&1);
 	number=int(row);
 	gl_Position=project(world);
@@ -3452,6 +3486,11 @@ void main(){
   var objectFragment = `${header + lens + air + lighting + winterLighting}
 uniform bool picking;
 uniform int selected;
+#ifdef HISTORICAL_FINISH
+${materialGLSL}
+flat in int surface;
+in vec3 metres;
+#endif
 in vec3 world;
 in vec3 local;
 in vec2 pane;
@@ -3469,6 +3508,32 @@ void main(){
 	vec3 v=normalize(eye-world);
 	float c=max(0.,dot(n,sun));
 	float lit=illumination(world,c);
+#ifdef HISTORICAL_FINISH
+  if(surface>=0){
+    // Dominant local plane, stable under rotation, instancing and camera motion.
+    vec3 axis=abs(cross(dFdx(metres),dFdy(metres)));
+    vec2 plane=axis.z>max(axis.x,axis.y)?metres.xy:
+               vec2(axis.x>axis.y?metres.y:metres.x,metres.z);
+    float variation=hash(vec2(float(number),.41));
+    plane.x+=variation*12.;
+    float amount=1.-smoothstep(detailRange*.23,detailRange,length(eye-world));
+    vec3 albedo=tint;
+    float rough=.85;
+    if(amount>0.){
+      relief(surface,plane,world,amount,albedo,n,rough);
+      float foot=1.-smoothstep(.04,.64+.35*noiseAt(plane*1.6),metres.z);
+      albedo*=1.+amount*((variation-.5)*.064-.17*foot);
+      c=max(0.,dot(n,sun));
+    }
+    vec3 ambient=mix(vec3(.28,.225,.161),vec3(.53,.604,.683),.5+.5*n.z);
+    vec3 light=vec3(1.2,1.01,.75)*lit*c;
+    vec3 rgb=albedo*sqrt(ambient+light)*(.77+.23*smoothstep(-.55,3.8,local.z));
+    rgb+=sheen(n,v,rough)*lit*amount;
+    if(selected==number)rgb=mix(rgb,vec3(1.,.63,.18),.32);
+    color=vec4(mist(rgb,world),1.);
+    return;
+  }
+#endif
   if(december){
     vec3 rgb=nightBuilding(world,local,n,v,tint,kind,number,lit,pane,landmark>0);
     if(number==${edition.sites.elijah.row}){
@@ -3617,6 +3682,7 @@ void main(){
     world;
     still;
     movement;
+    finishes;
     depths;
     sample;
     terrain;
@@ -3641,7 +3707,12 @@ void main(){
         throw new Error('WebGL resource');
     }
     async prepare(indices, signal) {
-      const epochs = await this.world.prepare(indices, this.epochs, signal);
+      const prepareFinishes = !this.finishes && indices.some((i) => years[i] < 2026);
+      const compact = prepareFinishes && matchMedia('(pointer: coarse)').matches;
+      const pending = this.world.prepare(indices, this.epochs, signal);
+      const [epochs, pixels] = prepareFinishes
+        ? await Promise.all([pending, bake(compact ? 128 : 256, signal)])
+        : [await pending, undefined];
       const covers = new Set(epochs.flatMap((e) => e.covers));
       const missing = Array.from(covers).filter(
         (date) =>
@@ -3662,7 +3733,7 @@ void main(){
           );
         }
         signal.throwIfAborted();
-        this.stage(epochs, bitmaps);
+        this.stage(epochs, bitmaps, pixels, compact);
         return epochs;
       } finally {
         for (const image of bitmaps.values()) image.close();
@@ -3670,9 +3741,19 @@ void main(){
     }
     // Stage all textures before switching the visible dates. A failed transfer
     // must leave the last frame and its pick targets available.
-    stage(epochs, images) {
+    stage(epochs, images, pixels, compact) {
       const gl = this.gl;
       try {
+        if (pixels && !this.finishes) {
+          this.finishes = detailedPipelines(
+            gl,
+            Pipeline,
+            { objectVertex, objectFragment, landVertex, landFragment },
+            this.world.plan.palette,
+            compact,
+            pixels
+          );
+        }
         for (const [date, bitmap] of images) {
           if (!this.covers.has(date)) this.covers.set(date, paint2(gl, bitmap));
           if (epochs.some((e) => years[e.index] < 2026 && e.covers.includes(date)))
@@ -3706,6 +3787,10 @@ void main(){
       this.release(epochs);
     }
     release(keep) {
+      if (!keep.some((e) => years[e.index] < 2026)) {
+        this.finishes?.dispose();
+        this.finishes = undefined;
+      }
       for (const [e, layer] of this.layers) {
         if (keep.includes(e)) continue;
         layer.december?.dispose();
@@ -3790,7 +3875,10 @@ void main(){
         b = this.covers.get(epoch2.covers[1]);
       requireData(layer && elevation && a && b);
       const { centre: centre2, span } = layer;
-      const { land: land2, objects, sky } = moving2 ? this.movement : this.still;
+      const standard = moving2 ? this.movement : this.still;
+      const { sky } = standard;
+      const historical = !picking2 && years[epoch2.index] < 2026;
+      const { land: land2, objects } = historical ? this.finishes : standard;
       const light = (program) => {
         program.use(frame, centre2, span);
         gl.uniform1i(program.at('december'), Number(Boolean(layer.december)));
@@ -3798,6 +3886,13 @@ void main(){
         program.sampler('streets', 6, layer.december?.roads ?? a);
       };
       light(land2);
+      if (historical) {
+        this.finishes.bind(land2, moving2);
+        gl.uniform3fv(
+          land2.at('pavingRGB'),
+          this.world.plan.surfaces.paving.map((v) => v / 255)
+        );
+      }
       land2.sampler('elevation', 0, elevation);
       land2.sampler('firstCover', 1, a);
       land2.sampler('secondCover', 2, b);
@@ -3809,6 +3904,7 @@ void main(){
       gl.uniform1f(land2.at('blend'), epoch2.blend);
       this.terrain.draw();
       light(objects);
+      if (historical) this.finishes.bind(objects, moving2);
       objects.sampler('poses', 0, layer.poses);
       objects.sampler('shade', 3, layer.shadows.depth);
       gl.uniform1i(objects.at('picking'), Number(picking2));
