@@ -187,14 +187,16 @@ button svg,
   min-height: 44px;
   text-shadow: 0 1px 5px #07141555;
 }
-#about {
+#about,
+.navigation .updates-link {
   background: #0c202a99;
   padding: 0 16px;
   border: 1px solid #fff3;
   border-radius: 30px;
   backdrop-filter: blur(7px);
 }
-#about:hover {
+#about:hover,
+.navigation .updates-link:hover {
   background: #0b1c22cc;
 }
 .square {
@@ -1584,12 +1586,15 @@ body[data-touch] #joystick {
 }
 .navigation .updates-link {
   color: var(--ivory);
-  text-decoration-color: var(--gold);
-  text-underline-offset: 5px;
+  background: #0c202abf;
+  padding: 0 12px;
+  text-decoration: none;
   white-space: nowrap;
 }
 .navigation .updates-link:hover {
   color: var(--gold);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .navigation .updates-link:focus-visible {
   outline: 2px solid var(--gold);
