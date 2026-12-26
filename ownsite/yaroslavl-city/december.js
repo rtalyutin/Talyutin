@@ -1,0 +1,541 @@
+// Procedural geometry from Yaroslavl/yar/winter.py. The independent layer
+// leaves all public building numbers and historical garden intervals intact.
+export const season = 2026;
+
+const leafless = new Set([
+  'tilia',
+  'birch',
+  'alder',
+  'willow',
+  'apple',
+  'garden-lime',
+  'orchard-apple',
+  'shrub',
+]);
+export function shedsLeaves(model) {
+  return leafless.has(model);
+}
+
+// The regular trees and road traffic are schematic. Replace only the rows
+// within the temporary pedestrian areas, in this epoch's own pose texture.
+export function clearEventSpace(positions, place, clearings) {
+  for (let id = 1; id * 16 < positions.length; id++) {
+    const i = id * 16;
+    if (positions[i + 11] > season || positions[i + 15] <= season) continue;
+    const x = positions[i],
+      y = positions[i + 1];
+    if (x < -300 || x > 400 || y < -150 || y > 350) continue;
+    const key = place(id)[0];
+    if (key !== 'auto' && !leafless.has(key)) continue;
+    for (const [cx, cy, c, s, w, h] of clearings) {
+      const dx = x - cx,
+        dy = y - cy;
+      if (Math.abs(dx * c + dy * s) <= w && Math.abs(dy * c - dx * s) <= h) {
+        positions[i + 11] = positions[i + 15];
+        break;
+      }
+    }
+  }
+}
+
+function valid(ok) {
+  if (!ok) throw new Error('Invalid December 2026 geometry');
+}
+
+export function readDecember(raw) {
+  const size = new DataView(raw).getUint32(0, true);
+  const plan = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(raw, 4, size)));
+  valid(plan.format === 'YDW1' && plan.year === season);
+  for (const [rows, width] of [
+    [plan.clearings, 6],
+    [plan.barriers, 5],
+    [plan.pools, 5],
+  ]) {
+    valid(rows.length > 0 && rows.every((row) => row.length === width && row.every(Number.isFinite)));
+  }
+  valid(plan.roads.length > 0 && plan.roads.every((row) => row.length === 4 && row.every(Number.isFinite)));
+  let offset = 4 + Math.ceil(size / 4) * 4;
+  function take(n) {
+    valid(Number.isSafeInteger(n) && n >= 0 && offset + n <= raw.byteLength);
+    const bytes = new Uint8Array(raw, offset, n);
+    offset += n;
+    return bytes;
+  }
+  const models = plan.models.map(([name, v, f, l, count]) => {
+    valid(v > 0 && f > 0 && f % 3 === 0 && count > 0 && [v, f, l, count].every(Number.isInteger));
+    const vertices = take(v * 16),
+      indices = take(f * 4),
+      lights = take(l * 20),
+      poses = take(count * 24);
+    const ids = new Uint32Array(raw, indices.byteOffset, f);
+    valid(ids.every((i) => i < v));
+    return { name, vertices, indices, lights, poses, count };
+  });
+  valid(offset === raw.byteLength);
+  return { ...plan, models };
+}
+
+// Use the same bare crown for the existing deciduous trees. Preserve
+// their individual pose and ID. At long range skip fine twigs.
+export function branches(data, height, coarse) {
+  const { vertices, indices } = data.models.find((m) => m.name === 'linden');
+  const xyz = new Float32Array(vertices.buffer, vertices.byteOffset, vertices.length / 4);
+  const corners = new Uint32Array(indices.buffer, indices.byteOffset, indices.length / 4);
+  const output = new Float32Array(corners.length * 4);
+  const bytes = new Uint8Array(output.buffer);
+  let top = 0;
+  for (let i = 2; i < xyz.length; i += 4) top = Math.max(top, xyz[i]);
+  let cursor = 0;
+  for (let i = 0; i < corners.length; i += 3) {
+    const a = 4 * corners[i],
+      b = 4 * corners[i + 1],
+      c = 4 * corners[i + 2];
+    if (coarse) {
+      const x = xyz[b] - xyz[a],
+        y = xyz[b + 1] - xyz[a + 1],
+        z = xyz[b + 2] - xyz[a + 2];
+      const u = xyz[c] - xyz[a],
+        v = xyz[c + 1] - xyz[a + 1],
+        w = xyz[c + 2] - xyz[a + 2];
+      if (Math.hypot(y * w - z * v, z * u - x * w, x * v - y * u) < 0.095) continue;
+    }
+    for (const k of [a, b, c]) {
+      for (let j = 0; j < 3; j++) output[cursor + j] = (xyz[k + j] * height) / top;
+      bytes.set([89, 68, 61, 10], 4 * (cursor + 3));
+      cursor += 4;
+    }
+  }
+  return output.subarray(0, cursor);
+}
+
+const bounds = [-320, -192, 768, 576];
+const district = [-2560, -1728, 4608, 4608];
+function lightMap(gl, pools, paint, models) {
+  const box = models ? bounds : district;
+  const density = models ? 2 : 1 / 3;
+  const canvas = document.createElement('canvas');
+  canvas.width = box[2] * density;
+  canvas.height = box[3] * density;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.setTransform(density, 0, 0, density, -box[0] * density, -box[1] * density);
+  g.globalCompositeOperation = 'lighter';
+  for (const [x, y, r, rgb, strength] of pools) {
+    const gradient = g.createRadialGradient(x, y, 0, x, y, r);
+    const color = (rgb & 0xffffff).toString(16).padStart(6, '0');
+    for (const [t, f] of [
+      [0, 1],
+      [0.2, 0.84],
+      [0.52, 0.38],
+      [0.8, 0.072],
+      [1, 0],
+    ]) {
+      gradient.addColorStop(
+        t,
+        '#' +
+          color +
+          Math.round(strength * f * 255)
+            .toString(16)
+            .padStart(2, '0')
+      );
+    }
+    g.fillStyle = gradient;
+    g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  // The alpha plane stores soft contact shadows. Baking them once also
+  // anchors small objects when the directional shadow map is zoomed out.
+  if (models) {
+    g.globalCompositeOperation = 'destination-out';
+    const radii = {
+      coat: 0.41,
+      parka: 0.41,
+      scarf: 0.41,
+      child: 0.41,
+      bench: 1.55,
+      fir: 1.03,
+      hut: 3.6,
+      spruce: 5,
+      curtain: 2.1,
+      orb: 1,
+      lamp: 0.44,
+      wreath: 0.44,
+      linden: 0.64,
+      digits: 1.42,
+    };
+    for (const { name, poses } of models) {
+      const size = radii[name];
+      if (!size) continue;
+      const p = new Float32Array(poses.buffer, poses.byteOffset, poses.byteLength / 4);
+      for (let i = 0; i < p.length; i += 6) {
+        const radius = p[i + 5] * size;
+        g.save();
+        g.translate(p[i], p[i + 1]);
+        g.rotate(name === 'digits' ? Math.atan2(p[i + 4], p[i + 3]) + Math.PI / 2 : -0.43);
+        if (name === 'digits') g.scale(3.9, 0.83);
+        else if (size < 1.3) {
+          g.scale(1.7, 0.89);
+          g.translate(radius * 0.56, 0);
+        }
+        const r = radius * 1.52;
+        const shade = g.createRadialGradient(0, 0, 0, 0, 0, r);
+        shade.addColorStop(0, 'rgba(0,0,0,.68)');
+        shade.addColorStop(0.43, 'rgba(0,0,0,.40)');
+        shade.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = shade;
+        g.fillRect(-r, -r, r * 2, r * 2);
+        g.restore();
+      }
+    }
+  }
+  const tex = paint(gl, canvas);
+  canvas.width = canvas.height = 1;
+  return tex;
+}
+
+// Shared by the buildings, snow and winter fittings. Zero beyond the light map.
+export const lighting = `
+uniform sampler2D lamps, streets;
+vec4 localLight(vec2 p){
+  vec2 uv=(p-vec2(${bounds[0]}.,${bounds[1]}.))/vec2(${bounds[2]}.,${bounds[3]}.);
+  return texture(lamps,clamp(uv,vec2(.002),vec2(.998)));
+}
+vec3 roadLight(vec2 p){
+  vec2 uv=(p-vec2(${district[0]}.,${district[1]}.))/vec2(${district[2]}.,${district[3]}.);
+  return texture(streets,clamp(uv,vec2(.004),vec2(.996))).rgb;
+}
+vec3 spill(vec2 p){
+  return min(vec3(1.),localLight(p).rgb+roadLight(p)*.83);
+}
+vec3 snow(vec3 p,vec3 paint,float shadow,float dist){
+  vec4 station=localLight(p.xy);
+  vec3 light=min(vec3(1.04),station.rgb+roadLight(p.xy));
+  float patches=.0;
+  if(!moving&&dist<210.){
+    patches=(noiseAt(p.xy*.73)-.5)*.064+(noiseAt(p.xy*4.05)-.5)*.058+
+      (hash(floor(p.xy*38.))-.5)*.085;
+    patches*=1.-smoothstep(45.,210.,dist);
+  }
+  float road=clamp((paint.r-paint.g)*3.+.16,0.,1.);
+  vec3 base=vec3(.116,.157,.223)+paint*.19+shadow*.078-road*.056;
+  float paths=smoothstep(.04,.17,paint.g-paint.r);
+  base*=1.-paths*.19;
+  return (base+light*vec3(.751,.648,.529)+patches*(.43+.75*light.r))*station.a;
+}
+vec3 nightBuilding(vec3 p,vec3 local,vec3 n,vec3 v,vec3 base,int kind,int id,float shadow,vec2 pane,bool landmark){
+  vec3 light=spill(p.xy);
+  float height=max(local.z,0.);
+  float groundFade=1.-smoothstep(4.,17.,height);
+  float vertical=.6+.4*max(n.z,0.);
+  vec3 bounce=vec3(.284,.343,.464)*(.72+.28*shadow)*vertical;
+  vec3 lit=light*vec3(.69,.628,.59)*(.34+.66*groundFade);
+  float cap=smoothstep(.57,.84,n.z);
+  bool roof=kind==2||(kind==7&&cap>.5);
+  vec3 rgb=base*(bounce+lit);
+  if(roof){
+    vec3 sheet=vec3(.26,.318,.424)+light*vec3(.38,.31,.25)*.59;
+    sheet*=.94+.08*max(0.,dot(n,sun));
+    rgb=mix(rgb,sheet*(.75+.25*shadow),cap*.92);
+  }
+  float detail=1.-smoothstep(68.,190.,length(eye-p));
+  if(landmark){
+    float facing=.48+.31*max(0.,dot(n,normalize(vec3(-.72,-.3,-.6))))+.21*max(0.,dot(n,v));
+    rgb+=base*vec3(.82,.657,.49)*facing*(roof?.18:1.);
+  }
+  if(!moving&&kind==3&&detail>0.&&abs(n.z)<.28){
+    float streak=noiseAt(p.xy*1.26);
+    rgb*=.92+.135*streak+.052*hash(floor(p.xy*53.)+floor(p.z*41.));
+    float ledge=1.-smoothstep(.032,.096,abs(mod(height+.27,3.54)-.54));
+    rgb+=ledge*vec3(.108,.105,.115)*detail;
+    rgb*=.70+.30*smoothstep(.28,.65,height);
+    if(light.r>.125&&height>2.66&&height<3.84){
+      float tangent=dot(p.xy,normalize(vec2(-n.y,n.x)));
+      float scallop=3.31+.118*cos(tangent*2.);
+      float stripe=abs(height-scallop);
+      float y=abs(fract(tangent*4.5)-.5);
+      float chain=exp(-stripe*12.)*.37+(1.-smoothstep(.02,.081,stripe))*(1.-smoothstep(.072,.39,y));
+      rgb+=mix(vec3(.24,.59,1.),vec3(1.,.737,.342),step(.28,hash(vec2(float(id),.11))))*chain*detail;
+    }
+  }
+  if(kind==5||kind==11){
+    float on=hash(vec2(float(id)+floor(height*.305),floor((p.x+p.y)*.112)));
+    vec3 warm=on>.89?vec3(.552,.731,.901):vec3(1.,.739,.461);
+    vec3 glass=on>.49?warm*(.36+on*.58):vec3(.076,.124,.198);
+    rgb=mix(glass,sky(reflect(-v,n)),.19);
+    if(kind==11&&detail>0.){
+      vec2 edge=min(pane,1.-pane);
+      vec2 divider=abs(pane-vec2(.5,.67));
+      float a=clamp(max(fwidth(pane.x),fwidth(pane.y)),.001,.10);
+      float width=min(min(edge.x,edge.y)*.45,min(divider.x,divider.y));
+      float frame=1.-smoothstep(.012-a*.5,.014+a*.5,width);
+      float shade=.68+.28*pane.y+.04*sin(pane.x*13.);
+      rgb=mix(rgb,mix(rgb*shade,vec3(.163,.19,.228)+light*.21,frame),detail);
+      if(height<3.72){
+        vec2 dotCoord=vec2(fract(14.*pane.x),fract(9.*pane.y))-.5;
+        float border=1.-smoothstep(.043,.118,min(edge.x,edge.y));
+        rgb+=vec3(1.,.827,.58)*border*(.14+.7*exp(-dot(dotCoord,dotCoord)*27.))*detail;
+      }
+    }
+  }
+  if(kind==4) rgb+=vec3(.54,.359,.104)*(.65+.35*n.z);
+  if(kind==1) rgb*=.46;
+  if(kind==10) rgb=rgb*.7+vec3(.034,.024,.021);
+  return rgb;
+}
+`;
+
+const placeVertex = `
+layout(location=0) in vec3 point;
+layout(location=1) in vec4 paint;
+layout(location=2) in vec3 origin;
+layout(location=3) in vec3 transform;
+vec3 vertex() {
+  vec2 axis=transform.xy;
+  return origin+vec3(mat2(axis, -axis.y, axis.x)*point.xy,point.z)*transform.z;
+}
+`;
+
+const solidVertex = `
+flat out vec4 pigment;
+out vec3 local;
+out vec3 world;
+void main(){
+  local=point;
+  world=vertex();
+  pigment=paint;
+  gl_Position=project(world);
+}
+`;
+const solidFragment = `
+flat in vec4 pigment;
+in vec3 local;
+in vec3 world;
+uniform bool rink;
+uniform bool picking;
+uniform int feature;
+out vec4 color;
+float line(float dist,float width){
+  float a=max(.003,fwidth(dist));
+  return 1.-smoothstep(width-a,width+a,abs(dist));
+}
+void main(){
+  if(picking){
+    color=vec4(vec3(feature&255,(feature>>8)&255,(feature>>16)&255)/255.,1.);
+    return;
+  }
+  int kind=int(pigment.a);
+  vec3 n=normalize(cross(dFdx(world),dFdy(world)));
+  vec3 v=normalize(eye-world);
+  vec3 lampsHere=spill(world.xy);
+  vec3 rgb=pigment.rgb/255.;
+  if(kind==2){
+    vec2 p=local.xy;
+    vec2 q=abs(p);
+    float grain=(noiseAt(world.xy*2.)-.5)*.025+(noiseAt(world.xy*.27)-.5)*.05;
+    float rim=max(q.y-22.,q.x-7.);
+    float edge=rink?1.-smoothstep(3.,8.,rim):.45;
+    rgb=vec3(.688,.826,.869)+grain+edge*.06+.065*lampsHere;
+    rgb+=.045*pow(max(0.,dot(v,normalize(vec3(-.2,.3,1.)))),12.);
+    if(rink){
+      float ring=line(length(p)-4.5,.074);
+      float ends=line(length(q-vec2(6.7,20.)) - 3.9,.063);
+      float red=max(max(ends,line(q.y-26.,.055)),line(p.y,.128));
+      rgb=mix(rgb,vec3(.33,.56,.71),.30*max(ring,line(q.y-8.3,.14)));
+      rgb=mix(rgb,vec3(.74,.37,.38),.28*red);
+    }
+  }else if(kind!=1){
+    float direct=.63+.30*max(0.,dot(n,normalize(vec3(-.35,-.61,.71))));
+    vec3 light=vec3(.405,.491,.631)+lampsHere*vec3(.795,.69,.50);
+    rgb*=direct*light;
+    if(kind==3){
+      float glint=pow(max(0.,dot(reflect(-v,n),vec3(.37,-.43,.822))),12.);
+      rgb+=vec3(.83,.71,.45)*glint+.06*pow(1.-abs(dot(n,v)),3.);
+    }
+  }
+  color=vec4(mist(rgb,world),1.);
+}
+`;
+const bulbVertex = `
+layout(location=4) in float diameter;
+uniform float height;
+out vec4 glow;
+void main(){
+  vec3 p=vertex();
+  vec3 delta = eye-p;
+  float reach = length(delta);
+  gl_Position=project(p+normalize(delta)*min(.18,diameter*.16));
+  float width=abs(diameter)*height*transform.z/(2.*lens.y*max(gl_Position.w,.1));
+  float brightness=min(1.,width*.94)*(1.-smoothstep(750.,2550.,reach));
+  if(diameter<0.){
+    brightness=smoothstep(52.,123.,eye.z)*(1.-smoothstep(1850.,3900.,reach));
+    width=clamp(width,2.8,14.);
+  }
+  gl_PointSize=clamp(width,2.4,222.);
+  glow=vec4(paint.rgb/255.,paint.a/255.*brightness);
+}
+`;
+const bulbFragment = `
+in vec4 glow;
+out vec4 color;
+void main(){
+  vec2 p=gl_PointCoord*2.-1.;
+  float r=dot(p,p);
+  float falloff=(exp(-r*5.)*.17+exp(-r*36.)*.51+exp(-r*135.)*.87)*(1.-smoothstep(.66,1.,r));
+  color=vec4(glow.rgb*glow.a*falloff,0.);
+}
+`;
+
+// One vertex buffer per template, reused across the two streets. Keep picking
+// numbers in a reserved range outside the public building catalogue.
+export const winterPick = 0xff0000;
+
+export class WinterLayer {
+  buffers = [];
+  arrays = [];
+  batches = [];
+  constructor(gl, data, { Pipeline, header, lens, air, paint }) {
+    this.gl = gl;
+    const vertex = header + lens + placeVertex;
+    try {
+      this.map = lightMap(gl, data.pools, paint, data.models);
+      const points = new ArrayBuffer(data.roads.length * 20);
+      const colors = new Uint8Array(points);
+      const coords = new Float32Array(points);
+      const pools = data.roads.map(([x, y, z, lum], i) => {
+        coords.set([x, y, z + 4.4, -8 * lum], i * 5);
+        const cool = i % 9 === 1;
+        colors.set(cool ? [184, 216, 255, 190] : [255, 192, 116, 206], i * 20 + 16);
+        return [x, y, 18 + lum * 13, cool ? 0xc0e2ff : 0xffcb94, 0.41 * lum];
+      });
+      this.roads = lightMap(gl, pools, paint);
+      this.roadPoints = this.array(colors, this.buffer(new Float32Array([0, 0, 0, 1, 0, 1])), true);
+      this.roadCount = data.roads.length;
+      gl.bindVertexArray(null);
+      this.solid = new Pipeline(gl, vertex + solidVertex, header + lens + air + lighting + solidFragment);
+      this.stars = new Pipeline(gl, vertex + bulbVertex, header + bulbFragment);
+      for (const model of data.models) {
+        const { name, count, vertices, indices, lights, poses } = model;
+        const instances = this.buffer(poses);
+        const mesh = this.array(vertices, instances, false);
+        this.buffer(indices, gl.ELEMENT_ARRAY_BUFFER);
+        const points = lights.length ? this.array(lights, instances, true) : null;
+        const xyz = new Float32Array(vertices.buffer, vertices.byteOffset, vertices.length / 4);
+        let radius = 0;
+        for (let i = 0; i < xyz.length; i += 4)
+          radius = Math.max(radius, Math.hypot(xyz[i], xyz[i + 1], xyz[i + 2]));
+        this.batches.push({
+          name,
+          count,
+          radius,
+          instances,
+          poses: new Float32Array(poses.buffer, poses.byteOffset, poses.length / 4),
+          visible: new Float32Array(count * 6),
+          mesh,
+          points,
+          faces: indices.length / 4,
+          bulbs: lights.length / 20,
+        });
+        gl.bindVertexArray(null);
+      }
+    } catch (e) {
+      this.dispose();
+      throw e;
+    }
+  }
+  buffer(data, target = this.gl.ARRAY_BUFFER) {
+    const gl = this.gl;
+    const b = gl.createBuffer();
+    valid(b);
+    this.buffers.push(b);
+    gl.bindBuffer(target, b);
+    gl.bufferData(target, data, gl.STATIC_DRAW);
+    return b;
+  }
+  array(bytes, instances, bulbs) {
+    const gl = this.gl;
+    const vao = gl.createVertexArray();
+    valid(vao);
+    this.arrays.push(vao);
+    gl.bindVertexArray(vao);
+    this.buffer(bytes);
+    const attr = (k, n, type, stride, offset) => {
+      gl.enableVertexAttribArray(k);
+      gl.vertexAttribPointer(k, n, type, false, stride, offset);
+    };
+    attr(0, 3, gl.FLOAT, bulbs ? 20 : 16, 0);
+    attr(1, 4, gl.UNSIGNED_BYTE, bulbs ? 20 : 16, bulbs ? 16 : 12);
+    if (bulbs) attr(4, 1, gl.FLOAT, 20, 12);
+    gl.bindBuffer(gl.ARRAY_BUFFER, instances);
+    attr(2, 3, gl.FLOAT, 24, 0);
+    attr(3, 3, gl.FLOAT, 24, 12);
+    gl.vertexAttribDivisor(2, 1);
+    gl.vertexAttribDivisor(3, 1);
+    return vao;
+  }
+  // Only upload visible poses. A walking camera on Strelka should not pay
+  // for the hundreds of thousands of triangles on the other side of town.
+  cull(frame, depth, moving) {
+    const gl = this.gl;
+    const focal = gl.drawingBufferHeight / (2 * frame.vertical);
+    for (const batch of this.batches) {
+      const { poses, visible, radius } = batch;
+      let end = 0;
+      for (let i = 0; i < poses.length; i += 6) {
+        const r = (radius + 1) * poses[i + 5];
+        const d = depth(frame, poses[i], poses[i + 1], poses[i + 2], r);
+        if (!Number.isFinite(d) || (r * focal) / d < (moving ? 2.2 : 0.67)) continue;
+        visible.set(poses.subarray(i, i + 6), end);
+        end += 6;
+      }
+      batch.count = end / 6;
+      if (end) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, batch.instances);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, visible, 0, end);
+      }
+    }
+  }
+  draw(frame, picking, depth, moving) {
+    const { gl, solid, stars } = this;
+    if (!picking) this.cull(frame, depth, moving);
+    solid.use(frame, [0, 0, 0], 1);
+    solid.sampler('lamps', 5, this.map);
+    solid.sampler('streets', 6, this.roads);
+    gl.uniform1i(solid.at('december'), 1);
+    gl.uniform1i(solid.at('picking'), Number(picking));
+    for (const batch of this.batches) {
+      if (!batch.count) continue;
+      gl.uniform1i(solid.at('rink'), Number(batch.name === 'ice'));
+      gl.uniform1i(solid.at('feature'), winterPick);
+      gl.bindVertexArray(batch.mesh);
+      gl.drawElementsInstanced(gl.TRIANGLES, batch.faces, gl.UNSIGNED_INT, 0, batch.count);
+    }
+    if (!picking) {
+      stars.use(frame, [0, 0, 0], 1);
+      gl.uniform1f(stars.at('height'), gl.drawingBufferHeight);
+      gl.depthMask(false);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      for (const batch of this.batches)
+        if (batch.count && batch.points) {
+          gl.bindVertexArray(batch.points);
+          gl.drawArraysInstanced(gl.POINTS, 0, batch.bulbs, batch.count);
+        }
+      if (frame.eye[2] > 52) {
+        gl.bindVertexArray(this.roadPoints);
+        gl.drawArraysInstanced(gl.POINTS, 0, this.roadCount, 1);
+      }
+      gl.disable(gl.BLEND);
+      gl.depthMask(true);
+    }
+    gl.bindVertexArray(null);
+  }
+  dispose() {
+    const gl = this.gl;
+    for (const a of this.arrays) gl.deleteVertexArray(a);
+    for (const b of this.buffers) gl.deleteBuffer(b);
+    if (this.map) gl.deleteTexture(this.map);
+    if (this.roads) gl.deleteTexture(this.roads);
+    if (this.solid) gl.deleteProgram(this.solid.program);
+    if (this.stars) gl.deleteProgram(this.stars.program);
+  }
+}

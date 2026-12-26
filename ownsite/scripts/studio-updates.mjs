@@ -23,7 +23,7 @@ function instant(value) {
 
 // Use the actual year and model bounds, not just a successful HTTP response for the page.
 function link({ label, href, image }, { edition, walk, profiles }) {
-  const match = /^\/yaroslavl(-walk)?#(?:(object|garden)=([a-z0-9-]+)&)?year=(\d{4})$/.exec(href);
+  const match = /^\/yaroslavl(-walk)?#(?:(object|garden|winter)=([a-z0-9-]+)&)?year=(\d{4})$/.exec(href);
   const pair = /^\/yaroslavl#compare=(\d{4}),(\d{4})&view=(?:side|curtain)$/.exec(href);
   assert.ok(match || pair, `Invalid atlas link: ${href}`);
   const validYear = (year) => edition.calendar.includes(Number(year));
@@ -36,6 +36,8 @@ function link({ label, href, image }, { edition, walk, profiles }) {
     if (walking) {
       const stop = walk.gardens[key];
       assert.ok(type === 'garden' && stop && stop.start <= year && year < stop.end, href);
+    } else if (type === 'winter') {
+      assert.ok(year === 2026 && Object.hasOwn(edition.december, key), href);
     } else if (type === 'garden') {
       const [start, end] = edition.landscape[key] ?? [];
       assert.ok(edition.gardenFocus[key] && start <= year && year < end, href);

@@ -62,6 +62,9 @@
   <div id="city-viewport">
     <canvas id="city-map" tabindex="0" aria-label="3D-карта. Стрелки или WASD перемещают камеру, Q и E поворачивают. Плюс и минус меняют масштаб карты или высоту полёта. Нажмите на объект, чтобы открыть его историю."></canvas>
     <div id="city-pins"></div>
+    <div id="winter-tours" role="group" aria-label="Новогодний Ярославль · декабрь 2026 года" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1v22M8.8 3.2 12 6l3.2-2.8M8.8 20.8 12 18l3.2 2.8M2.5 6.5l19 11M2.5 17.5l19-11M2.8 10.3l3.9-1.4-.9-4M2.8 13.7l3.9 1.4-.9 4m15.4-8.8-3.9-1.4.9-4m3 8.8-3.9 1.4.9 4"/></svg>
+    </div>
     <div id="city-seam" tabindex="0" role="slider" aria-label="Граница эпох" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" hidden><span><svg aria-hidden="true"><use href="#i-grip"/></svg></span></div>
     <div class="city-corners">
       <div class="city-tools" role="group" aria-label="Места и движение">
@@ -342,6 +345,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <button type="button" class="round close" aria-label="Закрыть список мест"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
   </div>
   <div class="dialog-body" id="city-options">
+    <section id="winter-places" hidden>
+      <h3>Декабрь 2026 года</h3>
+      <div id="winter-stops"></div>
+      <details id="winter-notes"><summary>Фотографии и реконструкция</summary>
+        <p>Оформление центра воссоздано по пяти снимкам Александра Давидика от 24 декабря. Размеры катка, расстановка украшений, освещение и фигуры прохожих приблизительны.</p>
+        <div class="links" id="winter-sources"></div>
+      </details>
+      <h3>Город</h3>
+    </section>
     <div id="city-stops"></div>
     <h3 id="garden-heading">Сады и улицы</h3>
     <div id="garden-stops"></div>

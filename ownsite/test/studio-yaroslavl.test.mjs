@@ -29,7 +29,7 @@ async function cityAssets(data, profiles) {
     assert.ok(list.every((n) => Number.isSafeInteger(n) && n >= 0));
   }
   const unpack = async (name) => gunzipSync(await read(name), { maxOutputLength: 20 * 1024 * 1024 });
-  const names = new Set(['city3d-forms.bin', 'city3d-layout.bin']);
+  const names = new Set(['city3d-forms.bin', 'city3d-layout.bin', 'city3d-december.bin']);
   const bytes = await unpack('city3d-layout.bin');
   const size = bytes.readUInt32LE(0);
   assert.equal(size % 4, 0);
@@ -115,7 +115,7 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
   assert.deepEqual(data.survey, { after: 42591, count: 1247 });
   assert.equal(data.sites['demidov-law'].row, 43840);
   assert.equal(data.timeline.length, 120);
-  assert.equal(Object.keys(data.sources).length, 180);
+  assert.equal(Object.keys(data.sources).length, 183);
   assert.equal(Object.keys(data.pastvu).length, 31);
   assert.deepEqual(data.pastvu.pv936065.years, [1948, 1948]);
   for (const [key, photo] of Object.entries(data.pastvu)) {
@@ -454,4 +454,113 @@ test('The American bridge keeps its links and changes with the transport network
   assert.match(events.get(1975)[1], /3 ноября/);
   assert.match(data.stories['american-concrete'][1], /неизвест/);
   assert.match(data.stories.american[0], /2010.*136,4.*25,36/);
+});
+
+test('December 2026 has its own registered geometry, photo credit and three usable camera stops', async () => {
+  const { readDecember, clearEventSpace, branches } = await import('../yaroslavl-city/december.js');
+  const data = JSON.parse(await readFile(new URL('../yaroslavl-city/edition.json', import.meta.url)));
+  const last = data.timeline.at(-1);
+  assert.equal(last[0], 2026);
+  assert.ok(last[3].includes('davidik2026'));
+  assert.equal(data.sources.davidik2026[1], 'https://vk.ru/wall-44527927_12724');
+  assert.match(last[2], /2027/);
+  assert.deepEqual(Object.keys(data.december), ['square', 'kirova', 'deputatskaya']);
+  for (const { title, note, camera } of Object.values(data.december)) {
+    assert.ok(title && note && camera.length === 6 && camera.every(Number.isFinite));
+    assert.ok([0, 3].includes(camera[5]));
+  }
+  const bytes = gunzipSync(await read('city3d-december.bin'));
+  const pack = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  const scene = readDecember(pack);
+  assert.throws(() => readDecember(pack.slice(0, -1)));
+  assert.equal(scene.year, 2026);
+  const models = new Map(scene.models.map((m) => [m.name, m]));
+  for (const name of [
+    'ice',
+    'track',
+    'digits',
+    'spruce',
+    'canopy',
+    'orb',
+    'fir',
+    'wreath',
+    'curtain',
+    'portico',
+  ]) {
+    const model = models.get(name);
+    assert.ok(model?.count && model.lights.length > 0, name);
+  }
+  const pose = (name) => {
+    const { poses } = models.get(name);
+    return new Float32Array(poses.buffer, poses.byteOffset, 6);
+  };
+  const tree = pose('spruce'),
+    ice = pose('ice');
+  assert.deepEqual(pose('canopy'), tree);
+  const right = (p) => (p[0] - ice[0]) * ice[4] - (p[1] - ice[1]) * ice[3];
+  assert.ok(right(tree) > 45 && right(tree) < 60);
+  assert.ok(right(pose('digits')) > 45);
+  assert.ok(branches(scene, 10, false).length > branches(scene, 10, true).length);
+  // A removed survey tree must not block the rink. Buildings at the same
+  // location and the original pose for another pane must remain untouched.
+  const positions = new Float32Array(64);
+  for (const id of [1, 2, 3]) {
+    positions.set(ice.slice(0, 3), id * 16);
+    positions[id * 16 + 11] = 2010;
+    positions[id * 16 + 15] = 2027;
+  }
+  positions[48] = 780;
+  const december = positions.slice();
+  clearEventSpace(december, (id) => [id === 2 ? 'elijah' : 'tilia'], scene.clearings);
+  assert.equal(december[27], 2027);
+  assert.equal(december[43], 2010);
+  assert.equal(december[59], 2010);
+  assert.equal(positions[27], 2010);
+});
+
+test('large scene downloads can run past 30 seconds, but stalls and endless transfers still expire', async (t) => {
+  const { watchTransfer } = await import('../yaroslavl-city/download.js');
+  const clock = t.mock.timers;
+  clock.enable({ apis: ['setTimeout'] });
+  for (const name of ['city3d-forms.bin', 'city3d-layout.bin', 'city3d-december.bin', 'profiles.bin']) {
+    let calls = 0;
+    let total = 0;
+    const watch = watchTransfer(
+      name,
+      () => calls++,
+      (n) => (total += n)
+    );
+    for (let i = 0; i < 5; i++) {
+      clock.tick(20_000);
+      watch.received(960_000);
+    }
+    assert.equal(calls, 0, name);
+    assert.equal(total, 4_800_000);
+    watch.close();
+    clock.tick(250_000);
+    assert.equal(calls, 0, name);
+  }
+  let aborted = 0;
+  let watch = watchTransfer('city3d-december.bin', () => aborted++);
+  clock.tick(60_000);
+  assert.equal(aborted, 1, 'no first byte');
+  watch.close();
+  watch = watchTransfer('city3d-layout.bin', () => aborted++);
+  watch.received(100);
+  clock.tick(25_000);
+  watch.received(0);
+  clock.tick(5_000);
+  assert.equal(aborted, 2, 'empty chunks are not progress');
+  watch.close();
+  watch = watchTransfer('city3d-forms.bin', () => aborted++);
+  for (let i = 0; i < 12; i++) {
+    watch.received(1);
+    clock.tick(20_000);
+  }
+  assert.equal(aborted, 3, 'hard limit');
+  watch.close();
+  watch = watchTransfer('mesh-elijah.bin', () => aborted++);
+  clock.tick(30_000);
+  assert.equal(aborted, 4, 'unchanged timeout for individual detail requests');
+  watch.close();
 });
