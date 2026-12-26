@@ -1,0 +1,20 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Макош II — По следу звука</title><link rel="stylesheet" href="museum.css">
+<body><a class="return-link" href="makosh.html">← К исследованию</a><header><svg width="37" height="44" viewBox="0 0 36 44" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 2l6 6-6 6-6-6zM2 5v9l16 16 16-16V5M2 40v-9l16-16 16 16v9M12 36l6-6 6 6-6 6zM1 22h7m20 0h7"/></svg><strong>Макош</strong><span>Музей исчезнувших ощущений</span><button id="read">Читать</button><button id="list"><svg width="22" height="20" viewBox="0 0 24 20" stroke="currentColor" fill="none"><path d="M1 4l7-3 8 3 7-3v15l-7 3-8-3-7 3zM8 1v15m8-12v15"/></svg> Маршрут</button></header>
+<aside aria-hidden="true"></aside><main>
+<figure>
+<div id="view"><canvas width="1200" height="1000" role="img"></canvas><div id="divide" aria-hidden="true"></div><div id="pins"></div></div>
+<figcaption><span>Нажмите на метки</span><span>Рисунок и звук · реконструкция</span></figcaption>
+<div id="compare"><label for="split">До</label><input id="split" aria-label="Сравнить виды улицы до и после пожара" type="range" value="100"><span>После</span></div>
+</figure>
+<article><div id="when"></div><h1 tabindex="-1"></h1>
+<nav aria-label="Эпизоды"><button>01</button><button>02</button><button>03</button></nav>
+<section aria-live="polite"><h2 id="chapter"></h2><p id="story"></p><p id="sound"></p></section>
+<div id="player"><button id="play"></button><input id="seek" aria-label="Время в зале" type="range" min="0" step=".1" value="0"><output id="time"></output><button id="mute" aria-label="Без звука" aria-pressed="false"></button></div>
+<div class="options"><button id="stay" aria-pressed="false">↻　Повтор эпизода</button><button id="mix" aria-expanded="false">Слои звука ＋</button></div>
+<div id="sliders" hidden><label><span></span><input type="range" value="75"></label><label><span></span><input type="range" value="85"></label></div>
+<button id="source">Источники и реконструкция　↗</button>
+</article></main>
+<footer><button id="back" aria-label="Предыдущий зал">⟵</button><div id="dots"></div><button id="next" aria-label="Следующий зал">⟶</button></footer>
+<button id="bridge"></button>
+<dialog aria-labelledby="heading"><button id="close" aria-label="Закрыть">×</button><h2 id="heading"></h2><div id="content"></div></dialog>
+<script src="museum.js" defer></script></body></html>

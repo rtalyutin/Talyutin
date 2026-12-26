@@ -1,0 +1,58 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Междуречье II · Два берега</title>
+<link rel="stylesheet" href="valley.css">
+<a class="return-link" href="veles.html">← К исследованию</a><header><div class="row"><svg class="logo" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="24" cy="24" r="22"/><path d="M5 26L16 11L24 22L31 14L44 28M6 31Q15 25 24 31T42 31M10 37Q18 32 25 37T38 37"/></svg><div><h1>Междуречье</h1><div class="kicker">II · Два берега</div></div></div>
+<div class="row"><button id="save">↓ Сохранить</button><button id="load">Открыть</button><input id="file" type="file" accept=".json" hidden><button id="csv">↓ CSV</button><button class="primary" id="settings">Новый мир</button></div></header>
+<nav><button class="active">Мир</button><button>Общины</button><button>Обмен</button><button>Сравнить</button><button>Серии</button><button>Как устроено</button></nav>
+<div id="dock"><div class="tools"><strong id="date"></strong><span class="spacer"></span><button id="play" class="primary">▶ Старт</button><button id="step">+1 день</button><button id="month">+30</button><select id="speed" aria-label="Дней в секунду"><option value="1">1×</option><option selected value="5">5×</option><option value="20">20×</option><option value="60">60×</option></select><button id="reset">↺ Повтор</button></div>
+<div class="row"><button id="back" class="tiny">−30</button><input id="scrub" type="range" min="0" value="0" max="0" aria-label="День наблюдения"><small id="time"></small><button id="year" class="tiny">+120</button></div></div>
+<section class="stack">
+<details id="help" open><summary>Наблюдение · два изолированных берега</summary><p>Пройдите 30 дней и выберите золотой амбар. Следите за вкладом семьи и решениями соседей. Во вкладке «Сравнить» запустите тот же мир без общих запасов.</p></details>
+<div class="stats" id="stats"></div>
+<div class="grid"><div class="stack">
+<div class="panel"><div class="row between"><h2>Долина <small id="seed"></small></h2><select id="layer" aria-label="Слой карты"><option>Ландшафт</option><option>Запасы земли</option><option>Связи обмена</option><option>Посещаемость</option><option>Амбары и участники</option><option>Путь семьи</option><option>Карта событий</option></select></div>
+<canvas id="map" width="1280" height="760" aria-label="Карта долины"></canvas>
+<div class="legend" id="legend"></div><div id="hint"></div><div id="place" class="scrolllog"></div></div>
+<div class="panel"><div class="row between"><h2>Динамика</h2><select id="metric" aria-label="Метрики"><option>Жители и голод</option><option>Запасы жителей</option><option>Обмен за день</option><option>Укрытия</option><option>Посредники за день</option><option>Партнёры</option><option>Жизнь общин</option><option>Взносы и помощь</option><option>Распады и выходы</option></select></div>
+<canvas id="graph" width="1100" height="260"></canvas><div class="legend" id="keys"></div><small id="point"></small></div>
+</div>
+<aside class="stack"><div class="panel"><div class="row between"><h2>Житель</h2><select id="agent" aria-label="Номер жителя"></select></div><div id="bio"></div><hr><h3 id="lineage"></h3><div class="row" id="relatives"></div><canvas id="life" width="640" height="90" aria-label="Ход жизни"></canvas><small id="lifeInfo"></small><button id="familyCSV" class="tiny">↓ Дни семьи</button><div id="familylog" class="scrolllog"></div></div>
+<div class="panel"><h2>Через третье лицо</h2><small>За всё время · по товарам</small><div id="chain"></div></div>
+<div class="panel"><h2>Летопись</h2><div id="events"></div></div></aside></div>
+</section>
+<section hidden class="stack">
+<div class="panel"><div class="row between"><h2>Общие амбары</h2><button id="eventsCSV">↓ События</button></div><p class="dim" id="commons"></p><br><div id="houses"></div></div>
+<div class="panel"><div class="row between"><h2>Решения и конфликты</h2><select id="filter" aria-label="События"><option>Все амбары</option><option>Создание и распад</option><option>Голосования</option><option>Взносы и помощь</option><option>Отказы и выходы</option></select></div><small>Выберите запись, чтобы перейти к этому дню на карте.</small><div id="ledger" class="scrolllog"></div></div>
+</section>
+<section hidden class="stack">
+<div class="panel"><div class="row between"><h2>Проверка посредничества</h2><button id="routesCSV">↓ Цепочки</button></div>
+<p>Отдельный запас для обмена можно отдать третьему лицу за нужный товар через 1–11 дней. Оба партнёра должны испытывать нехватку. При истечении срока остаток возвращается в обычный запас, если есть место.</p>
+<div id="goods"></div><p class="dim">Засчитываем решения с 121-го дня, для которых уже прошло 12 дней. На каждом берегу нужны хотя бы 4 разных посредника, принявших товар, и 35 % завершённых цепочек. Это первый этап. Вклад в питание проверяем в парных мирах.</p></div>
+<div class="panel"><h2>Маршруты товаров</h2><div class="row"><select id="goodsFilter" aria-label="Товар"><option>Все товары</option><option>Зерно</option><option>Дерево</option><option>Волокно</option></select><label><input type="checkbox" id="success" checked> Только завершённые</label></div><div id="routes" class="scrolllog"></div></div>
+</section>
+<section hidden class="stack">
+<div class="panel"><div class="row between"><h2>Два мира · один старт</h2><button id="pairCSV">↓ Оба мира</button></div><p class="dim">Управление временем общее. В мире Б выбранное изменение действует с первого дня. Остальные настройки сохраняются.</p><br><div class="row"><select id="variant" aria-label="Вариант Б"></select><button class="primary" id="pair">Запустить Б</button></div><p id="delta" class="sun"></p></div>
+<div class="duo" id="twins" hidden></div>
+<div id="pairPlot" class="panel" hidden><select id="pairMetric" aria-label="Сравниваемая величина"><option value="pop">Жители</option><option value="meals">Рационы</option><option value="members">Участники</option><option value="passed">Цепочки</option><option value="reserve">Общее зерно</option></select><canvas id="plot" width="1100" height="260"></canvas><div class="legend">🟡 А · исходный &nbsp; 🟢 Б · изменение</div></div>
+</section>
+<section hidden class="stack">
+<div class="panel"><h2>Серия с контролем</h2><p class="dim" id="setup"></p><br>
+<div class="row"><select id="compare" aria-label="Контроль"></select><select id="days" aria-label="Длительность"><option value="120">1 год</option><option value="360">3 года</option><option value="600">5 лет</option></select><select id="count" aria-label="Число пар"><option value="3">3 пары</option><option value="12">12 пар</option><option value="24">24 пары</option></select><button class="primary" id="batch">Сравнить</button><button id="out" disabled>↓ Серия CSV</button></div>
+<p id="progress" class="sun"></p><div id="summary"></div><div class="scroll" id="results"></div></div>
+<div class="panel"><h2>Контрольная серия · 408 миров</h2><p class="dim">Средние по двум наборам из 12 стартов, день 360. Исходные параметры по умолчанию.</p><div class="scroll" id="ref"></div><div id="verdict"></div><p>В таблице указаны средние. Рационы учитываются за весь период. Доля пропусков нормирована по числу человеко-дней. Ниже — отдельная проверка каждого товара.</p></div>
+</section>
+<section hidden><article class="panel">
+<h2>Два берега · правила опыта</h2>
+<p>Первые жители получают случайные навыки. Они перемещаются, добывают ресурсы, мастерят инструменты и одежду, строят общие укрытия и выделяют новые хозяйства. Четыре сезона занимают 120 дней. Река на карте извилистая, а экспериментальная граница проходит по прямой между столбцами 15 и 16. Через неё нельзя ходить, торговать и делиться зерном.</p>
+<h3>Как читать путь</h3><p>Выберите жителя на карте или в списке, в том числе умершего. На слое семьи бирюзовый путь показывает последние 90 дней выбранного жителя. Нажмите на ленту жизни или на событие для перемотки. Номер семьи наследуется при отделении нового хозяйства. Карта показывает конец дня, участник события мог уже покинуть мир.</p>
+<h3>Кто даёт и кто получает</h3><p>Владелец излишка может предложить соседу открыть амбар. Согласие вероятностное. Жители решают, войти ли в группу и внести ли одну единицу зерна. Они учитывают доверие к группе и историю взносов соседей. При нехватке первыми получают помощь наиболее слабые. Правило зачёта требует больше взносов, чем полученной помощи, за всю жизнь.</p>
+<p>Каждые десять дней при голосовании решает большинство присутствующих. За ценз голосуют обеспеченные чистые вкладчики и жители с низким доверием. Ничья открывает доступ всем участникам. Отказы подрывают доверие. Три отказа подряд, низкое доверие или переезд ведут к выходу. Если остаётся меньше двух участников, остаток теряется. В режиме без памяти доверие и репутация фиксированы, счётчики вклада и отказов остаются.</p>
+<h3>Для чего нужен товар</h3><p>Житель с неудовлетворённой потребностью может принять лишнюю единицу. Его оценка сбыта с шумом должна пройти порог. Запас заперт отдельно от потребления. Минимум одна ночь, срок в 12 дней и возможность обмена заданы автором. На вкладке «Обмен» показаны принятия и действительные передачи. Проверка на двух берегах и запреты в сериях не устанавливают существование полноценной валюты.</p>
+<h3>Границы</h3><p>Фиксирован обмен один к одному. Голосование, общие запасы и санкции входят в правила. Наблюдаемы их распространение, использование и распад. Формирование государства, языка и религии не моделируется. Проверка человеческих данных Nioche в первой версии относится к другому протоколу. Эксперименты второй версии основаны на авторских допущениях.</p>
+</article></section>
+<dialog id="dlg"><form id="config"><div class="row between"><h2>Условия мира</h2><button type="button" id="close">Закрыть</button></div>
+<label>Seed <input type="number" id="key" min="0" max="4294967295" required></label>
+<label>Режим <select id="mode"></select></label><label>Амбары <select id="policy"></select></label><label>Запрет посредника <select id="ban"><option value="-1">Нет</option><option value="0">Зерно</option><option value="1">Дерево</option><option value="2">Волокно</option></select></label><div id="ranges"></div>
+<p class="dim">Новый запуск заменит текущий мир. Сохраните его заранее, чтобы продолжить позже.</p><br>
+<div class="row"><button class="primary">Создать мир</button><button type="button" id="default">По умолчанию</button></div></form></dialog>
+<script src="valley.js" defer></script></html>
