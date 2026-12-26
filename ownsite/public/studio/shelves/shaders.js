@@ -23,9 +23,62 @@ void main() {
   gl_Position = camera * vec4(position,1.);
 }`;
 
-// All patterns are in centimetres on the mesh. The board keeps the same grain
-// scale as its cut length changes. The small noise lookup is made locally.
-export const fragment = `#version 300 es
+// The exporter also bakes the very same grain and relief into the glTF material.
+export const timberShader = `float grain(vec2 uv) { return texture(noiseMap, (uv+.5)/256.).r - .5; }
+float soft(vec2 uv) {
+  vec2 w = fract(uv);
+  return grain(floor(uv)+w*w*(3.-2.*w));
+}
+
+// A branch through the board displaces the annual rings and has its own
+// darker heartwood and bark line. All distances are physical, in centimetres.
+vec2 branch(vec2 xy, float r) {
+  vec2 v=xy/r;
+  float d=length(v*vec2(.65,1.))+.16*soft(v*2.7)+.035*grain(v*16.);
+  float heart=1.-smoothstep(.65,.94,d);
+  float bark=1.-smoothstep(.01,.14,abs(d-.88));
+  return vec2(exp(-d*d*.29)*r, (1.+.21*sin(d*29.)+.28*soft(v*10.))*heart+.73*bark);
+}
+
+// Return sRGB colour and relief (in cm). Evaluate the same solid wood at
+// the two ends, both faces and around the curved edges, without planar seams.
+vec4 timber(vec3 p, vec3 tint, int finish) {
+  vec2 point = p.xz + (p.y-1.)*vec2(.67,-.29);
+  vec2 knot = branch(point-vec2(-10.2,9.7),.64)
+            + branch(point-vec2(23.8,4.7),.47)
+            + branch(point-vec2(-18.7,12.67),.27);
+  vec2 centre=vec2(7.4+.021*p.x+.48*sin(p.x*.109), -6.8+.022*p.x-.36*cos(p.x*.19));
+  vec2 trunk=(p.zy-centre)*vec2(.83,1.);
+  float flow=soft(p.xz*vec2(.14,.43))+.33*soft(p.xy*vec2(.37,1.4));
+  float radius=length(trunk)+.13*flow-.96*knot.x;
+  radius+=.062*soft(vec2(radius*2.,p.x*.22))+.011*grain(p.zy*8.+p.x*.5);
+  float age=radius*3.22+.42*soft(vec2(radius*1.5,.04*p.x))+.23*sin(4.1*radius);
+  float fade=1.-smoothstep(.26,.86,fwidth(age));
+  float wave=sin(age*6.28318);
+  float latewood=mix(.28,smoothstep(.15,.98,wave),fade);
+  float line=mix(.1,smoothstep(.89,.998,wave),fade);
+
+  // Lighter spring wood, long fibres, short ray flecks and small open pores.
+  float along=radius+.013*soft(vec2(p.x*1.1,radius*6.));
+  float micro=1.-smoothstep(.028,.12,fwidth(along));
+  float streak=grain(vec2(p.x*.14,along*17.));
+  float fibre=grain(vec2(p.x*.67,along*48.));
+  float pores=smoothstep(.21,.45,grain(vec2(p.x*3.5,along*56.)));
+  float rays=grain(vec2(p.x*7.,along*19.));
+  float broad=soft(vec2(p.x*.055,radius*1.05));
+  float flecks=(.16*fibre-.105*pores+.06*rays)*micro;
+  float value=.059-.114*latewood-.052*line+.055*flow+.21*broad+
+              .145*streak*(.32+.68*fade)+flecks-.29*knot.y;
+  vec3 gain=finish==8 ? vec3(1.47,1.67,1.53) :
+            tint.r>.9 ? vec3(.44,.49,.55) : vec3(.86,1.03,1.32);
+  if(finish==8) value+=.082*streak+.032*soft(vec2(.12*p.x,along*7.));
+  float relief=.00195*latewood+.0028*line+.0026*streak+
+               micro*(.0032*fibre-.003*pores)-.006*knot.y;
+  return vec4(tint*clamp(vec3(1.)+gain*value,.27,1.85),relief);
+}
+`;
+
+export const fragment = (fast) => `#version 300 es
 precision highp float;
 precision highp sampler2DShadow;
 in vec3 p, n, base;
@@ -35,48 +88,74 @@ uniform mat4 sun;
 uniform vec3 light, eye;
 uniform sampler2D noiseMap;
 uniform sampler2DShadow shadowMap;
-uniform float span, level;
-uniform bool detail, fast;
+uniform float span, level, shadowSpan;
+uniform bool detail, closeup;
+const bool fast = ${fast};
 uniform vec3 props[32];
 uniform int propCount;
 
-float grain(vec2 uv) { return texture(noiseMap, (uv+.5)/256.).r - .5; }
+${timberShader}
 float random(vec2 p) { return fract(52.982 * fract(dot(p,vec2(.06711056,.00583715)))); }
 
-float timber(vec3 p) {
-  // Longitudinal fibres, curved growth rings and a subtle irregular cut on the end grain.
-  float longWave = grain(p.xz*vec2(.045,.15));
-  float bend = .27*longWave + .12*grain(p.xy*vec2(.15,.43)) + .07*sin(.35*p.x+.65*p.z);
-  float cut = length(vec2((p.z-3.8)*.72,p.y+5.4+bend));
-  float ring = cut*2.7 + .28*grain(vec2(.07*p.x,cut)) + .03*p.x;
-  float bands = sin(ring*6.28);
-  float pixel=fwidth(cut);
-  float fine = grain(vec2(p.x*.49,cut*36.)) * (1.-smoothstep(.025,.135,pixel));
-  float fibre = grain(vec2(p.x*.07,cut*13.)) * (1.-smoothstep(.085,.28,pixel));
-  float wide = grain(vec2(p.x*.04,cut*1.5));
-  float stripe = (.035*bands - .095*smoothstep(.72,1.,bands))*(1.-smoothstep(.08,.26,pixel));
-  return stripe + .105*fibre + .085*fine + .17*wide + .07*longWave;
+// Surface gradient bump mapping is independent of UV charts and tangents.
+vec3 bump(vec3 n, float h) {
+  vec3 dx=dFdx(p),dy=dFdy(p);
+  vec3 u=cross(dy,n),v=cross(n,dx);
+  float det=dot(dx,u);
+  vec3 grad=dFdx(h)*u+dFdy(h)*v;
+  return normalize(n-sign(det)*grad/max(abs(det),1e-8));
 }
 
 float shadow(vec3 normal, float diffuse) {
-  vec3 q = (sun * vec4(p + normal*.075,1.)).xyz*.5+.5;
+  float bias=shadowSpan/2048.;
+  vec3 q = (sun * vec4(p + normal*bias*.66,1.)).xyz*.5+.5;
   if (max(abs(q.x-.5),abs(q.y-.5))>.48 || diffuse<.001) return 1.;
-  q.z-=.00017;
+  q.z-=bias*.0013;
   if (fast) return texture(shadowMap,q);
   float angle = 6.283*random(gl_FragCoord.xy);
   vec2 stepDir = vec2(cos(angle),sin(angle));
-  // A larger light source casts a soft shadow on the wall behind the product.
-  float penumbra = kind==3 || kind==7 ? 1.55 : .32;
+  float penumbra = kind==3 || kind==7 ? 1.55 : closeup ? .059 : detail ? .17 : .32;
   float sum = 0.;
+  vec2 slope = vec2(dot(normal,vec3(sun[0][0],sun[1][0],sun[2][0])),
+    dot(normal,vec3(sun[0][1],sun[1][1],sun[2][1])))*shadowSpan*shadowSpan/800./max(diffuse,.12);
   for(int i=0;i<16;i++){
     float r = sqrt((float(i)+.5)/16.)*penumbra;
-    vec2 shift = stepDir*r/210.;
-    float dz = dot(normal,vec3(sun[0][0],sun[1][0],sun[2][0])*shift.x+
-      vec3(sun[0][1],sun[1][1],sun[2][1])*shift.y)*55.125/max(diffuse,.12);
-    sum+=texture(shadowMap,vec3(q.xy+shift,q.z+clamp(dz,-.004,.004)));
+    vec2 shift = stepDir*r/shadowSpan;
+    sum+=texture(shadowMap,vec3(q.xy+shift,q.z+clamp(dot(slope,shift),-.004,.004)));
     stepDir=mat2(-.73737,.67549,-.67549,-.73737)*stepDir;
   }
   return sum/16.;
+}
+
+// Studio window, ceiling diffuser and narrow rim light in reflection space.
+vec3 studio(vec3 R) {
+  vec3 env=mix(vec3(.092,.074,.061),vec3(.29,.34,.4),smoothstep(-.44,.76,R.y));
+  float strip=exp(-19.*abs(R.y-.33*R.x+.05))*smoothstep(-.15,.42,R.z);
+  float box=smoothstep(.74,.988,dot(R,normalize(vec3(-.84,.39,-.32))));
+  float rim=smoothstep(.87,.996,dot(R,normalize(vec3(.64,.62,-.42))));
+  float roof=smoothstep(.72,.963,R.y);
+  return env+vec3(.83,.9,1.)*(strip*.62+box*.78+roof*.48)+vec3(1.,.88,.75)*rim;
+}
+
+float steelContact(vec3 normal) {
+  vec3 d=vec3(closeup?1.14-p.x:span+.11+(detail?3.:0.)-abs(p.x),
+    p.y+.15-sign(p.y)*level,p.z-.25);
+  float front=max(0.,d.x-.09);
+  float top=max(d.y-.145,0.);
+  float occ=0.;
+  if (d.x>=.045 && d.y>0. && d.z>-.12){
+    occ=.35*(1.-abs(normal.x))*exp(-5.*front)
+      +.36*(1.-abs(normal.y))*exp(-3.2*top)
+      +.24*(1.-abs(normal.z))*exp(-3.*abs(d.z));
+  }
+  if(kind==2) {
+    float gap=abs(d.z+.025);
+    float screw=length(d.xy-vec2(1.22,5.72));
+    occ+=.54*exp(-16.*(gap+abs(screw-.36)));
+    float head=min(abs(d.z-2.4),abs(d.z-11.9));
+    occ+=.54*exp(-16.*(abs(d.y+.065)+abs(length(vec2(head,d.x-1.22))-.36)));
+  }
+  return 1.-min(.7,occ);
 }
 
 float windowLight(vec2 uv){
@@ -112,36 +191,81 @@ void main() {
   vec3 N=normalize(n);
   vec3 V=normalize(eye-p);
   if(dot(N,V)<0.) N=-N;
-  float NdotL = max(dot(N,light),0.);
+  vec3 face=N;
   vec3 c = base;
   float spec=.065;
   float power=24.;
   float micro=grain((p.xy+p.z*vec2(.49,1.))*7.);
-  if(kind==1 || kind==8) {
+  float rough=.5;
+  float glaze=0.;
+  float AO=1.;
+  bool steel=kind==2 || kind==13 || kind==14;
+  bool plank=kind==1 || kind==8;
+  if(plank) {
     vec3 local=p;
     local.y-=sign(p.y)*level;
-    float g=timber(local);
-    c*=1.+g*(kind==8 ? 1.65 : base.r>.95 ? .28 : 1.);
-    spec=.14+g*.18; power=34.;
-  } else if (kind==2) {
-    spec=.39; power=58.;
-    c+=.105*pow(1.-abs(dot(N,V)),3.);
-    if (detail) {
-      vec3 R=reflect(-V,N);
-      float strip=pow(max(0.,dot(R,normalize(vec3(.64,.62,-.42)))),11.);
-      c+=.22*strip+.036*max(0.,R.y);
+    vec4 wood=timber(local,base,kind);
+    float endgrain=smoothstep(.35,.99,abs(N.x));
+    c=wood.rgb*mix(vec3(1.),vec3(.87,.83,.8),endgrain);
+    if(!fast) N=bump(N,wood.a*.94);
+    spec=.099-wood.a*6.;
+    power=46.;
+    glaze=.07;
+    if(!detail) {
+      vec2 d=max(vec2(span-abs(p.x),local.y-1.23),vec2(0.));
+      AO-=.31*exp(-length(d)*4.3);
     }
+  } else if (steel) {
+    vec2 sampleAt=(p.xy+vec2(.73,.45)*p.z);
+    float grit=grain(sampleAt*26.)*.73+grain(sampleAt*46.)*.38;
+    float coverage=1.-smoothstep(.032,.16,length(fwidth(p)));
+    float peel=grain(sampleAt*8.)*.51+grit;
+    float paint=coverage*peel;
+    if(!fast) N=bump(N,paint*(kind==13 ? .002 : .0038));
+    c*=1.+paint*.074;
+    rough=(kind==13 ? .28 : .46)+paint*.11;
+    power=92.-rough*75.;
+    spec=kind==14?.045:.26;
+    AO=kind==14?.63:steelContact(face);
+    glaze=kind==14?.02:kind==13?.53:.35;
   } else if (kind==3) {
     vec2 uv=abs(N.x)>.8?p.zy:abs(N.y)>.8?p.xz:p.xy;
     c*=1.+.041*grain(uv*.25)+.032*grain(uv*.05)+.049*micro;
     spec=.01;
+  } else if (fast && kind==4) {
+    c*=1.+.11*micro;
   } else if (kind==4) {
-    c*=1.+.12*micro+.052*grain(p.xy*vec2(4.,.7));
+    vec2 st=(p.xy+p.z*vec2(.29,.83))*vec2(41.,39.);
+    float weave=sin(st.x)*cos(st.y)*(1.-smoothstep(1.7,5.,length(fwidth(st))));
+    c*=1.+.14*micro+.064*grain(p.xy*vec2(4.,.7))+.1*weave;
     c+=.08*pow(1.-abs(dot(N,V)),3.);
-  } else if (kind==5) {
-    spec=.32; power=90.;
+    if(!fast) N=bump(N,.009*micro+.0025*weave);
+  } else if (fast && (kind==5 || kind==16)) {
+    c+=.026;
+  } else if (kind==5 || kind==16) {
+    float cloud=grain(p.xy*1.3+p.z*.66);
+    float speck=grain((p.xy-p.z*.47)*11.);
+    float grit=smoothstep(.29,.49,speck+.21*cloud);
+    float grooves=sin(28.*p.y+cloud*.62);
+    float porous=kind==16 ? 1. : .31;
+    c*=1.+porous*(.046*micro+.036*cloud-.23*grit+.015*grooves);
+    if(!fast) N=bump(N,porous*(.006*speck+.002*grooves-.011*grit));
+    spec=.18; power=94.; glaze=.145;
   } else if(kind==6) {
-    c+=vec3(.11,.12,.028)*max(-dot(N,light),0.);
+    c*=1.+.09*micro+.105*grain(p.xy*.68);
+    c+=vec3(.14,.16,.031)*max(-dot(N,light),0.);
+    glaze=.04; spec=.18; power=53.;
+  } else if(fast && kind==15) {
+    c*=1.+.12*grain(vec2(p.x*.08,p.z*1.1+p.y));
+  } else if(kind==15) {
+    float bend=soft(p.xz*vec2(.1,.45));
+    float cut=.81*p.z+.54*p.y+.24*bend;
+    c*=1.+.22*grain(vec2(p.x*.08,cut))+.128*grain(vec2(.2*p.x,cut*11.))+.046*bend;
+    spec=.095;
+  } else if(kind==17) {
+    c*=1.+.14*micro;
+    if(!fast) N=bump(N,.029*micro);
+    glaze=.047;
   } else if(kind==7) {
     vec2 uv=vec2(p.x/18.,(p.y+39.)/9.);
     uv.x+=mod(floor(uv.y),2.)*.5;
@@ -176,8 +300,9 @@ void main() {
     occlusion-=.16*exp(-abs(p.z)*.62);
     if(!fast) occlusion*=ambientContact();
   }
-  float sunLevel=detail ? .82 : windowLight(p.xy-p.z*light.xy/light.z);
-  float visibility=shadow(N,NdotL);
+  float NdotL = max(dot(N,light),0.);
+  float sunLevel=detail ? .72 : windowLight(p.xy-p.z*light.xy/light.z);
+  float visibility=shadow(face,max(dot(face,light),0.));
   vec3 sky=mix(vec3(.32,.25,.19),vec3(.66,.73,.81),N.y*.5+.5);
   sky+=.065*max(0.,N.z)+.06*max(0.,-N.x);
   float direct = sunLevel*visibility;
@@ -185,9 +310,21 @@ void main() {
   float specular=spec*pow(max(dot(H,N),0.),power)*visibility;
   specular+=spec*.4*pow(max(dot(N,normalize(vec3(-.92,.1,.38)+V)),0.),power*.52);
   vec3 diffuse=sky*occlusion + vec3(1.09,.92,.72)*direct*NdotL*mix(.55,1.,occlusion);
-  vec3 value=c*sqrt(diffuse)+specular*vec3(1.,.945,.84);
+  if(steel) {
+    float falloff=.69+.31*smoothstep(-.8,7.6,p.y-sign(p.y)*level+.16*p.z);
+    diffuse*=mix(.67,.87,falloff)*falloff;
+  }
+  vec3 value=c*sqrt(diffuse*AO)+specular*vec3(1.,.945,.84)*AO;
+  if(glaze>0.){
+    vec3 R=reflect(-V,N);
+    float grazing=pow(max(0.,1.-abs(dot(N,V))),3.);
+    vec3 env=studio(R);
+    float strength=glaze*(.8+1.57*grazing);
+    if(steel) strength*=(1.34-rough)*(.97-.48*base.r);
+    value+=strength*env*occlusion*AO;
+  }
   if(kind==10 || kind==12) value=c;
-  // Gentle shoulder for white hardware and ceramic highlights.
-  value=min(value,.87)+.13*(1.-exp(-max(vec3(0.),value-.87)*7.5));
+  float shoulder=steel || plank || kind==5 || kind==16 ? .773 : .87;
+  value=min(value,shoulder)+(1.-shoulder)*(1.-exp(-max(vec3(0.),value-shoulder)/(1.-shoulder)));
   outColor=vec4(value+.012*(random(gl_FragCoord.yx)-.5),1.);
 }`;

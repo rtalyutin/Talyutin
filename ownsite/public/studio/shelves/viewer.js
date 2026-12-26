@@ -6,6 +6,7 @@ const byId = (id) => document.getElementById('mp-' + id);
 const interior = { yaw: -0.4, pitch: 0.245, zoom: 1 };
 const measured = { yaw: -0.55, pitch: 0.45, zoom: 1 };
 const fastener = { yaw: -1.07, pitch: 0.33, zoom: 1 };
+const timber = { yaw: 0.85, pitch: 0.59, zoom: 1 };
 const svg = 'http://www.w3.org/2000/svg';
 
 function dimensions(node, item, project, width, height) {
@@ -56,15 +57,16 @@ export function mountViewer() {
   const decor = byId('decor'),
     detail = byId('detail'),
     roomsBar = byId('rooms');
-  const closeup = byId('closeup'),
+  const views = byId('views'),
     part = byId('part');
+  const parts = { measured: byId('measured'), closeup: byId('closeup'), grain: byId('grain') };
   const roomButtons = [...roomsBar.querySelectorAll('button')];
   let item,
     painter,
     frame,
     loading = false,
     visible = false;
-  const view = { ...interior, room: 'living', decor: true, detail: false, closeup: false };
+  const view = { ...interior, room: 'living', decor: true, detail: false, closeup: false, grain: false };
   let saved = interior;
   let savedDimensions = measured;
   let fallback;
@@ -74,7 +76,13 @@ export function mountViewer() {
   function label() {
     if (!item) return 'Комплект не найден';
     const { title, color, fittings } = describeShelf(item);
-    const scene = view.closeup ? 'Кронштейн крупно' : view.detail ? 'Размеры и крепёж' : rooms[view.room];
+    const scene = view.grain
+      ? 'Доска крупно'
+      : view.closeup
+        ? 'Кронштейн крупно'
+        : view.detail
+          ? 'Размеры и крепёж'
+          : rooms[view.room];
     return `${scene}. ${title}, цвет «${color}». ${fittings}.`;
   }
   function hideOld() {
@@ -128,7 +136,7 @@ export function mountViewer() {
     if (!w || !h) return;
     const density = Math.min(
       Math.max(window.devicePixelRatio, 1.35),
-      Math.sqrt((fast ? 290000 : 1450000) / (w * h))
+      Math.sqrt((fast ? (view.detail ? 290000 : 154000) : 1450000) / (w * h))
     );
     const width = Math.round(w * density),
       height = Math.round(h * density);
@@ -142,10 +150,17 @@ export function mountViewer() {
       canvas.setAttribute('aria-label', label());
       canvas.dataset.kit = item.id;
       canvas.dataset.scene = view.room;
-      canvas.dataset.view = view.closeup ? 'hardware' : view.detail ? 'details' : 'interior';
+      canvas.dataset.view = view.grain
+        ? 'grain'
+        : view.closeup
+          ? 'hardware'
+          : view.detail
+            ? 'details'
+            : 'interior';
       stage.dataset.metal = item.hardware;
       stage.classList.toggle('mp-detached', view.detail);
-      if (view.detail && !view.closeup && !fast && view.zoom <= 1.05) dimensions(labels, item, project, w, h);
+      if (view.detail && !view.closeup && !view.grain && !fast && view.zoom <= 1.05)
+        dimensions(labels, item, project, w, h);
       else labels.replaceChildren();
       status.textContent = '';
     } catch {
@@ -186,10 +201,7 @@ export function mountViewer() {
     if (!item || item.id !== initialId || poster.hidden) hideOld();
     if (!item) return unavailable();
     byId('compact').textContent = item.lengthMm / 10 + ' см · ' + item.pack + ' шт.';
-    part.textContent =
-      (item.bracket === 'straight' ? 'Прямой' : 'Фигурный') +
-      ' · ' +
-      (item.hardware === 'white' ? 'белый' : 'чёрный');
+    caption();
     waiting();
     if (painter) schedule();
     else if (staticMode) unavailable();
@@ -207,17 +219,27 @@ export function mountViewer() {
     schedule(fast);
   }
   const angles = () => ({ yaw: view.yaw, pitch: view.pitch, zoom: view.zoom });
-  function showPart(on) {
-    view.closeup = on;
-    closeup.querySelector('span').textContent = on ? 'Все размеры' : 'Крепёж крупно';
-    closeup.setAttribute('aria-pressed', String(on));
-    part.hidden = !on;
+  function caption() {
+    part.hidden = !view.grain && !view.closeup;
+    if (!item || part.hidden) return;
+    part.textContent = view.grain
+      ? 'Цвет «' + describeShelf(item).color + '» · ' + item.lengthMm / 10 + ' см'
+      : (item.bracket === 'straight' ? 'Прямой' : 'Фигурный') +
+        ' · ' +
+        (item.hardware === 'white' ? 'белый' : 'чёрный');
+  }
+  function showPart(name) {
+    view.closeup = name === 'closeup';
+    view.grain = name === 'grain';
+    for (const [key, button] of Object.entries(parts))
+      button.setAttribute('aria-pressed', String(key === name));
+    caption();
   }
   function toggleDetails() {
     if (!view.detail) saved = angles();
     view.detail = !view.detail;
-    showPart(false);
-    closeup.hidden = !view.detail;
+    showPart('measured');
+    views.hidden = !view.detail;
     stage.querySelector('.mp-badge').hidden = view.detail;
     decor.hidden = view.detail;
     detail.setAttribute('aria-pressed', String(view.detail));
@@ -248,16 +270,17 @@ export function mountViewer() {
     pose(interior);
   }
   function center() {
-    pose(view.closeup ? fastener : view.detail ? measured : interior);
+    pose(view.grain ? timber : view.closeup ? fastener : view.detail ? measured : interior);
   }
   const zoom = (factor) => pose({ zoom: view.zoom * factor });
   for (const button of roomButtons) button.addEventListener('click', () => chooseRoom(button.dataset.room));
   detail.addEventListener('click', toggleDetails);
-  closeup.addEventListener('click', () => {
-    if (!view.closeup) savedDimensions = angles();
-    showPart(!view.closeup);
-    pose(view.closeup ? fastener : savedDimensions);
-  });
+  for (const [name, button] of Object.entries(parts))
+    button.addEventListener('click', () => {
+      if (!view.closeup && !view.grain) savedDimensions = angles();
+      showPart(name);
+      pose(view.grain ? timber : view.closeup ? fastener : savedDimensions);
+    });
   decor.addEventListener('click', () => setDecor(!view.decor));
   byId('zoom-in').addEventListener('click', () => zoom(1.25));
   byId('zoom-out').addEventListener('click', () => zoom(1 / 1.25));

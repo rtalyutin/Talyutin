@@ -1,6 +1,19 @@
 import { add, cross, material, scale, tau, unit } from './mesh.js';
 
-const { matte, wood, metal, fabric, ceramic, leaf, paper } = material;
+const { matte, joinery: wood, metal, fabric, ceramic, leaf, paper, stoneware } = material;
+
+// Two passes of corner cutting keep lips, feet and shoulder curves tangent.
+export function roundedProfile(points) {
+  for (let pass = 0; pass < 2; pass++) {
+    const smooth = [points[0]];
+    for (let i = 1; i < points.length; i++) {
+      for (const t of [0.25, 0.75]) smooth.push(points[i].map((x, k) => x * t + points[i - 1][k] * (1 - t)));
+    }
+    smooth.push(points.at(-1));
+    points = smooth;
+  }
+  return points;
+}
 
 export function random(seed) {
   return () => {
@@ -12,14 +25,40 @@ export function random(seed) {
 function blade(m, base, direction, width, tint) {
   const edge = unit(cross([0, 1, 0.03], direction));
   const top = unit(cross(direction, edge));
-  m.surface(4, 2, tint, leaf, (u, v) => {
-    const t = 2 * v - 1,
-      arch = Math.sin(Math.PI * u);
-    const curl = scale(top, (0.4 * arch - 0.32 * Math.abs(t) * arch - 0.6 * u * u) * width);
-    const p = add(base, add(scale(direction, u), add(scale(edge, width * t * arch), curl)));
-    const n = unit(add(top, add(scale(edge, 0.48 * t), scale(unit(direction), 0.7 * u - 0.3))));
-    return [p, n];
-  });
+  const axis = unit(direction);
+  const point = (u, t) => {
+    const arch = Math.sin(Math.PI * u) ** 0.82;
+    const folded = 0.42 * arch - 0.33 * Math.abs(t) * arch - 0.72 * u * u + 0.24 * t * u;
+    return add(
+      base,
+      add(scale(direction, u), add(scale(edge, width * t * arch), scale(top, width * folded)))
+    );
+  };
+  m.surface(
+    10,
+    4,
+    tint,
+    leaf,
+    (u, v) => {
+      const t = 2 * v - 1,
+        arch = Math.sin(Math.PI * u);
+      const n = unit(add(top, add(scale(edge, 0.51 * t * arch - 0.23 * u), scale(axis, 0.65 * u - 0.31))));
+      return [point(u, t), n];
+    },
+    4,
+    2
+  );
+  m.surface(
+    8,
+    1,
+    0xaab06c,
+    leaf,
+    (u, v) => {
+      const p = point(u * 0.91, 0);
+      return [add(p, add(scale(top, 0.008), scale(edge, (v - 0.5) * width * (0.107 - 0.084 * u)))), top];
+    },
+    0
+  );
 }
 
 function sprig(m, base, bend, height, size, rand) {
@@ -29,18 +68,18 @@ function sprig(m, base, bend, height, size, rand) {
   for (let i = 1; i <= count; i++) {
     const t = i / count;
     const point = add(base, [bend[0] * t * t, height * t, bend[1] * t]);
-    m.rod(previous, point, (0.11 - 0.065 * t) * size, 0x665238, matte, 5);
+    m.rod(previous, point, (0.11 - 0.065 * t) * size, 0x665238, matte, 8);
     previous = point;
     if (i < 3) continue;
     const a = rand() * tau;
     for (const angle of [a, a + Math.PI]) {
-      const length = (2 + rand() * 2.2) * size;
+      const length = (2.1 + rand() * 2.4) * size;
       const direction = [
         Math.sin(angle) * length,
         0.45 * length + rand() * size,
         Math.cos(angle) * length * 0.74,
       ];
-      blade(m, point, direction, (0.42 + rand() * 0.32) * size, colors[Math.floor(rand() * colors.length)]);
+      blade(m, point, direction, (0.54 + rand() * 0.41) * size, colors[Math.floor(rand() * colors.length)]);
     }
   }
 }
@@ -50,25 +89,29 @@ export function vase(m, origin, { tint = 0xe6d6ba, height = 11, greenery = true 
   m.footprint(origin, 3.55);
   m.lathe(
     origin,
-    [
-      [0, 0],
-      [0, 2.7],
-      [0.38, 3.55],
-      [0.23 * h, 4.24],
-      [0.45 * h, 4.6],
-      [0.64 * h, 4.18],
-      [0.76 * h, 3.35],
-      [0.85 * h, 2.18],
-      [0.91 * h, 1.66],
-      [h, 1.65],
-      [h + 0.07, 1.5],
-      [h, 1.26],
-      [h - 2, 1.1],
-      [h - 2.1, 0],
-    ],
+    roundedProfile([
+      [0, 0, 0],
+      [0, 2.77, 0],
+      [0.06, 2.93, 0],
+      [0.25, 2.92, 0],
+      [0.35, 3.54, 0.02],
+      [0.23 * h, 4.34, 0.075],
+      [0.45 * h, 4.71, 0.095],
+      [0.64 * h, 4.24, 0.088],
+      [0.76 * h, 3.42, 0.074],
+      [0.88 * h, 1.56, 0],
+      [h - 0.42, 1.52, 0],
+      [h - 0.14, 1.68, 0],
+      [h + 0.11, 1.53, 0],
+      [h + 0.09, 1.27, 0],
+      [h - 0.11, 1.18, 0],
+      [h - 2, 1.11, 0],
+      [h - 2.1, 0, 0],
+    ]),
     tint,
-    ceramic,
-    40
+    stoneware,
+    160,
+    24
   );
   if (!greenery) return;
   const rand = random(134);
@@ -88,7 +131,7 @@ export function plant(m, origin, tint = 0x9f4d30, size = 1) {
   m.footprint(origin, 3.45 * s);
   m.lathe(
     origin,
-    [
+    roundedProfile([
       [0, 0],
       [0, 3.1 * s],
       [0.25 * s, 3.3 * s],
@@ -98,11 +141,25 @@ export function plant(m, origin, tint = 0x9f4d30, size = 1) {
       [7 * s, 4.3 * s],
       [7 * s, 3.85 * s],
       [6 * s, 3.6 * s],
-    ],
+    ]),
     tint,
-    matte
+    stoneware,
+    64
   );
-  m.rod(add(origin, [0, 5 * s, 0]), add(origin, [0, 6.45 * s, 0]), 3.83 * s, 0x433322);
+  m.rod(add(origin, [0, 5 * s, 0]), add(origin, [0, 6.45 * s, 0]), 3.83 * s, 0x433322, matte, 48);
+  const soil = random(71);
+  for (let i = 0; i < 42; i++) {
+    const a = soil() * tau,
+      r = Math.sqrt(soil()) * 3.53 * s,
+      width = (0.11 + soil() * 0.18) * s;
+    m.ball(
+      add(origin, [r * Math.cos(a), 6.44 * s, r * Math.sin(a)]),
+      [width, width * 0.52, width * 0.72],
+      [0x31271e, 0x645036, 0x503b28][i % 3],
+      matte,
+      8
+    );
+  }
   const rand = random(92);
   for (let i = 0; i < 10; i++) {
     const a = (tau * i) / 10;
@@ -146,9 +203,23 @@ export function book(m, origin, tint, width = 16, h = 2.1, yaw = 0) {
   m.group(origin, [yaw], () => {
     for (const y of [0.09, h - 0.09]) m.box([0, y, 0], [width, 0.18, d], tint, 0.07, fabric);
     m.box([0, h * 0.5, 0], [width - 0.46, h - 0.34, d - 0.55], 0xf6e8d2, 0.07, paper);
-    m.box([0, h * 0.5, 4.81], [width, h, 0.42], tint, 0.19, fabric);
-    for (const x of [-0.4, -0.36, 0.37])
-      m.box([x * width, h * 0.5, 5.026], [0.09, h - 0.21, 0.015], 0xddbc7b, 0, metal);
+    m.box([0, h * 0.5, 4.78], [width, h, 0.55], tint, 0.26, fabric, 4);
+    const gold = 0xd6ac60;
+    for (const x of [-0.426, -0.403, 0.403, 0.426])
+      m.box([x * width, h * 0.5, 5.057], [0.062, h - 0.41, 0.019], gold, 0, metal);
+    for (const side of [-1, 1]) {
+      for (const row of [-1, 1])
+        m.box(
+          [side * width * 0.222, h * 0.5 + row * 0.16, 5.06],
+          [width * 0.247, 0.034, 0.017],
+          gold,
+          0,
+          metal
+        );
+      m.group([side * width * 0.054, h * 0.5, 5.06], [0, 0, Math.PI / 4], () =>
+        m.box([0, 0, 0], [0.24, 0.24, 0.02], gold, 0, metal)
+      );
+    }
   });
 }
 
@@ -173,29 +244,47 @@ export function coffee(m, x, y, z, tint = 0xf5ebd4, s = 1) {
   m.footprint([x, y, z], 2.65 * s);
   m.lathe(
     [x, y, z],
-    [
+    roundedProfile([
       [0, 0],
       [0, 2.36 * s],
+      [0.22 * s, 2.49 * s],
+      [0.36 * s, 2.43 * s],
       [0.5 * s, 2.6 * s],
       [1.2 * s, 3.15 * s],
       [3 * s, radius],
-      [height, radius * 1.03],
+      [height - 0.28, radius * 1.02],
+      [height, radius * 1.045],
       [height + 0.08, radius],
       [height - 0.06, radius - 0.19],
       [height - 1.4, radius - 0.24],
       [1.3, 2.51 * s],
       [1, 0],
-    ],
+    ]),
     tint,
-    ceramic
+    stoneware,
+    64
   );
   m.group([x - 3.15 * s, y + 3.68 * s, z], [], () => {
-    m.surface(22, 8, tint, ceramic, (u, v) => {
-      const a = u * Math.PI * 1.28 - 0.14 * Math.PI;
-      const b = v * tau;
-      const n = [-Math.sin(a) * Math.cos(b), Math.cos(a) * Math.cos(b), Math.sin(b)];
-      return [add([-2.28 * s * Math.sin(a), s * 2.08 * Math.cos(a), 0], scale(n, 0.43 * s)), n];
-    });
+    m.surface(
+      44,
+      18,
+      tint,
+      stoneware,
+      (u, v) => {
+        const a = u * Math.PI * 1.28 - 0.14 * Math.PI;
+        const b = v * tau;
+        const n = [-Math.sin(a) * Math.cos(b), Math.cos(a) * Math.cos(b), Math.sin(b)];
+        return [
+          add(
+            [-2.28 * s * Math.sin(a), s * 2.08 * Math.cos(a), 0],
+            scale(n, (0.41 + 0.22 * Math.cos(a) ** 8) * s)
+          ),
+          n,
+        ];
+      },
+      14,
+      6
+    );
   });
 }
 
@@ -204,7 +293,7 @@ export function bowl(m, origin, tint = 0xa66537, size = 1) {
   m.footprint(origin, 3.65 * s);
   m.lathe(
     origin,
-    [
+    roundedProfile([
       [0, 0],
       [0, 3 * s],
       [0.55 * s, 3.2 * s],
@@ -216,10 +305,10 @@ export function bowl(m, origin, tint = 0xa66537, size = 1) {
       [2 * s, 4.5 * s],
       [0.85 * s, 2.6 * s],
       [0.72 * s, 0],
-    ],
+    ]),
     tint,
     ceramic,
-    40
+    64
   );
 }
 

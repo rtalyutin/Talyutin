@@ -14,7 +14,7 @@ import {
   shelfOrder,
 } from '../public/studio/shelves.js';
 import { bracketMesh, kitMesh } from '../public/studio/shelves/model.js';
-import { stride } from '../public/studio/shelves/mesh.js';
+import { cross, dot, stride, sub } from '../public/studio/shelves/mesh.js';
 import { decorMesh, roomMesh } from '../public/studio/shelves/rooms.js';
 import { renderStudio } from '../studio.mjs';
 
@@ -181,16 +181,52 @@ test('A09 · missing or corrupt prices and unknown IDs never become free kits', 
   assert.ok(shelfOrder());
 });
 
-function checkMesh({ vertices, indices, footprints }) {
+function checkMesh({ vertices, indices, motion, footprints }) {
   assert.ok(footprints.every(Number.isFinite));
   assert.equal(footprints.length % 6, 0);
   assert.ok(footprints.length <= 16 * 6);
   assert.ok(vertices.length > 0);
   assert.equal(vertices.length % stride, 0);
   assert.ok(vertices.every(Number.isFinite));
-  assert.equal(indices.length % 3, 0);
-  assert.ok(indices.every((i) => i < vertices.length / stride));
+  for (const list of [indices, motion]) {
+    assert.ok(list.length > 0);
+    assert.equal(list.length % 3, 0);
+    assert.ok(list.every((i) => i < vertices.length / stride));
+  }
+  assert.ok(motion.length < indices.length);
 }
+
+test('A05 · full and moving shelf meshes close at the edge fillets, steel bends and screw recesses', () => {
+  for (const id of ['S60-O-F-B-1', 'S40-W-S-W-2']) {
+    const { vertices, indices, motion } = kitMesh(catalogue[id]);
+    // Merge seam vertices for the edge check only. Cap and side normals are distinct.
+    const xyz = (index, offset = 0) =>
+      vertices.subarray(index * stride + offset, index * stride + offset + 3);
+    const keys = Array.from({ length: vertices.length / stride }, (_, i) =>
+      Array.from(xyz(i), (x) => Math.round(x * 10000)).join(',')
+    );
+    for (const triangles of [indices, motion]) {
+      const edges = new Map();
+      for (let i = 0; i < triangles.length; i += 3) {
+        const [a, b, c] = triangles.subarray(i, i + 3);
+        const n = cross(sub(xyz(b), xyz(a)), sub(xyz(c), xyz(a)));
+        assert.ok(dot(n, n) > 1e-14 && dot(n, xyz(a, 3)) > 0, 'Non-degenerate outward face');
+        for (const [u, v] of [
+          [a, b],
+          [b, c],
+          [c, a],
+        ]) {
+          const key = keys[u] + '>' + keys[v];
+          edges.set(key, (edges.get(key) ?? 0) + 1);
+        }
+      }
+      for (const [key, count] of edges) {
+        assert.equal(count, 1);
+        assert.equal(edges.get(key.split('>').reverse().join('>')), 1);
+      }
+    }
+  }
+});
 
 test('A01 · generated board bounds match the entire catalogue in every interior and detail view', () => {
   assert.equal(Object.keys(rooms).length, 6);

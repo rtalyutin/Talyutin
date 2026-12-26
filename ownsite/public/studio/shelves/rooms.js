@@ -1,24 +1,52 @@
 import { Mesh, material, tau, unit } from './mesh.js';
-import { vase, stack, tree, plant, bowl, frame, book, books, coffee } from './props.js';
+import { vase, stack, tree, plant, bowl, frame, book, books, coffee, roundedProfile } from './props.js';
 
-const { plaster, fabric, wood, metal, ceramic } = material;
+const { plaster, fabric, joinery: wood, metal, ceramic } = material;
 
 function cushion(m, origin, size, tint, angles) {
   const [w, h, d] = size.map((v) => v / 2);
   const power = (x) => Math.sign(x) * Math.abs(x) ** 0.48;
   m.group(origin, angles, () => {
-    m.surface(48, 24, tint, fabric, (u, v) => {
-      const a = u * tau,
-        b = (v - 0.5) * Math.PI;
-      const x = power(Math.cos(b) * Math.sin(a)),
-        y = power(Math.sin(b)),
-        z = power(Math.cos(b) * Math.cos(a));
-      const wrinkle = 0.061 * Math.cos(21 * x + 2 * y) * y ** 8 + 0.035 * Math.sin(32 * y + 5 * x) * x ** 8;
-      return [
-        [w * x, h * y * (0.92 + 0.08 * x * x), d * z * (1 + wrinkle)],
-        unit([x ** 3 / w, y ** 3 / h, z ** 3 / d]),
-      ];
-    });
+    m.surface(
+      64,
+      32,
+      tint,
+      fabric,
+      (u, v) => {
+        const a = u * tau,
+          b = (v - 0.5) * Math.PI;
+        const x = power(Math.cos(b) * Math.sin(a)),
+          y = power(Math.sin(b)),
+          z = power(Math.cos(b) * Math.cos(a));
+        const wrinkle = 0.061 * Math.cos(21 * x + 2 * y) * y ** 8 + 0.035 * Math.sin(32 * y + 5 * x) * x ** 8;
+        return [
+          [w * x, h * y * (0.92 + 0.08 * x * x), d * z * (1 + wrinkle)],
+          unit([x ** 3 / w, y ** 3 / h, z ** 3 / d]),
+        ];
+      },
+      16,
+      10
+    );
+    // Narrow piped seam following the squeezed equator of the cushion.
+    m.surface(
+      104,
+      8,
+      tint,
+      fabric,
+      (u, v) => {
+        const a = u * tau;
+        const x = power(Math.sin(a)),
+          y = power(Math.cos(a));
+        const c = Math.cos(v * tau),
+          s = Math.sin(v * tau);
+        const [nx, ny] = unit([x ** 3 / w, y ** 3 / h, 0]);
+        return [
+          [w * x + 0.24 * nx * c, h * y * (0.92 + 0.08 * x * x) + 0.24 * ny * c, 0.24 * s],
+          [nx * c, ny * c, s],
+        ];
+      },
+      0
+    );
   });
 }
 
@@ -139,8 +167,17 @@ function kitchen(m) {
     [-24, -40, 21],
     [-16, -39, 18],
     [-18, -38, 24],
-  ])
-    m.ball([x, y, z], [3.3, 3.2, 3.3], 0xe59525);
+  ]) {
+    m.group([x, y, z], [x * 0.5, 0.35, 0.19], () => {
+      m.ball([0, 0, 0], [3.3, 3.2, 3.3], 0xe59525, material.citrus);
+      m.rod([0, 3.1, 0], [0.09, 3.48, 0], 0.13, 0x64502b);
+      for (let i = 0; i < 5; i++) {
+        m.group([0, 3.17, 0], [(i * tau) / 5], () => {
+          m.ball([0.24, 0, 0], [0.43, 0.071, 0.15], 0x627239, material.leaf, 12);
+        });
+      }
+    });
+  }
 }
 
 function nursery(m) {
@@ -260,19 +297,34 @@ function toy(m, x, y) {
   m.footprint([x, y, 9], 5, 4);
   const fur = 0xc0895d,
     pad = 0xeec995;
-  const ball = (a, b, z, w, h, d, c) => m.ball([x + a, y + b, z], [w, h, d], c, fabric, 20);
+  const ball = (a, b, z, w, h, d, c) => m.ball([x + a, y + b, z], [w, h, d], c, fabric, 36);
   for (const i of [-1, 1]) {
     ball(3.35 * i, 13.4, 7, 1.74, 1.84, 1.2, fur);
     ball(3.35 * i, 13.4, 7.6, 1.28, 1.37, 0.78, pad);
     ball(4.21 * i, 5.2, 8, 1.61, 2.78, 1.65, fur);
     ball(3.21 * i, 2, 10, 2.05, 2, 2.85, fur);
     ball(3.21 * i, 2, 12.31, 1.32, 1.42, 0.65, pad);
+    for (let toe = -1; toe <= 1; toe++)
+      ball(
+        3.21 * i + 0.51 * toe,
+        2.52 - 0.11 * toe ** 2,
+        12.88 - 0.07 * toe ** 2,
+        0.15,
+        0.23,
+        0.09,
+        0xb87e53
+      );
   }
   ball(0, 5.18, 7, 4.34, 4.96, 3.81, fur);
   ball(0, 5.18, 9.78, 2.72, 3.17, 1.4, pad);
   ball(0, 10.6, 7.75, 4.75, 4.34, 3.96, fur);
   ball(0, 9.35, 11, 2.26, 1.82, 1.65, pad);
-  for (const i of [-1, 1]) ball(i * 1.72, 11.38, 11.37, 0.35, 0.42, 0.3, 0x2c1d18);
+  for (const i of [-1, 1]) {
+    m.ball([x + i * 1.72, y + 11.38, 11.37], [0.35, 0.42, 0.3], 0x2c1d18, ceramic);
+    m.ball([x + i * 1.72 - 0.11, y + 11.51, 11.62], [0.068, 0.068, 0.04], 0xfff2d9, material.light, 12);
+    m.rod([x, y + 9.27, 12.67], [x + i * 0.43, y + 9.42, 12.63], 0.058, 0x684431, fabric, 10);
+  }
+  m.rod([x, y + 9.27, 12.67], [x, y + 9.83, 12.69], 0.048, 0x684431, fabric, 10);
   ball(0, 9.97, 12.5, 0.7, 0.5, 0.5, 0x482919);
 }
 
@@ -282,18 +334,39 @@ function tins(m, x, y) {
     m.footprint([x + i * 4.2, y, 7], 3.45);
     m.lathe(
       [x + i * 4.2, y, 7],
-      [
-        [0, 0],
-        [0, 2.9],
-        [0.35, 3.48],
-        [h - 0.3, 3.48],
-        [h, 3.12],
-        [h, 0],
-      ],
+      roundedProfile([
+        [0, 0, 0],
+        [0, 2.92, 0],
+        [0.19, 3.31, 0],
+        [0.44, 3.47, 0],
+        [0.85, 3.47, 0.038],
+        [h - 1, 3.47, 0.038],
+        [h - 0.53, 3.47, 0],
+        [h - 0.32, 3.48, 0],
+        [h, 3.15, 0],
+        [h, 0, 0],
+      ]),
       i === 1 ? 0x93492b : 0x5d715e,
-      ceramic
+      ceramic,
+      144,
+      24
     );
-    m.rod([x + i * 4.2, y + h, 7], [x + i * 4.2, y + h + 1, 7], 3.52, 0xc59050, wood, 32);
+    m.lathe(
+      [x + i * 4.2, y + h, 7],
+      roundedProfile([
+        [-0.03, 0],
+        [-0.03, 2.88],
+        [0.046, 3.19],
+        [0.11, 3.52],
+        [0.88, 3.52],
+        [1, 3.38],
+        [1, 0],
+      ]),
+      0xc59050,
+      wood,
+      64
+    );
+    m.rod([x + i * 4.2, y + h - 0.11, 7], [x + i * 4.2, y + h + 0.09, 7], 3.29, 0x53432e, metal, 64);
     m.ball([x + i * 4.2, y + h + 1.24, 7], [0.81, 0.68, 0.81], 0xa67247, wood);
   }
 }

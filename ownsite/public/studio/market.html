@@ -31,10 +31,20 @@
                 <span id="mp-scene">Гостиная</span>
                 <span id="mp-compact"></span>
               </div>
-              <button id="mp-closeup" type="button" aria-pressed="false" hidden>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"></circle><path d="m15 15 6 6M7 10h6M10 7v6"></path></svg>
-                <span>Крепёж крупно</span>
-              </button>
+              <div id="mp-views" role="group" aria-label="Что рассмотреть" hidden>
+                <button id="mp-measured" type="button" aria-pressed="true" aria-label="Размеры комплекта" title="Размеры комплекта">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 16 14-14 6 6L8 22zM13 5l3 3m-6 0 2 2m-5 1 3 3m-6 0 2 2"></path></svg>
+                  <span>Размеры</span>
+                </button>
+                <button id="mp-closeup" type="button" aria-pressed="false" aria-label="Крепёж крупно" title="Крепёж крупно">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v17h17M4 4l11 12M4 16h17M8 16a2 2 0 1 1-2-2"></path></svg>
+                  <span>Крепёж</span>
+                </button>
+                <button id="mp-grain" type="button" aria-pressed="false" aria-label="Доска крупно, фактура дерева" title="Доска крупно">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"></rect><path d="M2 9c5 0 6-4 12-1 3 2 5 1 8 1M2 15c5-1 5 3 11 1s6-3 9-2M8 12q2-2 5 0-3 2-5 0Z"></path></svg>
+                  <span>Доска</span>
+                </button>
+              </div>
               <span id="mp-part" hidden></span>
               <button id="mp-decor" type="button" aria-label="Декор на полках" aria-pressed="true" title="Убрать декор">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle><path class="mp-slash" d="M3 3l18 18"></path></svg>

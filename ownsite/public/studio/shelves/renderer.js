@@ -1,5 +1,5 @@
 import { add, cross, dot, scale, unit, stride } from './mesh.js';
-import { bracketMesh, kitMesh } from './model.js';
+import { boardMesh, bracketMesh, kitMesh } from './model.js';
 import { roomMesh, decorMesh } from './rooms.js';
 import { vertex, fragment, shadowVertex, shadowFragment } from './shaders.js';
 
@@ -11,30 +11,36 @@ function matrix(rows) {
   return new Float32Array(rows[0].flatMap((_, i) => rows.map((row) => row[i])));
 }
 
-function lightSpace() {
-  const x = unit(cross(up, sun));
-  const y = cross(sun, x);
+function lightSpace(size) {
+  const u = unit(cross(up, sun));
+  const x = scale(u, 2 / size);
+  const y = scale(cross(sun, u), 2 / size);
+  const center = [0, 2, 7];
   return matrix([
-    [...scale(x, 1 / 105), 0],
-    [...scale(y, 1 / 105), 0],
+    [...x, -dot(x, center)],
+    [...y, -dot(y, center)],
     [...scale(sun, -1 / 200), 0],
     [0, 0, 0, 1],
   ]);
 }
 
-export function perspective({ yaw, pitch, zoom, detail, closeup, thumbnail }, item, aspect) {
-  const focus = [0, thumbnail ? -42 : closeup ? 3.35 : detail ? 1.8 : 1, 7.25];
+export function perspective({ yaw, pitch, zoom, detail, closeup, grain, thumbnail }, item, aspect) {
+  const focus = grain
+    ? [item.lengthMm / 20 - 5.8, 1, 8.15]
+    : [0, thumbnail ? -42 : closeup ? 3.35 : detail ? 1.8 : 1, 7.25];
   const normal = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
   const right = unit(cross(up, normal)),
     top = cross(normal, right);
   const width = thumbnail
     ? 128
-    : closeup
-      ? Math.max(20, 16 * aspect)
-      : detail
-        ? Math.max(item.lengthMm / 10 + 26, (item.pack === 2 ? 65 : 44) * aspect)
-        : Math.max(94, 77 * aspect);
-  const distance = detail ? width * 1.72 : Math.min(190, width * 1.72);
+    : grain
+      ? Math.max(24, 19 * aspect)
+      : closeup
+        ? Math.max(20, 16 * aspect)
+        : detail
+          ? Math.max(item.lengthMm / 10 + 26, (item.pack === 2 ? 65 : 44) * aspect)
+          : Math.max(94, 77 * aspect);
+  const distance = grain ? Math.max(98, width * 1.72) : detail ? width * 1.72 : Math.min(190, width * 1.72);
   const eye = add(focus, scale(normal, distance));
   const near = distance * 0.1,
     far = distance * 5;
@@ -79,7 +85,7 @@ function program(gl, vs, fs) {
   return result;
 }
 
-function buffers(gl, { vertices, indices, footprints }) {
+function buffers(gl, { vertices, indices, motion, footprints }) {
   const vao = gl.createVertexArray();
   const vertexBuffer = gl.createBuffer(),
     indexBuffer = gl.createBuffer();
@@ -87,7 +93,9 @@ function buffers(gl, { vertices, indices, footprints }) {
   gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
   gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices.byteLength + motion.byteLength, gl.STATIC_DRAW);
+  gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, indices);
+  gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, indices.byteLength, motion);
   for (let i = 0; i < 4; i++) {
     gl.enableVertexAttribArray(i);
     gl.vertexAttribPointer(i, i === 3 ? 1 : 3, gl.FLOAT, false, stride * 4, i * 12);
@@ -95,9 +103,14 @@ function buffers(gl, { vertices, indices, footprints }) {
   gl.bindVertexArray(null);
   return {
     footprints,
-    draw() {
+    draw(fast) {
       gl.bindVertexArray(vao);
-      gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_INT, 0);
+      gl.drawElements(
+        gl.TRIANGLES,
+        fast ? motion.length : indices.length,
+        gl.UNSIGNED_INT,
+        fast ? indices.byteLength : 0
+      );
     },
     dispose() {
       gl.deleteVertexArray(vao);
@@ -114,14 +127,17 @@ function texture(gl, unit) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 }
 
-function lighting(gl) {
+export function noisePixels() {
   let seed = 127;
-  const noise = Uint8Array.from({ length: 256 * 256 }, () => {
+  return Uint8Array.from({ length: 256 * 256 }, () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed >>> 24;
   });
+}
+
+function lighting(gl) {
   texture(gl, 0);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 256, 256, 0, gl.RED, gl.UNSIGNED_BYTE, noise);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 256, 256, 0, gl.RED, gl.UNSIGNED_BYTE, noisePixels());
   texture(gl, 1);
   gl.texImage2D(
     gl.TEXTURE_2D,
@@ -153,19 +169,20 @@ export function createRenderer(canvas) {
     powerPreference: 'low-power',
   });
   if (!gl) return null;
-  const scene = program(gl, vertex, fragment);
   const shadows = program(gl, shadowVertex, shadowFragment);
-  const light = lightSpace(),
-    depth = lighting(gl);
-  const location = (name) => gl.getUniformLocation(scene, name);
+  const depth = lighting(gl);
   gl.enable(gl.DEPTH_TEST);
-  gl.useProgram(shadows);
-  gl.uniformMatrix4fv(gl.getUniformLocation(shadows, 'sun'), false, light);
-  gl.useProgram(scene);
-  gl.uniformMatrix4fv(location('sun'), false, light);
-  gl.uniform3fv(location('light'), sun);
-  gl.uniform1i(location('noiseMap'), 0);
-  gl.uniform1i(location('shadowMap'), 1);
+  function appearance(fast) {
+    const scene = program(gl, vertex, fragment(fast));
+    const location = (name) => gl.getUniformLocation(scene, name);
+    gl.useProgram(scene);
+    gl.uniform3fv(location('light'), sun);
+    gl.uniform1i(location('noiseMap'), 0);
+    gl.uniform1i(location('shadowMap'), 1);
+    return { scene, location };
+  }
+  const moving = appearance(true),
+    still = appearance(false);
   const batches = new Map();
   let dirty = true;
 
@@ -178,30 +195,49 @@ export function createRenderer(canvas) {
     else batches.set(name, { key, ...buffers(gl, build()) });
     dirty = true;
   }
-  function drawAll() {
-    for (const batch of batches.values()) batch.draw();
+  function drawAll(fast = false) {
+    // The kit has outward-facing, closed surfaces. Interior props include
+    // two-sided leaves and textile panels and need both sides of their mesh.
+    gl.enable(gl.CULL_FACE);
+    batches.get('kit')?.draw(fast);
+    gl.disable(gl.CULL_FACE);
+    batches.get('decor')?.draw(fast);
+    batches.get('room')?.draw(fast);
   }
   return function render(item, view, fast = false) {
     if (gl.isContextLost()) throw Error('Context lost');
-    const { room, detail, decor, closeup, thumbnail } = view;
+    const { room, detail, decor, closeup, grain, thumbnail } = view;
     layer('room', detail ? null : room, () => roomMesh(room));
-    const kitKey = closeup ? item.bracket + item.hardware : item.id + detail;
+    const kitKey = closeup
+      ? item.bracket + item.hardware
+      : grain
+        ? item.lengthMm + item.finish
+        : item.id + detail;
     layer('kit', thumbnail ? null : kitKey, () =>
-      closeup ? bracketMesh(item) : kitMesh(item, detail ? 3 : 0)
+      closeup ? bracketMesh(item) : grain ? boardMesh(item) : kitMesh(item, detail ? 3 : 0)
     );
     layer('decor', thumbnail || detail || !decor ? null : room + item.pack + item.lengthMm, () =>
       decorMesh(room, item)
     );
     if (dirty) {
+      // Keep sub-millimetre shadows on the drive recess and rolled steel edges.
+      const size = closeup ? 21 : detail ? item.lengthMm / 10 + 30 : 210;
+      const light = lightSpace(size);
       const contacts = new Float32Array(16 * 6);
       let n = 0;
       for (const batch of batches.values()) {
         contacts.set(batch.footprints, n);
         n += batch.footprints.length;
       }
-      gl.uniform3fv(location('props[0]'), contacts);
-      gl.uniform1i(location('propCount'), n / 6);
+      for (const { scene, location } of [moving, still]) {
+        gl.useProgram(scene);
+        gl.uniformMatrix4fv(location('sun'), false, light);
+        gl.uniform1f(location('shadowSpan'), size);
+        gl.uniform3fv(location('props[0]'), contacts);
+        gl.uniform1i(location('propCount'), n / 6);
+      }
       gl.useProgram(shadows);
+      gl.uniformMatrix4fv(gl.getUniformLocation(shadows, 'sun'), false, light);
       gl.bindFramebuffer(gl.FRAMEBUFFER, depth);
       gl.viewport(0, 0, shadowSize, shadowSize);
       gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -210,16 +246,17 @@ export function createRenderer(canvas) {
       dirty = false;
     }
     const { camera, eye, project } = perspective(view, item, canvas.width / canvas.height);
+    const { scene, location } = fast ? moving : still;
     gl.useProgram(scene);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniformMatrix4fv(location('camera'), false, camera);
     gl.uniform3fv(location('eye'), eye);
     gl.uniform1f(location('span'), thumbnail ? 0 : item.lengthMm / 20);
-    gl.uniform1f(location('level'), item.pack === 2 ? 14 : 0);
+    gl.uniform1f(location('level'), item.pack === 2 && !grain && !closeup ? 14 : 0);
+    gl.uniform1i(location('closeup'), Boolean(closeup));
     gl.uniform1i(location('detail'), detail);
-    gl.uniform1i(location('fast'), fast);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    drawAll();
+    drawAll(fast);
     return project;
   };
 }
