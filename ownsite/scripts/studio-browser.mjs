@@ -270,10 +270,13 @@ test('Yaroslavl 3D has touch controls for running, flying and changing altitude'
     const stick = await page.locator('#city-stick').boundingBox();
     const [x] = await cityCamera(page);
     await page.touchscreen.tap(stick.x + stick.width / 2, stick.y + 12);
-    await page.waitForFunction(
-      (x) => Number(document.querySelector('#city-map').dataset.view.split(',')[0]) !== x,
-      x
-    );
+    // A tap can span more than one animation frame. The camera link is
+    // updated after movement stops, while data-view tracks the drawn frame.
+    await page.waitForFunction((x) => {
+      const drawn = document.querySelector('#city-map').dataset.view;
+      const settled = new URLSearchParams(location.hash.slice(1)).get('camera');
+      return Number(drawn.split(',')[0]) !== x && drawn === settled;
+    }, x);
   }
   const [x, y, height] = await cityCamera(page);
   await page.tap('#city-in');
