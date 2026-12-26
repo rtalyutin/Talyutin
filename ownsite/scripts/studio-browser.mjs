@@ -84,6 +84,52 @@ async function session(t, { block = [], base = origin, counterScript, ...options
   return { page, context, requests, metrics, goals };
 }
 
+test('Yaroslavl 3D shares dates and landmark IDs with the atlas under the site CSP', async (t) => {
+  const { page, requests } = await session(t, { viewport: { width: 900, height: 660 } });
+  page.setDefaultTimeout(40000);
+  await page.goto(origin + '/yaroslavl#mode=3d&compare=1911,2026&view=curtain&split=33');
+  await page.waitForSelector('#city-map[data-dates="1911,2026"]');
+  assert.equal(await page.getAttribute('#city-map', 'data-renderer'), 'WebGL2');
+  assert.equal(await page.getAttribute('#city-seam', 'aria-valuenow'), '33');
+  await page.evaluate(axe.source);
+  await page.evaluate(() => document.fonts.ready);
+  await checkAccessibility(page);
+  const paths = () => requests.map(({ url }) => new URL(url).pathname);
+  assert.ok(!paths().some((name) => /\/\d{4}\.webp$/.test(name)));
+  assert.equal(paths().filter((name) => name === '/yaroslavl/city3d-layout.bin').length, 1);
+  assert.ok(
+    requests
+      .filter(({ url }) => url.includes('/city3d-'))
+      .every(({ url }) => {
+        const request = new URL(url);
+        return request.origin === origin && /^[0-9a-f]{16}$/.test(request.searchParams.get('v'));
+      })
+  );
+  await page.click('#city-one');
+  await page.waitForSelector('#city-map[data-dates="2026"]');
+  await page.click('#city-search');
+  await page.fill('#search', 'Успенский собор');
+  await page.click('#rows [data-row="41778"]');
+  await page.waitForSelector('#story[open] #city-focus:enabled');
+  assert.equal(await page.textContent('#story-title'), 'Успенский собор');
+  await page.click('#city-focus');
+  await page.waitForSelector('#city-map[data-selected="41778"]');
+  await page.waitForFunction(() =>
+    performance
+      .getEntriesByType('resource')
+      .some(
+        (item) => new URL(item.name).pathname.includes('/yaroslavl/city3d-tile-') && item.encodedBodySize > 0
+      )
+  );
+  await page.click('#city-exit');
+  await page.waitForSelector('#picture-a:enabled');
+  await page.waitForSelector('#picture-b:enabled');
+  assert.equal(await page.textContent('#stamp-a'), '1911');
+  assert.equal(await page.textContent('#stamp-b'), '2026');
+  assert.ok(!page.url().includes('mode=3d'));
+  await checkAccessibility(page);
+});
+
 for (const mobile of [false, true]) {
   test('Yaroslavl fullscreen keeps the active frame and bottom timeline, mobile=' + mobile, async (t) => {
     const { page, requests } = await session(

@@ -10,7 +10,7 @@
 - [Лаборатория поведения ИИКота на /cat-modeler](docs/cat-modeler.md)
 - [Симуляция «Песни двух рифов» и фильм на /simworld](docs/simworld.md)
 - [Атлас Переславля на /pereslavl](docs/pereslavl.md)
-- [Атлас Ярославля на /yaroslavl](docs/yaroslavl.md)
+- [Атлас и 3D-карта Ярославля на /yaroslavl](docs/yaroslavl.md)
 - [Прогулка по Стрелке на /yaroslavl-walk](docs/yaroslavl-walk.md)
 
 ## Портфолио

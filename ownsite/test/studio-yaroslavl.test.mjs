@@ -60,6 +60,85 @@ function checkPacket(bytes, expected) {
   assert.equal(webp.readUInt16LE(28), 736 + 48 * Math.ceil(count / 14));
 }
 
+// Decode the city directory separately from atlas.js. A valid hash on a stale
+// tile alone cannot guarantee that the houses belong to this edition.
+async function cityAssets(data, profiles) {
+  const { city } = data;
+  assert.equal(city?.format, 'Y3D1');
+  assert.equal(city.count, 43838);
+  assert.equal(city.blocks, 3294);
+  assert.equal(city.quarters.length, 173);
+  assert.equal(city.quarterSize, 336);
+  assert.deepEqual(city.grid, [1541, 1781]);
+  assert.deepEqual(city.origin, [-3640, -1680]);
+  assert.equal(city.cell, 3.5);
+  assert.equal(city.eras.length, 12);
+  assert.equal(city.seasons.length, 28);
+  for (const list of [city.eras, city.seasons, city.quarters]) {
+    assert.deepEqual(
+      list,
+      [...new Set(list)].sort((a, b) => a - b)
+    );
+    assert.ok(list.every((n) => Number.isSafeInteger(n) && n >= 0));
+  }
+  const unpack = async (name) => gunzipSync(await read(name), { maxOutputLength: 20 * 1024 * 1024 });
+  const names = new Set(['city3d-forms.bin', 'city3d-layout.bin']);
+  const bytes = await unpack('city3d-layout.bin');
+  const size = bytes.readUInt32LE(0);
+  assert.equal(size % 4, 0);
+  assert.equal(bytes.length, 4 + size + 4 * city.count * (city.eras.length + 13));
+  const directory = JSON.parse(bytes.toString('utf8', 4, 4 + size));
+  assert.equal(directory.format, city.format);
+  assert.deepEqual(directory.binding, [data.world, data.catalogue, data.assets['profiles.bin']]);
+  assert.equal(directory.dates.length, data.calendar.length);
+  for (const [i, [era, a, b, t, boats]] of directory.dates.entries()) {
+    assert.equal(era, city.eras.filter((date) => date <= data.calendar[i]).at(-1));
+    assert.ok(city.seasons.includes(a) && city.seasons.includes(b) && t >= 0 && t <= 1);
+    for (const [id, x, y] of boats) {
+      assert.equal(profiles.objects[id][6], 'navigation');
+      assert.ok(Number.isFinite(x) && Number.isFinite(y));
+    }
+  }
+  const rows = profiles.objects.concat(directory.extra);
+  assert.equal(rows.length - 1, city.count);
+  const models = JSON.parse(await unpack('city3d-forms.bin'));
+  assert.deepEqual(new Set(Object.keys(models.base)), new Set(rows.slice(1).map((row) => row[0])));
+  for (const [key, shape] of Object.entries(models.overview)) {
+    assert.ok(shape.length < models.base[key].length);
+    assert.equal(Buffer.from(shape, 'base64').toString('ascii', 0, 4), 'YAR1');
+  }
+  const houses = new Set([...Object.keys(profiles.houses), ...Object.keys(directory.houses)]);
+  assert.equal(houses.size, city.blocks);
+  assert.deepEqual(Object.keys(directory.quarters).map(Number), city.quarters);
+  for (const id of city.quarters) {
+    const name = 'city3d-tile-' + id + '.bin';
+    names.add(name);
+    const pack = JSON.parse(await unpack(name));
+    const ids = directory.quarters[id];
+    assert.equal(Object.keys(pack).length, ids.length);
+    for (const row of ids) {
+      const key = rows[row][0];
+      assert.ok(houses.delete(key), key);
+      assert.equal(Buffer.from(pack[key], 'base64').toString('ascii', 0, 4), 'YAR1');
+      if (row > data.count) assert.equal(directory.houses[key][9], name);
+    }
+  }
+  assert.equal(houses.size, 0);
+  for (const era of city.eras) {
+    const name = 'city3d-land-' + era + '.bin';
+    names.add(name);
+    assert.equal((await unpack(name)).length, city.grid[0] * city.grid[1] * 2);
+  }
+  for (const year of city.seasons) {
+    const name = 'city3d-cover-' + year + '.webp';
+    names.add(name);
+    const payload = await read(name);
+    assert.equal(payload.toString('ascii', 8, 16), 'WEBPVP8 ');
+    assert.deepEqual([payload.readUInt16LE(26), payload.readUInt16LE(28)], city.paint);
+  }
+  return names;
+}
+
 test('Yaroslavl serves exactly one complete, self-consistent atlas edition', async () => {
   const { source, files } = JSON.parse(await read('manifest.json'));
   assert.match(source, /^[a-f0-9]{64}$/);
@@ -244,6 +323,7 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
   }
   const packets = detailPackets(data);
   const required = new Set([
+    ...(await cityAssets(data, profiles)),
     ...packets.keys(),
     'profiles.bin',
     'centre.json.gz',
