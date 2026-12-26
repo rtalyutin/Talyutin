@@ -75,6 +75,16 @@ function enable(counter, direct) {
     send('studio_example', { niche });
   }
   document.addEventListener('studio:example', ({ detail }) => example(detail));
+  if (service === 'marketplace') {
+    document.addEventListener(
+      'studio:seller',
+      () => {
+        example('shelves');
+        send('studio_seller_view');
+      },
+      { once: true }
+    );
+  }
   document.getElementById('answers')?.addEventListener(
     'input',
     () => {

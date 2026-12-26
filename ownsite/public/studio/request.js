@@ -133,10 +133,16 @@ if (market) {
     const next = link.dataset.requestIntent;
     if (next === 'review' || next === 'launch') {
       selectIntent(next, true);
-      // The native fragment jump can reset focus after the click handler.
-      requestAnimationFrame(() => {
+      // Firefox can paint before a native fragment jump. Wait for the jump itself.
+      const focusAnswer = () => {
         if (intent === next && !form.hidden && location.hash === '#contact') answer.focus();
-      });
+      };
+      if (location.hash === '#contact') {
+        // A second visit to the same fragment does not fire hashchange.
+        event.preventDefault();
+        byId('contact').scrollIntoView({ block: 'start' });
+        focusAnswer();
+      } else window.addEventListener('hashchange', focusAnswer, { once: true });
     }
   });
 }

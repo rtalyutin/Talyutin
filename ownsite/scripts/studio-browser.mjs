@@ -480,8 +480,8 @@ for (const service of catalogue) {
       await page.uncheck('#windows');
       await page.check('#windows');
     } else if (service === 'marketplace') {
-      await page.click('[data-length="100"]');
-      await page.click('[data-wood="ash"]');
+      await page.click('[data-length="50"]');
+      await page.click('[data-finish="wenge"]');
     } else if (service === 'ai-code') {
       await page.click('#case-1-story summary');
       assert.ok(await page.isVisible('#case-1-story p'));
@@ -672,7 +672,7 @@ test(
       await view;
       await page.click('.hero-actions .text-link');
       if (service === 'direct') await page.uncheck('#windows');
-      if (service === 'marketplace') await page.click('[data-length="100"]');
+      if (service === 'marketplace') await page.click('[data-length="50"]');
       await page.click('[data-cta="hero"]');
       await page.click('#details summary');
       await page.fill('#detail-0', 'CITY_AUDIT_1288');
@@ -835,7 +835,7 @@ test('JS disabled, blocked storage, missing modules, forced colors and reduced m
       'https://t.me/evieer'
     );
     assert.equal(await plain.locator('details details').count(), 0);
-    if (service === 'marketplace') assert.equal(await plain.textContent('#mp-total'), '4 300 ₽');
+    if (service === 'marketplace') assert.equal(await plain.textContent('#mp-total'), '1 600 ₽');
     if (service === 'ai-code') assert.ok(await plain.isVisible('#case-1 .outcome'));
     if (service === 'support') {
       assert.equal((await plain.textContent('#pricing div')).trim(), 'от 9 900 ₽ в месяц');
@@ -1353,30 +1353,30 @@ async function checkSlide(page, service) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 }
 
-async function checkShelf(page, length, wood, delivery, total) {
-  for (const [name, value] of Object.entries({ length, wood, delivery })) {
+async function checkShelf(page, id, delivery, total) {
+  const [size, finish, bracket, hardware, pack] = id.split('-');
+  const expected = {
+    length: size.slice(1),
+    finish: { W: 'white', O: 'oak', V: 'wenge' }[finish],
+    bracket: bracket === 'S' ? 'straight' : 'curved',
+    hardware: hardware === 'W' ? 'white' : 'black',
+    pack,
+    delivery,
+  };
+  for (const [name, value] of Object.entries(expected)) {
     const attribute = 'data-' + name;
     const active = page.locator(`#mp-options [${attribute}][aria-pressed="true"]`);
     assert.equal(await active.count(), 1);
     assert.equal(await active.getAttribute(attribute), value);
   }
-  const fees = { pickup: '0 ₽', city: '500 ₽' };
-  const routes = { pickup: /самовывоз/i, city: /Ярославл/i };
-  assert.equal(
-    (await page.textContent('[data-delivery="' + delivery + '"] small')).replace('+', ''),
-    fees[delivery]
-  );
-  assert.equal(await page.getAttribute('.mp-product', 'data-size'), length);
-  assert.equal(await page.getAttribute('.mp-product', 'data-material'), wood);
-  assert.equal(await page.textContent('#mp-fee'), fees[delivery]);
-  assert.equal(await page.textContent('#mp-material'), wood === 'ash' ? '400 ₽' : '0 ₽');
-  assert.ok(await page.locator('.mp-length-' + length).isVisible());
+  assert.equal(await page.textContent('#mp-code'), id);
+  assert.equal(await page.textContent('#mp-fee'), delivery === 'city' ? '500 ₽' : '0 ₽');
   assert.equal(await page.textContent('#mp-total'), total);
   const order = await page.textContent('#mp-order');
-  assert.ok(order.includes(length + ' × 20 см'), order);
-  assert.match(order, wood === 'oak' ? /дуба/i : /ясеня/i);
-  assert.match(order, routes[delivery]);
-  assert.ok(order.includes(total), order);
+  assert.ok(order.includes(id));
+  assert.ok(order.includes(size.slice(1) + ' × 14 × 2 см'), order);
+  assert.match(order, delivery === 'city' ? /Ярославлю/ : /самовывоз/);
+  assert.ok(order.endsWith(total), order);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 }
 
@@ -1563,43 +1563,46 @@ for (const mobile of [false, true]) {
     assert.equal(calls[1][2], origin + '/marketplace');
     if (!mobile) await checkLinks(page);
     await page.click('[data-cta="examples"]');
-    assert.ok(await page.isVisible('#mp-order'));
-    await checkShelf(page, '100', 'ash', 'city', '4 300 ₽');
+    await page.waitForSelector('#mp-model[data-kit="S60-O-F-W-1"]');
+    assert.ok(await page.isHidden('#mp-selected'));
+    assert.equal(await page.inputValue('#mp-width'), '');
     assert.equal(await page.locator('[data-delivery=region]').count(), 0);
-    for (const [length, price] of [
-      ['60', 2400],
-      ['80', 2900],
-      ['100', 3400],
-    ]) {
-      await page.click(`#mp-options [data-length="${length}"]`);
-      for (const wood of ['oak', 'ash']) {
-        await page.click(`#mp-options [data-wood="${wood}"]`);
-        for (const [delivery, fee] of [
-          ['pickup', 0],
-          ['city', 500],
-        ]) {
-          const option = page.locator(`#mp-options [data-delivery="${delivery}"]`);
-          await option.press('Space');
-          assert.ok(await option.evaluate((el) => document.activeElement === el));
-          const total = price + (wood === 'ash' ? 400 : 0) + fee;
-          await checkShelf(
-            page,
-            length,
-            wood,
-            delivery,
-            total.toLocaleString('ru-RU').replace(/\s/g, ' ') + ' ₽'
-          );
-        }
-      }
-    }
+    await checkShelf(page, 'S60-O-F-W-1', 'pickup', '1 600 ₽');
+    await page.fill('#mp-width', '73');
+    assert.ok(await page.isHidden('#mp-total'));
+    assert.ok(await page.isDisabled('#mp-show'));
+    await page.press('#mp-width', 'Enter');
+    assert.match(await page.textContent('#mp-remainder'), /13 см, по 6,5 см/);
+    assert.ok(await page.isDisabled('[data-length="80"]'));
+    assert.match(await page.textContent('#mp-shortfalls'), /80 см — не хватает 7 см/);
+    await page.click('[data-pack="2"]');
+    await page.click('[data-room="kitchen"]');
+    await page.click('[data-hardware="black"]');
+    await checkShelf(page, 'S60-O-F-B-2', 'pickup', '3 000 ₽');
+    await page.press('[data-delivery="city"]', 'Space');
+    assert.ok(await page.locator('[data-delivery="city"]:focus').count());
+    await checkShelf(page, 'S60-O-F-B-2', 'city', '3 500 ₽');
+    await page.waitForSelector('#mp-model[data-kit="S60-O-F-B-2"][data-scene="kitchen"]');
     await checkAccessibility(page);
+    await page.click('#mp-show');
+    await page.waitForSelector('#mp-result-title:focus');
     const choices = await page.textContent('#mp-order');
+    assert.match(choices, /Свободная ширина 73 см/);
+    assert.match(choices, /Комплект 3 000 ₽ \+ доставка по Ярославлю 500 ₽/);
+    assert.equal(new URL(page.url()).hash, '#mp-selected');
+    await checkAccessibility(page);
+    await page.click('#mp-back');
+    await page.waitForSelector('#mp-show:focus');
+    assert.equal(await page.inputValue('#mp-width'), '73');
+    assert.equal(await page.getAttribute('[data-room="kitchen"]', 'aria-pressed'), 'true');
+    assert.equal(await page.textContent('#mp-order'), choices);
     await page.evaluate(() => {
       location.hash = 'terms';
     });
     await page.goBack();
     assert.equal(new URL(page.url()).hash, '#examples');
     assert.equal(await page.textContent('#mp-order'), choices);
+    await goals('studio_seller_view', 1);
     await page.click('#matrix-theme-toggle');
     assert.equal(await page.getAttribute('html', 'data-matrix-theme'), 'light');
     await page.click('[data-cta="hero"]');
@@ -1618,7 +1621,7 @@ for (const mobile of [false, true]) {
     const draft = await page.inputValue('#message');
     assert.ok(draft.includes(link));
     assert.match(draft, /Хочу бесплатный разбор товара[\s\S]*32[\s\S]*Кострома/);
-    assert.doesNotMatch(draft, /дуба|ясеня|× 20 см|2 900 ₽|4 700 ₽|самовывоз|Ярославской области/i);
+    assert.doesNotMatch(draft, /дуб|лиственниц|× 14|3 500 ₽|S60-O-F-B-2|самовывоз|Ярославлю/i);
     await checkAccessibility(page);
     assert.doesNotMatch(JSON.stringify(requests), /SHOP_PRIVATE|t\.me\//);
     await goals('studio_draft_ready', 1);
@@ -1635,6 +1638,493 @@ for (const mobile of [false, true]) {
   });
 }
 
+test('marketplace A02/A03 · applied width, centring, errors and hardware stay in sync', async (t) => {
+  const { page } = await session(t);
+  await page.goto(origin + '/marketplace#examples');
+  await page.waitForSelector('#mp-model[data-kit]');
+  const checkBlocked = async () => {
+    assert.ok(await page.isHidden('#mp-cost'));
+    assert.equal(await page.textContent('#mp-total'), '');
+    assert.equal(await page.textContent('#mp-order'), '');
+    assert.ok(await page.isDisabled('#mp-show'));
+    assert.ok(await page.isDisabled('#mp-copy'));
+  };
+  const measure = async (value) => {
+    await page.fill('#mp-width', value);
+    await checkBlocked();
+    await page.click('#mp-apply');
+  };
+  await measure('39');
+  await checkBlocked();
+  assert.match(await page.textContent('#mp-width-status'), /Самая короткая полка — 40 см/);
+  assert.equal(await page.locator('[data-length]:disabled').count(), 4);
+  assert.equal(await page.getAttribute('#mp-width', 'aria-invalid'), 'true');
+  await page.evaluate(() => (location.hash = 'mp-selected'));
+  await page.waitForSelector('#mp-width:focus');
+  assert.ok(await page.isHidden('#mp-selected'));
+  await page.evaluate(() => (location.hash = 'examples'));
+  for (const [text, length] of [
+    ['40', 40],
+    ['80', 80],
+    ['73', 60],
+    ['73,1', 60],
+    ['73.1', 60],
+  ]) {
+    await measure(text);
+    assert.equal(await page.getAttribute('[data-length][aria-pressed=true]', 'data-length'), String(length));
+    const pct = await page
+      .locator('#mp-board')
+      .evaluate((board) => (100 * board.clientWidth) / board.parentElement.clientWidth);
+    assert.ok(Math.abs(pct - (length / Number(text.replace(',', '.'))) * 100) < 0.3);
+    const rest = await page.textContent('#mp-remainder');
+    if (length !== 60) assert.match(rest, /впритык\. Уточните место под крепления/);
+    else if (text === '73') assert.match(rest, /13 см, по 6,5 см/);
+    else {
+      assert.match(rest, /13,1 см, по 6,55 см/);
+      assert.match(await page.textContent('#mp-shortfalls'), /не хватает 6,9 см/);
+      assert.ok(await page.isDisabled('[data-length="80"]'));
+    }
+  }
+  await page.click('[data-length="50"]');
+  assert.match(await page.textContent('#mp-remainder'), /23,1 см, по 11,55 см/);
+  for (const value of ['-2', 'абв', '73.01', '1000', '0']) {
+    await measure(value);
+    await checkBlocked();
+    assert.match(await page.textContent('#mp-width-status'), /от 0,1 до 999,9 см/);
+  }
+  await page.click('#mp-clear');
+  assert.equal(await page.inputValue('#mp-width'), '');
+  assert.ok(await page.isEnabled('[data-length="80"]'));
+  assert.doesNotMatch(await page.textContent('#mp-order'), /Свободная ширина/);
+  await checkShelf(page, 'S50-O-F-W-1', 'pickup', '1 400 ₽');
+  await page.click('[data-room=bedroom]');
+  await page.click('[data-bracket=straight]');
+  for (const [finish, color, replaced] of [
+    ['oak', 'white', false],
+    ['wenge', 'black', true],
+    ['oak', 'black', false],
+    ['white', 'white', true],
+  ]) {
+    await page.click('[data-finish=' + finish + ']');
+    assert.equal(await page.getAttribute('[data-hardware][aria-pressed=true]', 'data-hardware'), color);
+    assert.equal(await page.locator('[data-hardware]:disabled').count(), finish === 'oak' ? 0 : 1);
+    assert.equal((await page.textContent('#mp-constraint')).includes('Цвет крепежа изменён'), replaced);
+    assert.equal(await page.getAttribute('[data-bracket=straight]', 'aria-pressed'), 'true');
+    assert.equal(await page.getAttribute('[data-room=bedroom]', 'aria-pressed'), 'true');
+    assert.equal(await page.textContent('#mp-total'), '1 400 ₽');
+  }
+  await page.click('#mp-try');
+  await checkShelf(page, 'S60-W-S-W-1', 'pickup', '1 600 ₽');
+  await page.fill('#mp-width', '');
+  assert.equal(await page.textContent('#mp-total'), '1 600 ₽');
+  assert.ok(await page.isHidden('#mp-fit'));
+});
+
+test('marketplace A09 · missing kit or missing price blocks the receipt and allows a full reset', async (t) => {
+  const { page } = await session(t);
+  const source = await readFile(new URL('../public/studio/shelves.js', import.meta.url), 'utf8');
+  const body = source.replace('190000, 360000', 'null, 360000');
+  assert.notEqual(body, source);
+  await page.route('**/studio/shelves.js', (route) =>
+    route.fulfill({ contentType: 'text/javascript', body })
+  );
+  await page.goto(origin + '/marketplace#examples');
+  await page.waitForSelector('#mp-model[data-kit]');
+  const price = page.locator('[data-length="80"]');
+  const unknown = page.locator('[data-length]').nth(1);
+  await unknown.evaluate((button) => (button.dataset.length = '100'));
+  for (const invalid of [price, unknown]) {
+    await invalid.click();
+    assert.equal(await page.textContent('#mp-total'), '');
+    assert.equal(await page.textContent('#mp-order'), '');
+    assert.ok(await page.isHidden('#mp-cost'));
+    assert.ok(await page.isDisabled('#mp-copy'));
+    assert.ok(await page.isDisabled('#mp-show'));
+    assert.equal(await page.innerText('#mp-error p'), 'Не удалось рассчитать пример');
+    if (invalid === unknown) assert.ok(await page.isHidden('#mp-model'));
+    await page.click('#mp-reset');
+    await page.waitForSelector('#mp-model[data-kit="S60-O-F-W-1"]');
+    await checkShelf(page, 'S60-O-F-W-1', 'pickup', '1 600 ₽');
+    assert.ok(await page.isHidden('#mp-error'));
+  }
+});
+
+test('marketplace A05 · orbit, zoom, switching rooms, full view and steel profiles use a live mesh', async (t) => {
+  const { page, requests } = await session(t);
+  // Firefox may report the old and new positions in a single batch on a fragment jump.
+  await page.addInitScript(() => {
+    window.IntersectionObserver = class extends IntersectionObserver {
+      constructor(callback, options) {
+        super((entries, observer) => {
+          const last = entries.at(-1);
+          if (last.target.id === 'mp-stage' && last.isIntersecting)
+            entries = [{ target: last.target, isIntersecting: false }, ...entries];
+          callback(entries, observer);
+        }, options);
+      }
+    };
+  });
+  await page.goto(origin + '/marketplace#examples');
+  const model = page.locator('#mp-model');
+  await page.waitForSelector('#mp-model[data-kit]');
+  const frame = () =>
+    model.evaluate(async (canvas) => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const copy = document.createElement('canvas');
+      copy.width = 72;
+      copy.height = 96;
+      copy.getContext('2d').drawImage(canvas, 0, 0, 72, 96);
+      return copy.toDataURL();
+    });
+  const first = await frame();
+  await model.press('ArrowRight');
+  const rotated = await frame();
+  assert.ok(rotated !== first);
+  await page.click('#mp-zoom-in');
+  assert.ok((await frame()) !== rotated);
+  await page.click('[data-room=hall]');
+  await page.waitForSelector('#mp-model[data-scene=hall]');
+  await page.click('[data-room=living]');
+  await page.click('#mp-zoom-out');
+  assert.ok((await frame()) === rotated, 'Room changes preserve the orbit and zoom');
+  await page.click('#mp-decor');
+  assert.ok((await frame()) !== rotated);
+  await page.click('#mp-decor');
+  await page.click('#mp-detail');
+  await page.waitForSelector('#mp-model[data-view=details]');
+  assert.deepEqual(await page.locator('#mp-dimensions text').allTextContents(), ['60 см', '14 см', '2 см']);
+  await page.click('#mp-closeup');
+  await page.waitForSelector('#mp-model[data-view=hardware]');
+  const curved = await frame();
+  await page.click('[data-bracket=straight]');
+  await page.waitForSelector('#mp-model[data-kit="S60-O-S-W-1"]');
+  assert.ok((await frame()) !== curved);
+  assert.match(await page.textContent('#mp-part'), /Прямой/);
+  await page.click('#mp-expand');
+  await page.waitForSelector('#mp-dialog[open] #mp-close:focus');
+  const box = await model.boundingBox();
+  assert.ok(box.width > 800);
+  const expanded = await frame();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.75, box.y + box.height * 0.6, { steps: 4 });
+  await page.mouse.up();
+  assert.ok((await frame()) !== expanded);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#mp-expand:focus');
+  await page.click('#mp-detail');
+  await page.click('[data-bracket=curved]');
+  await page.waitForSelector('#mp-model[data-view=interior][data-kit="S60-O-F-W-1"]');
+  assert.ok((await frame()) === rotated);
+  await model.press('Home');
+  assert.ok((await frame()) === first);
+  assert.equal(await page.textContent('#mp-total'), '1 600 ₽');
+  const images = requests.filter((r) => /\/studio\/shelves\/.*\.(webp|jpg)$/.test(r.url));
+  assert.equal(images.length, 7);
+  assert.equal(images.filter((r) => r.url.includes('/start-')).length, 1);
+  const bytes = await page.evaluate(() =>
+    performance
+      .getEntriesByType('resource')
+      .filter((r) => /\/studio\/shelves\/.*\.(webp|jpg)$/.test(r.name))
+      .reduce((n, r) => n + r.encodedBodySize, 0)
+  );
+  assert.ok(bytes > 0 && bytes < 500000);
+});
+
+test('marketplace A05 · lost renderer, stale card, failed card and retry never show the wrong kit', async (t) => {
+  const { page } = await session(t);
+  await page.addInitScript(() => {
+    const native = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...options) {
+      if (type === 'webgl2' && !window.allowGPU) return null;
+      return native.call(this, type, ...options);
+    };
+  });
+  const old = Promise.withResolvers();
+  let unblock = false;
+  await page.route('**/studio/shelves/S60-O-F-W-1.webp', (route) => old.resolve(route));
+  await page.route('**/studio/shelves/S80-V-S-B-2.webp', (route) =>
+    unblock ? route.continue() : route.abort()
+  );
+  await page.goto(origin + '/marketplace#examples', { waitUntil: 'domcontentloaded' });
+  const delayed = await old.promise;
+  await page.evaluate(() => {
+    for (const selector of [
+      '[data-length="50"]',
+      '[data-bracket=straight]',
+      '[data-finish=wenge]',
+      '[data-pack="2"]',
+      '[data-length="80"]',
+    ]) {
+      document.querySelector(selector).click();
+    }
+  });
+  await page.waitForSelector('#mp-visual-error');
+  await checkShelf(page, 'S80-V-S-B-2', 'pickup', '3 600 ₽');
+  assert.match(await page.textContent('#mp-fallback'), /80 × 14 × 2 см.*венге.*Прямые кронштейны, чёрные/);
+  await delayed.continue();
+  await page.waitForLoadState('load');
+  assert.equal(await page.locator('#mp-stage > img').count(), 0);
+  assert.ok(await page.isHidden('#mp-poster'));
+  unblock = true;
+  await page.click('#mp-retry');
+  await page.waitForSelector('#mp-stage > img[src$="S80-V-S-B-2.webp"]');
+  assert.equal(await page.locator('#mp-stage > img').count(), 1);
+  await page.evaluate(() => (window.allowGPU = true));
+  await page.click('#mp-reconnect');
+  await page.waitForSelector('#mp-model[data-kit="S80-V-S-B-2"]');
+  assert.equal(await page.locator('#mp-stage > img').count(), 0);
+  assert.equal(await page.textContent('#mp-render-status'), '');
+});
+
+test('marketplace A06/A07 · hash history, clean studio form and independent edits survive both example links', async (t) => {
+  const { page, requests } = await session(t);
+  await page.goto(origin + '/marketplace#examples');
+  await page.waitForSelector('#mp-model[data-kit]');
+  await page.click('#mp-try');
+  await page.click('[data-length="50"]');
+  await page.click('[data-pack="2"]');
+  await page.click('[data-room=office]');
+  await page.click('[data-delivery=city]');
+  await page.click('#mp-show');
+  await page.waitForSelector('#mp-result-title:focus');
+  const summary = await page.textContent('#mp-order');
+  assert.match(summary, /S50-O-F-W-2[\s\S]*3 100 ₽/);
+  await page.goBack();
+  await page.waitForSelector('#mp-show:focus');
+  assert.equal(new URL(page.url()).hash, '#examples');
+  assert.equal(await page.inputValue('#mp-width'), '73');
+  assert.equal(await page.getAttribute('[data-room=office]', 'aria-pressed'), 'true');
+  await page.goForward();
+  await page.waitForSelector('#mp-result-title:focus');
+  assert.equal(await page.textContent('#mp-order'), summary);
+  await page.click('#mp-back');
+  await page.waitForSelector('#mp-show:focus');
+  const answer = 'Собственные изделия для дома';
+  const edits = { review: 'Моя правка для разбора', launch: 'Моя правка для запуска' };
+  for (const edited of [false, true])
+    for (const intent of ['review', 'launch']) {
+      await page.click('.mp-contact [data-request-intent=' + intent + ']');
+      await page.waitForSelector('#answer:focus');
+      assert.equal(new URL(page.url()).hash, '#contact');
+      assert.equal(await page.getAttribute('#brief [data-intent=' + intent + ']', 'aria-pressed'), 'true');
+      const empty = !edited && intent === 'review';
+      assert.equal(await page.inputValue('#answer'), empty ? '' : answer);
+      if (empty) {
+        await page.click('.mp-contact [data-request-intent=review]');
+        await page.waitForSelector('#answer:focus');
+        assert.equal(new URL(page.url()).hash, '#contact');
+      }
+      for (const field of await page.locator('#details textarea').all())
+        assert.equal(await field.inputValue(), '');
+      if (empty) await page.fill('#answer', answer);
+      await submit(page);
+      const message = await page.inputValue('#message');
+      assert.doesNotMatch(message, /73 см|S50-O-F-W-2|лиственница|Ярославл|3 100 ₽|полк/i);
+      if (edited) assert.equal(message, edits[intent]);
+      else await page.fill('#message', edits[intent]);
+      await page.evaluate(() => (location.hash = 'examples'));
+      assert.equal(await page.textContent('#mp-order'), summary);
+    }
+  assert.ok(!requests.some((r) => r.url.includes('t.me/')));
+  await page.goto(origin + '/marketplace#mp-selected');
+  await page.reload();
+  await page.waitForSelector('#mp-result-title:focus');
+  assert.equal(await page.inputValue('#mp-width'), '');
+  assert.equal(await page.getAttribute('[data-room=living]', 'aria-pressed'), 'true');
+  assert.match(await page.textContent('#mp-order'), /S60-O-F-W-1[\s\S]*1 600 ₽/);
+  assert.doesNotMatch(await page.textContent('#mp-order'), /Свободная ширина/);
+});
+
+test('marketplace A08/A11 · once per load, explicit seller view and a private copy even after denial', async (t) => {
+  const { page, context, requests, goals, metrics } = await session(t);
+  await page.addInitScript(() => {
+    window.copied = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text) => {
+          if (window.deny) throw new DOMException('Denied', 'NotAllowedError');
+          window.copied.push(text);
+        },
+      },
+    });
+  });
+  await page.goto(origin + '/marketplace?audit=PRIVATE_DEMO#mp-selected');
+  await page.waitForSelector('#mp-back');
+  await goals('studio_example', 0);
+  await goals('studio_seller_view', 0);
+  await page.click('#mp-back');
+  await page.waitForSelector('#mp-show:focus');
+  await page.click('#mp-show');
+  await goals('studio_example', 1);
+  await goals('studio_seller_view', 1);
+  await page.click('#mp-back');
+  await page.waitForSelector('#mp-show:focus');
+  await page.fill('#mp-width', '97,7');
+  await page.press('#mp-width', 'Enter');
+  for (const name of [
+    'pack="2"',
+    'length="40"',
+    'length="60"',
+    'hardware=black',
+    'bracket=straight',
+    'delivery=city',
+  ]) {
+    await page.click('[data-' + name + ']');
+  }
+  await page.click('#mp-show');
+  await page.waitForSelector('#mp-result-title:focus');
+  const summary = await page.textContent('#mp-order');
+  await page.click('#mp-copy');
+  assert.equal(await page.textContent('#mp-copy-status'), 'Скопировано');
+  assert.deepEqual(await page.evaluate(() => window.copied), [summary]);
+  assert.ok(summary.startsWith('ДЕМО'));
+  await page.click('#mp-back');
+  await page.click('[data-length="50"]');
+  assert.equal(await page.textContent('#mp-copy-status'), '');
+  await page.click('#mp-show');
+  await page.waitForSelector('#mp-result-title:focus');
+  await page.evaluate(() => (window.deny = true));
+  await page.click('#mp-copy');
+  const receipt = await page.textContent('#mp-order');
+  assert.notEqual(receipt, summary);
+  assert.deepEqual(await page.evaluate(() => window.copied), [summary]);
+  assert.equal(await page.textContent('#mp-copy-status'), 'Текст выделен. Скопируйте его вручную.');
+  const selected = await page.evaluate(() => getSelection().toString());
+  assert.equal(selected.replace(/\s+/g, ' '), receipt.replace(/\s+/g, ' '));
+  assert.equal(context.pages().length, 1);
+  const hits = (await metrics()).filter((e) => e[1] === 'reachGoal').map((e) => e.slice(2));
+  assert.deepEqual(hits, [
+    ['studio_example', { service: 'marketplace', niche: 'shelves' }],
+    ['studio_seller_view', { service: 'marketplace' }],
+  ]);
+  assert.doesNotMatch(
+    JSON.stringify(await metrics()),
+    /PRIVATE_DEMO|97[,.]7|S50-O-S|Ярославл|полк|mp-selected/i
+  );
+  assert.doesNotMatch(JSON.stringify(requests), /97[,.]7|t\.me\//);
+});
+
+test('marketplace A10 · controls stay reachable by keyboard, without statistics and on all screen sizes', async (t) => {
+  const local = await startLocalStudio();
+  t.after(() => local.close());
+  const { page, requests } = await session(t, { base: local.origin, viewport: { width: 360, height: 740 } });
+  await page.goto(local.origin + '/marketplace#examples');
+  await page.waitForSelector('#mp-model[data-kit]');
+  await page.evaluate(() => document.fonts.ready);
+  await page.press('#mp-try', 'Enter');
+  await page.press('#mp-width', 'Enter');
+  await page.press('#mp-show', 'Enter');
+  await page.waitForSelector('#mp-result-title:focus');
+  await page.press('#mp-back', 'Enter');
+  await page.waitForSelector('#mp-show:focus');
+  for (const chord of ['Shift+Tab', 'Tab']) {
+    const seen = new Set();
+    for (let i = 0; i < 24; i++) {
+      await page.keyboard.press(chord);
+      const current = await page.evaluate(() => {
+        const el = document.activeElement;
+        const { left, top, width, height, bottom } = el.getBoundingClientRect();
+        const target = document.elementFromPoint(left + width / 2, top + height / 2);
+        return {
+          id: el.id,
+          label: el.outerHTML.slice(0, 100),
+          reachable: top >= 0 && bottom <= innerHeight + 1 && el.contains(target),
+        };
+      });
+      assert.ok(current.reachable, current.label);
+      seen.add(current.id);
+      if (current.id === (chord === 'Tab' ? 'mp-show' : 'mp-try')) break;
+    }
+    assert.ok(seen.has('mp-width') && seen.has('mp-apply'));
+  }
+  for (const [width, height] of [
+    [360, 740],
+    [390, 844],
+    [768, 1024],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => document.getElementById('examples').scrollIntoView());
+    const sizes = await page.evaluate(() => {
+      const broken = [];
+      for (const field of document.querySelectorAll(
+        '#examples button,#examples a,#examples input,#examples summary'
+      )) {
+        const { width, height } = field.getBoundingClientRect();
+        if (width && height && (width < 44 || height < 44 || field.scrollWidth > field.clientWidth + 1))
+          broken.push(field.outerHTML.slice(0, 80));
+      }
+      if (document.documentElement.scrollWidth > innerWidth) broken.push('page');
+      return broken;
+    });
+    assert.deepEqual(sizes, [], width + 'px');
+  }
+  assert.equal(await page.locator('iframe[src*="counter"]').count(), 0);
+  assert.ok(requests.every(({ url }) => new URL(url).origin === local.origin));
+});
+
+test('marketplace A05/A07 · unavailable 3D modules leave the catalogue and legacy fragments working', async (t) => {
+  const { page } = await session(t, { block: ['/studio/shelves/mesh.js'] });
+  await page.goto(origin + '/marketplace#examples');
+  await page.waitForSelector('#mp-stage > img[src$="S60-O-F-W-1.webp"]');
+  await page.click('[data-length="80"]');
+  await page.waitForSelector('#mp-stage > img[src$="S80-O-F-W-1.webp"]');
+  await checkShelf(page, 'S80-O-F-W-1', 'pickup', '1 900 ₽');
+  const hash = async (id) => {
+    await page.evaluate(
+      (id) =>
+        new Promise((resolve) => {
+          window.addEventListener('hashchange', () => resolve(), { once: true });
+          location.hash = id;
+        }),
+      id
+    );
+  };
+  for (const id of ['mp-item', 'mp-order', 'mp-selected']) {
+    await hash(id);
+    await page.waitForSelector('#mp-result-title:focus');
+    assert.match(await page.textContent('#mp-order'), /S80-O-F-W-1/);
+    await hash('mp-price');
+    assert.ok(await page.isVisible('#mp-total'));
+    assert.equal(await page.textContent('#mp-total'), '1 900 ₽');
+  }
+  for (const id of ['mp-method', 'mp-fee', 'development', 'terms', 'contact', 'brief', 'examples']) {
+    await hash(id);
+    assert.ok(await page.isVisible('#' + id));
+  }
+  assert.equal(await page.textContent('#mp-code'), 'S80-O-F-W-1');
+});
+
+test('marketplace A11 · five changes and two explicit opens emit just two allowlisted goals', async (t) => {
+  const { page, goals, metrics } = await session(t);
+  await page.goto(origin + '/marketplace#examples');
+  await page.waitForSelector('#mp-model[data-kit]');
+  await page.click('[data-room=office]');
+  await goals('studio_example', 0);
+  await page.evaluate(() => {
+    for (const choice of ['length="50"', 'pack="2"', 'hardware=black', 'bracket=straight', 'length="40"']) {
+      document.querySelector('[data-' + choice + ']').click();
+    }
+  });
+  await goals('studio_example', 1);
+  await goals('studio_seller_view', 0);
+  for (let i = 0; i < 2; i++) {
+    await page.click('#mp-show');
+    await page.waitForSelector('#mp-result-title:focus');
+    await page.click('#mp-back');
+    await page.waitForSelector('#mp-show:focus');
+  }
+  await goals('studio_seller_view', 1);
+  assert.deepEqual(
+    (await metrics()).filter((call) => call[1] === 'reachGoal').map((call) => call.slice(2)),
+    [
+      ['studio_example', { service: 'marketplace', niche: 'shelves' }],
+      ['studio_seller_view', { service: 'marketplace' }],
+    ]
+  );
+});
+
 test('without scripts the service directory and default shelf order stay available', async (t) => {
   const { page } = await session(t, { javaScriptEnabled: false });
   await page.goto(origin);
@@ -1646,10 +2136,12 @@ test('without scripts the service directory and default shelf order stay availab
   assert.ok(await page.locator('#brief').isHidden());
   assert.ok(await page.isVisible('#mp-order'));
   const order = await page.textContent('#mp-order');
-  assert.match(order, /100 × 20 см/);
-  assert.match(order, /ясеня/i);
-  assert.match(order, /4 300 ₽/);
-  assert.equal(await page.textContent('#mp-total'), '4 300 ₽');
+  assert.match(order, /60 × 14 × 2 см/);
+  assert.match(order, /лиственница · цвет «дуб»/);
+  assert.match(await page.textContent('#discovery'), /по 6,5 см[\s\S]*3 500 ₽/);
+  assert.ok(await page.isVisible('#mp-poster img'));
+  assert.match(order, /1 600 ₽/);
+  assert.equal(await page.textContent('#mp-total'), '1 600 ₽');
   assert.match(await page.innerText('#pricing'), /19 900 ₽[\s\S]*со второго месяца[\s\S]*от 9 900 ₽/);
   assert.match(await page.innerText('#terms'), /Один товар с вариантами/);
   assert.equal(await page.getAttribute('#contact [data-telegram]', 'href'), 'https://t.me/evieer');

@@ -38,7 +38,22 @@ function receiveCounter(event) {
   script.addEventListener(
     'load',
     () => {
-      port.onmessage = ({ data }) => window.ym(id, 'reachGoal', ...data);
+      const goals = new Set([
+        'studio_service',
+        'studio_cta',
+        'studio_example',
+        'studio_seller_view',
+        'studio_brief_start',
+        'studio_draft_ready',
+        'studio_copy',
+        'studio_tg',
+      ]);
+      port.onmessage = ({ data }) => {
+        if (!Array.isArray(data) || !goals.has(data[0])) return;
+        const [name, params] = data;
+        if (name === 'studio_seller_view' && path !== '/marketplace') return;
+        window.ym(id, 'reachGoal', name, params);
+      };
       port.postMessage('ready');
     },
     { once: true }

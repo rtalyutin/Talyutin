@@ -13,6 +13,7 @@ import { renderCatalogue, renderCase } from './public/registry.js';
 import { offlineWorks } from './public/offline-works.js';
 import { renderCases } from './ai-code-cases.mjs';
 import { catPoster } from './public/ai-code-matrix/cat.js';
+import { catalogue, rooms } from './public/studio/shelves.js';
 import { renderStudio, servicePaths } from './studio.mjs';
 
 const matrixPortrait = catPoster();
@@ -45,7 +46,13 @@ const modelerFiles = new Set([
   '/cat-modeler/session.js', '/cat-modeler/portrait.js', '/cat-modeler/cat.js', '/cat-modeler/hunt.js',
 ]);
 const plannerFiles = new Set(['/tool.html', '/tool.js', '/tool.css']);
+const shelfImages = new Set([
+  ...[480, 800, 1200].flatMap(width => ['webp', 'jpg'].map(ext => `/studio/shelves/start-${width}.${ext}`)),
+  ...[...Object.keys(rooms), ...Object.keys(catalogue)].map(name => '/studio/shelves/' + name + '.webp'),
+]);
 const studioFiles = new Set([
+  '/studio/shelves.js', '/studio/shelves/viewer.js', '/studio/shelves/mesh.js', '/studio/shelves/renderer.js',
+  '/studio/shelves/shaders.js', '/studio/shelves/model.js', '/studio/shelves/props.js', '/studio/shelves/rooms.js',
   '/studio/services.css', '/studio/portrait.css', '/studio/carousel.js', '/studio/market.css', '/studio/market.js',
   '/studio/home-preview.png', '/studio/marketplace-preview.png', '/studio/ai-code-preview.png', '/studio/php2shell-preview.png', '/studio/support-preview.png',
   '/studio/landing.css', '/php2shell/styles.css', '/php2shell/app.js',
@@ -459,6 +466,11 @@ async function handle(req, res, database, { studioHome, indexable, studioIndexin
       'Referrer-Policy': 'no-referrer',
       'X-Robots-Tag': 'noindex, nofollow',
     });
+  }
+  if (shelfImages.has(url.pathname)) {
+    const image = await readFile(join(root, url.pathname)).catch(() => null);
+    if (!image) return send(res, 404, 'text/plain', 'Not found');
+    return send(res, 200, mime[extname(url.pathname)], image, { 'Cache-Control': 'public, max-age=3600' });
   }
   if (studioFiles.has(url.pathname)) {
     return sendLanding(req, res, mime[extname(url.pathname)], readFileSync(join(root, url.pathname)));

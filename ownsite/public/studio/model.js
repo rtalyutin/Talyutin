@@ -106,36 +106,6 @@ export const briefs = {
   },
 };
 
-const lengths = { 60: 2400, 80: 2900, 100: 3400 };
-const methods = {
-  pickup: ['Самовывоз', 0],
-  city: ['Доставка по Ярославлю', 500],
-  region: ['Доставка по Ярославской области', 900],
-};
-
-export function shelfOrder(length = '80', wood = 'oak', method = 'pickup') {
-  if (!Object.hasOwn(lengths, length) || !['oak', 'ash'].includes(wood) || !Object.hasOwn(methods, method)) {
-    throw new RangeError('Unknown shelf option');
-  }
-  const [delivery, fee] = methods[method];
-  const ash = wood === 'ash';
-  const base = lengths[length];
-  const material = ash ? 400 : 0;
-  const price = base + material;
-  const dimensions = `${length} × 20 см`;
-  const item = (ash ? 'из ясеня' : 'из дуба') + ', ' + dimensions;
-  const total = rubles(price + fee);
-  return {
-    price: rubles(price),
-    base: rubles(base),
-    materialFee: rubles(material),
-    delivery,
-    fee: rubles(fee),
-    total,
-    summary: `Полка ${item}. ${delivery}. Итого ${total}.`,
-  };
-}
-
 export function cleaning(windows) {
   const area = 50;
   const rate = 100;

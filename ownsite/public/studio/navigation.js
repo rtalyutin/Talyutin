@@ -8,7 +8,6 @@ const legacy = {
     'mp-method': 'mp-options',
     'mp-fee': 'mp-options',
     'mp-item': 'mp-order',
-    'mp-selected': 'mp-order',
     'link-error': 'contact',
     'quantity-error': 'details',
     'city-error': 'details',
@@ -77,7 +76,7 @@ const legacy = {
   },
 };
 
-function openQuestion() {
+export function currentAnchor() {
   let id;
   try {
     id = decodeURIComponent(location.hash.slice(1));
@@ -86,8 +85,14 @@ function openQuestion() {
   }
   if (!id) return;
   const aliases = legacy[document.body.dataset.page];
-  const mapped = aliases && Object.hasOwn(aliases, id);
-  const target = document.getElementById(mapped ? aliases[id] : id);
+  return aliases && Object.hasOwn(aliases, id) ? aliases[id] : id;
+}
+
+function openQuestion() {
+  const id = currentAnchor();
+  if (!id) return;
+  const mapped = location.hash.slice(1) !== id;
+  const target = document.getElementById(id);
   if (!target) return;
   const item = target.closest('details');
   if (item) {

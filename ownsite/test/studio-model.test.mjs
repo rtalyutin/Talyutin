@@ -11,7 +11,6 @@ import {
   isDomain,
   letterDestination,
   shopEmail,
-  shelfOrder,
   updatePrice,
   rental,
   shelves,
@@ -36,34 +35,6 @@ test('cleaning, nights and wood variants calculate the exact unconfirmed request
   assert.match(shelves('oak'), /из дуба в нишу 83 × 27 см\..*\?$/);
   assert.match(shelves('ash'), /из ясеня в нишу 83 × 27 см\..*\?$/);
   assert.throws(() => shelves('unknown'), RangeError);
-});
-
-test('all 18 shelves update both the estimate and the order without a real sale', () => {
-  assert.equal(shelfOrder().summary, 'Полка из дуба, 80 × 20 см. Самовывоз. Итого 2 900 ₽.');
-  for (const [length, base] of [
-    ['60', 2400],
-    ['80', 2900],
-    ['100', 3400],
-  ]) {
-    for (const [wood, material, extra] of [
-      ['oak', 'из дуба', 0],
-      ['ash', 'из ясеня', 400],
-    ]) {
-      for (const [method, fee, delivery] of [
-        ['pickup', 0, 'Самовывоз'],
-        ['city', 500, 'Доставка по Ярославлю'],
-        ['region', 900, 'Доставка по Ярославской области'],
-      ]) {
-        const { total, summary } = shelfOrder(length, wood, method);
-        assert.equal(Number(total.replace(/\D/g, '')), base + extra + fee);
-        assert.equal(summary, `Полка ${material}, ${length} × 20 см. ${delivery}. Итого ${total}.`);
-      }
-    }
-  }
-  assert.equal(shelfOrder('100', 'ash', 'city').total, '4 300 ₽');
-  assert.throws(() => shelfOrder('10'), RangeError);
-  assert.throws(() => shelfOrder('60', 'fir'), RangeError);
-  assert.throws(() => shelfOrder('80', 'ash', 'constructor'), RangeError);
 });
 
 test('each service asks for just one answer and omits empty details and demo data', () => {

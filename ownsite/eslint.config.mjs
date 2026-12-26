@@ -12,6 +12,7 @@ export default [
       'public/**/*.js',
       'yaroslavl-city/client.js',
       'scripts/studio-browser.mjs',
+      'scripts/studio-shelves.mjs',
       'scripts/studio-walk-browser.mjs',
       'scripts/studio-walk-benchmark.mjs',
       'scripts/studio-walk-cards.mjs',

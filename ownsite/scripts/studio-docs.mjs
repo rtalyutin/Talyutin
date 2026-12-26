@@ -4,6 +4,7 @@ import { dirname, relative, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { HtmlValidate } from 'html-validate';
 import { marked } from 'marked';
+import { shelfOrder } from '../public/studio/shelves.js';
 import { renderStudio, servicePaths } from '../studio.mjs';
 import {
   cleaning,
@@ -13,7 +14,6 @@ import {
   limits,
   briefs,
   marketplaceIntents,
-  shelfOrder,
   updatePrice,
   shopEmail,
   rental,
@@ -30,7 +30,7 @@ const reference = resolve(root, 'docs/studio-contract.md');
 function contract() {
   const demos = [
     shelfOrder().summary,
-    shelfOrder('100', 'ash', 'city').summary,
+    shelfOrder('S60-O-F-B-2', 'city', 730).summary,
     cleaning(true).summary,
     cleaning(false).summary,
     ...departures.map(rental),
@@ -47,7 +47,7 @@ function contract() {
   return [
     '# Условия и расчёты ИИ-КОТа',
     '',
-    'Справочник создаёт `npm run docs` из [модели](../public/studio/model.js). Правки вносите в исходник.',
+    'Справочник создаёт `npm run docs` из [модели](../public/studio/model.js) и [каталога полок](../public/studio/shelves.js). Правки вносите в исходник.',
     '',
     '| Параметр | Значение |',
     '| --- | --- |',
@@ -66,7 +66,7 @@ function contract() {
     '',
     '## Варианты демонстраций',
     '',
-    ...demos.map((item) => '- ' + item),
+    ...demos.map((item) => '- ' + item.replaceAll('\n', '<br>\n  ')),
     '',
     '## Первое сообщение по каждой услуге',
     '',

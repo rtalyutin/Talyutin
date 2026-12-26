@@ -1,4 +1,13 @@
 import { readFileSync } from 'node:fs';
+import {
+  catalogue,
+  deliveryFees,
+  describeShelf,
+  initialId,
+  money,
+  rooms,
+  shelfOrder,
+} from './public/studio/shelves.js';
 import { escapeHtml } from './public/registry.js';
 import {
   briefs,
@@ -10,7 +19,6 @@ import {
   marketplaceIntents,
   rental,
   shelves,
-  shelfOrder,
   shopEmail,
   supportAmount,
   supportPrice,
@@ -24,7 +32,10 @@ const fragment = (name, folder = 'studio') =>
   readFileSync(new URL('./public/' + folder + '/' + name + '.html', import.meta.url), 'utf8');
 const template = fragment('index');
 const clean = cleaning(true);
-const order = shelfOrder('100', 'ash', 'city');
+const first = catalogue[initialId];
+const product = describeShelf(first);
+const order = shelfOrder();
+const example = shelfOrder('S60-O-F-B-2', 'city', 730);
 const marketplaceName = 'Свой сайт для прямых заказов';
 const marketplaceDescription =
   'Начнём с одной карточки на маркетплейсе. Покупатель выберет вариант, увидит стоимость и отправит вам заявку. Дальше можем взять на себя продвижение в поиске и проверку видимости в ответах ИИ';
@@ -53,11 +64,20 @@ const copy = {
   LAST_DEPARTURE: departures[1],
   RENTAL_QUESTION: rental(departures[0]),
   SHELVES_QUESTION: shelves('oak'),
-  SHELF_BASE: order.base,
-  SHELF_MATERIAL: order.materialFee,
-  SHELF_FEE: order.fee,
-  SHELF_TOTAL: order.total,
-  SHELF_ORDER: order.summary,
+  SHELF_ID: initialId,
+  SHELF_TITLE: product.title,
+  SHELF_COUNT: product.count,
+  SHELF_COLOR: product.color,
+  SHELF_FITTINGS: product.fittings,
+  SHELF_BASE: order?.price ?? '—',
+  SHELF_DELIVERY: order?.method ?? '',
+  SHELF_FEE: order?.fee ?? '—',
+  SHELF_TOTAL: order?.total ?? '—',
+  SHELF_ORDER: order?.summary ?? 'Не удалось рассчитать пример',
+  SHELF_CITY: money(deliveryFees.city),
+  SHELF_PAIR: example?.price ?? '—',
+  SHELF_EXAMPLE: example?.total ?? '—',
+  SHELF_VARIANTS: Object.keys(catalogue).length,
   SUPPORT_SCOPE:
     'Включены домен, хостинг, устранение сбоев, проверка формы, работа по одному согласованному приоритету и ежемесячный отчёт.',
 };
@@ -231,7 +251,14 @@ const pages = {
     nav: '<a href="/#services">Все услуги</a><a href="#examples">Пример</a><a href="#terms">Условия</a>',
     alt: 'ИИ-КОТ. «А у вас напрямую можно?» Ответьте ссылкой на свой сайт.',
     hero: fragment('market-hero'),
-    page: fragment('market'),
+    page: fragment('market').replace('{{ROOMS}}', () =>
+      Object.entries(rooms)
+        .map(
+          ([room, name]) =>
+            `<button type="button" data-room="${room}" aria-pressed="${room === 'living'}"><img width="112" height="80" alt="" src="/studio/shelves/${room}.webp">${name}</button>`
+        )
+        .join('\n')
+    ),
     form: 'contact',
     css: '/studio/market.css',
     scripts: ['/studio/market.js', '/studio/request.js'],

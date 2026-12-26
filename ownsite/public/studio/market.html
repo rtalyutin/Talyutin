@@ -1,144 +1,201 @@
-<section class="service-section" id="examples" aria-labelledby="market-example-title">
-  <div class="service-grid">
-    <div class="section-copy">
-      <p class="eyebrow">Мебельная мастерская</p>
-      <h2 id="market-example-title">От вопроса до заявки</h2>
-    </div>
-    <div class="proof">
-      <h3>Как ищут</h3>
-      <p class="hint">Пример вопроса покупателя</p>
-      <blockquote>«Где купить метровую полку из ясеня с доставкой по Ярославлю?»</blockquote>
-      <details id="discovery">
-        <summary>Что покупатель должен узнать на странице?</summary>
-        <p>Размер и материал полки, итоговую стоимость и условия получения. Эти сведения помогают покупателю выбрать товар и дают поиску и ИИ данные для ответа.</p>
-      </details>
-    </div>
-  </div>
-  <div class="service-grid market-demo">
-    <div class="section-copy mp-product" data-size="100" data-material="ash">
-      <h3>Как выбирают</h3>
-      <div class="mp-shelf" aria-hidden="true">
-        <svg viewBox="0 0 510 290" fill="none" focusable="false">
-          <defs>
-            <linearGradient id="mp-wood" x2="1" y2=".3">
-              <stop stop-color="#fff" stop-opacity=".17"/>
-              <stop offset=".6" stop-color="#fff" stop-opacity="0"/>
-              <stop offset="1" stop-color="#4c1d02" stop-opacity=".18"/>
-            </linearGradient>
-            <radialGradient id="mp-shade">
-              <stop stop-color="#492709" stop-opacity=".52"/>
-              <stop offset="1" stop-color="#492709" stop-opacity="0"/>
-            </radialGradient>
-            <path id="mp-tip" d="M0 0 12-4v8Z" fill="currentColor"/>
-          </defs>
-
-          <!-- A 3.6-unit scale on the front edge, with the 20 cm depth in oblique projection. -->
-          <g transform="translate(36 200)">
-            <g class="mp-plank-span">
-              <ellipse cx="198" cy="21" rx="211" ry="23" fill="url(#mp-shade)"/>
-              <path d="M0 0h360v19H0Z" class="mp-plank-face"/>
-              <path d="M0 3q82 5 152 0t208 1M0 15q68-6 202-2t158-1M59 10q41 1 98-3t131 1" stroke="#432206" opacity=".34"/>
-              <path d="M0 2h360M0 17q71-6 150-2t210 0" stroke="#ffd99d" opacity=".46"/>
-              <path d="M0 0h360v19H0Z" fill="url(#mp-wood)"/>
-            </g>
-          </g>
-          <g transform="matrix(1 0 -1.25 1 36 200)">
-            <g class="mp-plank-span">
-              <path d="M0 0v-40h360V0Z" class="mp-plank-top"/>
-              <g stroke="#693812" opacity=".33">
-                <path d="M0-4q100-6 190-2t170 0M0-34q140 7 211 3t149-1M0-16q58-1 116 2t94 2M90-21q90 7 270 3"/>
-                <path class="mp-grain-oak" d="M0-25q40-1 49 1t30 0q20-6 79-2M0-21q34-1 44 2 17 5 41-2t119 0M186-10q40-3 72-1t46-1 56-1M50-21q15 5 24-1-8 3-24 1Z"/>
-                <path class="mp-grain-ash" d="M0-28q30 4 95 3t132 2 133-2M0-9q118-4 182 0M8-22q57 1 70 3M221-10l100-1M32-36l200 1"/>
-              </g>
-              <path d="M0 0v-40h360V0Z" fill="url(#mp-wood)"/>
-              <path d="M0 0h360" stroke="#ffdfaa" stroke-width="2"/>
-            </g>
-          </g>
-          <g class="mp-plank-end">
-            <path d="M396 200l50-40v19l-50 40Z" class="mp-plank-side"/>
-            <path d="M398 213q11-12 21-18t24-20M398 207l42-34" stroke="#381600" opacity=".4"/>
-          </g>
-
-          <!-- The books and figurine retain their scale as the shelf changes length. -->
-          <ellipse cx="233" cy="187" rx="110" ry="11" fill="url(#mp-shade)"/>
-          <g stroke="#331f14" stroke-opacity=".22" stroke-linejoin="round">
-            <path d="M146 94l22-16h24l-22 16Z" fill="#faf2db"/>
-            <path d="M170 94l22-16v93l-22 16Z" fill="#105452"/>
-            <rect x="146" y="94" width="24" height="93" rx="2" fill="#226e65"/>
-            <path d="M170 67l22-16h19l-22 16Z" fill="#f1e4c6"/>
-            <path d="M189 67l22-16v120l-22 16Z" fill="#8b3823"/>
-            <rect x="170" y="67" width="19" height="120" rx="2" fill="#c65330"/>
-            <path d="M189 81l21-16 17-4-21 16Z" fill="#fffae2"/>
-            <path d="M206 77l21-16 23 106-21 16Z" fill="#b68e64"/>
-            <path d="M189 81l17-4 23 106-17 4Z" fill="#ffe5ae"/>
-          </g>
-          <path d="M151 105h14m-14 5h14m-14 63h14M175 80h9m-9 90h9m-9 6h9" stroke="#ffd887" stroke-width="2"/>
-          <path d="M196 93l10-2m-8 9 10-2m4 69 11-2" stroke="#78481d" stroke-width="2"/>
-          <path d="M158 129l5 8-5 8-5-8Z" fill="#f2bc62"/>
-
-          <path d="M274 173q51 12 50-17c0-11-8-16-2-26" stroke="#302b28" stroke-width="9" stroke-linecap="round"/>
-          <path d="M258 125l-15-16 3-31 16 13h22l16-15 2 32-16 17 13 34-1 20-12 6h-33l-8-13 3-18Z" fill="#282726"/>
-          <path d="M243 109l19-18-8 14 17 14 20-15-7-13 18 17-16 17-14 5-14-5ZM258 125l14 5-16 27 4 28h-7l-8-13 3-18Z" fill="#514336"/>
-          <path d="M286 125l-14 5 11 19 16 10Z" fill="#675543"/>
-          <path d="M253 104l12 2 1 5-9-2ZM288 104l-11 2-1 5 9-2Z" fill="#ffda82"/>
-          <path d="M264 156l3 25m13-25-3 25" stroke="#65503d" stroke-width="2"/>
-          <path d="M258 128q14 6 29 0" stroke="#dfa857" stroke-width="3"/>
-
-          <g stroke="currentColor" stroke-width="1.5">
-            <path class="mp-plank-start" d="M36 226v47"/>
-            <g class="mp-plank-end">
-              <path d="M396 226v47M403 220l26 18m23-56 26 18M420 232l50-40"/>
-              <use href="#mp-tip" transform="translate(420 232) rotate(-38.66)"/>
-              <use href="#mp-tip" transform="translate(470 192) rotate(141.34)"/>
-              <text transform="translate(468 241) rotate(-38.66)">20 см</text>
-            </g>
-            <g transform="translate(36 258)">
-              <path class="mp-plank-span" d="M0 0h106M254 0h106"/>
-            </g>
-          </g>
-          <g class="mp-plank-start"><use href="#mp-tip" transform="translate(36 258)"/></g>
-          <g class="mp-plank-end"><use href="#mp-tip" transform="translate(396 258) rotate(180)"/></g>
-          <text class="mp-length-60" x="216" y="267">60 см</text>
-          <text class="mp-length-80" x="216" y="267">80 см</text>
-          <text class="mp-length-100" x="216" y="267">100 см</text>
-        </svg>
+<section class="service-section ym-hide-content ym-disable-keys" id="examples" aria-labelledby="market-example-title">
+  <div class="wrap">
+    <div class="mp-intro">
+      <div class="section-copy">
+        <p class="eyebrow">Демонстрационный проект · Настенные полки</p>
+        <h2 id="market-example-title">Как выбрать из <span>{{SHELF_VARIANTS}} вариантов</span> и передать заказ без путаницы?</h2>
       </div>
-        <div id="mp-options" hidden>
-          <p class="option-title" id="mp-length-label">Длина</p>
-          <div class="mp-options" role="group" aria-labelledby="mp-length-label">
-            <button type="button" aria-pressed="false" data-length="60">60 см</button>
-            <button type="button" aria-pressed="false" data-length="80">80 см</button>
-            <button type="button" aria-pressed="true" data-length="100">100 см</button>
-          </div>
-          <p class="option-title" id="mp-wood-label">Материал</p>
-          <div class="mp-options" role="group" aria-labelledby="mp-wood-label">
-            <button type="button" aria-pressed="false" data-wood="oak">Дуб</button>
-            <button type="button" aria-pressed="true" data-wood="ash">Ясень <small>+{{SHELF_MATERIAL}}</small></button>
-          </div>
-          <p class="option-title" id="mp-delivery-label">Доставка</p>
-          <div class="mp-options" role="group" aria-labelledby="mp-delivery-label">
-            <button type="button" aria-pressed="false" data-delivery="pickup">Самовывоз <small>0 ₽</small></button>
-            <button type="button" aria-pressed="true" data-delivery="city">Ярославль <small>+{{SHELF_FEE}}</small></button>
-          </div>
-        </div>
-    </div>
-    <div class="sample mp-receipt">
-      <h3>Что получит продавец</h3>
-      <p class="hint">Демо. Условные цены. Без отправки и оплаты</p>
-      <dl class="market-breakdown">
-        <div><dt>Длина</dt><dd id="mp-base">{{SHELF_BASE}}</dd></div>
-        <div><dt>Материал</dt><dd id="mp-material">{{SHELF_MATERIAL}}</dd></div>
-        <div><dt>Доставка</dt><dd id="mp-fee">{{SHELF_FEE}}</dd></div>
-      </dl>
-      <div aria-live="polite" aria-atomic="true">
-        <div class="estimate"><span>Итого</span><strong id="mp-total">{{SHELF_TOTAL}}</strong></div>
-        <p class="sample-message" id="mp-order">{{SHELF_ORDER}}</p>
-      </div>
-      <div class="market-receipt-actions">
-        <button type="button" class="button outline" id="mp-copy" hidden>Скопировать пример</button>
+      <div class="mp-lead">
+        <p>Представьте, что у вас между шкафами 73 см. Подберите две полки, посмотрите их на кухне и проверьте, какую заявку увидит мастерская.</p>
         <a class="text-link" href="#contact" data-request-intent="review">Разобрать мой товар <span aria-hidden="true">↓</span></a>
       </div>
-      <p id="mp-copy-status" class="hint" role="status"></p>
+    </div>
+
+    <div class="mp-design">
+      <div class="mp-viewer">
+        <div id="mp-dock">
+          <div id="mp-stage">
+            <picture id="mp-poster">
+              <source type="image/webp" srcset="/studio/shelves/start-480.webp 480w, /studio/shelves/start-800.webp 800w, /studio/shelves/start-1200.webp 1200w" sizes="(max-width: 700px) 70vw, (max-width: 1160px) 41vw, 504px">
+              <img src="/studio/shelves/start-800.jpg" srcset="/studio/shelves/start-480.jpg 480w, /studio/shelves/start-800.jpg 800w, /studio/shelves/start-1200.jpg 1200w" sizes="(max-width: 700px) 70vw, (max-width: 1160px) 41vw, 504px" width="800" height="1067" alt="{{SHELF_TITLE}}, цвет «{{SHELF_COLOR}}». {{SHELF_FITTINGS}}. Гостиная">
+            </picture>
+            <canvas id="mp-model" width="480" height="640" tabindex="0" role="img" aria-label="Модель полки" aria-describedby="mp-gesture" hidden></canvas>
+            <svg id="mp-dimensions" aria-hidden="true" focusable="false"></svg>
+            <div id="mp-visual-error" hidden>
+              <p id="mp-fallback"></p>
+              <button type="button" class="button outline" id="mp-retry">Повторить</button>
+            </div>
+            <div class="mp-tools" hidden>
+              <div class="mp-badge">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"></path></svg>
+                <span id="mp-scene">Гостиная</span>
+                <span id="mp-compact"></span>
+              </div>
+              <button id="mp-closeup" type="button" aria-pressed="false" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"></circle><path d="m15 15 6 6M7 10h6M10 7v6"></path></svg>
+                <span>Крепёж крупно</span>
+              </button>
+              <span id="mp-part" hidden></span>
+              <button id="mp-decor" type="button" aria-label="Декор на полках" aria-pressed="true" title="Убрать декор">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle><path class="mp-slash" d="M3 3l18 18"></path></svg>
+              </button>
+              <button id="mp-expand" type="button" aria-label="Развернуть 3D-модель" title="Развернуть 3D-модель">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"></path></svg>
+              </button>
+              <button id="mp-close" type="button" aria-label="Закрыть просмотр" title="Закрыть просмотр" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14m-14 0L19 5"></path></svg>
+              </button>
+              <div id="mp-gesture">Потяните, чтобы повернуть<span class="reader"> 3D-модель. Можно использовать стрелки, клавиши плюс и минус. Двойной щелчок или Home вернёт исходный вид.</span></div>
+              <div class="mp-zoom">
+                <button type="button" id="mp-zoom-out" aria-label="Отдалить" title="Отдалить">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg>
+                </button>
+                <button type="button" id="mp-zoom-in" aria-label="Приблизить" title="Приблизить">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7v14"></path></svg>
+                </button>
+                <button type="button" id="mp-center" aria-label="Вернуть исходный ракурс" title="Вернуть исходный ракурс">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"></path></svg>
+                </button>
+              </div>
+              <button type="button" id="mp-detail" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 16 14-14 6 6L8 22zM13 5l3 3m-6 0 2 2m-5 1 3 3m-6 0 2 2"></path></svg>
+                <span>Размеры и крепёж</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div id="mp-rooms" role="group" aria-label="Помещение" hidden>
+          {{ROOMS}}
+        </div>
+        <p id="mp-render-status" class="hint" role="status"></p>
+        <button id="mp-reconnect" type="button" class="text-link" hidden>Повторить запуск 3D</button>
+      </div>
+
+      <div class="mp-panel">
+        <div id="mp-buyer">
+          <div class="mp-name">
+            <h3 id="mp-name">{{SHELF_TITLE}}</h3>
+            <span id="mp-code">{{SHELF_ID}}</span>
+          </div>
+          <p class="hint mp-material">Массив лиственницы · Размеры одной полки</p>
+          <div id="mp-options" hidden>
+            <div class="mp-width">
+              <div class="mp-between">
+                <label for="mp-width">Свободная ширина, см</label>
+                <button type="button" class="text-link" id="mp-try">Попробовать 73 см</button>
+              </div>
+              <div class="mp-measure">
+                <div>
+                  <input id="mp-width" class="ym-disable-keys" type="text" inputmode="decimal" autocomplete="off" placeholder="Например, 73" aria-describedby="mp-width-status">
+                  <button type="button" id="mp-clear" aria-label="Сбросить ширину" title="Сбросить ширину" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"></path></svg>
+                  </button>
+                </div>
+                <button type="button" class="button outline" id="mp-apply">Подобрать длину</button>
+              </div>
+              <p id="mp-width-status" role="status"></p>
+            </div>
+            <div class="mp-row mp-lengths">
+              <span id="mp-length-label">Длина доски</span>
+              <div class="mp-options" role="group" aria-labelledby="mp-length-label">
+                <button type="button" aria-pressed="false" data-length="40">40 см</button>
+                <button type="button" aria-pressed="false" data-length="50">50 см</button>
+                <button type="button" aria-pressed="true" data-length="60">60 см</button>
+                <button type="button" aria-pressed="false" data-length="80">80 см</button>
+              </div>
+            </div>
+            <div id="mp-fit" hidden>
+              <div class="mp-scale">
+                <div class="mp-between"><span>Проём <b id="mp-opening"></b></span><span>Доска <b id="mp-span"></b></span></div>
+                <div class="mp-track"><span id="mp-board"></span></div>
+              </div>
+              <p id="mp-remainder" role="status"></p>
+              <p id="mp-shortfalls"></p>
+              <p class="hint" id="mp-stacked" hidden>Расчёт для каждой полки, если повесить их одну над другой.</p>
+              <p class="hint">Сравниваем только длину доски. Для монтажа проверьте крепления и стену</p>
+            </div>
+            <div class="mp-row">
+              <span id="mp-pack-label">Комплект</span>
+              <div class="mp-options" role="group" aria-labelledby="mp-pack-label">
+                <button type="button" aria-pressed="true" data-pack="1">1 полка</button>
+                <button type="button" aria-pressed="false" data-pack="2">2 полки</button>
+              </div>
+            </div>
+            <div class="mp-row">
+              <span id="mp-finish-label">Цвет доски</span>
+              <div class="mp-options" role="group" aria-labelledby="mp-finish-label">
+                <button type="button" aria-pressed="false" data-finish="white">Белый</button>
+                <button type="button" aria-pressed="true" data-finish="oak">Дуб</button>
+                <button type="button" aria-pressed="false" data-finish="wenge">Венге</button>
+              </div>
+            </div>
+            <div class="mp-row">
+              <span id="mp-bracket-label">Кронштейн</span>
+              <div class="mp-options" role="group" aria-labelledby="mp-bracket-label">
+                <button type="button" aria-pressed="false" data-bracket="straight">
+                  <svg viewBox="0 0 36 22" aria-hidden="true"><path d="M2 3v16h32M2 3l16 16"></path></svg>Прямой
+                </button>
+                <button type="button" aria-pressed="true" data-bracket="curved">
+                  <svg viewBox="0 0 36 22" aria-hidden="true"><path d="M2 3v16h32M9 13c4-3 6 6-1 5C0 16 5 3 13 4c9 1 6 14 15 14 5 0 4-7 0-5"></path></svg>Фигурный
+                </button>
+              </div>
+            </div>
+            <div class="mp-row">
+              <span id="mp-hardware-label">Цвет крепежа</span>
+              <div class="mp-options" role="group" aria-labelledby="mp-hardware-label">
+                <button type="button" aria-pressed="true" data-hardware="white" aria-describedby="mp-constraint">Белый</button>
+                <button type="button" aria-pressed="false" data-hardware="black" aria-describedby="mp-constraint">Чёрный</button>
+              </div>
+            </div>
+            <p class="hint" id="mp-constraint" role="status"></p>
+            <div class="mp-row">
+              <span id="mp-delivery-label">Получение</span>
+              <div class="mp-options" role="group" aria-labelledby="mp-delivery-label">
+                <button type="button" aria-pressed="true" data-delivery="pickup">Самовывоз</button>
+                <button type="button" aria-pressed="false" data-delivery="city">Ярославль</button>
+              </div>
+            </div>
+          </div>
+          <div id="mp-cost" aria-live="polite" aria-atomic="true">
+            <div class="mp-between"><span id="mp-base-label">Комплект · {{SHELF_COUNT}}</span><span id="mp-base">{{SHELF_BASE}}</span></div>
+            <div class="mp-between"><span id="mp-method">{{SHELF_DELIVERY}}</span><span id="mp-fee">{{SHELF_FEE}}</span></div>
+            <div class="mp-between mp-sum"><span>Итого</span><strong id="mp-total">{{SHELF_TOTAL}}</strong></div>
+          </div>
+          <div id="mp-error" hidden>
+            <p role="alert">Не удалось рассчитать пример</p>
+            <button type="button" id="mp-reset" class="text-link">Сбросить выбор</button>
+          </div>
+          <button type="button" class="button primary" id="mp-show" aria-controls="mp-selected" hidden>Что получит продавец <span aria-hidden="true">→</span></button>
+        </div>
+        <div id="mp-selected">
+          <h3 id="mp-result-title" tabindex="-1">Что получит продавец</h3>
+          <div id="mp-order">{{SHELF_ORDER}}</div>
+          <p class="hint" id="mp-explain">По коду {{SHELF_ID}} мастерская найдёт длину и цвет доски, профиль и цвет кронштейнов и количество полок.</p>
+          <div class="mp-actions" hidden>
+            <button type="button" class="button primary" id="mp-copy">Скопировать пример</button>
+            <button type="button" class="button outline" id="mp-back">Изменить выбор</button>
+          </div>
+          <p id="mp-copy-status" class="hint" role="status"></p>
+        </div>
+        <p class="mp-demo">Демо. Условные цены. Без отправки и оплаты</p>
+      </div>
+    </div>
+    <dialog id="mp-dialog" aria-label="Просмотр модели полок"></dialog>
+    <details id="discovery">
+      <summary>Какой цвет креплений выбрать к дубу?</summary>
+      <p>Для цвета «дуб» подходят белые и чёрные кронштейны. Для белой доски доступны только белые, для венге — только чёрные. Саморезы в цвет кронштейнов. Профиль прямой или фигурный.</p>
+      <p>Длина доски из массива лиственницы — 40, 50, 60 или 80 см, глубина — 14 см, толщина — 2 см. В комплекте одна полка или две одинаковые.</p>
+      <p>Например, при ширине 73 см для каждой полки длиной 60 см останется по 6,5 см с каждой стороны. Две полки цвета «дуб» с фигурными чёрными кронштейнами стоят {{SHELF_PAIR}}, доставка по Ярославлю — {{SHELF_CITY}}. Итого по примеру {{SHELF_EXAMPLE}}. Перед монтажом проверьте крепления и стену.</p>
+    </details>
+    <div class="mp-contact">
+      <div>
+        <h3>Что чаще всего уточняют о вашем товаре?</h3>
+        <p>Пришлите карточку или опишите его. Покажем, как покупатель выберет вариант и что придёт вам.</p>
+      </div>
+      <div>
+        <a class="button outline" href="#contact" data-request-intent="review">Разобрать мой товар <span aria-hidden="true">↓</span></a>
+        <a class="text-link" href="#contact" data-request-intent="launch">Обсудить запуск за {{LAUNCH}} <span aria-hidden="true">↓</span></a>
+      </div>
     </div>
   </div>
 </section>
