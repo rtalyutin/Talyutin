@@ -2795,13 +2795,23 @@ void main(){
   }
 
   // city-camera.ts
+  // Keep the original camera links (0 = map, 1 = walk) valid.
+  var travelModes = ["map", "walk", "run", "fly"];
+  var movementButtons = travelModes.slice(1);
+  var minAltitude = 6, maxAltitude = 1500;
+  function onFoot(view) {
+    return view.mode === "walk" || view.mode === "run";
+  }
+  function footSpeed(view, shift = false) {
+    return view.mode === "run" || shift ? 5 : 2.9;
+  }
   var initial = {
     x: 718,
     y: -287,
     distance: 1575,
     heading: -31,
     tilt: 39,
-    walking: false
+    mode: "map"
   };
   function homeView(width, height) {
     return { ...initial, tilt: width < height * 0.8 ? 47 : initial.tilt };
@@ -2814,38 +2824,37 @@ void main(){
     view.x = clamp(view.x, left + 6, left + (cols - 1) * meta.cell - 6);
     view.y = clamp(view.y, bottom + 6, bottom + (rows - 1) * meta.cell - 6);
     view.heading = (view.heading % 360 + 540) % 360 - 180;
-    view.tilt = clamp(view.tilt, view.walking ? -77 : 12, view.walking ? 74 : 90);
-    view.distance = clamp(view.distance, 18, 7200);
+    view.tilt = clamp(view.tilt, view.mode === "map" ? 12 : -77, onFoot(view) ? 74 : 90);
+    // In flight, the third camera coordinate is height above the surface.
+    view.distance = view.mode === "fly" ? clamp(view.distance, minAltitude, maxAltitude) : clamp(view.distance, 18, 7200);
     return view;
   }
   function readView(value, meta, fallback = initial) {
     const args = value?.split(",");
     if (!args || args.length !== 6 || !args.every((v) => /^-?\d{1,5}(\.\d{1,4})?$/.test(v)))
       return { ...fallback };
-    const [x, y, distance, heading, tilt, walk2] = args.map(Number);
-    if (walk2 !== 0 && walk2 !== 1) return { ...fallback };
-    return constrain(
-      { x, y, distance, heading, tilt, walking: walk2 === 1 },
-      meta
-    );
+    const [x, y, distance, heading, tilt, index] = args.map(Number);
+    const mode = travelModes[index];
+    if (!mode) return { ...fallback };
+    return constrain({ x, y, distance, heading, tilt, mode }, meta);
   }
   function encodeView(v) {
-    return [v.x, v.y, v.distance, v.heading, v.tilt, Number(v.walking)].map((f) => Math.round(f * 100) / 100).join(",");
+    return [v.x, v.y, v.distance, v.heading, v.tilt, travelModes.indexOf(v.mode)].map((f) => Math.round(f * 100) / 100).join(",");
   }
   function camera(view, surface2, aspect) {
     const s = direction(view.heading), c = normal(view.heading);
     const sin = direction(view.tilt), cos = normal(view.tilt);
     const forward = [s * cos, c * cos, -sin];
     const right = [c, -s, 0], up = [s * sin, c * sin, cos];
-    const range = view.walking ? 0 : view.distance;
+    const orbit = view.mode === "map";
+    const range = orbit ? view.distance : 0;
     const x = view.x - range * forward[0], y = view.y - range * forward[1];
     const floor = Math.max(0, surface2.level(view.x, view.y));
-    const height = view.walking ? 1.72 : Math.min(11, range * 0.09);
-    const z = Math.max(
-      floor + height + range * sin,
-      surface2.level(x, y) + 2 * (view.walking ? 0 : 1)
-    );
-    const vertical = (view.walking ? 0.57 : 0.41) * Math.max(1, Math.min(1.7, 0.87 / aspect));
+    const z = orbit ? Math.max(
+      floor + Math.min(11, range * 0.09) + range * sin,
+      surface2.level(x, y) + 2
+    ) : floor + (onFoot(view) ? 1.72 : view.distance);
+    const vertical = (orbit ? 0.41 : 0.57) * Math.max(1, Math.min(1.7, 0.87 / aspect));
     return {
       eye: [x, y, z],
       right,
@@ -2853,7 +2862,7 @@ void main(){
       forward,
       horizontal: vertical * aspect,
       vertical,
-      near: view.walking ? 0.14 : Math.max(0.35, range * 5e-3),
+      near: orbit ? Math.max(0.35, range * 5e-3) : 0.14,
       far: 15e3
     };
   }
@@ -3192,10 +3201,10 @@ void main(){
       angle: Math.atan2(q.y - p.y, q.x - p.x)
     };
   }
-  function flying(view) {
-    if (!view.walking) return;
-    view.walking = false;
-    view.distance = Math.min(view.distance, 260);
+  function overview(view) {
+    if (view.mode === "map") return;
+    view.distance = view.mode === "fly" ? Math.max(100, view.distance * 1.6) : Math.min(view.distance, 260);
+    view.mode = "map";
     view.tilt = 42;
   }
   function inputControls(canvas2, control) {
@@ -3211,8 +3220,10 @@ void main(){
     function update(change) {
       const state = control.current();
       if (!state || !edition.city) return;
-      change(state.display.view);
-      constrain(state.display.view, edition.city);
+      const view = state.display.view, mode = view.mode;
+      change(view);
+      if (mode !== "map" && view.mode === "map") cancel();
+      constrain(view, edition.city);
       control.move();
     }
     function lens2(factor, client) {
@@ -3220,9 +3231,13 @@ void main(){
       if (!state) return;
       const { display: display2, renderer: renderer2 } = state;
       update((view) => {
-        if (view.walking) {
-          if (factor > 1) flying(view);
-          else state.streets?.move(view, 0, 1.3);
+        if (view.mode === "fly") {
+          view.distance /= factor;
+          return;
+        }
+        if (onFoot(view)) {
+          if (factor > 1) overview(view);
+          else state.streets?.move(view, 0, 0.45 * footSpeed(view));
           return;
         }
         const box = canvas2.getBoundingClientRect();
@@ -3247,8 +3262,8 @@ void main(){
       const w = box.width / (display2.layout === "side" ? 2 : 1);
       update((view) => {
         const dx = b.x - a.x, dy = b.y - a.y;
-        if (view.walking || turn) {
-          view.heading += dx * (view.walking ? -0.25 : 0.28);
+        if (view.mode !== "map" || turn) {
+          view.heading += dx * (view.mode === "map" ? 0.28 : -0.25);
           view.tilt -= dy * 0.2;
           return;
         }
@@ -3299,7 +3314,8 @@ void main(){
       fingers.set(e.pointerId, now);
       if (!both) return drag(prev, now);
       const next = pinch([...fingers.values()]);
-      if (!control.current()?.display.view.walking)
+      const state = control.current();
+      if (state && !onFoot(state.display.view))
         lens2(both.span / next.span, next);
       update((v) => {
         v.heading += (both.angle - next.angle) / rad;
@@ -3333,7 +3349,7 @@ void main(){
       });
     };
     const plan2 = () => update((v) => {
-      flying(v);
+      overview(v);
       v.tilt = v.tilt >= 89.99 ? homeView(canvas2.clientWidth, canvas2.clientHeight).tilt : 90;
     });
     const north = () => update((v) => {
@@ -3359,7 +3375,8 @@ void main(){
     button("city-down").onclick = () => update((v) => {
       v.tilt += 12;
     });
-    button("city-walk").onclick = control.walk;
+    for (const mode of movementButtons)
+      button(`city-${mode}`).onclick = () => control.travel(mode);
     const pressed2 = (...keys2) => Number(keys2.some((k) => held2.has(k)));
     function advance(dt) {
       const state = control.current();
@@ -3370,9 +3387,14 @@ void main(){
       update((v) => {
         v.heading += (pressed2("KeyE") - pressed2("KeyQ")) * 68 * dt;
         v.tilt += (pressed2("KeyF") - pressed2("KeyR")) * 46 * dt;
-        if (v.walking) {
-          const speed = pressed2("ShiftLeft", "ShiftRight") ? 5 : 2.9;
+        if (onFoot(v)) {
+          const speed = footSpeed(v, pressed2("ShiftLeft", "ShiftRight"));
           state.streets?.move(v, x * scale * speed, y * scale * speed);
+        } else if (v.mode === "fly") {
+          const rise = pressed2("PageUp") - pressed2("PageDown");
+          v.distance *= Math.exp(rise * dt);
+          const speed = clamp(v.distance * 0.55, 12, 240);
+          pan(v, x * scale * speed, y * scale * speed);
         } else
           pan(v, x * v.distance * 0.46 * scale, y * v.distance * 0.46 * scale);
       });
@@ -3429,6 +3451,8 @@ void main(){
       "KeyE",
       "KeyR",
       "KeyF",
+      "PageUp",
+      "PageDown",
       "ArrowUp",
       "ArrowLeft",
       "ArrowRight",
@@ -3439,15 +3463,16 @@ void main(){
         return;
       const view = control.current()?.display.view;
       if (e.key === "Escape") {
-        if (view?.walking) control.walk();
+        if (view && view.mode !== "map") control.travel("map");
         else control.exit();
       } else if (!view || e.target instanceof HTMLInputElement) return;
       else if (keys.includes(e.code)) {
+        if ((e.code === "PageUp" || e.code === "PageDown") && view.mode !== "fly") return;
         if (held2.has(e.code)) return e.preventDefault();
         held2.add(e.code);
         run();
       } else if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
-        if (view.walking) held2.add(e.code);
+        if (onFoot(view)) held2.add(e.code);
         return;
       } else if (e.code === "KeyN") north();
       else if (e.code === "KeyT") plan2();
@@ -3554,19 +3579,29 @@ void main(){
     const { view, layout: layout2, split: split2 } = display2;
     const needle = button("city-north").querySelector("svg");
     if (needle) needle.style.transform = `rotate(${-view.heading}deg)`;
-    pressed(button("city-plan"), !view.walking && view.tilt === 90);
-    const walk2 = button("city-walk");
-    pressed(walk2, view.walking);
-    walk2.title = view.walking ? "Подняться над городом" : "Спуститься на улицу";
-    const caption = walk2.querySelector("span");
-    const name = view.walking ? "Взлететь" : "Пешком";
-    if (caption && caption.textContent !== name) caption.textContent = name;
-    element("city-stick").hidden = !view.walking;
-    button("city-in").disabled = view.walking || view.distance <= 18;
-    button("city-out").disabled = !view.walking && view.distance >= 7200;
+    const orbit = view.mode === "map", flight = view.mode === "fly";
+    pressed(button("city-plan"), orbit && view.tilt === 90);
+    for (const mode of movementButtons)
+      pressed(button(`city-${mode}`), view.mode === mode);
+    element("city-stick").hidden = orbit;
+    const higher = button("city-in"), lower = button("city-out");
+    const altitude = element("city-altitude");
+    if (altitude.hidden === flight) {
+      altitude.hidden = !flight;
+      higher.replaceChildren(icon(flight ? "altitude" : "add"));
+      lower.replaceChildren(icon(flight ? "altitude" : "less"));
+      setLabel(higher, flight ? "Подняться (+ или Page Up)" : "Приблизить карту");
+      setLabel(lower, flight ? "Снизиться (− или Page Down)" : "Отдалить карту");
+    }
+    if (flight) {
+      const height = `${Math.round(view.distance)} м`;
+      if (altitude.textContent !== height) altitude.textContent = height;
+    }
+    higher.disabled = flight ? view.distance >= maxAltitude : !orbit || view.distance <= 18;
+    lower.disabled = flight ? view.distance <= minAltitude : orbit && view.distance >= 7200;
     const metric = element("city-metre");
-    metric.hidden = view.walking;
-    if (!view.walking) {
+    metric.hidden = !orbit;
+    if (orbit) {
       const metres = renderer2.frame(display2).vertical * 2 * view.distance / Math.max(1, renderer2.canvas.clientHeight);
       const power = 10 ** Math.floor(Math.log10(metres * 90));
       const length = power * ([5, 2, 1].find((f) => f * power <= 90 * metres) ?? 1);
@@ -3615,12 +3650,13 @@ void main(){
   function pins(display2, world2, renderer2, open) {
     const root = element("city-pins");
     const { layout: layout2, view, active: active2, split: split2 } = display2;
-    if (root.hidden || view.walking || view.tilt < 24 || view.distance < 225) {
+    if (root.hidden || view.mode !== "map" || view.tilt < 24 || view.distance < 225) {
       root.replaceChildren();
       return;
     }
     const frame = renderer2.frame(display2);
     const w = renderer2.canvas.clientWidth, h = renderer2.canvas.clientHeight;
+    const toolbarRight = button("city-names").getBoundingClientRect().right;
     const limit = w < 600 ? 3 : 6;
     const visible2 = [];
     for (const [panel, epoch2] of renderer2.epochs.entries()) {
@@ -3651,7 +3687,7 @@ void main(){
         const x = at.x * (layout2 === "side" ? w * 0.5 : w) + (layout2 === "side" ? left : 0);
         const y = at.y * h;
         const half = title.length * 3.9 + 15;
-        if (x - half < left + 10 || x + half > Math.min(w - 76, right - 10) || y < (x < 330 ? 128 : 68) || y > h - (w < 616 ? 157 : 115))
+        if (x - half < left + 10 || x + half > Math.min(w - 76, right - 10) || y < (x - half < toolbarRight + 10 ? 128 : 68) || y > h - (w < 616 ? 157 : 115))
           continue;
         if (visible2.some(
           (a) => Math.abs(a.x - x) < half + a.half + 15 && Math.abs(a.y - y) < 69
@@ -4769,8 +4805,11 @@ void main(){
     }
     shadow(epoch2, target2, frame, view, moving2) {
       const gl = this.gl;
-      const span = view.walking ? 142 : clamp(view.distance * 0.78, 72, 3200);
-      const dx = view.walking ? frame.forward[0] * 52 : 0, dy = view.walking ? frame.forward[1] * 52 : 0;
+      const span = onFoot(view) ? 142 : view.mode === "fly"
+        ? clamp(view.distance * 3, 142, 3200)
+        : clamp(view.distance * 0.78, 72, 3200);
+      const ahead = onFoot(view) ? 52 : view.mode === "fly" ? span / 3 : 0;
+      const dx = frame.forward[0] * ahead, dy = frame.forward[1] * ahead;
       const pivot = [view.x + dx, view.y + dy, 17];
       if (target2.span > 0 && (Math.abs(span - target2.span) < span * 0.16 && Math.hypot(target2.centre[0] - pivot[0], target2.centre[1] - pivot[1]) < span * 0.15 || moving2))
         return;
@@ -4867,7 +4906,7 @@ void main(){
         frame,
         view.x,
         view.y,
-        view.walking ? 0 : view.distance,
+        onFoot(view) ? 0 : view.distance,
         moving2
       );
       for (const [i, epoch2] of this.epochs.entries()) {
@@ -5296,7 +5335,7 @@ void main(){
   }
   function move() {
     if (!ready) return;
-    if (!screen.view.walking) streets = void 0;
+    if (!onFoot(screen.view)) streets = void 0;
     moving = true;
     redraw();
     clearTimeout(settleTimer);
@@ -5306,22 +5345,34 @@ void main(){
       if (!document.querySelector("dialog[open]")) address();
     }, 145);
   }
-  function land(arriving = false) {
+  function land(mode, arriving = false) {
     if (!world || !renderer) return false;
     streets = new Streets(world, renderer.epochs);
     if (arriving ? streets.arrive(screen.view) : streets.find(screen.view)) {
-      screen.view.walking = true;
+      screen.view.mode = mode;
       constrain(screen.view, world.meta);
       return true;
     }
     streets = void 0;
     return false;
   }
-  function walk() {
+  function travel(mode) {
     if (!ready) return;
-    if (screen.view.walking) flying(screen.view);
-    else if (land(true)) {
-      tip("Идите стрелками или джойстиком. Потяните экран, чтобы осмотреться.");
+    const view = screen.view;
+    if (!pending) status();
+    if (mode === "map" || view.mode === mode) {
+      cancelInput();
+      overview(view);
+    } else if (mode === "fly") {
+      view.distance = onFoot(view) ? 60 : clamp(view.distance * 0.18, 60, 300);
+      view.tilt = clamp(view.tilt, 24, 55);
+      view.mode = mode;
+      tip("Меняйте высоту стрелками справа или клавишами + и −.");
+    } else if (onFoot(view)) {
+      // Changing pace must not reposition the player or reset their gaze.
+      view.mode = mode;
+    } else if (land(mode, true)) {
+      tip("Двигайтесь стрелками или джойстиком. Потяните экран, чтобы осмотреться.");
     } else {
       tip(
         "Рядом нет свободного берега для выбранных лет. Переместитесь ближе к суше."
@@ -5350,7 +5401,7 @@ void main(){
         ),
         heading: -30,
         tilt: 39,
-        walking: false
+        mode: "map"
       },
       world.meta
     );
@@ -5418,8 +5469,9 @@ void main(){
       if (next.focus) focusModel(next.selected);
       else if (!same) streets = void 0;
       let airborne = false;
-      if (screen.view.walking && !streets && !land()) {
-        flying(screen.view);
+      if (onFoot(screen.view) && !streets && !land(screen.view.mode)) {
+        cancelInput();
+        overview(screen.view);
         airborne = true;
       }
       city.setAttribute("aria-busy", "false");
@@ -5614,7 +5666,7 @@ void main(){
     cancelInput = inputControls(canvas, {
       current: () => renderer && ready ? { renderer, display: screen, streets } : void 0,
       move,
-      walk,
+      travel,
       exit,
       pick
     });

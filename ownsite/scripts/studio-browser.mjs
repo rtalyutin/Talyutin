@@ -130,6 +130,106 @@ test('Yaroslavl 3D shares dates and landmark IDs with the atlas under the site C
   await checkAccessibility(page);
 });
 
+const strelkaWalk = '/yaroslavl#mode=3d&camera=814,-542,260,-18,-3,1';
+
+async function cityCamera(page) {
+  return (await page.getAttribute('#city-map', 'data-view')).split(',').map(Number);
+}
+
+test('Yaroslavl 3D switches pace in place and preserves flight in a camera link', async (t) => {
+  const { page } = await session(t, { viewport: { width: 800, height: 600 } });
+  page.setDefaultTimeout(40000);
+  await page.goto(origin + strelkaWalk);
+  await page.waitForSelector('#city-walk[aria-pressed="true"]');
+  assert.deepEqual(await cityCamera(page), [814, -542, 260, -18, -3, 1]);
+  const step = async () => {
+    const before = await cityCamera(page);
+    // Down and up in one task give each pace one step, independent of GPU speed.
+    await page.evaluate(() => {
+      for (const type of ['keydown', 'keyup'])
+        window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyW' }));
+    });
+    await page.waitForFunction(
+      (x) => Number(document.querySelector('#city-map').dataset.view.split(',')[0]) !== x,
+      before[0]
+    );
+    const after = await cityCamera(page);
+    return Math.hypot(after[0] - before[0], after[1] - before[1]);
+  };
+  const walking = await step();
+  const street = await cityCamera(page);
+  await page.getByRole('button', { name: 'Бег', exact: true }).click();
+  await page.waitForSelector('#city-run[aria-pressed="true"]');
+  assert.deepEqual(await cityCamera(page), [...street.slice(0, 5), 2]);
+  assert.equal(await page.getAttribute('#city-walk', 'aria-pressed'), 'false');
+  const running = await step();
+  assert.ok(running > walking * 1.5 && running < walking * 2);
+  const spot = await cityCamera(page);
+  await page.click('#city-fly');
+  await page.waitForSelector('#city-altitude');
+  assert.equal(await page.getAttribute('#city-run', 'aria-pressed'), 'false');
+  const flight = await cityCamera(page);
+  assert.deepEqual(flight.slice(0, 2), spot.slice(0, 2));
+  assert.equal(flight[5], 3);
+  await page.keyboard.press('PageUp');
+  await page.waitForFunction(
+    (height) => Number(document.querySelector('#city-map').dataset.view.split(',')[2]) > height,
+    flight[2]
+  );
+  const raised = await cityCamera(page);
+  await page.waitForFunction(
+    (view) => new URLSearchParams(location.hash.slice(1)).get('camera') === view,
+    raised.join(',')
+  );
+  await page.reload();
+  await page.waitForSelector('#city-fly[aria-pressed="true"]');
+  assert.deepEqual(await cityCamera(page), raised);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#city-stick', { state: 'hidden' });
+  assert.ok(await page.isHidden('#city-altitude'));
+  assert.equal((await cityCamera(page))[5], 0);
+});
+
+test('Yaroslavl 3D has touch controls for running, flying and changing altitude', async (t) => {
+  const { page } = await session(t, {
+    viewport: { width: 320, height: 640 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  page.setDefaultTimeout(40000);
+  await page.goto(origin + '/yaroslavl#mode=3d');
+  await page.waitForSelector('#city-map[data-renderer="WebGL2"]');
+  for (const mode of ['run', 'fly']) {
+    await page.tap('#city-' + mode);
+    await page.waitForSelector('#city-' + mode + '[aria-pressed="true"]');
+    const stick = await page.locator('#city-stick').boundingBox();
+    const [x] = await cityCamera(page);
+    await page.touchscreen.tap(stick.x + stick.width / 2, stick.y + 12);
+    await page.waitForFunction(
+      (x) => Number(document.querySelector('#city-map').dataset.view.split(',')[0]) !== x,
+      x
+    );
+  }
+  const [x, y, height] = await cityCamera(page);
+  await page.tap('#city-in');
+  await page.waitForFunction(
+    (height) => Number(document.querySelector('#city-map').dataset.view.split(',')[2]) > height,
+    height
+  );
+  assert.deepEqual((await cityCamera(page)).slice(0, 2), [x, y]);
+  await page.tap('#city-out');
+  await page.waitForFunction(
+    (height) => Number(document.querySelector('#city-map').dataset.view.split(',')[2]) === height,
+    height
+  );
+  await page.tap('#city-walk');
+  await page.waitForSelector('#city-walk[aria-pressed="true"]');
+  assert.ok(await page.isHidden('#city-altitude'));
+  await page.tap('#city-walk');
+  await page.waitForSelector('#city-stick', { state: 'hidden' });
+  assert.equal((await cityCamera(page))[5], 0);
+});
+
 for (const mobile of [false, true]) {
   test('Yaroslavl fullscreen keeps the active frame and bottom timeline, mobile=' + mobile, async (t) => {
     const { page, requests } = await session(
@@ -1066,7 +1166,7 @@ async function chat(page, selector) {
 }
 
 async function checkLinks(page) {
-  const errors = await page.evaluate(async () => {
+  const errors = await page.evaluate(async (walk) => {
     const problems = [];
     const targets = new Map([[location.pathname, document]]);
     for (const link of document.links) {
@@ -1077,11 +1177,16 @@ async function checkLinks(page) {
         const html = await response.text();
         targets.set(link.pathname, new DOMParser().parseFromString(html, 'text/html'));
       }
-      if (link.hash && !targets.get(link.pathname).getElementById(link.hash.slice(1)))
-        problems.push(link.href);
+      if (!link.hash) continue;
+      // The exact Strelka camera URL is exercised in the movement test above.
+      const ids =
+        link.href === location.origin + walk
+          ? ['city-map', 'city-walk', 'city-run', 'city-fly']
+          : [link.hash.slice(1)];
+      if (ids.some((id) => !targets.get(link.pathname).getElementById(id))) problems.push(link.href);
     }
     return problems;
-  });
+  }, strelkaWalk);
   assert.deepEqual(errors, []);
 }
 

@@ -2475,6 +2475,9 @@
 		background: var(--ink);
 		color: var(--page);
 	}
+	.city-tools button[aria-pressed="true"] + button[aria-pressed="true"] {
+		box-shadow: inset 1px 0 #fff6;
+	}
 	.city-stack button:focus-visible,
 	.city-tools button:focus-visible {
 		outline-offset: -3px;
@@ -2491,8 +2494,19 @@
 	#city-right svg {
 		transform: scaleX(-1);
 	}
-	#city-down svg {
+	#city-down svg,
+	#city-altitude:not([hidden]) + #city-out svg {
 		transform: scaleY(-1);
+	}
+	#city-altitude {
+		width: 100%;
+		padding-block: 4px;
+		border-bottom: 1px solid #143b3c23;
+		white-space: nowrap;
+		text-align: center;
+		font-size: 11px;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
 	}
 	.city-time {
 		position: absolute;
@@ -2836,16 +2850,18 @@
 			padding-inline: 10px;
 		}
 	}
+	@media (max-width: 1340px) {
+		#city-status:not([data-blocking]) {
+			top: calc(var(--rim) + 57px);
+			max-width: 67%;
+		}
+	}
 	@media (max-width: 930px) {
 		.city-brand {
 			display: none;
 		}
 		.city-time {
 			gap: 11px;
-		}
-		#city-status:not([data-blocking]) {
-			top: calc(var(--rim) + 57px);
-			max-width: 67%;
 		}
 	}
 	@media (max-width: 760px) {
@@ -2955,6 +2971,23 @@
 			font-size: 12px;
 		}
 	}
+	@media (max-width: 520px) {
+		.city-tools {
+			width: min(320px, 100% - var(--key) - 10px);
+		}
+		.city-tools button {
+			flex: 1;
+			flex-direction: column;
+			height: 52px;
+			padding-inline: 0;
+			gap: 3px;
+			font-size: 11px;
+		}
+		#city-names {
+			flex: 0 0 var(--key);
+			height: 52px;
+		}
+	}
 	@media (max-width: 440px) {
 		#city-search span {
 			display: none;
@@ -3027,7 +3060,10 @@
 			display: none;
 		}
 		#city-legend {
-			bottom: calc(var(--floor) + 56px);
+			bottom: calc(var(--floor) + 63px);
+		}
+		#city-altitude {
+			font-size: 10px;
 		}
 		#city-stick {
 			bottom: calc(var(--floor) + 84px);
@@ -3046,6 +3082,20 @@
 		#city-status:not([data-blocking]) {
 			top: calc(var(--rim) + 40px);
 			max-width: 63%;
+		}
+	}
+	@media (max-height: 350px) {
+		#city-north {
+			position: absolute;
+			right: calc(var(--key) + 6px);
+		}
+		.city-tools {
+			max-width: calc(100% - 2 * var(--key) - 16px);
+		}
+	}
+	@media (max-height: 510px) and (max-width: 520px) {
+		#city-status:not([data-blocking]) {
+			top: calc(var(--rim) + 57px);
 		}
 	}
 }
