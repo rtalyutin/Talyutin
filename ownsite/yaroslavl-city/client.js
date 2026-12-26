@@ -768,22 +768,9 @@ void main(){
     }
     expand(wide) {
       this.container.classList.toggle('wide', wide);
-      for (const id of [
-        'story-text',
-        'locate',
-        'share',
-        'site-zoom',
-        'history',
-        'first',
-        'last',
-        'best',
-        'prior',
-        'following',
-      ]) {
-        element(id).inert = wide;
+      for (const panel of dialog('story').querySelectorAll('.top, .story-track, .locator, #story-text')) {
+        panel.inert = wide;
       }
-      const story2 = dialog('story');
-      for (const item2 of story2.querySelectorAll('.top,.story-track,.locator')) item2.inert = wide;
       setLabel(button('screen'), wide ? 'Свернуть модель' : 'Развернуть модель');
       button('screen').replaceChildren(icon(wide ? 'close' : 'expand'));
       if (wide) button('screen').focus();
@@ -4540,16 +4527,19 @@ void main(){
         active
       );
     }
-    if (!(await enterCity(state))) return;
-    if (request2 !== navigation) return;
-    const obj = state.get('object') ?? hash;
-    const id = Object.hasOwn(edition.sites, obj) ? edition.sites[obj].row : Number(obj);
+    const loading = enterCity(state);
     if (hash === 'roadmap') {
       showDialog('city-help');
       const plan = element('roadmap');
       plan.open = true;
+      plan.querySelector('summary').focus();
       plan.scrollIntoView();
-    } else if (Object.hasOwn(edition.essays, obj)) await openEssay(obj);
+      return loading;
+    }
+    if (!(await loading) || request2 !== navigation) return;
+    const obj = state.get('object') ?? hash;
+    const id = Object.hasOwn(edition.sites, obj) ? edition.sites[obj].row : Number(obj);
+    if (Object.hasOwn(edition.essays, obj)) await openEssay(obj);
     else if (Number.isInteger(id) && id > 0 && id <= edition.city.count) {
       await openStory(id, years.includes(year) ? nearest(year) : chosen[active], !years.includes(year));
     }

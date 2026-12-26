@@ -97,6 +97,7 @@ async function checkPage() {
     ),
     counter,
     yaroslavl,
+    await readFile(resolve(root, 'public/yaroslavl/updates.html'), 'utf8'),
     await readFile(resolve(root, 'public/yaroslavl-walk/index.html'), 'utf8'),
   ]) {
     const report = await validator.validateString(page);

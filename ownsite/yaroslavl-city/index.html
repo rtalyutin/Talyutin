@@ -46,7 +46,7 @@
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 3 21 11M5 10v11h5v-6h4v6h5V10"/></symbol>
 </svg>
 <h1 class="city-title">Ярославль · 3D-карта с 1010 по 2026 год</h1>
-<noscript>Для работы 3D-карты включите JavaScript и WebGL 2.</noscript>
+<noscript>Для работы 3D-карты включите JavaScript и WebGL 2. <a href="/yaroslavl/updates">Что нового</a></noscript>
 <section id="city" aria-label="Ярославль на 3D-карте" hidden>
   <div class="city-bar">
     <div class="city-brand">Ярославль <small>3D</small></div>
@@ -55,6 +55,7 @@
       <button type="button" id="city-side" aria-pressed="false" aria-label="Рядом" title="Рядом"><svg aria-hidden="true"><use href="#i-compare"/></svg><span>Рядом</span></button>
       <button type="button" id="city-curtain" aria-pressed="false" aria-label="Шторка" title="Шторка"><svg aria-hidden="true"><use href="#i-curtain"/></svg><span>Шторка</span></button>
     </div>
+    <a class="updates-link" href="/yaroslavl/updates">Что нового</a>
     <button type="button" id="city-search" class="solid" aria-label="Поиск объектов" title="Поиск объектов" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-search"/></svg><span>Объекты</span></button>
     <button type="button" id="city-guide" aria-label="Как управлять картой" title="Как управлять картой" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-info"/></svg></button>
   </div>
@@ -134,16 +135,8 @@
       {{WALK}}
       <details id="roadmap">
         <summary>План развития</summary>
-    <ol class="stages">
-      <li><h3>Историческая точность</h3>
-        Сверять планы с фотографиями, возвращать утраченные здания, уточнять ширину и очертания улиц, рельеф, берега и планировку кварталов.</li>
-      <li><h3>От Стрелки к центру</h3>
-        Завершить реконструкцию города и расширять зону свободной прогулки. Для каждой эпохи проверять, где можно пройти и что видно с уровня глаз.</li>
-      <li><h3>Визуальное качество уровня AAA</h3>
-        После доработки города уделить внимание деталям моделей и материалам, физически правдоподобному свету, теням, воде, растительности и атмосферным эффектам. Добавить малые архитектурные формы.</li>
-      <li><h3>Скорость работы в браузере</h3>
-        Подбирать детализацию по расстоянию (LOD), рисовать повторяющиеся объекты вместе (инстансинг) и адаптировать качество к устройству. Проверять плавность и управление на компьютерах и телефонах.</li>
-    </ol>
+        <p><a href="/yaroslavl/updates#roadmap">Открыть план и историю обновлений</a></p>
+        <ol class="stages">{{ROADMAP}}</ol>
         <h3>Стрелка в этом выпуске</h3>
         <p>На карте 1911 года можно рассмотреть <a href="#object=demidov-law&amp;year=1911">Демидовский лицей</a>, <a href="#object=tikhon-house&amp;year=1911">дом причта</a> и <a href="#object=volga-rail&amp;year=1911">ограду набережной</a>.</p>
       </details>

@@ -1582,3 +1582,21 @@ body[data-touch] #joystick {
     padding-top: 4px;
   }
 }
+.navigation .updates-link {
+  color: var(--ivory);
+  text-decoration-color: var(--gold);
+  text-underline-offset: 5px;
+  white-space: nowrap;
+}
+.navigation .updates-link:hover {
+  color: var(--gold);
+}
+.navigation .updates-link:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+@media (max-width: 405px) {
+  .brand div {
+    display: none;
+  }
+}

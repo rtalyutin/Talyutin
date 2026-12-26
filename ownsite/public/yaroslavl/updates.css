@@ -1,0 +1,229 @@
+@font-face {
+  font-family: Golos;
+  src: url('/yaroslavl-walk/GolosText.ttf?v=7beaf350d662e930') format('truetype');
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Prata;
+  src: url('/yaroslavl-walk/Prata-Regular.ttf?v=3b2b880737be3bda') format('truetype');
+  font-display: swap;
+}
+:root {
+  --ink: #143b3c;
+  --text: #294742;
+  --muted: #53665e;
+  --green: #175053;
+  --copper: #93451e;
+  --edge: #cdcec1;
+  --paper: #f6f3eb;
+  --page: #fffdf7;
+  --title: Prata, Georgia, serif;
+  --inset: clamp(18px, 5vw, 72px);
+  --rail: 28px;
+  font: 400 16px/1.53 Golos, Arial, sans-serif;
+  color: var(--text);
+  background: var(--paper);
+  scroll-padding-top: 20px;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, ol, ul, p { margin: 0 }
+body { overflow-wrap: anywhere }
+main { container-type: inline-size }
+ol, ul { list-style: none; padding: 0 }
+a { color: var(--green); text-underline-offset: .23em; text-decoration-thickness: 1px }
+a:hover { color: var(--copper) }
+:focus-visible { outline: 3px solid var(--copper); outline-offset: 3px }
+.wrap { width: min(1120px, 100% - 2 * var(--inset)); margin-inline: auto }
+.skip { position: absolute; z-index: 1; padding: 1em; background: var(--page) }
+.skip:not(:focus) { clip-path: inset(50%) }
+header { border-bottom: 1px solid var(--edge) }
+.bar, .brand, nav, footer { display: flex; align-items: center }
+.bar, footer { justify-content: space-between }
+.bar { min-height: 84px; flex-wrap: wrap; column-gap: 12px }
+.brand {
+  gap: 13px;
+  color: var(--ink);
+  text-decoration: none;
+  text-transform: uppercase;
+  letter-spacing: .16em;
+  font-size: .73rem;
+  font-weight: 600;
+}
+.brand svg { width: 52px; height: auto; color: var(--copper) }
+nav { flex-wrap: wrap; gap: 0 clamp(20px, 3.4vw, 48px) }
+nav a {
+  font-size: .95rem;
+  padding-block: 12px;
+  text-decoration: none;
+  font-weight: 500;
+}
+nav a[aria-current] { color: var(--copper); box-shadow: inset 0 -2px }
+.intro { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 48px 0 34px }
+h1, h2 { color: var(--ink); font: 400 clamp(2.4rem, 4.4vw, 3.65rem)/1.2 var(--title); letter-spacing: -.035em }
+.intro p, #roadmap > p { font-size: 1.1rem; margin-block: 12px 0; max-width: 64ch }
+.jump { display: inline-flex; gap: 10px; align-items: center; padding: 10px 0; margin-top: 9px; font-weight: 550 }
+.jump span, footer span { font-size: 1.25em; line-height: 1 }
+.skyline { width: min(41%, 452px); color: #64746a; stroke-width: 1.25 }
+.zone { color: var(--muted); font-size: .84rem; margin-bottom: 16px }
+.timeline { position: relative; display: grid; gap: 14px; padding-left: var(--rail) }
+.timeline > li { position: relative }
+.timeline > li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: -23px;
+  top: 39px;
+  height: calc(100% + 14px);
+  width: 1px;
+  background: #b6bbae;
+}
+details {
+  position: relative;
+  background: #fcfaf4;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+details[open] { background: var(--page); box-shadow: 0 4px 16px #2c3d3008 }
+summary {
+  cursor: pointer;
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  justify-content: space-between;
+  padding: 17px 26px;
+  gap: 4px 12px;
+  border-radius: inherit;
+  color: var(--ink);
+}
+summary::-webkit-details-marker { display:none }
+.title { font: 400 1.38rem/1.35 var(--title); letter-spacing: -.015em }
+summary::after {
+  content: '';
+  grid-area: 1 / 2 / span 2;
+  border-radius: 50%;
+  border: 1px solid var(--edge);
+  flex: none;
+  width: 32px;
+  height: 32px;
+  background:
+    linear-gradient(currentColor 0 0) center / 12px 1.5px no-repeat,
+    linear-gradient(currentColor 0 0) center / 1.5px 12px no-repeat;
+}
+summary:hover::after { color: var(--copper); border-color: currentColor }
+details[open] summary::after {
+  background-size: 12px 1.5px, 0;
+  background-color: var(--green);
+  color: var(--page);
+  border-color: var(--green);
+}
+.date { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: .8rem; color: var(--muted) }
+time { display: block; color: var(--ink); font-size: .93rem; font-weight: 550; margin-bottom: 3px }
+summary::before {
+  content: '';
+  position: absolute;
+  left: -30px;
+  top: 32px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid #72857a;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 0 0 4px var(--paper);
+}
+details[open] summary::before { background: var(--copper); border-color: var(--copper); box-shadow: 0 0 0 4px #eddccd }
+.notes { display: flex; align-items: start; gap: 26px; padding: 0 26px 26px }
+.notes li { padding-left: 18px; position: relative }
+.notes li + li { margin-top: 10px }
+.notes li::before {
+  content: '';
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  top: .62em;
+  left: 1px;
+  border-radius: 50%;
+  background: var(--copper);
+}
+.picture { flex: 0 0 32%; text-decoration: none }
+.picture img { display: block; width: 100%; aspect-ratio: 1.5; border-radius: 7px; object-fit: cover; background: var(--paper) }
+.picture span, .explore { display: inline-block; font-size: .91rem; font-weight: 550; text-decoration: underline; text-underline-offset: .24em; text-decoration-thickness: 1px }
+.picture span { margin-top: 10px }
+.explore { margin-top: 16px }
+.picture span::after, .explore span::after { content: ' ↗' / '' }
+#roadmap { padding-top: 68px }
+#roadmap h2 { font-size: clamp(2rem,4vw,2.9rem) }
+.directions { margin-top: 30px }
+.directions li {
+  border-top: 1px solid var(--edge);
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  gap: 18px 34px;
+  padding: 25px 0;
+}
+h3 { font: 400 1.23rem/1.4 var(--title); color: var(--ink) }
+.directions p { grid-column: 2; display: grid; grid-template-columns: 8.875rem 1fr; gap: 18px }
+.status { display: flex; align-items: center; gap: 8px; align-self: start; font-size: .85rem; font-weight: 550; line-height: 1.8; color: var(--muted) }
+.status::before { content: ''; border: 1.5px solid currentColor; width: 9px; height: 9px; border-radius: 50% }
+.active { color: var(--copper) }
+.active::before { background: linear-gradient(90deg, currentColor 50%, transparent 50%) }
+.released { color: var(--green) }
+.released::before { background: currentColor }
+.directions .explore { display: block; margin-top: .5em }
+footer { border-top: 1px solid var(--edge); padding-block: 30px 48px; gap: 18px; font-size: .94rem }
+footer a:last-child { white-space: nowrap }
+@container (min-width: 50rem) {
+  .timeline { --rail: calc(10.625rem + 48px) }
+  .timeline > li:not(:last-child)::before { left: -30px }
+  summary { display: flex; gap: 15px; padding-block: 21px }
+  summary::before { left: -37px }
+  .date { display: block; position: absolute; top: 16px; left: calc(-1 * var(--rail) - 1px); font-size: .76rem }
+  time { font-size: 1rem }
+}
+@media (max-width: 1040px) {
+  .notes, summary { padding-inline: 20px }
+  .notes { gap: 18px }
+  .directions p { display: flex; flex-direction: column; gap: 5px }
+  .directions li { grid-template-columns: 34% 1fr }
+}
+@media (max-width: 880px) {
+  .intro { padding-block: 34px 22px }
+  .skyline { width: 36% }
+}
+@media (max-width: 680px) {
+  .bar { min-height: 70px }
+  .brand div { display: none }
+  .brand svg { width: 41px }
+  nav { column-gap: clamp(13px, 4.5vw, 22px) }
+  nav a { font-size: .855rem }
+  .intro { display: block }
+  .intro p, #roadmap > p { font-size: 1rem }
+  .skyline { width: 100%; height: 100px; display: block; margin-top: 4px }
+  .zone { font-size: .79rem }
+  h1 { font-size: min(15vw, clamp(1.7rem, 7.7vw, 2.45rem)) }
+  .title { font-size: 1.18rem }
+  summary { padding: 16px }
+  .notes { flex-direction: column; padding: 0 16px 19px; font-size: .955rem }
+  .picture { width: 100% }
+  .picture img { max-height: 210px }
+  .directions li { display: flex; flex-direction: column; gap: 12px; padding: 20px 0 }
+  #roadmap { padding-top: 44px }
+  footer { font-size: .86rem }
+}
+@container (max-width: 37rem) {
+  .notes { flex-direction: column }
+  .picture { width: 100% }
+  .directions li { display: flex; flex-direction: column; gap: 12px }
+  .directions p { display: flex; flex-direction: column; gap: 5px }
+}
+@media (max-width: 370px) {
+  :root { --inset: 14px; --rail: 21px }
+  .brand svg { width: 34px }
+  .timeline > li:not(:last-child)::before { left: -16px }
+  nav a { font-size: .79rem }
+  summary::before { left: -23px }
+  summary { padding: 13px; column-gap: 6px }
+  summary::after { width: 26px; height: 26px }
+  .notes { padding-inline: 13px }
+  .title { font-size: 1.1rem }
+}

@@ -2789,9 +2789,6 @@
 		padding: 7px 10px;
 		order: 2;
 	}
-	[data-city] #site-zoom {
-		display: none;
-	}
 	[data-city] #visibility {
 		min-height: 0;
 		max-width: none;
@@ -3113,3 +3110,23 @@
 #garden-stops summary, #roadmap summary { color: var(--ink); cursor: pointer; }
 #roadmap li { margin-block: 1em; }
 #roadmap li h3 { margin-bottom: 5px; }
+#roadmap .status { display: block; font-size: 13px; font-weight: 600; color: var(--copper); }
+#roadmap .released { color: var(--green); }
+.city-bar .updates-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--green);
+  font-size: 15px;
+  font-weight: 550;
+  white-space: nowrap;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--edge);
+}
+.city-bar .updates-link:hover { color: var(--copper); text-decoration-color: currentColor; }
+@media (max-width: 760px) {
+  .city-bar .updates-link { font-size: 13px; }
+}
+@media (max-width: 365px) {
+  .city-bar .tabs button { width: 38px; }
+}

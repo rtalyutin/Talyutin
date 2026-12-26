@@ -431,12 +431,21 @@ test(
         if (page.url().startsWith(origin + '/yaroslavl-walk')) errors.push(url.origin);
         return route.abort('blockedbyclient');
       }
+      // Keep public smoke tests out of real visitor analytics.
+      if (url.pathname === '/metrika.js')
+        return route.fulfill({ status: 200, body: '', contentType: 'text/javascript' });
       if (url.pathname.startsWith('/studio/counter'))
         return route.fulfill({ status: 200, body: '', contentType: 'text/html' });
       if (url.pathname.startsWith('/yaroslavl-walk/')) assets.push(url);
       return route.continue();
     });
     await page.addInitScript(watchCamera);
+    // Check exactly the selected edition, including the garden and street furniture layers.
+    const { calendar } = JSON.parse(await readFile('public/yaroslavl-walk/walk.json', 'utf8'));
+    const expectedLayers = (year) => {
+      const { plan, ground, maps, layers } = calendar[year];
+      return [plan, ground, 'cal-leaves.bin.gz', ...maps, ...layers].sort();
+    };
     for (const entry of ['/', '/yaroslavl']) {
       const home = entry === '/';
       assets.length = 0;
@@ -466,18 +475,7 @@ test(
         'An unselected epoch was loaded'
       );
       assert.ok(resources.every((url) => /^[0-9a-f]{16}$/.test(url.searchParams.get('v'))));
-      const scene = home
-        ? ['mesh.bin.gz', 'scene.json']
-        : [
-            'cal-plan-1010.json.gz',
-            'cal-ground-1010.bin.gz',
-            'cal-paint-1010.webp',
-            'cal-leaves.bin.gz',
-            'cal-model-gate.bin.gz',
-            'cal-town-0-1.bin.gz',
-            'cal-town-0-11.bin.gz',
-            'cal-town-0-2.bin.gz',
-          ];
+      const scene = home ? ['mesh.bin.gz', 'scene.json'] : expectedLayers(1010);
       const chosen = resources.filter((url) => /\/(?:cal-|mesh\.bin|scene\.json)/.test(url.pathname));
       assert.deepEqual(chosen.map((url) => url.pathname.split('/').pop()).sort(), [...scene].sort());
       for (const name of [
@@ -556,7 +554,7 @@ test(
       assert.equal((await checkpoint()).year, 2006);
       assert.equal(await page.locator('#landmark').textContent(), 'Стройплощадка');
       const layers = assets.filter((url) => url.pathname.includes('/cal-'));
-      assert.ok(layers.length > 0 && layers.length <= 23);
+      assert.deepEqual(layers.map((url) => url.pathname.split('/').pop()).sort(), expectedLayers(2006));
       assert.equal(new Set(layers.map((url) => url.pathname)).size, layers.length);
       assert.ok(layers.every((url) => /^[0-9a-f]{16}$/.test(url.searchParams.get('v'))));
       assert.ok(layers.some((url) => url.pathname.endsWith('/cal-plan-1984.json.gz')));

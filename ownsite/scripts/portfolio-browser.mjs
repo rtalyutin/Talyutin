@@ -220,7 +220,16 @@ test('touch selects a letter, motion preference cancels mid-fold and context los
   assert.ok(await page.locator('.relief img').isVisible());
   assert.equal(await page.locator('.signature .current').textContent(), 'Т');
 
+  // Wait for the browser to resume observation before advancing the paused animation clock.
+  await page.evaluate(() => {
+    window.motionRestored = new Promise((resolve) => {
+      matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => resolve(), {
+        once: true,
+      });
+    });
+  });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(() => window.motionRestored);
   await inView(page, '.reference-scene');
   await page.clock.runFor(96);
   await canvas.dispatchEvent('contextlost');

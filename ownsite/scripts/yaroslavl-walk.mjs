@@ -4,6 +4,7 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { build } from 'esbuild';
+import { renderUpdates } from './studio-updates.mjs';
 import {
   byYear,
   publicFiles,
@@ -23,6 +24,7 @@ const site = resolve(import.meta.dirname, '..');
 const source = resolve(site, 'yaroslavl-walk');
 const output = resolve(site, 'public/yaroslavl-walk');
 const atlas = resolve(site, 'public/yaroslavl');
+const brand = (await readFile(resolve(source, 'brand.html'), 'utf8')).trimEnd();
 const [action, input] = process.argv.slice(2);
 const paired = action === '--edition';
 const update = action === '--write' || action === '--import' || paired;
@@ -180,6 +182,7 @@ async function prepareWalk() {
     .replace(/\r\n/g, '\n')
     .replace(/[ \t]+$/gm, '');
   let page = await readText(source, 'index.html');
+  page = replaceOnce(page, '{{BRAND}}', brand);
   page = replaceOnce(page, '{{STYLE}}', `/yaroslavl-walk/style.css?v=${version(css)}`);
   page = replaceOnce(page, '{{BUNDLE}}', `/yaroslavl-walk/walk.js?v=${version(code)}`);
   page = replaceOnce(page, '<!--OFL-->', escape(licenses));
@@ -230,7 +233,7 @@ async function checkDestination(dir) {
   }
 }
 
-// Attach one isolated link and refresh only the two affected resource digests.
+// The standalone history and the in-map plan share the same validated content.
 async function linkAtlas({ files, walk }) {
   const city = resolve(site, 'yaroslavl-city');
   const root = paired ? resolve(input, 'yaroslavl') : atlas;
@@ -288,7 +291,22 @@ async function linkAtlas({ files, walk }) {
     '{{PREVIEW}}',
     files['preview.webp'].slice(0, 16)
   );
+  const { history, roadmap } = renderUpdates(JSON.parse(await readText(city, 'updates.json')), {
+    edition,
+    walk,
+    profiles: JSON.parse(gunzipSync(await readData(root, 'profiles.bin'))),
+  });
+  let updatesCss = await readText(city, 'updates.css');
+  for (const font of ['Prata-Regular.ttf', 'GolosText.ttf']) {
+    updatesCss = replaceOnce(updatesCss, font, font + '?v=' + files[font].slice(0, 16));
+  }
+  let updates = await readText(city, 'updates.html');
+  updates = replaceOnce(updates, '{{BRAND}}', brand);
+  updates = replaceOnce(updates, '{{CSS}}', version(updatesCss));
+  updates = replaceOnce(updates, '{{HISTORY}}', history);
+  updates = replaceOnce(updates, '{{ROADMAP}}', roadmap);
   let html = await readText(city, 'index.html');
+  html = replaceOnce(html, '{{ROADMAP}}', roadmap);
   html = replaceOnce(html, '{{WALK}}', link);
   html = replaceOnce(html, '{{CSS}}', version(css));
   html = replaceOnce(html, '{{JS}}', version(code));
@@ -298,6 +316,8 @@ async function linkAtlas({ files, walk }) {
     ['index.html', html],
     ['atlas.js', code],
     ['style.css', css],
+    ['updates.html', updates],
+    ['updates.css', updatesCss],
   ]) {
     put(atlas, name, bytes);
     manifest.files[name] = sha(bytes);

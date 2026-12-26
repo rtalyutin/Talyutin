@@ -84,6 +84,73 @@ async function session(t, { block = [], base = origin, counterScript, ...options
   return { page, context, requests, metrics, goals };
 }
 
+test('Yaroslavl updates are usable without JavaScript or the 3D engine', async (t) => {
+  const { page, requests } = await session(t, { javaScriptEnabled: false });
+  await page.goto(origin + '/yaroslavl/updates');
+  assert.ok(await page.getByRole('heading', { name: 'История обновлений' }).isVisible());
+  assert.equal(await page.locator('.timeline details[open]').count(), 1);
+  const older = page.locator('.timeline details').nth(1);
+  await older.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  assert.ok(await older.locator('.notes').isVisible());
+  await page.locator('.jump').click();
+  assert.ok(page.url().endsWith('#roadmap'));
+  assert.ok(await page.getByRole('heading', { name: 'План развития' }).isVisible());
+  assert.ok(
+    requests.every(({ url }) => !/\.(?:js|json|bin|gz)(?:\?|$)/.test(url)),
+    '3D resources on updates'
+  );
+});
+
+test('Yaroslavl history and legacy plan work on mobile and desktop without WebGL 2', async (t) => {
+  const { page } = await session(t);
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      return type === 'webgl2' ? null : get.call(this, type, ...args);
+    };
+  });
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 840 });
+    for (const start of ['/yaroslavl', '/yaroslavl-walk']) {
+      await page.goto(origin + start);
+      await page.waitForSelector(start === '/yaroslavl' ? '#city-retry:visible' : '#failure:visible');
+      const link = page.getByRole('link', { name: 'Что нового', exact: true });
+      assert.equal(await link.getAttribute('href'), '/yaroslavl/updates');
+      await link.click();
+      await page.waitForURL(origin + '/yaroslavl/updates');
+      await page.evaluate(() => document.fonts.ready);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+    await page.evaluate(axe.source);
+    await checkAccessibility(page);
+    await page.locator('.timeline details').evaluateAll((items) => {
+      for (const item of items) item.open = true;
+    });
+    await checkAccessibility(page);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.ok(
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '200%';
+        const dates = [...document.querySelectorAll('summary .date')];
+        return (
+          document.documentElement.scrollWidth <= innerWidth &&
+          dates.every(
+            (date) =>
+              date.getBoundingClientRect().right <= date.nextElementSibling.getBoundingClientRect().left ||
+              date.getBoundingClientRect().bottom <= date.nextElementSibling.getBoundingClientRect().top
+          )
+        );
+      }),
+      'At double text size the dates should fit alongside or above the title'
+    );
+    await page.goto(origin + '/yaroslavl#roadmap');
+    await page.waitForSelector('#city-help[open] #roadmap[open]');
+    await page.locator('#roadmap a[href="/yaroslavl/updates#roadmap"]').click();
+    await page.waitForURL(origin + '/yaroslavl/updates#roadmap');
+  }
+});
+
 test('Yaroslavl 3D shares dates and landmark IDs with the atlas under the site CSP', async (t) => {
   const { page, requests } = await session(t, { viewport: { width: 900, height: 660 } });
   page.setDefaultTimeout(40000);
@@ -314,6 +381,13 @@ test('Yaroslavl keeps shared camera comparison and model links in 3D', async (t)
   await page.goto(origin + '/yaroslavl#object=demidov-law&year=1911');
   await page.waitForSelector('#story[open] #city-focus:enabled');
   assert.match(await page.textContent('#story-title'), /Демидовский/);
+  await page.waitForSelector('#model[data-key="demidov-law"]');
+  await page.click('#screen');
+  await page.waitForSelector('#viewer.wide');
+  assert.ok(await page.locator('#story-text').evaluate((node) => node.inert));
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#story[open] #viewer:not(.wide)');
+  assert.ok(await page.locator('#story-text').evaluate((node) => !node.inert));
   await page.click('#phases button:text-is("1918")');
   await page.waitForSelector('#city-map[data-dates="1918"]');
   await page.click('#city-focus');

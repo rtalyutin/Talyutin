@@ -16,6 +16,31 @@ async function serve(t, env = {}, database = {}) {
     fetch(origin + path, { method, headers, redirect: 'manual' });
 }
 
+test('atlas updates are a standalone public document with versioned assets and a private registry', async (t) => {
+  const get = await serve(t);
+  const path = '/yaroslavl/updates';
+  const res = await get(path);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type'), /text\/html/);
+  assert.match(res.headers.get('content-security-policy'), /font-src 'self'/);
+  assert.doesNotMatch(res.headers.get('content-security-policy'), /unsafe-/);
+  assert.equal((await get(path, 'HEAD')).headers.get('etag'), res.headers.get('etag'));
+  assert.equal((await get(path, 'GET', { 'If-None-Match': res.headers.get('etag') })).status, 304);
+  assert.equal((await get(path, 'POST')).status, 405);
+  assert.equal((await get(path + '.json')).status, 404);
+  assert.equal((await get(path + '.html?from=walk')).headers.get('location'), path + '?from=walk');
+  const page = await res.text();
+  const style = page.match(/href="(\/yaroslavl\/updates\.css\?v=[0-9a-f]{16})"/)[1];
+  const css = await get(style);
+  assert.match(css.headers.get('cache-control'), /immutable/);
+  assert.equal((await get(path + '.css?v=old')).status, 410);
+  for (const [, asset] of (page + (await css.text())).matchAll(
+    /['"](\/yaroslavl[^'"]+\?v=[0-9a-f]{16})['"]/g
+  )) {
+    assert.equal((await get(asset, 'HEAD')).status, 200, asset);
+  }
+});
+
 test('Roman lists SEO and GEO on the studio and both AI code pages', async (t) => {
   const get = await serve(t);
   for (const [path, marker, end] of [
@@ -623,6 +648,7 @@ test('robots, sitemap and canonical URLs agree before and after the switch', asy
         '/ai-code-matrix',
         '/pereslavl',
         '/yaroslavl',
+        '/yaroslavl/updates',
         '/yaroslavl-walk',
         '/php2shell',
         '/support',
@@ -750,6 +776,7 @@ test('production sitemap and robots expose only the studio and research on the c
     '/support',
     '/pereslavl',
     '/yaroslavl',
+    '/yaroslavl/updates',
     '/yaroslavl-walk',
     '/simworld',
     '/cat-modeler',

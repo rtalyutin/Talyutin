@@ -351,7 +351,10 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
   for (const house of Object.values(profiles.houses))
     required.add(typeof house[9] === 'number' ? 'houses-' + house[9] + '.bin' : house[9]);
   assert.deepEqual(Object.keys(data.assets).sort(), [...required].sort());
-  assert.deepEqual(Object.keys(files).sort(), [...required, 'index.html', 'atlas.js', 'style.css'].sort());
+  assert.deepEqual(
+    Object.keys(files).sort(),
+    [...required, 'index.html', 'atlas.js', 'style.css', 'updates.html', 'updates.css'].sort()
+  );
   for (const key of ['style.css', 'atlas.js'])
     assert.ok(html.includes('/yaroslavl/' + key + '?v=' + files[key].slice(0, 16)));
   for (const [name, sha] of Object.entries(files)) {
