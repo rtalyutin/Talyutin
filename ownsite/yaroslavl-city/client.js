@@ -1,4 +1,5 @@
 'use strict';
+import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.js';
 (() => {
   // city-link
   var currentCity;
@@ -3199,7 +3200,7 @@ vec3 mist(vec3 rgb,vec3 p){
 	return mix(rgb,sky(dir/distanceToEye),haze);
 }
 `;
-  var lighting = `
+  var shadowLight = `
 uniform sampler2DShadow shade;
 float illumination(vec3 p,float cosine){
 	vec3 q=shadowClip(p)*.5+.5;
@@ -3208,7 +3209,10 @@ float illumination(vec3 p,float cosine){
 	q.z-=.00030+.00048*(1.-cosine);
 	return mix(texture(shade,q),1.,smoothstep(.41,.5,edge));
 }
-vec3 normalOf(vec3 p){
+`;
+  var lighting =
+    shadowLight +
+    `vec3 normalOf(vec3 p){
 	vec3 n=cross(dFdx(p),dFdy(p));
 	return n*inversesqrt(max(1.e-16,dot(n,n)));
 }
@@ -3510,6 +3514,9 @@ void main(){
     lands = /* @__PURE__ */ new Map();
     covers = /* @__PURE__ */ new Map();
     gardens = new Map();
+    crops = new Map();
+    windTimer;
+    windy = false;
     lists = /* @__PURE__ */ new Map();
     lastFrame;
     fence = null;
@@ -3524,7 +3531,11 @@ void main(){
     async prepare(indices, signal) {
       const epochs = await this.world.prepare(indices, this.epochs, signal);
       const covers = new Set(epochs.flatMap((e) => e.covers));
-      const missing = Array.from(covers).filter((date) => !this.covers.has(date));
+      const missing = Array.from(covers).filter(
+        (date) =>
+          !this.covers.has(date) ||
+          (!this.crops.has(date) && epochs.some((e) => years[e.index] < 2026 && e.covers.includes(date)))
+      );
       const bitmaps = /* @__PURE__ */ new Map();
       try {
         const images = await Promise.all(
@@ -3550,7 +3561,11 @@ void main(){
     stage(epochs, images) {
       const gl = this.gl;
       try {
-        for (const [date, bitmap] of images) this.covers.set(date, paint2(gl, bitmap));
+        for (const [date, bitmap] of images) {
+          if (!this.covers.has(date)) this.covers.set(date, paint2(gl, bitmap));
+          if (epochs.some((e) => years[e.index] < 2026 && e.covers.includes(date)))
+            this.crops.set(date, cropCover(bitmap, this.world.meta, strelka));
+        }
         for (const e of epochs) {
           if (!this.lands.has(e.surface.era))
             this.lands.set(e.surface.era, heights(gl, this.world.meta, e.surface));
@@ -3579,6 +3594,7 @@ void main(){
       for (const [e, layer] of this.layers) {
         if (keep.includes(e)) continue;
         this.gl.deleteTexture(layer.poses);
+        layer.grass?.dispose();
         layer.shadows.dispose();
         this.layers.delete(e);
       }
@@ -3591,6 +3607,9 @@ void main(){
         if (keep.some((e) => e.gardenKey === key)) continue;
         this.gl.deleteTexture(value);
         this.gardens.delete(key);
+      }
+      for (const date of this.crops.keys()) {
+        if (!keep.some((e) => years[e.index] < 2026 && e.covers.includes(date))) this.crops.delete(date);
       }
       for (const [year, value] of this.covers) {
         if (keep.some((e) => e.covers.includes(year))) continue;
@@ -3679,6 +3698,28 @@ void main(){
       requireData(list);
       this.houses.draw(list);
       if (!picking2) {
+        const year = years[epoch2.index];
+        if (year < 2026) {
+          const [x, y, z] = frame.eye;
+          const [west, south, w, h] = strelka;
+          if (
+            x > west - 42 &&
+            x < west + w + 42 &&
+            y > south - 42 &&
+            y < south + h + 42 &&
+            z - epoch2.surface.level(x, y) < 52
+          ) {
+            layer.grass ??= new Grass(
+              gl,
+              grassProgram(Pipeline, gl, header, lens, shadowLight),
+              paint2,
+              buildHabitat(this.world, epoch2, year, place, this.crops, strelka),
+              this.world.meta,
+              epoch2.surface
+            );
+            if (layer.grass.draw(frame, layer)) this.windy = true;
+          }
+        }
         sky.use(frame, centre2, span);
         gl.bindVertexArray(null);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -3701,6 +3742,8 @@ void main(){
       return camera(display2.view, this.surface(), aspect);
     }
     draw(display2, moving2 = false) {
+      clearTimeout(this.windTimer);
+      this.windy = false;
       const { canvas: canvas2, gl } = this;
       const w = canvas2.clientWidth,
         h = canvas2.clientHeight;
@@ -3746,6 +3789,13 @@ void main(){
       this.submitted = performance.now();
       this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
+      if (
+        this.windy &&
+        !moving2 &&
+        this.epochs.every((e) => years[e.index] < 2026) &&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches
+      )
+        this.windTimer = window.setTimeout(redraw, 80);
     }
     // A 1×1 framebuffer avoids antialiasing IDs and reading back the full scene.
     pick(u, v) {
@@ -3772,6 +3822,7 @@ void main(){
     dispose() {
       if (this.fence) this.gl.deleteSync(this.fence);
       this.lists.clear();
+      clearTimeout(this.windTimer);
       this.release([]);
       for (const pipeline of [...Object.values(this.still), this.depths, ...Object.values(this.movement)])
         this.gl.deleteProgram(pipeline.program);
