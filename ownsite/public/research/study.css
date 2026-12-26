@@ -1,0 +1,24 @@
+
+body {background:radial-gradient(ellipse at 90% 0,var(--wash),transparent 42%),var(--paper)}
+main {width:min(1100px,90%);margin:auto;padding:28px 0 60px}
+nav,.meta {display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+nav {padding-bottom:24px;border-bottom:1px solid var(--line)}
+.meta,time {font:14px/1.4 var(--mono);letter-spacing:.06em;color:var(--green)}
+time {color:var(--muted)}
+article {padding:clamp(40px,7vw,82px) 0}
+h1 {font:620 clamp(37px,6.3vw,82px)/1.04 Onest,Arial,sans-serif;letter-spacing:-.05em;max-width:17ch;text-wrap:balance;margin:24px 0}
+.question {font-size:clamp(20px,2.5vw,29px);max-width:46ch;color:var(--muted)}
+.launch {display:inline-flex;gap:24px;align-items:center;background:var(--accent);color:#080e0c;font-weight:600;border-radius:100px;padding:14px 24px;margin:28px 0 8px}
+.launch:hover {background:var(--bright)}
+a:not(.launch):hover {color:var(--green)}
+.metrics {display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;margin-top:42px}
+.metrics div {padding:clamp(18px,3vw,36px);background:var(--panel);color:var(--muted)}
+.metrics strong {display:block;color:var(--green);font-size:clamp(26px,4vw,46px);letter-spacing:-.045em;font-weight:550}
+section {padding:32px 0;display:grid;grid-template-columns:1fr 2fr;gap:24px;border-bottom:1px solid var(--line)}
+h2 {font-size:clamp(24px,2.6vw,32px);line-height:1.18}
+section p {max-width:63ch;line-height:1.62}
+p+p {margin-top:16px}
+.files a {display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:52px;padding:12px 0;border-top:1px solid var(--line)}
+.files a:first-child {border:0;padding-top:0}
+.files small {font:14px var(--mono);color:var(--green);flex-shrink:0}
+@media(max-width:680px){section,.metrics{grid-template-columns:1fr;gap:14px}.metrics{gap:1px}.metrics div{display:flex;align-items:center;gap:14px}.metrics strong{min-width:100px;font-size:25px}main{width:89%}.meta{font-size:12px}.files small{font-size:12px}.launch{padding:12px 18px}}
