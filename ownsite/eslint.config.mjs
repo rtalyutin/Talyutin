@@ -10,7 +10,7 @@ export default [
   {
     files: [
       'public/**/*.js',
-      'yaroslavl-city/client.js',
+      'yaroslavl-city/*.js',
       'scripts/studio-browser.mjs',
       'scripts/studio-shelves.mjs',
       'scripts/studio-walk-browser.mjs',

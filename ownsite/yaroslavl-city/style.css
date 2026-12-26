@@ -2746,6 +2746,66 @@
 		box-shadow: var(--panel-shadow);
 	}
 	#city-help,
+	#winter-tours {
+		position: absolute;
+		top: calc(var(--rim) + var(--key) + 10px);
+		left: max(var(--rim), env(safe-area-inset-left));
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		padding: 3px 4px 3px 10px;
+		background: #102731ed;
+		border: 1px solid #fff5d23d;
+		border-radius: 12px;
+		box-shadow: var(--panel-shadow);
+	}
+	#winter-tours > svg {
+		width: 18px;
+		height: 18px;
+		stroke: #ffda8b;
+		stroke-width: 1.6;
+		stroke-linecap: round;
+		fill: none;
+		margin-right: 3px;
+	}
+	#winter-tours button {
+		padding: 8px 11px;
+		font-size: 13px;
+		line-height: 1.15;
+		border-radius: 8px;
+		color: #fffaf0;
+	}
+	#winter-tours button:hover,
+	#winter-tours button:focus-visible {
+		background: #385059;
+	}
+	#winter-tours button[aria-current] {
+		background: #ffdf9c;
+		color: #142a33;
+	}
+	#winter-places h3 { margin: 0 0 5px; }
+	#winter-stops p, #winter-notes p {
+		line-height: 1.5;
+		font-size: 14px;
+		margin: 5px 0 9px;
+	}
+	#winter-notes { margin: 16px 0 21px; }
+	#winter-notes summary { cursor: pointer; font-weight: 600; }
+	@media (max-width: 520px) {
+		#winter-tours {
+			top: calc(var(--rim) + 59px);
+			gap: 0;
+			padding-inline: 5px;
+		}
+		#winter-tours button { font-size: 12px; padding: 10px 8px; }
+	}
+	@media (max-width: 360px) {
+		#winter-tours button { padding-inline: 6px; }
+		#winter-tours svg { display: none; }
+	}
+	@media (max-height: 470px) {
+		#winter-tours { display: none; }
+	}
 	#city-spots {
 		width: min(580px, 94vw);
 	}

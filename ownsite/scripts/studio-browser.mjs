@@ -2348,3 +2348,43 @@ test('production records one view and each brief action once without draft conte
     assert.doesNotMatch(JSON.stringify(calls), /PRIVATE_STRING|PRIVATE_DRAFT|audit-example/);
   }
 });
+
+test('Yaroslavl keeps the winter stops and lights local to December 2026', async (t) => {
+  const { page, requests } = await session(t, { viewport: { width: 860, height: 620 } });
+  page.setDefaultTimeout(40000);
+  const winterFile = '/yaroslavl/city3d-december.bin';
+  await page.goto(origin + '/yaroslavl#year=2025&camera=227,166,139,54.2,31,0');
+  await page.waitForSelector('#city-map[data-dates="2025"]');
+  assert.equal(await page.isVisible('#winter-tours'), false);
+  assert.ok(!requests.some(({ url }) => new URL(url).pathname === winterFile));
+  const baseline = await cityCamera(page);
+  // A bad seasonal asset cannot leave new dates or hit areas on the previous map.
+  await page.route('**/city3d-december.bin*', (route) => route.fulfill({ body: 'wrong revision' }), {
+    times: 1,
+  });
+  await page.click('#city-next');
+  await page.waitForSelector('#city-status button');
+  assert.equal(await page.getAttribute('#city-map', 'data-dates'), '2025');
+  assert.equal(await page.isVisible('#winter-tours'), false);
+  await page.click('#city-status button');
+  await page.waitForSelector('#city-map[data-dates="2026"]');
+  assert.deepEqual(await cityCamera(page), baseline);
+  assert.ok(await page.isVisible('#winter-tours'));
+  for (const key of ['kirova', 'deputatskaya', 'square']) {
+    await page.click('[data-winter="' + key + '"]');
+    await page.waitForSelector('[data-winter="' + key + '"][aria-current="location"]');
+    const here = await cityCamera(page);
+    assert.equal(here.at(-1), key === 'square' ? 0 : 3);
+  }
+  await page.click('#city-places');
+  await page.locator('#winter-notes summary').click();
+  assert.ok(await page.locator('#winter-sources a[href="https://vk.ru/wall-44527927_12724"]').isVisible());
+  await page.keyboard.press('Escape');
+  await page.click('#city-prev');
+  await page.waitForSelector('#city-map[data-dates="2025"]');
+  assert.equal(await page.isVisible('#winter-tours'), false);
+  assert.deepEqual(await cityCamera(page), baseline);
+  await page.goto(origin + '/yaroslavl#winter=deputatskaya&year=2026');
+  await page.waitForSelector('[data-winter="deputatskaya"][aria-current="location"]');
+  assert.ok((await cityCamera(page))[0] < 0);
+});

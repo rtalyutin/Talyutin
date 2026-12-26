@@ -56,6 +56,8 @@ test('reject incomplete, unsorted or duplicate entries and links outside the pub
     (r) => (r.plan[0].tasks[0].status = 'released'),
     (r) => (r.plan[0].tasks[0].link = { label: 'Место', href: '//example.net' }),
     (r) => (r.releases[0].links = [{ label: 'Место', href: 'javascript:alert(1)' }]),
+    (r) => (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl#winter=square&year=2025' }]),
+    (r) => (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl#winter=unknown&year=2026' }]),
     (r) => (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl#object=demidov-law&year=1929' }]),
     (r) => (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl#object=missing&year=1911' }]),
     (r) => (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl#compare=1911,2500&view=side' }]),

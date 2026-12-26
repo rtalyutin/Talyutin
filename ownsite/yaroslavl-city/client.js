@@ -1,4 +1,15 @@
 'use strict';
+import {
+  WinterLayer,
+  branches,
+  clearEventSpace,
+  readDecember,
+  lighting as winterLighting,
+  season,
+  shedsLeaves,
+  winterPick,
+} from './december.js';
+
 (() => {
   // city-link
   var currentCity;
@@ -1908,7 +1919,7 @@ void main(){
     }
     // The pose texture contains four RGBA texels per public id. Birth is
     // inclusive, removal exclusive. Retired slots always have an empty interval.
-    epoch(index, surface2) {
+    epoch(index, surface2, december) {
       const [era, from, to, blend, moves] = this.plan.dates[index];
       requireData(era === surface2.era);
       const n = this.meta.count,
@@ -1941,6 +1952,7 @@ void main(){
         positions[id * 16] = x;
         positions[id * 16 + 1] = y;
       }
+      if (december) clearEventSpace(positions, place, december.clearings);
       const gardens = activeGardens(years[index]);
       return {
         index,
@@ -1950,6 +1962,7 @@ void main(){
         positions,
         gardens,
         gardenKey: gardens.join('/'),
+        december,
       };
     }
     async prepare(indices, current, signal) {
@@ -1967,9 +1980,11 @@ void main(){
           land2.get(era) ??
           inflate(`city3d-land-${era}.bin`, signal).then((raw) => ground(this.meta, era, raw, this.base));
         land2.set(era, field);
+        const winter =
+          years[index] === season ? inflate('city3d-december.bin', signal).then(readDecember) : undefined;
         stages.set(
           index,
-          field.then((grid) => this.epoch(index, grid))
+          Promise.all([field, winter]).then(([grid, december]) => this.epoch(index, grid, december))
         );
       }
       const ready2 = new Map(
@@ -2299,7 +2314,42 @@ void main(){
       return from <= year && year < until;
     });
   }
+  function winterView(key, layout) {
+    const view = readView(edition.december[key].camera.join(','), edition.city);
+    const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight) / (layout === 'side' ? 2 : 1);
+    // Keep the rink and the tree in the same shot on narrow displays.
+    if (key === 'square' && aspect < 1.39) {
+      const halfWidth = 0.41 * aspect * clamp(0.87 / aspect, 1, 1.7);
+      view.distance = Math.max(view.distance, 76 / halfWidth);
+      view.x += 6;
+      view.y -= 8;
+    }
+    return constrain(view, edition.city);
+  }
   function setupPanel(go, split2) {
+    const tours = element('winter-tours');
+    const names = { square: 'Каток', kirova: 'Кирова', deputatskaya: 'Депутатская' };
+    for (const [key, place] of Object.entries(edition.december)) {
+      const visit = () => {
+        if (years[chosen[active]] !== season) return;
+        stop();
+        dialog('city-spots').close();
+        go(winterView(key, screen.layout));
+        canvas.focus({ preventScroll: true });
+      };
+      const quick = make('button', names[key]);
+      quick.dataset.winter = key;
+      setLabel(quick, names[key] + ' · ' + place.title + ' · декабрь 2026 года');
+      quick.onclick = visit;
+      tours.append(quick);
+      const full = make('button', place.title);
+      full.append(icon('right'));
+      full.onclick = visit;
+      const section = make('section');
+      section.append(full, make('p', place.note));
+      element('winter-stops').append(section);
+    }
+    sources(element('winter-sources'), chapter(season)[3]);
     for (const [name, x, y, distance, heading, tilt] of stops) {
       const btn = make('button', name);
       btn.prepend(icon('place'));
@@ -2312,6 +2362,8 @@ void main(){
     }
     button('city-places').onclick = () => {
       const year = years[chosen[active]];
+      element('winter-places').hidden = year !== season;
+      element('winter-notes').open = false;
       element('garden-heading').textContent = 'Сады и улицы · ' + year;
       const list = element('garden-stops');
       list.replaceChildren();
@@ -2341,6 +2393,7 @@ void main(){
         list.append(section);
       }
       showDialog('city-spots');
+      element('city-options').scrollTop = 0;
     };
     for (const date of [1010, 1250, 1500, 1700, 1800, 1900, 2026]) {
       const tick2 = make('span', String(date));
@@ -2400,11 +2453,20 @@ void main(){
     button('city-prev').disabled = target2 <= 0;
     button('city-next').disabled = target2 >= latest;
     const [, title, note] = chapter(years[target2]);
+    element('winter-tours').hidden = years[target2] !== season || years[chosen[active2]] !== season;
     element('city-era').textContent = title;
     setLabel(button('city-dates'), `Ключевые даты · ${title}. ${note}`);
   }
   function panelPose(display2, renderer2) {
     const { view, layout: layout2, split: split2 } = display2;
+    if (!element('winter-tours').hidden) {
+      for (const btn of element('winter-tours').querySelectorAll('button')) {
+        const key = btn.dataset.winter;
+        const here = encodeView(winterView(key, layout2)) === encodeView(view);
+        if (here) btn.setAttribute('aria-current', 'location');
+        else btn.removeAttribute('aria-current');
+      }
+    }
     const needle = button('city-north').querySelector('svg');
     if (needle) needle.style.transform = `rotate(${-view.heading}deg)`;
     const orbit = view.mode === 'map',
@@ -2640,6 +2702,13 @@ void main(){
     const year = years[index];
     for (let i = 0; i < rows.length; i += 16) {
       const active2 = rows[i + 11] <= year && year < rows[i + 15];
+      // The angle has been expanded into sine and cosine. Reuse its texel
+      // to mark the monuments with architectural lighting.
+      gpu[i + 3] = 0;
+      if (active2 && year === season) {
+        const row = place(i / 16);
+        gpu[i + 3] = Number(row[6] === 'site');
+      }
       gpu[i + 11] = active2 ? Math.cos(rows[i + 3]) : 2;
       gpu[i + 15] = Math.sin(rows[i + 3]);
       for (let j = 0; j < 3; j++) {
@@ -2919,6 +2988,7 @@ void main(){
     instances;
     base = /* @__PURE__ */ new Map();
     overview = /* @__PURE__ */ new Map();
+    bare = new Map();
     streets = [];
     detailed = /* @__PURE__ */ new Map();
     used = 0;
@@ -3072,8 +3142,17 @@ void main(){
       }
       for (const group of this.world.groups) {
         const { key, form: form2, plant } = group;
-        const base = this.base.get(key);
-        const overview = this.overview.get(key);
+        const dormant = epoch2.december && shedsLeaves(key);
+        if (dormant && !this.bare.has(key)) {
+          this.bare.set(
+            key,
+            [false, true].map(
+              (coarse) => new Batch(this.gl, branches(epoch2.december, form2.top, coarse), this.instances)
+            )
+          );
+        }
+        const base = dormant ? this.bare.get(key)[0] : this.base.get(key);
+        const overview = dormant ? this.bare.get(key)[1] : this.overview.get(key);
         if (!base) continue;
         const high = [];
         const medium = [];
@@ -3091,6 +3170,7 @@ void main(){
           if (pixels < (moving2 ? (plant ? 2.4 : 1.7) : 0.7)) continue;
           if (
             !shadow &&
+            !dormant &&
             (important ? pixels > 45 : plant ? d < 29 && high.length < 4 : pixels > 90 && d < 105)
           ) {
             detail = this.ask(name, important ? pixels * 3 : plant ? 30 / d : pixels * 0.14);
@@ -3099,7 +3179,8 @@ void main(){
               continue;
             }
           }
-          if (overview && pixels > (plant ? 18 : important ? 12 : 9) * (moving2 ? 2 : 1)) medium.push(row);
+          if (overview && pixels > (dormant ? 52 : plant ? 18 : important ? 12 : 9) * (moving2 ? 2 : 1))
+            medium.push(row);
           else ids[n++] = row;
         }
         if (n > first) objects.push({ batch: overview ?? base, first, count: n - first });
@@ -3138,6 +3219,7 @@ void main(){
       for (const item2 of this.streets) item2.batch.dispose();
       for (const batch of this.base.values()) batch.dispose();
       for (const batch of this.overview.values()) batch.dispose();
+      for (const pair of this.bare.values()) for (const batch of pair) batch.dispose();
       for (const batch of this.detailed.values()) batch.dispose();
       this.gl.deleteBuffer(this.instances);
     }
@@ -3185,7 +3267,12 @@ float noiseAt(vec2 xy){
 	return mix(mix(hash(p),hash(p+vec2(1.,0.)),t.x),
 		mix(hash(p+vec2(0.,1.)),hash(p+vec2(1.)),t.x),t.y);
 }
+uniform bool december;
 vec3 sky(vec3 d){
+  if(december){
+    float t=clamp(d.z,0.,1.);
+    return mix(vec3(.18,.235,.315),vec3(.035,.065,.134),smoothstep(.0,.48,t));
+  }
 	float a=clamp(d.z,0.,1.);
 	vec3 zenith=mix(vec3(.888,.905,.882),vec3(.29,.57,.79),sqrt(a));
 	float glow=max(0.,dot(d,sun));
@@ -3194,7 +3281,7 @@ vec3 sky(vec3 d){
 vec3 mist(vec3 rgb,vec3 p){
 	vec3 dir=p-eye;
 	float distanceToEye=length(dir);
-	float haze=1.-exp(-.000079*distanceToEye);
+	float haze=1.-exp(-(december?.00028:.000079)*distanceToEye);
 	haze+=.43*(1.-haze)*smoothstep(2200.,5400.,distanceToEye);
 	return mix(rgb,sky(dir/distanceToEye),haze);
 }
@@ -3229,7 +3316,7 @@ void main(){
 	if(d.z>.005&&!moving){
 		vec2 uv=d.xy/(d.z+.07)*vec2(1.55,2.1);
 		float wisps=noiseAt(uv)*.56+noiseAt(uv*2.35)*.27+noiseAt(uv*5.7)*.12+noiseAt(uv*14.1)*.05;
-		air=mix(air,vec3(.997,.975,.921),smoothstep(.48,.8,wisps)*smoothstep(.005,.15,d.z)*.76);
+		air=mix(air,december?vec3(.158,.201,.263):vec3(.997,.975,.921),smoothstep(.48,.8,wisps)*smoothstep(.005,.15,d.z)*.76);
 	}
 	color=vec4(air,1.);
 }
@@ -3247,7 +3334,7 @@ void main(){
 	gl_Position=project(world);
 }
 `;
-  var landFragment = `${header + lens + air + lighting}
+  var landFragment = `${header + lens + air + lighting + winterLighting}
 uniform sampler2D firstCover,secondCover,elevation,gardenCover;
 uniform vec4 gardenBounds;
 uniform float blend;
@@ -3268,6 +3355,12 @@ void main(){
     vec2 gardenUV=(world.xy-gardenBounds.xy)/gardenBounds.zw;
     vec4 garden=texture(gardenCover,gardenUV);
     paint=mix(paint,garden.rgb,garden.a);
+    if(december){
+      vec3 ground=snow(world,paint,shadow,dist);
+      vec3 river=vec3(.024,.048,.090)+.037*noiseAt(world.xy*.014);
+      color=vec4(mist(mix(river,ground,smoothstep(-.16,.13,z)),world),1.);
+      return;
+    }
 	if(moving){
 		vec3 ground=paint*(vec3(.62,.699,.77)+vec3(.9,.705,.45)*c*shadow);
 		vec3 water=mix(vec3(.34,.536,.54),vec3(.21,.41,.47),smoothstep(.02,5.,-z));
@@ -3319,7 +3412,8 @@ vec3 position(out vec3 finish){
 	local.z+=local.x*size.w;
 	local.xy=mat2(c,s,-s,c)*local.xy;
 	int kind=int(paint.w)&15;
-	finish=paint.rgb/255.;
+	if(kind==1&&origin.w<0.) return vec3(0.,0.,-100000.);
+  finish=paint.rgb/255.;
 	if(kind==1||kind==3||kind==6) finish*=walls.rgb;
 	if(kind==2) finish*=roof.rgb;
 	return local+origin.xyz;
@@ -3336,10 +3430,12 @@ out vec3 world;
 out vec3 local;
 out vec2 pane;
 flat out int kind;
+flat out int landmark;
 flat out vec3 tint;
 flat out int number;
 void main(){
 	world=position(tint);
+  landmark=int(texelFetch(poses,ivec2((int(row)&255)*4,int(row)>>8),0).w);
 	local=point;
 	kind=int(paint.w)&15;
 	pane=vec2((int(paint.w)>>4)&1,(int(paint.w)>>5)&1);
@@ -3347,7 +3443,7 @@ void main(){
 	gl_Position=project(world);
 }
 `;
-  var objectFragment = `${header + lens + air + lighting}
+  var objectFragment = `${header + lens + air + lighting + winterLighting}
 uniform bool picking;
 uniform int selected;
 in vec3 world;
@@ -3355,6 +3451,7 @@ in vec3 local;
 in vec2 pane;
 flat in vec3 tint;
 flat in int kind;
+flat in int landmark;
 flat in int number;
 out vec4 color;
 void main(){
@@ -3366,6 +3463,19 @@ void main(){
 	vec3 v=normalize(eye-world);
 	float c=max(0.,dot(n,sun));
 	float lit=illumination(world,c);
+  if(december){
+    vec3 rgb=nightBuilding(world,local,n,v,tint,kind,number,lit,pane,landmark>0);
+    if(number==${edition.sites.elijah.row}){
+      float glow=.51+.36*max(0.,dot(n,normalize(vec3(-.72,-.3,-.6))))+.13*lit;
+      if(kind==4) rgb=vec3(1.,.79,.325)*glow;
+      else if(kind==7||kind==2) rgb=tint*vec3(.58,.68,.67)*glow;
+      else if(kind==5||kind==11) rgb*=.22;
+      else rgb=tint*vec3(1.18,1.117,1.12)*glow;
+    }
+    if(selected==number)rgb=mix(rgb,vec3(1.,.63,.18),.45);
+    color=vec4(mist(rgb,world),1.);
+    return;
+  }
 	if(moving){
 		vec3 base=tint;
 		if(kind==1)c=.33+.67*c;
@@ -3559,6 +3669,9 @@ void main(){
           }
           if (!this.layers.has(e))
             this.layers.set(e, {
+              december: e.december
+                ? new WinterLayer(gl, e.december, { Pipeline, header, lens, air, paint: paint2 })
+                : undefined,
               poses: poses(gl, e.positions, e.index),
               shadows: new Target(gl, 1536, true),
               centre: [0, 0, 0],
@@ -3578,6 +3691,7 @@ void main(){
     release(keep) {
       for (const [e, layer] of this.layers) {
         if (keep.includes(e)) continue;
+        layer.december?.dispose();
         this.gl.deleteTexture(layer.poses);
         layer.shadows.dispose();
         this.layers.delete(e);
@@ -3656,7 +3770,13 @@ void main(){
       requireData(layer && elevation && a && b);
       const { centre: centre2, span } = layer;
       const { land: land2, objects, sky } = moving2 ? this.movement : this.still;
-      land2.use(frame, centre2, span);
+      const light = (program) => {
+        program.use(frame, centre2, span);
+        gl.uniform1i(program.at('december'), Number(Boolean(layer.december)));
+        program.sampler('lamps', 5, layer.december?.map ?? a);
+        program.sampler('streets', 6, layer.december?.roads ?? a);
+      };
+      light(land2);
       land2.sampler('elevation', 0, elevation);
       land2.sampler('firstCover', 1, a);
       land2.sampler('secondCover', 2, b);
@@ -3667,7 +3787,7 @@ void main(){
       gl.uniform3f(land2.at('grid'), ...this.world.meta.origin, this.world.meta.cell);
       gl.uniform1f(land2.at('blend'), epoch2.blend);
       this.terrain.draw();
-      objects.use(frame, centre2, span);
+      light(objects);
       objects.sampler('poses', 0, layer.poses);
       objects.sampler('shade', 3, layer.shadows.depth);
       gl.uniform1i(objects.at('picking'), Number(picking2));
@@ -3679,10 +3799,11 @@ void main(){
       requireData(list);
       this.houses.draw(list);
       if (!picking2) {
-        sky.use(frame, centre2, span);
+        light(sky);
         gl.bindVertexArray(null);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
+      layer.december?.draw(frame, picking2, depth, moving2);
     }
     surface() {
       const primary = this.epochs[0].surface;
@@ -3786,13 +3907,13 @@ void main(){
   var bucket = (x, y) => Math.floor(x / cell) + 1024 * Math.floor(y / cell);
   var clearance = 0.34;
   var approachWidth = 9;
-  function beside(ax, ay, bx, by) {
+  function beside(ax, ay, bx, by, margin = clearance) {
     const dx = bx - ax,
       dy = by - ay;
     const t = Math.min(1, Math.max(0, -(ax * dx + ay * dy) / Math.max(1e-6, dx * dx + dy * dy)));
     const x = ax + t * dx,
       y = ay + t * dy;
-    return x * x + y * y < clearance * clearance;
+    return x * x + y * y < margin * margin;
   }
   function inside(form2, p, o, dx, dy, height) {
     const c = Math.cos(p[o + 3]),
@@ -3831,6 +3952,25 @@ void main(){
     constructor(world2, epoch2) {
       this.world = world2;
       this.epoch = epoch2;
+      for (const edge of epoch2.december?.barriers ?? []) {
+        const [x, y, u, v, r] = edge;
+        const pad = clearance + r;
+        for (
+          let j = Math.floor((Math.min(y, v) - pad) / cell);
+          j <= Math.floor((Math.max(y, v) + pad) / cell);
+          j++
+        ) {
+          for (
+            let k = Math.floor((Math.min(x, u) - pad) / cell);
+            k <= Math.floor((Math.max(x, u) + pad) / cell);
+            k++
+          ) {
+            const tag = 1024 * j + k;
+            if (!this.fences.has(tag)) this.fences.set(tag, []);
+            this.fences.get(tag).push(edge);
+          }
+        }
+      }
       const p = epoch2.positions,
         year = years[epoch2.index];
       for (let id = 1; id <= world2.meta.count; id++) {
@@ -3858,6 +3998,7 @@ void main(){
     world;
     epoch;
     occupants = /* @__PURE__ */ new Map();
+    fences = new Map();
     tree(row) {
       if (['garden-lime', 'orchard-apple', 'garden-spruce'].includes(row[0])) return true;
       const origin = row[6];
@@ -3867,6 +4008,9 @@ void main(){
       const surface2 = this.epoch.surface;
       const h = surface2.level(x, y);
       if (h <= 0.18) return false;
+      for (const [a, b, c, d, r] of this.fences.get(bucket(x, y)) ?? []) {
+        if (beside(a - x, b - y, c - x, d - y, clearance + r)) return false;
+      }
       const p = this.epoch.positions;
       for (const id of this.occupants.get(bucket(x, y)) ?? []) {
         const i = id * 16,
@@ -4087,7 +4231,7 @@ void main(){
   }
   function interactive(on) {
     for (const item2 of city.querySelectorAll(
-      '.city-bar .tabs,#city-search,.city-time,.city-corners,#city-stick,#city-seam'
+      '.city-bar .tabs,#city-search,.city-time,.city-corners,#city-stick,#city-seam,#winter-tours'
     )) {
       item2.inert = !on;
     }
@@ -4299,7 +4443,10 @@ void main(){
   function inspect(id, index, side) {
     if (!renderer || !ready) return;
     changeSide2(side);
-    if (id > 0 && world && id <= world.meta.count) {
+    if (id === winterPick && years[index] === season) {
+      button('city-places').click();
+      element('winter-notes').open = true;
+    } else if (id > 0 && world && id <= world.meta.count) {
       void openStory(id, index);
     } else {
       screen.selected = 0;
@@ -4337,6 +4484,9 @@ void main(){
       selected: 0,
       view: readView(state.get('camera'), meta, homeView(canvas.clientWidth, canvas.clientHeight)),
     };
+    const winter = state.get('winter');
+    if (years[chosen[active]] === season && !state.has('camera') && Object.hasOwn(edition.december, winter))
+      screen.view = winterView(winter, layout2);
     const labels = state.get('labels') !== '0';
     pressed(button('city-names'), labels);
     element('city-pins').hidden = !labels;
@@ -4514,6 +4664,7 @@ void main(){
     restoreComparison(left, right, state.get('active') === 'a' ? 'a' : 'b');
     const garden = state.get('garden');
     let year = Number(state.get('year'));
+    if (!state.has('year') && Object.hasOwn(edition.december, state.get('winter'))) year = season;
     if (garden && Object.hasOwn(edition.landscape, garden)) {
       const [start, end] = edition.landscape[garden];
       if (!years.includes(year) || year < start || year >= end)

@@ -266,7 +266,7 @@ async function linkAtlas({ files, walk }) {
   for (const [name, digest] of Object.entries(edition.assets)) {
     assert.match(
       name,
-      /^(?:city3d-(?:land|tile|cover)-[0-9]+|city3d-(?:layout|forms)|profiles|centre|(?:mesh|model|city|houses|water|plan)-[a-z0-9_-]+|landmarks)\.(bin|json\.gz|webp|jpg)$/
+      /^(?:city3d-(?:land|tile|cover)-[0-9]+|city3d-(?:layout|forms|december)|profiles|centre|(?:mesh|model|city|houses|water|plan)-[a-z0-9_-]+|landmarks)\.(bin|json\.gz|webp|jpg)$/
     );
     if (paired) {
       const bytes = await readData(root, name);
