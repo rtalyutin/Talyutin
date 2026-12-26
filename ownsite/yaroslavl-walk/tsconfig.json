@@ -16,5 +16,5 @@
     "types": ["node"],
     "skipLibCheck": false
   },
-  "include": ["src"]
+  "include": ["src", "spec"]
 }

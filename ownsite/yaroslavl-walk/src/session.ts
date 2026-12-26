@@ -20,6 +20,16 @@ export function release(session: Session) {
   session.cover.close();
 }
 
+/** Reproject only a recognised, metre-compatible save. Never reuse its old ground height. */
+export function atPosition(scene: Scene, from: Viewpoint) {
+  const result = arrive(scene, from);
+  if (result.kind === 'blocked') throw new Error('На участке нет безопасной опоры.');
+  return {
+    world: result.world,
+    message: result.kind === 'moved' ? relocation(result.reason, result.world) : '',
+  };
+}
+
 type Progress = (percent: number) => void;
 
 /** A single graphics context and shared maps belong to one validated edition of the entire walk. */
@@ -50,9 +60,8 @@ export function sessions(view: HTMLCanvasElement, manifest: Manifest) {
   return {
     initial(saved: Checkpoint | undefined, signal: AbortSignal, progress: Progress) {
       return create(saved?.year ?? initialYear, signal, progress, (scene) => {
-        const landing = arrive(scene, initialView(view.clientWidth / view.clientHeight));
-        if (landing.kind === 'blocked') throw new Error('На участке нет безопасной опоры.');
-        const start = landing.world;
+        if (saved && saved.world !== manifest.world) return atPosition(scene, saved);
+        const start = atPosition(scene, initialView(view.clientWidth / view.clientHeight)).world;
         if (saved && restorable(saved, start)) return { world: new World(scene, saved), message: '' };
         return {
           world: start,
@@ -61,14 +70,7 @@ export function sessions(view: HTMLCanvasElement, manifest: Manifest) {
       });
     },
     change(year: Year, from: Viewpoint, signal: AbortSignal, progress: Progress) {
-      return create(year, signal, progress, (scene) => {
-        const result = arrive(scene, from);
-        if (result.kind === 'blocked') throw new Error('На участке нет безопасной опоры.');
-        return {
-          world: result.world,
-          message: result.kind === 'moved' ? relocation(result.reason, result.world) : '',
-        };
-      });
+      return create(year, signal, progress, (scene) => atPosition(scene, from));
     },
   };
 }

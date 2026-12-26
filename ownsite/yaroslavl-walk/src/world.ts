@@ -3,11 +3,12 @@ import type { Scene } from './contract.ts';
 import { eyeHeight, type Foot, Ground, type Limit } from './ground.ts';
 
 export type Viewpoint = Pick<Pose, 'x' | 'z' | 'yaw' | 'pitch'>;
-export const start: Viewpoint = { x: 750, z: 361, yaw: -46 * radians, pitch: 12.5 * radians };
+// In 1911 the original starting point is almost under a portico.
+export const start: Viewpoint = { x: 775, z: 379, yaw: -52 * radians, pitch: 8.5 * radians };
 export function initialView(aspect: number): Viewpoint {
-  // Keep the cathedral in view in a narrow desktop window, without moving the observer.
+  // Frame the cupolas above the college in portrait mode, without moving the observer.
   const narrow = Math.max(0, Math.min(1, (1.59 - aspect) / 1.07));
-  return { ...start, yaw: start.yaw + narrow * 24 * radians, pitch: start.pitch - narrow * 8 * radians };
+  return { ...start, yaw: start.yaw + narrow * 18 * radians, pitch: start.pitch - narrow * 4 * radians };
 }
 export const pace = 2.16;
 export const maxDelta = 0.24;

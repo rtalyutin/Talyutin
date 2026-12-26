@@ -6,15 +6,15 @@
     <meta name="theme-color" content="#172324">
     <meta name="referrer" content="no-referrer">
     <title>Ярославль · Прогулка по Стрелке с 1010 по 2026 год</title>
-    <meta name="description" content="Пройдите по Стрелке и сравните Ярославль с одной точки. 309 дат с 1010 по 2026 год. Управляйте прогулкой с клавиатуры или касанием.">
+    <meta name="description" content="Пройдите по Стрелке и сравните Ярославль с одной точки. 312 дат с 1010 по 2026 год. Управляйте прогулкой с клавиатуры или касанием.">
     <link rel="canonical" href="https://talyutin.ru/yaroslavl-walk">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="ru_RU">
-    <meta property="og:title" content="Ярославль · 309 дат в истории Стрелки">
-    <meta property="og:description" content="Деревянный город, старый собор с колокольней, парк и новый храм. Смотрите, как менялась Стрелка с 1010 по 2026 год.">
+    <meta property="og:title" content="Ярославль · 312 дат в истории Стрелки">
+    <meta property="og:description" content="Деревянный город, старый собор, Демидовский лицей, парк и новый храм. Смотрите, как менялась Стрелка с 1010 по 2026 год.">
     <meta property="og:url" content="https://talyutin.ru/yaroslavl-walk">
     <meta property="og:image" content="https://talyutin.ru/yaroslavl-walk/share.jpg">
-    <meta property="og:image:alt" content="Колокольня и старый Успенский собор с лужайки на Стрелке">
+    <meta property="og:image:alt" content="Колоннады Демидовского лицея со стороны сада в 1911 году">
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%231a2828'/%3E%3Cpath d='M32 6v14m-5-9h10M17 51V36Q12 28 32 17Q52 28 47 36V51M10 51h44M24 50V38q8-11 16 0v12' stroke='%23f8dda3' stroke-width='3' fill='none'/%3E%3C/svg%3E"
@@ -108,7 +108,7 @@
         <svg>
           <use href="#pin"/>
         </svg>
-        Стрелка <span>·</span><span id="landmark">Успенский собор</span>
+        Стрелка <span>·</span><span id="landmark">Демидовский лицей</span>
       </div>
       <div id="actions" hidden>
         <button type="button" id="begin" class="primary">
@@ -297,11 +297,13 @@
         <p id="chapter"></p>
         <p>
           В основе прогулки — исторический атлас Ярославля. Мелкие детали фасадов, фактура земли, листва и
-          освещение передают возможный вид летнего дня.
+          освещение передают возможный вид летнего дня. Форма ограды и места спусков приблизительны.
+          Поленницы показаны только в 1910 году. Их точное положение на косе неизвестно.
         </p>
         <h3>Как гулять</h3>
         <p>
-          Границы квартала видны на карте. Нажмите на год или клавишу <b>T</b>, чтобы открыть календарь.
+          На карте выберите точку осмотра или откройте источники об объекте в атласе.
+          Нажмите на год или клавишу <b>T</b>, чтобы открыть календарь.
           Выберите век и год. Клавиши <b>1</b>, <b>2</b>&nbsp;и <b>3</b>&nbsp;сразу открывают 1911, 1962 и 2026 годы.
           Если под ногами окажется вода или здание, вы переместитесь на ближайший свободный участок.
         </p>
@@ -344,20 +346,26 @@
         </details>
       </section>
       <section id="district" hidden>
+        <div>
         <canvas
           id="plan"
           role="img"
-          width="1140"
-          height="650"
+          width="850"
+          height="1140"
           aria-label="План доступной части Стрелки с текущей позицией и берегом Волги"
         ></canvas>
         <p class="legend">
           <span>Вы здесь</span><span>Граница участка</span>
         </p>
+        </div>
+        <div>
+        <div id="stops" hidden></div>
+        <p id="mapStatus" role="status" hidden></p>
         <p id="directions"></p>
         <p class="footnote">
-          Доступна территория в пределах контура, 316 × 177 м. У воды и стен движение останавливается.
+          Доступна территория в пределах контура, 316 × 440 м. У воды и стен движение останавливается.
         </p>
+        </div>
       </section>
     </dialog>
     <script type="module" src="{{BUNDLE}}"></script>

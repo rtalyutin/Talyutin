@@ -36,7 +36,7 @@ test('the studio and the Yaroslavl atlas each link directly to the walk with the
     const html = await response.text();
     const links = [...html.matchAll(/<a\b[^>]*href="\/yaroslavl-walk"[^>]*>([\s\S]*?)<\/a>/g)];
     assert.equal(links.length, 1, site);
-    assert.match(links[0][1], /1010–2026.*309 дат/);
+    assert.match(links[0][1], /1010–2026.*312 дат/);
     assert.match(links[0][1], /прогулка/i);
     assert.doesNotMatch(html, /<(?:script|link)\b[^>]*(?:src|href)="\/yaroslavl-walk\//);
   }
@@ -69,7 +69,16 @@ test('one public walk with a canonical URL, a strict policy and no portfolio cal
   );
   const release = await (await get(path + '/walk.json')).json();
   assert.equal(release.format, 3);
-  assert.equal(release.years.length, 309);
+  assert.equal(release.years.length, 312);
+  assert.deepEqual(release.zone.bounds, [628, 52, 944, 492]);
+  assert.deepEqual(release.calendar[1911].strelka, ['demidov-law', 'tikhon-house', 'volga-rail']);
+  assert.ok(release.calendar[1910].strelka.includes('firewood-1910'));
+  assert.equal(release.sites['demidov-law'].id, 42593);
+  assert.ok(release.calendar[1918].strelka.includes('demidov-fire'));
+  assert.ok(release.calendar[1919].strelka.includes('demidov-works'));
+  assert.ok(release.calendar[1925].strelka.includes('demidov-remains'));
+  assert.deepEqual(release.calendar[1962].strelka, ['tikhon-house']);
+  assert.deepEqual(release.calendar[2026].strelka, ['tikhon-shell']);
   assert.deepEqual(release.years, Object.keys(release.calendar).map(Number));
   assert.equal(release.years[0], 1010);
   assert.equal(release.years.at(-1), 2026);
@@ -82,7 +91,10 @@ test('one public walk with a canonical URL, a strict policy and no portfolio cal
   assert.match(html, /id="calendar"/);
   assert.deepEqual(Object.keys(release.editions), ['1911', '1962', '2026']);
   assert.equal(new Set(Object.values(release.editions).map((record) => record.light)).size, 3);
-  assert.equal(Object.keys(release.files).length, 131);
+  assert.equal(Object.keys(release.files).length, 177);
+  assert.equal(Object.keys(release.gardens).length, 28);
+  assert.equal(release.gardens['green-lookout'].start, 1956);
+  assert.equal(release.gardens['green-lookout'].end, 2010);
   assert.ok(Object.keys(release.files).every((name) => !/survey|placements/.test(name)));
   assert.match(html, /OpenStreetMap/);
   assert.match(html, /SIL OPEN FONT LICENSE/i);

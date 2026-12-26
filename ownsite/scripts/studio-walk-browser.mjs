@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { build } from 'esbuild';
 import { chromium } from 'playwright';
 import { startLocalStudio } from './studio-fixture.mjs';
 
@@ -70,6 +72,144 @@ async function setup(t) {
   return { origin: server?.origin ?? 'https://talyutin.ru', browser };
 }
 
+test(
+  'wall light packing and occlusion by the intact lyceum preserve every pixel on both sides',
+  { skip: live, timeout: 100_000 },
+  async (t) => {
+    const { browser, origin } = await setup(t);
+    const page = await browser.newPage();
+    const manifest = await readFile('public/yaroslavl-walk/walk.json');
+    // Expose the regular renderer only in this test document. The application
+    // bundle and the public site have no camera or visibility test hooks.
+    const { outputFiles } = await build({
+      stdin: {
+        contents: `export {load} from './load.ts';
+          export {webgl,openContext} from './webgl.ts';
+          export {Ground,eyeHeight} from './ground.ts';`,
+        resolveDir: process.cwd() + '/yaroslavl-walk/src',
+      },
+      globalName: 'comparison',
+      bundle: true,
+      target: 'es2022',
+      write: false,
+      define: {
+        __MANIFEST_SHA__: JSON.stringify(createHash('sha256').update(manifest).digest('hex')),
+        __WEB_RELEASE__: 'true',
+        httpHash: 'undefined',
+      },
+    });
+    await page.route('**/compare.html', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Visibility</title>' })
+    );
+    await page.goto(origin + '/compare.html');
+    await page.addScriptTag({ content: outputFiles[0].text });
+    const results = await page.evaluate(async () => {
+      const { load, webgl, openContext, Ground, eyeHeight } = window.comparison;
+      const data = await load(new AbortController().signal, () => {});
+      const { scene } = data;
+      const ground = new Ground(scene.heights, scene.bounds, scene.barriers);
+      const poses = [
+        [775, 371, -32, 7],
+        [735, 309, 94, 15],
+        [716, 361, 45, 2],
+        [787, 308, -67, 7],
+        [809, 309, 14, 0],
+      ].map(([x, z, yaw, pitch]) => {
+        const { level } = ground.safe(x, z);
+        return { x, y: level + eyeHeight, z, yaw: (yaw * Math.PI) / 180, pitch: (pitch * Math.PI) / 180 };
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = 768;
+      canvas.height = 432;
+      const gl = openContext(canvas);
+      const upload = gl.texImage2D;
+      const formats = [];
+      gl.texImage2D = function (...args) {
+        if (args.at(-1) === data.images.walls) {
+          formats.push(args[2]);
+          // The control keeps all four channels and submits hidden draws.
+          if (formats.length === 1) args[2] = args[3] = this.RGBA;
+        }
+        return upload.apply(this, args);
+      };
+      function frames(view) {
+        const gpu = webgl(canvas, { ...data, scene: view });
+        try {
+          return poses.map((pose) => {
+            const calls = gpu.render(pose, 0);
+            gpu.finish();
+            const bytes = new Uint8Array(canvas.width * canvas.height * 4);
+            gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+            if (gl.getError() || !bytes.some((v, i) => i % 4 === 0 && v !== bytes[0]))
+              throw new Error('Empty frame');
+            return { calls, bytes };
+          });
+        } finally {
+          gpu.dispose();
+        }
+      }
+      const full = frames({ ...scene, barriers: [] });
+      const clipped = frames(scene);
+      if (formats.length !== 2 || formats[1] !== gl.RG8) throw new Error('Expected two lighting channels');
+      return full.map(({ calls, bytes }, i) => ({
+        same: bytes.every((v, k) => clipped[i].bytes[k] === v),
+        saved: calls - clipped[i].calls,
+      }));
+    });
+    assert.ok(results.every((r) => r.same));
+    assert.ok(results.some((r) => r.saved > 0));
+    assert.equal(results.at(-1).saved, 0);
+  }
+);
+
+test(
+  'a late GPU fence still delivers the requested motion before the stationary frame',
+  { timeout: 95_000 },
+  async (t) => {
+    const { browser, origin } = await setup(t);
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    await page.addInitScript(() => {
+      const state = (window.frameTest = { block: false, waiting: 0, pixels: [] });
+      const gl = WebGL2RenderingContext.prototype;
+      const wait = gl.clientWaitSync,
+        mark = gl.fenceSync;
+      gl.clientWaitSync = function (...args) {
+        if (state.block) {
+          state.waiting++;
+          return this.TIMEOUT_EXPIRED;
+        }
+        return wait.apply(this, args);
+      };
+      gl.fenceSync = function (...args) {
+        state.pixels.push(this.drawingBufferWidth * this.drawingBufferHeight);
+        return mark.apply(this, args);
+      };
+    });
+    await page.goto(origin + '/yaroslavl-walk');
+    await ready(page);
+    await page.locator('#begin').click();
+    const still = await page.evaluate(() => {
+      const state = window.frameTest;
+      state.block = true;
+      return state.pixels.splice(0).at(-1);
+    });
+    await page.keyboard.down('l');
+    await page.waitForFunction(() => window.frameTest.waiting > 1, undefined, { timeout: 10000 });
+    await page.keyboard.up('l');
+    // Exceed the idle threshold while the previously submitted frame is still outstanding.
+    await page.waitForTimeout(770);
+    await page.evaluate(() => {
+      window.frameTest.block = false;
+    });
+    await page.waitForFunction(() => window.frameTest.pixels.length >= 2, undefined, { timeout: 15000 });
+    const [first, second] = await page.evaluate(() => window.frameTest.pixels);
+    assert.ok(first < still);
+    assert.equal(second, first);
+    await page.waitForFunction(() => window.frameTest.pixels.length >= 3, undefined, { timeout: 15000 });
+    assert.equal(await page.evaluate(() => window.frameTest.pixels.at(-1)), still);
+  }
+);
+
 test('one tap opens the map after a fast touch pan', { timeout: 100_000 }, async (t) => {
   const { browser, origin } = await setup(t);
   const page = await browser.newPage({
@@ -105,6 +245,34 @@ test('one tap opens the map after a fast touch pan', { timeout: 100_000 }, async
   await page.locator('#quickMap').tap();
   await page.waitForSelector('#details[open] #district', { timeout: 6000 });
 
+  const district = page.locator('#details');
+  assert.ok(await district.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await capture(page, 'mobile-map');
+  await page.locator('[data-place="tikhon-house"]').tap();
+  await page.waitForSelector('body[data-mode="walking"]');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('yaroslavl-walk:strelka')));
+  assert.deepEqual([saved.year, saved.x, saved.z], [1911, 730, 117]);
+  await capture(page, 'mobile-house');
+  const finger = (type, y) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x: 91, y }],
+    });
+  await finger('touchStart', 612);
+  await finger('touchMove', 570);
+  try {
+    await page.waitForFunction(
+      () => {
+        const { x, z } = JSON.parse(localStorage.getItem('yaroslavl-walk:strelka'));
+        return Math.hypot(x - 730, z - 117) > 0.1;
+      },
+      undefined,
+      { timeout: 15000 }
+    );
+  } finally {
+    await finger('touchEnd', 570);
+  }
+  await page.locator('#quickMap').tap();
   await page.locator('#close').tap();
   await page.waitForSelector('body[data-mode="paused"]');
   assert.ok(await page.locator('#begin').isVisible());
@@ -123,6 +291,121 @@ test('one tap opens the map after a fast touch pan', { timeout: 100_000 }, async
   assert.equal(await page.locator('#needle').evaluate((node) => node.style.transform), rotated);
   assert.deepEqual(errors, []);
 });
+
+test(
+  'the map follows the actual building phase and opens its sources in the atlas',
+  { timeout: 185_000 },
+  async (t) => {
+    const { browser, origin } = await setup(t);
+    const page = await browser.newPage({ viewport: { width: 1360, height: 860 }, locale: 'ru-RU' });
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    await page.goto(origin + '/yaroslavl-walk');
+    await ready(page);
+    await page.click('#map');
+    const stops = () =>
+      page
+        .locator('#stops button:not([data-place^="green-"])')
+        .evaluateAll((nodes) => nodes.map((n) => n.dataset.place));
+    assert.deepEqual(await stops(), ['demidov-law', 'tikhon-house', 'volga-rail']);
+    assert.ok(await page.locator('[data-place="green-lyceum"]').isVisible());
+    assert.ok(await page.locator('[data-place="green-lookout"]').isHidden());
+    const rail = page.locator('#stops a[href="/yaroslavl#object=volga-rail&year=1911"]');
+    const opened = page.waitForEvent('popup');
+    await rail.click();
+    const atlas = await opened;
+    await atlas.waitForSelector('#model[data-key="volga-rail"]');
+    assert.equal(await atlas.getAttribute('#city-map', 'data-dates'), '1911');
+    assert.ok(await atlas.locator('#references a[href^="https://pastvu.com/"]').count());
+    await atlas.close();
+    await page.bringToFront();
+    await page.locator('[data-place="demidov-law"]').click();
+    await page.waitForSelector('body[data-mode="walking"]');
+    for (const [year, key] of [
+      [1918, 'demidov-fire'],
+      [1919, 'demidov-works'],
+      [1925, 'demidov-remains'],
+      [1929, null],
+    ]) {
+      await page.click('#badge');
+      if (await page.isVisible('#calendar')) await page.click('#calendar');
+      await page.selectOption('#century', '20');
+      await page.click('[data-date="' + year + '"]');
+      await page.locator('#eras').waitFor({ state: 'hidden', timeout: 45000 });
+      const point = await page.evaluate(() => JSON.parse(localStorage.getItem('yaroslavl-walk:strelka')));
+      assert.deepEqual([point.year, point.x, point.z], [year, 775, 371]);
+      await capture(page, 'lyceum-' + year);
+      await page.keyboard.press('m');
+      await page.waitForSelector('#details[open] #district');
+      assert.deepEqual(await stops(), [...(key ? [key] : []), 'tikhon-house', 'volga-rail']);
+      assert.equal(await page.locator('[data-place="green-ruins"]').count(), year < 1929 ? 1 : 0);
+      assert.ok(await page.locator('[data-place="green-lyceum"]').isHidden());
+      if (key) await page.locator('[data-place="' + key + '"]').click();
+    }
+    assert.deepEqual(errors, []);
+  }
+);
+
+test(
+  'a dated garden links both viewers and waits for entry before saving the eye position',
+  { timeout: 125_000 },
+  async (t) => {
+    const { browser, origin } = await setup(t);
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+      locale: 'ru-RU',
+    });
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    await page.addInitScript(watchCamera);
+    await page.goto(origin + '/yaroslavl#garden=green-lookout&year=1962');
+    await page.waitForSelector('#city-map[data-dates="1962"]');
+    assert.match(await page.getAttribute('#city-map', 'data-gardens'), /green-lookout/);
+    await page.tap('#city-places');
+    const area = page.locator('[data-area="green-lookout"]');
+    await area.locator('summary').tap();
+    assert.equal(
+      await page.locator('#city-spots').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      true
+    );
+    await capture(page, 'garden-atlas-mobile');
+    const go = area.locator('a[href^="/yaroslavl-walk#"]');
+    assert.equal(await go.getAttribute('href'), '/yaroslavl-walk#garden=green-lookout&year=1962');
+    await go.tap();
+    await ready(page, 1962);
+    assert.deepEqual(await page.evaluate(() => window.walkTest.first), [792, 377]);
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('yaroslavl-walk:strelka')));
+    assert.equal(await saved(), null);
+    await page.locator('#begin').tap();
+    await page.waitForSelector('body[data-mode="walking"]');
+    const { year, x, z } = await saved();
+    assert.deepEqual([year, x, z], [1962, 792, 377]);
+    assert.equal(new URL(page.url()).hash, '');
+    await capture(page, 'garden-walk-mobile');
+    await page.locator('#quickMap').tap();
+    await page.waitForSelector('[data-place="green-lookout"]');
+    assert.equal(await page.locator('#details').evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true);
+    const sources = page.locator('#stops a[href="/yaroslavl#garden=green-park&year=1962"]');
+    const opened = page.waitForEvent('popup');
+    await sources.tap();
+    const atlas = await opened;
+    await atlas.waitForSelector('#city-map[data-dates="1962"]');
+    await atlas.click('#city-places');
+    const parkDetails = atlas.locator('[data-area="green-park"]');
+    await parkDetails.locator('summary').click();
+    assert.ok(await parkDetails.locator('a[href^="https://pastvu.com/"]').count());
+    await atlas.close();
+    await page.bringToFront();
+    await page.locator('[data-place="green-park"]').tap();
+    await page.waitForSelector('body[data-mode="walking"]');
+    const park = await saved();
+    assert.deepEqual([park.year, park.x, park.z], [1962, 745, 317]);
+    assert.deepEqual(await page.evaluate(() => window.walkTest.violations), []);
+    assert.deepEqual(errors, []);
+  }
+);
 
 test(
   'the studio and atlas open a playable walk without preloading the scene',
@@ -158,10 +441,13 @@ test(
       const home = entry === '/';
       assets.length = 0;
       await page.goto(origin + entry);
-      if (!home) await page.waitForSelector('#picture-b:enabled');
+      if (!home) {
+        await page.waitForSelector('#city-map[data-dates]');
+        await page.click('#city-guide');
+      }
       const target = page.locator(link);
       assert.equal(await target.count(), 1);
-      assert.match(await target.innerText(), /1010–2026.*309 дат/);
+      assert.match(await target.innerText(), /1010–2026.*312 дат/);
       await target.scrollIntoViewIfNeeded();
       if (home) await page.locator('#research').evaluate((node) => node.scrollIntoView());
       else await target.locator('img').evaluate((image) => image.decode());
@@ -210,8 +496,8 @@ test(
         await page.waitForSelector('#details[open] #history');
         await page.keyboard.press('Escape');
         await page.locator('.brand').click();
-        await page.waitForURL(origin + '/yaroslavl');
-        await page.waitForSelector('#picture-b:enabled');
+        await page.waitForURL((url) => url.origin === origin && url.pathname === '/yaroslavl');
+        await page.waitForSelector('#city-map[data-dates]');
         continue;
       }
       await capture(page, 'ready');
@@ -262,7 +548,7 @@ test(
       }
       await page.click('#badge');
       await page.click('#calendar');
-      assert.equal(await page.locator('.calendar-year').count(), 309);
+      assert.equal(await page.locator('.calendar-year').count(), 312);
       await page.selectOption('#century', '21');
       await capture(page, 'calendar');
       await page.click('[data-date="2006"]');

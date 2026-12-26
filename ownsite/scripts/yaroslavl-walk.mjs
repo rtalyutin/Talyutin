@@ -15,6 +15,8 @@ import {
   years,
 } from '../yaroslavl-walk/src/contract.ts';
 import { layout, tile } from '../yaroslavl-walk/src/layers.ts';
+import { Ground } from '../yaroslavl-walk/src/ground.ts';
+import { stopsFor } from '../yaroslavl-walk/src/plan.ts';
 import { yearOption } from '../yaroslavl-walk/src/history.ts';
 
 const site = resolve(import.meta.dirname, '..');
@@ -22,7 +24,9 @@ const source = resolve(site, 'yaroslavl-walk');
 const output = resolve(site, 'public/yaroslavl-walk');
 const atlas = resolve(site, 'public/yaroslavl');
 const [action, input] = process.argv.slice(2);
-const update = action === '--write' || action === '--import';
+const paired = action === '--edition';
+const update = action === '--write' || action === '--import' || paired;
+if (paired) assert.ok(input, 'Pass the web directory produced by Yaroslavl/verify.sh');
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const serialize = (data) => JSON.stringify(data, null, 2) + '\n';
 const readText = (root, name) => readFile(resolve(root, name), 'utf8');
@@ -46,7 +50,7 @@ function version(bytes) {
 async function sceneData() {
   const importing = action === '--import';
   if (importing) assert.ok(input, 'Pass a verified YaroslavlWalk/dist directory');
-  const root = importing ? resolve(input) : output;
+  const root = paired ? resolve(input, 'yaroslavl-walk') : importing ? resolve(input) : output;
   const raw = JSON.parse(await readText(root, importing ? 'manifest.json' : 'walk.json'));
   // Only runtime files are exported. No calibration data, placement tables, launchers or reports.
   if (importing) {
@@ -61,11 +65,15 @@ async function sceneData() {
     assert.equal(value.length, manifest.files[name].bytes, name);
     assert.equal(sha(value), manifest.files[name].sha256, name);
     bytes.set(name, value);
-    if (importing) put(output, name, value);
+    if (paired || importing) put(output, name, value);
   }
+  const baked = new Map();
   for (const year of years) {
     const scene = readScene(JSON.parse(bytes.get(byYear(year, 'scene.json'))), year);
     assert.deepEqual(scene.bounds, manifest.zone.bounds);
+    if (manifest.sites)
+      assert.equal(scene.selection, manifest.calendar[year].selection, `Baked list ${year}`);
+    baked.set(year, scene);
     const mesh = gunzipSync(bytes.get(byYear(year, 'mesh.bin.gz')), { maxOutputLength: scene.byteLength });
     readMesh(mesh.buffer.slice(mesh.byteOffset, mesh.byteOffset + mesh.byteLength), scene);
   }
@@ -86,6 +94,32 @@ async function sceneData() {
   for (const year of manifest.years) {
     const entry = manifest.calendar[year];
     const scene = await layout(plans.get(entry.plan), year, entry, manifest.zone.bounds);
+    if (manifest.gardens) {
+      const ground = new Ground(scene.heights, scene.bounds, scene.barriers);
+      const stops = stopsFor(manifest, year);
+      assert(
+        stops.some(({ key }) => Object.hasOwn(manifest.gardens, key)),
+        `Missing garden stop in ${year}`
+      );
+      for (const { key, view } of stops) {
+        assert(ground.safe(view.x, view.z), `Unsafe viewpoint for ${key} in ${year}`);
+      }
+    }
+    if (manifest.sites) {
+      const active = scene.active.filter((p) => Object.hasOwn(manifest.sites, p.key));
+      assert.deepEqual(
+        active.map((p) => p.key),
+        entry.strelka,
+        `Stops for ${year}`
+      );
+      for (const p of active) assert.equal(p.id, manifest.sites[p.key].id);
+      if (baked.has(year)) {
+        const view = baked.get(year);
+        assert.deepEqual(view.heights, scene.heights, `Height grid for ${year}`);
+        assert.deepEqual(view.barriers, scene.barriers, `Collisions for ${year}`);
+        assert.deepEqual(view.sun, scene.sun, `Light for ${year}`);
+      }
+    }
     const models = new Set(resources(entry).flatMap((name) => templates.get(name) ?? []));
     assert(
       scene.active.every((p) => models.has(p.key)),
@@ -159,6 +193,20 @@ async function prepareWalk() {
     bytes.set(name, data);
   }
   for (const name of ['preview.webp', 'share.jpg']) bytes.set(name, await readData(output, name));
+  if (!update && manifest.sites) {
+    const views = JSON.parse(await readText(source, 'views.json'));
+    const images = {};
+    for (const year of years) {
+      const name = `strelka-${year}.webp`;
+      images[name] = sha(await readData(source, name));
+    }
+    for (const name of ['preview.webp', 'share.jpg']) images[name] = sha(bytes.get(name));
+    assert.deepEqual(
+      views,
+      { release: manifest.release, client: sha(code), images },
+      'Stale camera views. Run npm run walk:cards.'
+    );
+  }
   const files = Object.fromEntries([...bytes.keys()].sort().map((key) => [key, sha(bytes.get(key))]));
   put(output, 'manifest.json', serialize({ source: manifest.release, files }));
   if (!update) {
@@ -169,68 +217,103 @@ async function prepareWalk() {
       [...Object.keys(files), 'manifest.json'].sort()
     );
   }
-  return files;
+  return { files, walk: manifest };
 }
 
-// The atlas importer produces a complete independent edition. Attach one isolated
-// link to its gallery and refresh only the two affected resource digests.
-async function linkAtlas(files) {
-  const manifest = JSON.parse(await readText(atlas, 'manifest.json'));
-  const style = await readText(atlas, 'style.css');
-  const original = await readText(atlas, 'index.html');
-  for (const [name, value] of [
-    ['style.css', style],
-    ['index.html', original],
-  ]) {
-    assert.equal(sha(value), manifest.files[name], `Atlas file inconsistent before integration: ${name}`);
+async function checkDestination(dir) {
+  await mkdir(dir, { recursive: true });
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    assert(
+      entry.isFile() && generated.has(resolve(dir, entry.name)),
+      `Unexpected ${dir}/${entry.name}. Import into a new checkout without obsolete files.`
+    );
   }
-  const cssMark = '/* 1911-walk:start */';
-  const cssEnd = '/* 1911-walk:end */';
-  const htmlMark = '<!-- 1911-walk:start -->';
-  const htmlEnd = '<!-- 1911-walk:end -->';
-  function strip(text, start, end) {
-    if (!text.includes(start) && !text.includes(end)) return text;
-    assert.equal(text.split(start).length, 2);
-    assert.equal(text.split(end).length, 2);
-    assert.ok(text.indexOf(start) < text.indexOf(end));
-    return text.slice(0, text.indexOf(start)) + text.slice(text.indexOf(end) + end.length);
+}
+
+// Attach one isolated link and refresh only the two affected resource digests.
+async function linkAtlas({ files, walk }) {
+  const city = resolve(site, 'yaroslavl-city');
+  const root = paired ? resolve(input, 'yaroslavl') : atlas;
+  const raw = await readData(paired ? input : city, 'edition.json');
+  const edition = JSON.parse(raw);
+  assert.equal(edition.entry, 'city');
+  assert.equal(edition.city.format, 'Y3D1');
+  if (paired) put(city, 'edition.json', raw);
+  assert.equal(edition.offline, false);
+  assert.equal(edition.world, walk.world, 'Different city layouts');
+  assert.equal(edition.catalogue, walk.catalogue, 'Different model libraries');
+  assert.deepEqual(edition.calendar, walk.years, 'Different calendars');
+  const stops = Object.keys(walk.gardens ?? {}).sort();
+  assert.deepEqual(
+    stops,
+    Object.keys(edition.gardenFocus ?? {})
+      .filter((key) => edition.gardenFocus[key].walk)
+      .sort(),
+    'Different garden stops'
+  );
+  for (const key of stops) {
+    const stop = walk.gardens[key];
+    assert.deepEqual(edition.landscape[key]?.slice(0, 3), [stop.start, stop.end, stop.name], key);
+  }
+  for (const [key, stop] of Object.entries(walk.sites ?? {})) {
+    const { after, count } = edition.survey;
+    assert.equal(edition.sites[key]?.row, stop.id > after ? stop.id + count : stop.id, key);
+    assert.equal(edition.models[key].name, stop.name, key);
+  }
+  for (const [name, digest] of Object.entries(edition.assets)) {
+    assert.match(
+      name,
+      /^(?:city3d-(?:land|tile|cover)-[0-9]+|city3d-(?:layout|forms)|profiles|centre|(?:mesh|model|city|houses|water|plan)-[a-z0-9_-]+|landmarks)\.(bin|json\.gz|webp|jpg)$/
+    );
+    if (paired) {
+      const bytes = await readData(root, name);
+      assert.equal(sha(bytes), digest, name);
+      put(atlas, name, bytes);
+    }
   }
   const css =
-    strip(style, cssMark, cssEnd).trimEnd() +
-    '\n' +
-    cssMark +
-    '\n' +
-    (await readText(source, 'atlas-link.css')).trimEnd() +
-    '\n' +
-    cssEnd +
-    '\n';
-  const gallery = '<section class="selection" aria-labelledby="gallery-title">';
+    (await readText(city, 'style.css')).trimEnd() + '\n' + (await readText(source, 'atlas-link.css'));
+  const bundle = await build({
+    entryPoints: [resolve(city, 'client.js')],
+    bundle: true,
+    write: false,
+    target: 'es2022',
+    minify: true,
+    legalComments: 'none',
+    charset: 'utf8',
+  });
+  const code = bundle.outputFiles[0].contents;
   const link = replaceOnce(
     await readText(source, 'atlas-link.html'),
     '{{PREVIEW}}',
     files['preview.webp'].slice(0, 16)
   );
-  const page = replaceOnce(
-    strip(original, htmlMark, htmlEnd),
-    gallery,
-    gallery + htmlMark + '\n' + link + htmlEnd
-  );
-  const html = replaceOnce(
-    page,
-    `/yaroslavl/style.css?v=${version(style)}`,
-    `/yaroslavl/style.css?v=${version(css)}`
-  );
-  manifest.files['index.html'] = sha(html);
-  manifest.files['style.css'] = sha(css);
-  put(atlas, 'style.css', css);
-  put(atlas, 'index.html', html);
+  let html = await readText(city, 'index.html');
+  html = replaceOnce(html, '{{WALK}}', link);
+  html = replaceOnce(html, '{{CSS}}', version(css));
+  html = replaceOnce(html, '{{JS}}', version(code));
+  html = replaceOnce(html, '{{EDITION}}', JSON.stringify(edition).replaceAll('<', '\\u003c'));
+  const manifest = { source: sha(raw), files: { ...edition.assets } };
+  for (const [name, bytes] of [
+    ['index.html', html],
+    ['atlas.js', code],
+    ['style.css', css],
+  ]) {
+    put(atlas, name, bytes);
+    manifest.files[name] = sha(bytes);
+  }
   put(atlas, 'manifest.json', serialize(manifest));
 }
 
-if (action && !update) throw new Error('Use --write, --import DIR or no arguments to check');
-const files = await prepareWalk();
-await linkAtlas(files);
+if (action && !update) throw new Error('Use --write, --import DIR, --edition DIR or no arguments to check');
+const release = await prepareWalk();
+await linkAtlas(release);
 if (update) await mkdir(output, { recursive: true });
+if (paired) {
+  for (const name of ['preview.webp', 'share.jpg']) put(output, name, await readData(output, name));
+  await checkDestination(output);
+  await checkDestination(atlas);
+}
 for (const [path, bytes] of generated) {
   if (update) {
     await writeFile(path, bytes);
@@ -243,7 +326,7 @@ for (const [path, bytes] of generated) {
 }
 console.log(
   'Yaroslavl walk:',
-  Object.keys(files).length,
+  Object.keys(release.files).length,
   'published files and atlas link',
   update ? 'prepared' : 'verified'
 );

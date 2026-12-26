@@ -1,4 +1,4 @@
-import type { Box, Draw, Pass, Vec3 } from './contract.ts';
+import type { Box, Draw, Occluder, Pass, Vec3 } from './contract.ts';
 
 export interface Pose {
   x: number;
@@ -65,11 +65,37 @@ export function distanceSquared(box: Box, eye: Vec3) {
   return x * x + z * z;
 }
 
+// The projection of a solid rectangle forms a convex volume behind it. Reject
+// a box only when rays to all eight corners pass strictly inside that rectangle.
+function hidden(box: Box, eye: Vec3, [x0, z0, x1, z1, bottom, top]: Occluder): boolean {
+  const dx = x1 - x0,
+    dz = z1 - z0,
+    length2 = dx * dx + dz * dz;
+  const side = (eye[2] - z0) * dx - (eye[0] - x0) * dz;
+  if (side * side < 0.4 ** 2 * length2) return false;
+  for (let i = 0; i < 4; i++) {
+    const x = box[i & 1 ? 3 : 0],
+      z = box[i & 2 ? 5 : 2];
+    const distance = (z - z0) * dx - (x - x0) * dz;
+    if (side * distance >= 0) return false;
+    const t = side / (side - distance);
+    const along = (eye[0] + t * (x - eye[0]) - x0) * dx + (eye[2] + t * (z - eye[2]) - z0) * dz;
+    if (
+      along <= 0 ||
+      along >= length2 ||
+      eye[1] + t * (box[1] - eye[1]) <= bottom ||
+      eye[1] + t * (box[4] - eye[1]) >= top
+    )
+      return false;
+  }
+  return true;
+}
+
 // A separate small render target is shared by the vessels and sampled only by water.
 // Its aspect ratio is independent of the projection, which follows the main view.
 export const mirrorSize = { width: 768, height: 432 };
 export type Batches = Record<Pass | 'mirror', Draw[]>;
-export function frame(draws: Draw[], view: View): Batches {
+export function frame(draws: Draw[], view: View, panels: readonly Occluder[] = []): Batches {
   const result: Batches = { masonry: [], land: [], grove: [], meadow: [], water: [], sky: [], mirror: [] };
   for (const draw of draws) {
     const [x0, y0, z0, x1, y1, z1] = draw.box;
@@ -78,7 +104,11 @@ export function frame(draws: Draw[], view: View): Batches {
     if (draw.pass === 'masonry' && y0 < 0 && y1 > 0 && visible([x0, -y1, z0, x1, 0, z1], view))
       result.mirror.push(draw);
     if (draw.pass === 'meadow' && distanceSquared(draw.box, view.eye) > 54 ** 2) continue;
-    if (draw.pass === 'sky' || visible(draw.box, view)) result[draw.pass].push(draw);
+    if (
+      draw.pass === 'sky' ||
+      (visible(draw.box, view) && !panels.some((panel) => hidden(draw.box, view.eye, panel)))
+    )
+      result[draw.pass].push(draw);
   }
   if (!result.water.length) result.mirror.length = 0;
   for (const list of Object.values(result)) {

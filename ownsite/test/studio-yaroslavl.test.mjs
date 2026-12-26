@@ -7,65 +7,12 @@ import { gunzipSync } from 'node:zlib';
 const dir = new URL('../public/yaroslavl/', import.meta.url);
 const read = (file) => readFile(new URL(file, dir));
 
-// Decode the public header independently of the Python writer and TS viewer.
-// Every region must be seekable over the whole calendar, including its last date.
-function detailPackets(data) {
-  const { detail, calendar, assets } = data;
-  assert.equal(detail?.format, 'YHD2');
-  assert.equal(detail.samples, 12);
-  const keys = ['profiles.bin', ...calendar.map((y) => y + '.webp')];
-  const signature = JSON.stringify([calendar, keys.map((key) => assets[key])]);
-  assert.equal(detail.registration, createHash('sha256').update(signature).digest('hex'));
-  assert.deepEqual(Object.keys(detail.levels), ['3', '6']);
-  const packets = new Map();
-  for (const scale of [3, 6]) {
-    const tiles = detail.levels[scale];
-    assert.equal(tiles.length, ((data.width * scale) / 648) * ((data.height * scale) / 720));
-    for (const [region, starts] of tiles.entries()) {
-      assert.equal(starts[0], 0);
-      for (const [i, start] of starts.entries()) {
-        const end = starts[i + 1] ?? calendar.length;
-        assert.ok(Number.isInteger(start) && start < end && end <= calendar.length);
-        packets.set(`detail-${scale}-${region}-${start}.bin`, [scale, region, start, end]);
-      }
-    }
-  }
-  return packets;
-}
-
-function checkPacket(bytes, expected) {
-  const payload = gunzipSync(bytes, { maxOutputLength: 8 * 1024 * 1024 });
-  assert.equal(payload.toString('ascii', 0, 4), 'YHD2');
-  assert.deepEqual(
-    [4, 6, 8, 10].map((i) => payload.readUInt16LE(i)),
-    expected
-  );
-  const count = payload.readUInt16LE(12);
-  assert.ok(count <= 720);
-  let frame = expected[2],
-    position = 360;
-  for (let i = 14; i < 14 + count * 4; i += 4) {
-    const next = payload.readUInt16LE(i),
-      cell = payload.readUInt16LE(i + 2);
-    assert.ok(next > frame || (frame === next && cell > position));
-    assert.ok(next < expected[3] && cell < 360);
-    frame = next;
-    position = cell;
-  }
-  const webp = payload.subarray(14 + count * 4);
-  assert.equal(webp.toString('ascii', 0, 4), 'RIFF');
-  assert.equal(webp.readUInt32LE(4) + 8, webp.length);
-  assert.equal(webp.toString('ascii', 8, 16), 'WEBPVP8 ');
-  assert.equal(webp.readUInt16LE(26), 672);
-  assert.equal(webp.readUInt16LE(28), 736 + 48 * Math.ceil(count / 14));
-}
-
 // Decode the city directory separately from atlas.js. A valid hash on a stale
 // tile alone cannot guarantee that the houses belong to this edition.
 async function cityAssets(data, profiles) {
   const { city } = data;
   assert.equal(city?.format, 'Y3D1');
-  assert.equal(city.count, 43838);
+  assert.equal(city.count, 45358);
   assert.equal(city.blocks, 3294);
   assert.equal(city.quarters.length, 173);
   assert.equal(city.quarterSize, 336);
@@ -91,6 +38,16 @@ async function cityAssets(data, profiles) {
   assert.equal(directory.format, city.format);
   assert.deepEqual(directory.binding, [data.world, data.catalogue, data.assets['profiles.bin']]);
   assert.equal(directory.dates.length, data.calendar.length);
+  assert.deepEqual(Object.keys(directory.gardens).sort(), Object.keys(data.landscape).sort());
+  assert.equal(directory.growth.length, 459);
+  for (const [id, growth] of directory.growth) {
+    assert.equal(growth.length, data.calendar.length);
+    const [, from, to] = profiles.objects[id];
+    for (const [i, y] of data.calendar.entries()) {
+      assert.equal(growth[i] > 0, y >= from && y < to);
+      assert.ok(growth[i] <= 1);
+    }
+  }
   for (const [i, [era, a, b, t, boats]] of directory.dates.entries()) {
     assert.equal(era, city.eras.filter((date) => date <= data.calendar[i]).at(-1));
     assert.ok(city.seasons.includes(a) && city.seasons.includes(b) && t >= 0 && t <= 1);
@@ -149,9 +106,28 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
   const data = JSON.parse(html.match(/<script id="edition" type="application\/json">(.*?)<\/script>/s)[1]);
   assert.equal(data.offline, false);
   assert.equal(data.path, '/yaroslavl/');
-  assert.equal(data.calendar.length, 309);
-  assert.equal(data.timeline.length, 115);
-  assert.equal(Object.keys(data.sources).length, 131);
+  assert.equal(data.reference, '972611750e12a4f1dd8b60458555140058d83849b52c219ae0d531f2fa1c18db');
+  assert.equal(data.calendar.length, 312);
+  assert.equal(data.count, 45358);
+  assert.equal(data.entry, 'city');
+  assert.match(html, /data-entry="city"/);
+  assert.doesNotMatch(html, /id="(timelapse|picture-a|picture-b|city-exit)"/);
+  assert.deepEqual(data.survey, { after: 42591, count: 1247 });
+  assert.equal(data.sites['demidov-law'].row, 43840);
+  assert.equal(data.timeline.length, 120);
+  assert.equal(Object.keys(data.sources).length, 180);
+  assert.equal(Object.keys(data.pastvu).length, 31);
+  assert.deepEqual(data.pastvu.pv936065.years, [1948, 1948]);
+  for (const [key, photo] of Object.entries(data.pastvu)) {
+    assert.equal(key, 'pv' + photo.id);
+    assert.equal(photo.url, 'https://pastvu.com/p/' + photo.id);
+    assert.ok(data.sources[key]);
+    for (const field of ['title', 'years', 'author', 'view', 'geo', 'direction', 'limits', 'confidence']) {
+      assert.ok(photo[field], `${key} ${field}`);
+    }
+  }
+  assert.match(html, /id="roadmap"/);
+  assert.match(html, /План развития/);
   assert.deepEqual(
     data.calendar,
     [...new Set(data.calendar)].sort((a, b) => a - b)
@@ -159,7 +135,8 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
   for (let date = 1010; date <= 2025; date += 5) assert.ok(data.calendar.includes(date));
   for (const date of [
     1071, 1224, 1516, 1646, 1658, 1663, 1711, 1796, 1817, 1819, 1821, 1828, 1832, 1841, 1853, 1873, 1882,
-    1897, 1907, 1909, 1911, 1924, 1961, 1962, 1964, 1967, 1976, 1991, 1999, 2009,
+    1255, 1897, 1902, 1907, 1909, 1911, 1918, 1919, 1924, 1961, 1962, 1964, 1967, 1976, 1991, 1999, 2009,
+    2014,
   ])
     assert.ok(data.calendar.includes(date));
   assert.equal(data.calendar.at(-1), 2026);
@@ -175,15 +152,17 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
     'rybinsk',
     'uglich',
   ]);
-  assert.equal(Object.keys(data.sites).length, 129);
+  assert.equal(Object.keys(data.sites).length, 138);
+  assert.equal(Object.keys(data.models).length, 202);
   assert.deepEqual(Object.keys(data.stories).sort(), Object.keys(data.sites).sort());
   assert.deepEqual(Object.keys(data.districts).sort(), Object.keys(data.sites).sort());
   const profiles = JSON.parse(gunzipSync(await read('profiles.bin')));
   assert.equal(profiles.objects.length, data.count + 1);
-  assert.equal(profiles.objects.filter((p) => p && p[5] >= 0).length, data.seen);
+  assert.equal(profiles.objects[42592][0], 'house-w1030775432');
+  assert.equal(profiles.objects[43838][8], 'n6822165162');
   assert.equal(Object.keys(profiles.houses).length, data.blocks);
   // Model, origin, OSM reference and coordinates from the last public edition.
-  const prior = profiles.objects.slice(1, 42589).map((p) => [p[0], p[6], p[8], p[9], p[10]]);
+  const prior = profiles.objects.slice(1, 42592).map((p) => [p[0], p[6], p[8], p[9], p[10]]);
   assert.equal(
     createHash('sha256')
       .update(JSON.stringify(prior.slice(0, 42536)))
@@ -191,8 +170,14 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
     'd57540a61521bb27ea6f62fee1f09aa7cc468712117ecb748c1f411ca2acd664'
   );
   assert.equal(
-    createHash('sha256').update(JSON.stringify(prior)).digest('hex'),
+    createHash('sha256')
+      .update(JSON.stringify(prior.slice(0, 42588)))
+      .digest('hex'),
     'be06552e050df489ef9a74b87721cc864195e5a13dc237c772ed44206fdb4b98'
+  );
+  assert.equal(
+    createHash('sha256').update(JSON.stringify(prior)).digest('hex'),
+    '76a73f45d4372925651717fbc1adfbbaa126864b90646fdb2dc124ea48d079b0'
   );
   assert.equal(profiles.redirects[32288], 14977);
   for (const [old, target] of Object.entries(profiles.redirects)) {
@@ -202,6 +187,14 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
     assert.ok(!Object.hasOwn(profiles.redirects, target));
   }
   assert.equal(profiles.redirects[18911], data.sites['old-shops'].row);
+  assert.equal(profiles.redirects[15063], data.sites['demidov-law'].row);
+  const clearings = { 40442: [1536, 1785], 37061: [1230, 1580], 39218: [1230, 1580], 38059: [1230, 1580] };
+  assert.equal(Object.keys(profiles.gaps).length, 34 + Object.keys(clearings).length);
+  for (const id of Object.keys(clearings)) assert.ok(Object.hasOwn(profiles.gaps, id));
+  for (const [id, interval] of Object.entries(profiles.gaps)) {
+    assert.deepEqual(interval, clearings[id] ?? [1835, 1956]);
+  }
+  assert.deepEqual(profiles.objects[data.sites['firewood-1910'].row].slice(1, 3), [1910, 1911]);
   assert.deepEqual(Object.keys(data.essays).sort(), ['floodway', 'kyiv', 'veles']);
   for (const [key, story] of Object.entries(data.essays)) {
     assert.ok(data.models[key].triangles > 0);
@@ -220,6 +213,18 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
   assert.equal(data.visits[1853], 'wood-bridge');
   assert.equal(data.visits[1911], 'volkov');
   for (const [family, variants] of Object.entries({
+    lyceum: [
+      ['demidov-school', 1804],
+      ['demidov-law', 1826],
+      ['demidov-fire', 1918],
+      ['demidov-works', 1919],
+      ['demidov-remains', 1925, 1929],
+    ],
+    clergy: [
+      ['tikhon-house', 1902],
+      ['tikhon-shell', 2014],
+    ],
+    'volga-rail': [['volga-rail', 1900, 1956]],
     crossing: [
       ['moscow-road', 1650],
       ['barges', 1796],
@@ -321,10 +326,10 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
     assert.ok(area > 0 && start <= data.districts[key] && data.districts[key] < end);
     assert.ok(data.models[key].triangles > 0);
   }
-  const packets = detailPackets(data);
+  assert.ok(!Object.hasOwn(data, 'detail'));
+  assert.ok(!Object.keys(data.assets).some((name) => /^(?:detail-|pick-|\d{4}\.webp)/.test(name)));
   const required = new Set([
     ...(await cityAssets(data, profiles)),
-    ...packets.keys(),
     'profiles.bin',
     'centre.json.gz',
     'plan-18.jpg',
@@ -337,17 +342,14 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
     assert.ok(plan.maxError < 26);
     assert.match(plan.src, /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
   }
-  for (const [i, year] of data.calendar.entries()) {
-    required.add(year + '.webp');
-    required.add('pick-' + Math.floor(i / data.chunk) + '.bin');
-  }
   for (const [year] of data.rivers) required.add('water-' + year + '.webp');
   for (const key of Object.keys(data.models)) {
     required.add('model-' + key + '.webp');
     required.add('mesh-' + key + '.bin');
   }
   for (const key of Object.keys(data.sites)) required.add('city-' + key + '.webp');
-  for (const house of Object.values(profiles.houses)) required.add('houses-' + house[9] + '.bin');
+  for (const house of Object.values(profiles.houses))
+    required.add(typeof house[9] === 'number' ? 'houses-' + house[9] + '.bin' : house[9]);
   assert.deepEqual(Object.keys(data.assets).sort(), [...required].sort());
   assert.deepEqual(Object.keys(files).sort(), [...required, 'index.html', 'atlas.js', 'style.css'].sort());
   for (const key of ['style.css', 'atlas.js'])
@@ -356,10 +358,60 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
     assert.match(name, /^[a-z0-9][a-z0-9_-]*\.(?:html|css|js|webp|jpg|bin|json\.gz)$/);
     const bytes = await read(name);
     assert.equal(createHash('sha256').update(bytes).digest('hex'), sha, name);
-    if (packets.has(name)) checkPacket(bytes, packets.get(name));
     if (required.has(name)) assert.equal(data.assets[name], sha, name);
     if (name.endsWith('.webp')) assert.equal(bytes.toString('ascii', 8, 12), 'WEBP', name);
     if (name.startsWith('mesh-')) assert.equal(gunzipSync(bytes).toString('ascii', 0, 4), 'YAR1', name);
+  }
+});
+
+test('garden sources, placements and walk stops belong to the same calendar', async () => {
+  const html = (await read('index.html')).toString();
+  const data = JSON.parse(html.match(/<script id="edition" type="application\/json">(.*?)<\/script>/s)[1]);
+  const { objects } = JSON.parse(gunzipSync(await read('profiles.bin')));
+  const walk = JSON.parse(await readFile(new URL('../public/yaroslavl-walk/walk.json', import.meta.url)));
+  assert.equal(walk.world, data.world);
+  assert.equal(walk.catalogue, data.catalogue);
+  assert.deepEqual(walk.years, data.calendar);
+  assert.match(html, /id="city-places"/);
+  assert.match(html, /id="garden-stops"/);
+  const places = Object.keys(data.landscape);
+  assert.equal(places.length, 53);
+  assert.deepEqual(places.sort(), Object.keys(data.gardenFocus).sort());
+  for (const key of places) {
+    const [start, end, title, note, links] = data.landscape[key];
+    assert.ok(start < end && title && note && links.length, key);
+    for (const link of links) assert.ok(Object.hasOwn(data.sources, link), link);
+    const focus = data.gardenFocus[key];
+    assert.equal(focus.camera.length, 6);
+    assert.ok(focus.camera.every(Number.isFinite) && focus.camera[2] >= 18, key);
+    assert.equal(focus.walk, Object.hasOwn(walk.gardens, key));
+    if (focus.walk) {
+      const marker = walk.gardens[key];
+      assert.deepEqual([marker.start, marker.end, marker.name], [start, end, title]);
+    }
+  }
+  const added = objects.slice(42623 + data.survey.count);
+  assert.equal(added.length, 1489);
+  assert.equal(new Set(added.map((p) => p[0])).size, 16);
+  assert.equal(added.filter((p) => p[5] >= 0).length, 1022);
+  for (const [model, from, to, , , , origin] of added) {
+    assert.ok(data.models[model]);
+    assert.deepEqual([from, to], data.landscape[origin].slice(0, 2));
+  }
+  for (const year of data.calendar) {
+    const active = added.filter((p) => p[1] <= year && year < p[2]);
+    assert.ok(active.length, year);
+    if (year === 1911) assert.equal(active.length, 647);
+    if (year === 1962) assert.equal(active.length, 465);
+    if (year === 2026) assert.equal(active.length, 411);
+    assert.equal(
+      active.some(([m]) => m === 'garden-basin'),
+      1900 <= year && year < 1918
+    );
+    assert.equal(
+      active.some(([m]) => m === 'church-rail'),
+      year >= 1896
+    );
   }
 });
 

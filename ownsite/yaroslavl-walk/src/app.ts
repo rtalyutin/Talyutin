@@ -1,11 +1,11 @@
 import { Journal } from './checkpoint.ts';
-import type { Year } from './contract.ts';
+import type { Manifest, Year } from './contract.ts';
 import { bindInput } from './input.ts';
 import { openRelease } from './load.ts';
 import { nextFrame, Passage } from './passage.ts';
 import { dismissOutside, find, picker } from './picker.ts';
-import { drawPlan } from './plan.ts';
-import { release, type Session, sessions } from './session.ts';
+import { drawPlan, gardenVisit, stopsFor, showStops } from './plan.ts';
+import { atPosition, release, type Session, sessions } from './session.ts';
 import { openContext } from './webgl.ts';
 import { initialView } from './world.ts';
 
@@ -59,6 +59,7 @@ export function startApp() {
   const feedback = find('#feedback');
   const again = find<HTMLButtonElement>('#again');
   let passage: Passage<Session> | null = null;
+  let edition: Manifest;
   let journal: Journal | undefined;
   let repeatYear: Year | undefined;
   let restored = false,
@@ -73,8 +74,10 @@ export function startApp() {
     lastInput = -10000,
     hintExpiry = 0;
   let moving = false,
+    unpaintedMotion = false,
     dirty = false;
   let request: AbortController | null = null;
+  let destination = '';
   let lost = false;
 
   function active() {
@@ -113,6 +116,7 @@ export function startApp() {
     previous = performance.now();
     lastInput = -10000;
     dirty = moving;
+    unpaintedMotion = false;
     moving = false;
     toggleMessage(notice, passage.current.world.notice);
     frame = requestAnimationFrame(tick);
@@ -195,16 +199,20 @@ export function startApp() {
       if (changed) {
         if (!feedback.hidden && !repeatYear) tell('');
         lastInput = now;
+        unpaintedMotion = true;
         unsaved = true;
       }
       if (unsaved && (now - lastInput > 400 || now - previousSave >= 2000)) save();
-      const low = now - lastInput < (session.slow ? 620 : 190);
+      // A GPU fence can outlast the idle threshold. Show the pending turn at
+      // motion quality first, then restore detail once that frame is visible.
+      const low = unpaintedMotion || now - lastInput < (session.slow ? 620 : 190);
       const animateWater = !session.slow && session.world.pose.x > 780;
       if (hintExpiry < now && !hint.hidden) toggleMessage(hint, '');
       dirty ||= changed || low !== moving || animateWater;
       if (dirty && session.draw.available()) {
         sceneTime += Math.min(0.1, dt);
         paint(session, low || animateWater);
+        unpaintedMotion = false;
         moving = low;
         dirty = false;
       }
@@ -219,6 +227,10 @@ export function startApp() {
     input.clear();
     composeStart = false;
     save();
+    if (first && destination && destination === location.hash) {
+      history.replaceState(null, '', location.pathname + location.search);
+      destination = '';
+    }
     transition('walking');
     resume();
     if (first)
@@ -249,7 +261,27 @@ export function startApp() {
     find('#history').hidden = map;
     find('#district').hidden = !map;
     find('#dialogTitle').textContent = map ? 'Карта квартала' : 'О реконструкции';
-    if (map) drawPlan(find<HTMLCanvasElement>('#plan'), session.scene, session.cover, session.world.pose);
+    if (map) {
+      const stops = stopsFor(edition, session.world.year);
+      const warning = find('#mapStatus');
+      toggleMessage(warning, '');
+      drawPlan(find<HTMLCanvasElement>('#plan'), session.scene, session.cover, session.world.pose, stops);
+      showStops(find('#stops'), stops, session.world.year, (target) => {
+        if (!modal.open || !passage || passage.current !== session) return;
+        try {
+          const visit = atPosition(session.scene, target);
+          if (!passage.reposition(visit.world)) {
+            toggleMessage(warning, 'Не удалось показать это место. Вы остались в прежней точке.');
+            return;
+          }
+          modal.close();
+          walkIn();
+          tell(visit.message);
+        } catch (error) {
+          fail(error);
+        }
+      });
+    }
     modal.showModal();
     modal.scrollTop = 0;
   }
@@ -270,6 +302,7 @@ export function startApp() {
       const gl = openContext(view);
       const manifest = await openRelease(task.signal);
       task.signal.throwIfAborted();
+      edition = manifest;
       dates.configure(manifest);
       journal = new Journal(manifest);
       const state = journal.read();
@@ -277,13 +310,18 @@ export function startApp() {
       const saved = state.kind === 'candidate' ? state.data : undefined;
       const group = sessions(view, manifest);
       progress.value = 7;
-      const result = await group.initial(saved, task.signal, (n) => {
+      const visit = gardenVisit(manifest, location.hash);
+      destination = visit ? location.hash : '';
+      const report = (n: number) => {
         if (request === task) progress.value = n;
-      });
+      };
+      const result = visit
+        ? await group.change(visit.year, visit.view, task.signal, report)
+        : await group.initial(saved, task.signal, report);
       next = result.visit;
       task.signal.throwIfAborted();
-      restored = !!saved && !result.message;
-      composeStart = !restored;
+      restored = !visit && !!saved && (!result.message || saved.world !== manifest.world);
+      composeStart = !visit && !restored;
       paint(next, false);
       next.draw.finish();
       progress.value = 96;
@@ -330,7 +368,8 @@ export function startApp() {
       });
       dates.update(next.world.year);
       next = null;
-      if (state.kind === 'invalid') tell('Сохранение повреждено или устарело. Вы у начала маршрута.');
+      if (visit) tell(result.message || visit.name);
+      else if (state.kind === 'invalid') tell('Сохранение повреждено или устарело. Вы у начала маршрута.');
       else tell(result.message);
       progress.value = 100;
       transition('ready');

@@ -64,10 +64,10 @@ const projection = `
 // The orthographic volume extends beyond the walk in the sun direction.
 // This keeps off-screen occluders and high belfries in the shadow pass.
 vec3 lightSpace(vec3 p){
-  vec3 q=p-vec3(786.,20.,293.);
+  vec3 q=p-vec3(786.,20.,272.);
   vec3 r=normalize(vec3(sun.z,0.,-sun.x));
   vec3 up=cross(sun,r);
-  return vec3(dot(q,r)/208.,dot(q,up)/132.,-dot(q,sun)/260.);
+  return vec3(dot(q,r)/213.,dot(q,up)/175.,-dot(q,sun)/320.);
 }
 `;
 const outputs = `
@@ -122,7 +122,10 @@ float visibility(vec3 p,vec3 norm){
   vec3 uvw=.5+.5*lightSpace(p+norm*(.045+.104*(1.-front))+sun*.07);
   float limit=max(max(abs(uvw.x-.5),abs(uvw.y-.5)),abs(uvw.z-.5));
   if(limit>=.5)return 1.;
-  vec2 stepSize=.66/vec2(textureSize(wallsTex,0));
+  // Receiver-plane bias for the broader footprint of the north–south walk.
+  // A fixed depth offset on horizontal sand produced stripes at low sun angles.
+  vec2 stepSize=.55/vec2(textureSize(wallsTex,0));
+  uvw.z-=stepSize.y*.43*(1.-front);
   float s=.25*(texture(wallsTex,uvw+vec3(stepSize,0.))+
     texture(wallsTex,uvw-vec3(stepSize,0.))+
     texture(wallsTex,uvw+vec3(stepSize.x,-stepSize.y,0.))+
@@ -175,8 +178,8 @@ vec3 sky(vec3 ray){
 }
 vec3 naturalLight(vec3 norm,vec2 light){
   float halfSky=.5+.5*norm.y;
-  vec3 diffuse=mix(vec3(.346,.265,.182),vec3(.267,.419,.638),halfSky);
-  float contact=.095+.92*light.y;
+  vec3 diffuse=mix(vec3(.37,.309,.242),vec3(.318,.444,.627),halfSky);
+  float contact=.121+.9*light.y;
   return diffuse*contact+warmth*1.12*max(0.,dot(norm,sun))*light.x;
 }
 vec3 landLight(vec2 xz){
@@ -216,7 +219,7 @@ void main(){
   if(dot(norm,ray)>.0)norm=-norm;
 #ifdef DATED
   // Pale plaster receives diffuse bounce from the square beneath the wall.
-  float fill=kind==1||kind==2 ? mix(paint.w,sqrt(paint.w),.92) : paint.w;
+  float fill=kind==1||kind==2||kind==9 ? mix(paint.w,sqrt(paint.w),.92) : paint.w;
   vec2 light=vec2(visibility(local,norm),fill);
 #else
   vec2 light=uv.x>0.?texture(wallsTex,uv).rg:vec2(uv.y,paint.w);
@@ -233,6 +236,20 @@ void main(){
     if(kind==2)marks+=pat.b*.08;
     pigment*=1.+marks*detail;
     pigment*=mix(vec3(.871,.857,.819),vec3(1.),smoothstep(.18,.58,light.g));
+  }
+  if(kind==9){
+    // Brickwork on the exposed walls. Fade joints below a pixel, preserving
+    // the average wall colour on small screens and distant silhouettes.
+    vec2 course=vec2(dot(local.xz,normalize(norm.zx*vec2(1.,-1.)+vec2(.0001))),local.y)/vec2(.271,.081);
+    vec2 footprint=fwidth(course);
+    course.x+=.5*mod(floor(course.y),2.);
+    vec2 seam=abs(fract(course+.5)-.5);
+    vec2 joint=1.-smoothstep(vec2(.016,.043),vec2(.031,.082)+.38*footprint,seam);
+    float grainScale=1.-smoothstep(.23,1.05,max(footprint.x,footprint.y));
+    float mortar=grainScale*max(joint.x,joint.y)*smoothstep(.1,.45,1.-absn.y);
+    float fired=fract(sin(dot(floor(course),vec2(7.23,31.41)))*1847.);
+    pigment*=vec3(.861,1.072,1.134)*(1.+(.2*grain+.21*blot+.19*pat.b+(fired-.5)*.136*grainScale)*detail);
+    pigment=mix(pigment,vec3(.69,.592,.492),mortar*.58);
   }
   if(kind==3||kind==7||kind==8){
     float wood=texture(mineralTex,coord*vec2(2.42,.19)).r-.5;
@@ -266,7 +283,7 @@ void main(){
     #endif
     vec3 mirrored=mix(sky(r),sq(probe.rgb),probe.a);
     float mask=smoothstep(-.32,.19,r.y)*.65+.35;
-    color=base*.52+mirrored*vec3(.77,.87,1.)*(.25+.49*fresnel)*(.34+.68*light.y)*mask+warmth*light.x*pow(shine,113.);
+    color=base*.58+mirrored*vec3(.77,.87,1.)*(.30+.49*fresnel)*(.34+.68*light.y)*mask+warmth*light.x*pow(shine,113.);
     if(kind==16||kind==17){
       vec3 bar=sq(vec3(.84,.80,.71))*naturalLight(norm,light);
       if(kind==17){color*=.46;bar*=.56;}
@@ -334,7 +351,7 @@ void main(){
   vec3 bump=texture(reliefTex,p*.148).rgb-.5;
   vec2 edge=p+(broad.rb+mid.rg+grit.br*.48)*1.72;
   vec3 source=texture(coverTex,(edge-covering.xy)*covering.zw).rgb;
-  float meadow=smoothstep(-.035,.10,source.g-source.r+.077*mid.r+.11*grit.b);
+  float meadow=smoothstep(-.005,.105,source.g-source.r+.046*mid.r+.066*grit.b);
   float shore=1.-smoothstep(.05,1.4,local.y);
   float dry=smoothstep(.045,.61,local.y);
   float worn=sat(.50+broad.x+mid.r*1.3);
@@ -347,11 +364,18 @@ void main(){
   soil*=mix(vec3(.942,.926,.867),vec3(1.069,1.105,1.164),worn);
   soil*=1.+.162*broad.r+.13*mid.r+.084*grit.r+.10*grit.b+.127*bump.z;
   soil*=1.+.49*stones*mid.g;
+  // The dated cover already distinguishes sand, gravel, paving and asphalt.
+  // Bring its hue down to eye level instead of losing it to the soil tile.
+  float hard=1.-smoothstep(.055,.218,source.r-source.b);
+  vec3 aggregate=source*(1.+.09*mid.g+.11*grit.r+.072*bump.z);
+  soil=mix(soil,aggregate,(.46+.42*hard)*(1.-shore));
   vec3 leaf=fieldSample(grassTex,groundUV*.252,vec3(.384,.451,.247));
   leaf=mix(leaf,vec3(.384,.451,.247),.66*smoothstep(29.,90.,d));
   leaf*=mix(vec3(.692,.74,.72),vec3(1.284,1.235,1.18),sat(.40+broad.r+drift.x*.9+.67*mid.r));
   leaf*=1.+.104*grit.r+.125*mid.b+.118*grit.b+.107*bump.z;
   vec3 pigment=mix(soil,leaf,meadow*(1.-shore));
+  float sand=(1.-meadow)*(1.-smoothstep(2.6,4.7,local.y))*(1.-smoothstep(.16,.42,flux.b));
+  pigment=mix(pigment,vec3(.835,.751,.589)*(1.+.13*broad.r+.11*mid.g+.07*grit.b),sand*.78);
   pigment=mix(pigment,source,smoothstep(23.,165.,d)*.84);
   pigment*=.73+.27*dry;
   vec3 result=sq(pigment)*naturalLight(norm,flux.xy);

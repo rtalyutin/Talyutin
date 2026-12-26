@@ -203,8 +203,9 @@ export async function loadEpoch(
       const edition = manifest.editions[year];
       const scene = readScene(json(await get(edition.scene)), year);
       requireData(
-        scene.bounds.every((coord, i) => coord === manifest.zone.bounds[i]),
-        'контур'
+        scene.bounds.every((coord, i) => coord === manifest.zone.bounds[i]) &&
+          (!manifest.sites || scene.selection === entry.selection),
+        'контур и состав квартала'
       );
       scene.place = entry;
       signal.throwIfAborted();

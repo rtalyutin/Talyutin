@@ -451,6 +451,11 @@ test('Yaroslavl has its own allowlist, handles HEAD and never touches the portfo
     '/pereslavl/pick-0.bin',
     '/pereslavl/mesh-elijah.bin',
     '/yaroslavl/2027.webp',
+    '/yaroslavl/1907.webp',
+    '/yaroslavl/1911.webp',
+    '/yaroslavl/pick-0.bin',
+    '/yaroslavl/detail-3-0-0.bin',
+    '/yaroslavl/detail-6-0-0.bin',
     '/yaroslavl/%2e%2e%2fserver.mjs',
     '/yaroslavl/centre.json.gz/',
     '/yaroslavl/__proto__',
@@ -465,14 +470,14 @@ test('Yaroslavl has its own allowlist, handles HEAD and never touches the portfo
     ['/atlas.js', 'text/javascript'],
     ['/mesh-elijah.bin', 'application/gzip'],
     ['/mesh-veles.bin', 'application/gzip'],
-    ['/detail-3-0-0.bin', 'application/gzip'],
-    ['/detail-6-0-0.bin', 'application/gzip'],
+    ['/city3d-forms.bin', 'application/gzip'],
+    ['/city3d-layout.bin', 'application/gzip'],
     ['/landmarks.webp', 'image/webp'],
     ['/city-uglich-bridge.webp', 'image/webp'],
     ['/city-volkov-1882.webp', 'image/webp'],
-    ['/1907.webp', 'image/webp'],
+    ['/city3d-cover-1885.webp', 'image/webp'],
     ['/centre.json.gz', 'application/gzip'],
-    ['/1911.webp', 'image/webp'],
+    ['/city3d-cover-1918.webp', 'image/webp'],
   ]) {
     const head = await get('/yaroslavl' + path, 'HEAD');
     assert.equal(head.status, 200, path);
@@ -494,8 +499,7 @@ test('Yaroslavl has its own allowlist, handles HEAD and never touches the portfo
   const old = await get('/pereslavl/2026.webp', 'HEAD');
   const current = await get('/yaroslavl/2026.webp', 'HEAD');
   assert.equal(old.status, 200);
-  assert.equal(current.status, 200);
-  assert.notEqual(old.headers.get('etag'), current.headers.get('etag'));
+  assert.equal(current.status, 404);
   assert.equal(calls, 0);
 });
 

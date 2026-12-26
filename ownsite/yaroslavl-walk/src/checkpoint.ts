@@ -1,5 +1,5 @@
 import type { Manifest, Year } from './contract.ts';
-import { isYear } from './contract.ts';
+import { isYear, previousEdition } from './contract.ts';
 import { pitchLimit, type Viewpoint, type World } from './world.ts';
 
 export const storageKey = 'yaroslavl-walk:strelka';
@@ -25,18 +25,23 @@ function support(manifest: Manifest, year: Year) {
 function valid(value: unknown, manifest: Manifest): value is Checkpoint {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const e = value as Record<string, unknown>;
-  const [west, north, east, south] = manifest.zone.bounds;
+  const legacy = previousEdition(e.world, e.catalogue) && !!manifest.sites;
+  const strelka =
+    !!manifest.gardens &&
+    e.world === '7cbca700123f99b68eaada91f52d831d28edc78fade10e74e9bb7b8202c2985f' &&
+    e.catalogue === 'bdb4bc51a238230ad466dcbfc220718ce493a3929e42c81e202886912ac6f53b';
+  const [west, north, east, south] = legacy ? [628, 205, 944, 382] : manifest.zone.bounds;
   const range = (n: unknown, a: number, b: number) =>
     typeof n === 'number' && Number.isFinite(n) && n >= a && n <= b;
   return (
     Object.keys(e).length === 13 &&
     e.version === 1 &&
-    e.world === manifest.world &&
-    e.catalogue === manifest.catalogue &&
+    (legacy || strelka || (e.world === manifest.world && e.catalogue === manifest.catalogue)) &&
     e.zone === manifest.zone.name &&
     e.coordinates === 1 &&
     e.axes === manifest.zone.axes &&
     isYear(e.year, manifest) &&
+    (!legacy || ![1902, 1919, 2014].includes(e.year)) &&
     e.support === support(manifest, e.year) &&
     range(e.x, west, east) &&
     range(e.z, north, south) &&

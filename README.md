@@ -33,7 +33,7 @@ npm run check
 - [«Песни двух рифов» на /simworld](ownsite/docs/simworld.md)
 - [Игра «Точки»](ownsite/public/tochki/)
 - [Атлас Переславля, публикация и проверка](ownsite/docs/pereslavl.md)
-- [Атлас Ярославля, модели и архивные планы](ownsite/docs/yaroslavl.md)
-- [Прогулка по Стрелке в 1911 году](ownsite/docs/yaroslavl-walk.md)
+- [Историческая 3D-карта Ярославля, сады и улицы](ownsite/docs/yaroslavl.md)
+- [Прогулка по Стрелке с 1010 по 2026 год](ownsite/docs/yaroslavl-walk.md)
 
 Для Timeweb рабочий каталог — `ownsite`, порт — `4173`. [Dockerfile](ownsite/Dockerfile) требует `PORTFOLIO_API_URL` публичного API Tg-mcp. Новая главная работает при временном отказе этого API.

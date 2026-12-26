@@ -21,7 +21,9 @@ export interface Heights {
   depth: number;
   samples: number[];
 }
-export type Barrier = { id: number; points: Vec2[] } | { id: number; circle: Vec3 };
+/** Internal vertical section of solid masonry, [x0, south0, x1, south1, bottom, top]. */
+export type Occluder = readonly [number, number, number, number, number, number];
+export type Barrier = { id: number; points: Vec2[]; opaque?: Occluder[] } | { id: number; circle: Vec3 };
 export const passes = ['masonry', 'land', 'grove', 'meadow', 'water', 'sky'] as const;
 export type Pass = (typeof passes)[number];
 export interface Draw {
@@ -46,6 +48,7 @@ export interface Scene {
   heights: Heights;
   barriers: Barrier[];
   draws: Draw[];
+  selection?: string;
   probe?: Vec3;
   place?: Place;
 }
@@ -133,6 +136,18 @@ export interface CalendarEntry extends Place {
   layers: LayerFile[];
   objects: number;
   selection: string;
+  strelka?: string[];
+}
+export interface Landmark {
+  id: number;
+  name: string;
+}
+/** The preceding edition used the same metre grid. Other save formats cannot be migrated. */
+export function previousEdition(world: unknown, catalogue: unknown) {
+  return (
+    world === 'a2860b6018c61989a85f56bb83bde930a6e99fe322f2091543cafb1c8cd962cc' &&
+    catalogue === '74cec68e3a5e3844cd5c8918d013bfa1e771de8bf283d332cae19461bdc702a9'
+  );
 }
 export const foliage = 'cal-leaves.bin.gz';
 export function resources(entry: CalendarEntry): LayerFile[] {
@@ -149,6 +164,11 @@ export interface Manifest {
   zone: { name: 'strelka'; bounds: Rect; axes: Scene['coordinates'] };
   editions: Record<Highlight, Edition>;
   calendar: Record<Year, CalendarEntry>;
+  sites?: Record<string, Landmark>;
+  gardens?: Record<
+    string,
+    { name: string; start: number; end: number; view: [number, number, number, number] }
+  >;
   files: Record<PublicFile | LayerFile, FileInfo> & Partial<Record<FileName, FileInfo>>;
 }
 export function layerName(value: string): value is LayerFile {
@@ -218,6 +238,7 @@ function bounds(value: unknown): value is Rect {
   return vector(value, 4) && value[0] < value[2] && value[1] < value[3];
 }
 export function readManifest(value: unknown, distribution: 'local' | 'web' = 'local'): Manifest {
+  const legacy = object(value) && previousEdition(value.world, value.catalogue);
   requireData(
     object(value) &&
       value.format === 3 &&
@@ -226,7 +247,7 @@ export function readManifest(value: unknown, distribution: 'local' | 'web' = 'lo
       digest(value.release) &&
       digest(value.world) &&
       digest(value.catalogue) &&
-      vector(value.years, 309) &&
+      vector(value.years, legacy ? 309 : 312) &&
       value.years[0] === 1010 &&
       value.years.at(-1) === 2026 &&
       value.years.every((v, i, list) => Number.isInteger(v) && (!i || v > list[i - 1])) &&
@@ -242,11 +263,73 @@ export function readManifest(value: unknown, distribution: 'local' | 'web' = 'lo
     'манифест'
   );
   const names = new Set<string>(distribution === 'web' ? publicFiles : httpFiles);
+  const sites = value.sites;
+  if (value.gardens !== undefined) {
+    requireData(!legacy && object(value.gardens) && Object.keys(value.gardens).length <= 96, 'сады на карте');
+    const [west, north, east, south] = value.zone.bounds;
+    for (const [id, garden] of Object.entries(value.gardens)) {
+      requireData(
+        /^green-[a-z0-9-]{1,48}$/.test(id) &&
+          object(garden) &&
+          typeof garden.name === 'string' &&
+          garden.name.trim() !== '' &&
+          garden.name.length <= 180 &&
+          natural(garden.start, 1010, 2026) &&
+          natural(garden.end, garden.start + 1, 2027) &&
+          vector(garden.view, 4) &&
+          garden.view[0] >= west &&
+          garden.view[0] <= east &&
+          garden.view[1] >= north &&
+          garden.view[1] <= south &&
+          Math.abs(garden.view[2]) <= 180 &&
+          Math.abs(garden.view[3]) <= 60,
+        'точка осмотра сада'
+      );
+    }
+  }
+  const identifiers = new Set<number>();
+  const used = new Set<string>();
+  if (legacy) requireData(sites === undefined, 'предыдущий каталог');
+  else {
+    requireData(object(sites) && Object.keys(sites).length === 9, 'памятники Стрелки');
+    for (const [key, site] of Object.entries(sites)) {
+      requireData(
+        /^[a-z0-9-]{1,60}$/.test(key) &&
+          object(site) &&
+          natural(site.id) &&
+          !identifiers.has(site.id) &&
+          typeof site.name === 'string' &&
+          site.name.trim().length > 0 &&
+          site.name.length <= 240,
+        'запись каталога'
+      );
+      identifiers.add(site.id);
+    }
+  }
   for (const year of value.years) {
     const item = value.calendar[year];
     requireData(validEntry(item, year), `календарь ${year}`);
+    if (legacy) requireData(item.strelka === undefined, 'предыдущий календарь');
+    else {
+      const active = item.strelka;
+      requireData(
+        Array.isArray(active) &&
+          active.length <= identifiers.size &&
+          new Set(active).size === active.length &&
+          active.every(
+            (key) =>
+              typeof key === 'string' &&
+              object(sites) &&
+              Object.hasOwn(sites, key) &&
+              item.layers.includes(`cal-model-${key}.bin.gz`)
+          ),
+        `маршрут ${year}`
+      );
+      for (const key of active) used.add(key);
+    }
     for (const key of resources(item)) names.add(key);
   }
+  requireData(used.size === identifiers.size, 'пропуски в маршруте');
   const lights = new Set<string>();
   for (const year of years) {
     const entry = value.editions[year];
@@ -289,7 +372,19 @@ export function validGrid(h: unknown, box: Rect): h is Heights {
 export function validBarrier(shape: unknown): shape is Barrier {
   if (!object(shape) || !natural(shape.id)) return false;
   if ('circle' in shape)
-    return !('points' in shape) && vector(shape.circle, 3) && shape.circle[2] > 0 && shape.circle[2] < 10;
+    return (
+      !('points' in shape) &&
+      !('opaque' in shape) &&
+      vector(shape.circle, 3) &&
+      shape.circle[2] > 0 &&
+      shape.circle[2] < 10
+    );
+  if ('opaque' in shape) {
+    if (!Array.isArray(shape.opaque) || shape.opaque.length < 1 || shape.opaque.length > 2) return false;
+    for (const o of shape.opaque) {
+      if (!vector(o, 6) || o[4] >= o[5] || Math.hypot(o[0] - o[2], o[1] - o[3]) < 1) return false;
+    }
+  }
   if (!Array.isArray(shape.points) || shape.points.length < 3 || shape.points.length > 4096) return false;
   let sum = 0;
   const pts = shape.points;
@@ -329,6 +424,7 @@ export function readScene(scene: unknown, year: Year = initialYear): Scene {
       scene.version === 1 &&
       scene.coordinates === 'east,up,south/m' &&
       scene.year === year &&
+      (!('selection' in scene) || digest(scene.selection)) &&
       (!('probe' in scene) || vector(scene.probe, 3)) &&
       bounds(scene.bounds) &&
       natural(scene.byteLength, 16, 64 * 1024 * 1024),

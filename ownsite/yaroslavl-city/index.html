@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="ru" data-view="side" data-entry="city">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f6f3eb">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='24' fill='%23143b3c'/%3E%3Cpath fill='none' stroke='%23f6f3eb' stroke-width='2' d='M6 32h36M14 32V22h20v10M24 8v5m-3-3h6m-3 3q-10 8 0 8 10 0 0-8Zm-8 3q-8 6 0 6 8 0 0-6Zm16 0q-8 6 0 6 8 0 0-6ZM11 37q3-3 6 0t6 0 6 0 6 0'/%3E%3C/svg%3E">
+  <meta name="description" content="Ярославль с 1010 по 2026 год. Исследуйте исторический центр на 3D-карте, сравнивайте эпохи и открывайте истории зданий.">
+  <title>Ярославль, 1010–2026 · Историческая 3D-карта</title>
+  <link rel="canonical" href="https://talyutin.ru/yaroslavl">
+  <meta property="og:image" content="https://talyutin.ru/yaroslavl/city-elijah.webp">
+  <link rel="stylesheet" href="/yaroslavl/style.css?v={{CSS}}">
+</head>
+<body>
+<svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></symbol>
+  <symbol id="i-compare" viewBox="0 0 24 24"><rect x="2" y="4" width="8" height="16" rx="1"/><rect x="14" y="4" width="8" height="16" rx="1"/></symbol>
+  <symbol id="i-curtain" viewBox="0 0 24 24"><path d="M12 2v20M8 5H3v14h5m8-14h5v14h-5"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4m8-8 4 4-4 4"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1m-1 7h1"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M3 10V3h7m4 0h7v7M3 14v7h7m4 0h7v-7"/></symbol>
+  <symbol id="i-single" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="1.5"/></symbol>
+  <symbol id="i-place" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></symbol>
+  <symbol id="i-waves" viewBox="0 0 24 24"><path d="M2 6q2.5-2 5 0t5 0 5 0 5 0M2 12q2.5-2 5 0t5 0 5 0 5 0M2 18q2.5-2 5 0t5 0 5 0 5 0"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+  <symbol id="i-less" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2-6m-2-3v6h6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m7 4 13 8L7 20Z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14"/></symbol>
+  <symbol id="i-model" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7Zm0 10 9-5m-9 5L3 7m9 15V12"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14 14 10m-5 1-3 3a3 3 0 0 0 4 4l3-3m2-2 3-3a3 3 0 0 0-4-4l-3 3"/></symbol>
+  <symbol id="i-hill" viewBox="0 0 24 24"><path d="m2 12 10-6 10 6-10 6Zm0 4 10 6 10-6M12 2v4"/></symbol>
+  <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="14" cy="3" r="1.7"/><path d="M4 13l3-5 5-1 3.5 5 4.5 1M12 7l-2 7 5 3 1 5m-6-8-2 5-4 3"/></symbol>
+  <symbol id="i-run" viewBox="0 0 24 24"><circle cx="16" cy="3.5" r="1.8"/><path d="m5 10 4-4 5 2-4 6 6 2 2 6M14 8l3 4 5-2M10 14l-3 5-5-2"/></symbol>
+  <symbol id="i-fly" viewBox="0 0 24 24"><path d="M21.5 2.5 15 21l-4-8-8-4 18.5-6.5ZM11 13 21.5 2.5"/></symbol>
+  <symbol id="i-altitude" viewBox="0 0 24 24"><path d="M12 21V3m-7 7 7-7 7 7"/></symbol>
+  <symbol id="i-names" viewBox="0 0 24 24"><path d="M2 5h20v14H2zM8 9h8m-4 0v6m-2 0h4"/></symbol>
+  <symbol id="i-rise" viewBox="0 0 24 24"><path d="M4 16h16M6 12l6-6 6 6"/></symbol>
+  <symbol id="i-plan" viewBox="0 0 24 24"><path d="m2 5 7-2 6 2 7-2v16l-7 2-6-2-7 2ZM9 3v16m6-14v16"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 3 21 11M5 10v11h5v-6h4v6h5V10"/></symbol>
+</svg>
+<h1 class="city-title">Ярославль · 3D-карта с 1010 по 2026 год</h1>
+<noscript>Для работы 3D-карты включите JavaScript и WebGL 2.</noscript>
+<section id="city" aria-label="Ярославль на 3D-карте" hidden>
+  <div class="city-bar">
+    <div class="city-brand">Ярославль <small>3D</small></div>
+    <div class="tabs" role="group" aria-label="Сравнение эпох на карте">
+      <button type="button" id="city-one" aria-pressed="true" aria-label="Один вид" title="Один вид"><svg aria-hidden="true"><use href="#i-single"/></svg><span>Один вид</span></button>
+      <button type="button" id="city-side" aria-pressed="false" aria-label="Рядом" title="Рядом"><svg aria-hidden="true"><use href="#i-compare"/></svg><span>Рядом</span></button>
+      <button type="button" id="city-curtain" aria-pressed="false" aria-label="Шторка" title="Шторка"><svg aria-hidden="true"><use href="#i-curtain"/></svg><span>Шторка</span></button>
+    </div>
+    <button type="button" id="city-search" class="solid" aria-label="Поиск объектов" title="Поиск объектов" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-search"/></svg><span>Объекты</span></button>
+    <button type="button" id="city-guide" aria-label="Как управлять картой" title="Как управлять картой" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-info"/></svg></button>
+  </div>
+  <div id="city-viewport">
+    <canvas id="city-map" tabindex="0" aria-label="3D-карта. Стрелки или WASD перемещают камеру, Q и E поворачивают. Плюс и минус меняют масштаб карты или высоту полёта. Нажмите на объект, чтобы открыть его историю."></canvas>
+    <div id="city-pins"></div>
+    <div id="city-seam" tabindex="0" role="slider" aria-label="Граница эпох" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" hidden><span><svg aria-hidden="true"><use href="#i-grip"/></svg></span></div>
+    <div class="city-corners">
+      <div class="city-tools" role="group" aria-label="Места и движение">
+        <button type="button" id="city-places" aria-haspopup="dialog" title="Перейти к месту"><svg aria-hidden="true"><use href="#i-place"/></svg><span>Места</span></button>
+        <button type="button" id="city-walk" aria-pressed="false" title="Спуститься на улицу"><svg aria-hidden="true"><use href="#i-walk"/></svg><span>Пешком</span></button>
+        <button type="button" id="city-run" aria-pressed="false" title="Бежать по улице"><svg aria-hidden="true"><use href="#i-run"/></svg><span>Бег</span></button>
+        <button type="button" id="city-fly" aria-pressed="false" title="Лететь над городом"><svg aria-hidden="true"><use href="#i-fly"/></svg><span>Полёт</span></button>
+        <button type="button" id="city-names" aria-pressed="true" aria-label="Подписи мест" title="Подписи мест"><svg aria-hidden="true"><use href="#i-names"/></svg></button>
+      </div>
+      <div class="city-navigation">
+        <button type="button" id="city-north" title="Повернуть на север (N)" aria-label="Повернуть на север">
+          <svg aria-hidden="true" viewBox="0 0 40 40"><path fill="#a6401e" d="M20 5l6 15H14Z"/><path fill="#143b3c" d="M20 35l-6-15h12Z"/></svg>
+        </button>
+        <div class="city-stack">
+          <button type="button" id="city-in" title="Приблизить (+)" aria-label="Приблизить карту"><svg aria-hidden="true"><use href="#i-add"/></svg></button>
+          <span id="city-altitude" title="Высота над поверхностью" hidden></span>
+          <button type="button" id="city-out" title="Отдалить (−)" aria-label="Отдалить карту"><svg aria-hidden="true"><use href="#i-less"/></svg></button>
+        </div>
+        <div class="city-stack">
+          <button type="button" id="city-plan" aria-pressed="false" title="Вид сверху (T)" aria-label="Вид сверху"><svg aria-hidden="true"><use href="#i-plan"/></svg></button>
+          <button type="button" id="city-reset" title="Вернуть исходный вид (0)" aria-label="Вернуть исходный вид"><svg aria-hidden="true"><use href="#i-home"/></svg></button>
+        </div>
+        <div class="city-stack city-angles">
+          <button type="button" id="city-left" title="Повернуть влево (Q)" aria-label="Повернуть влево"><svg aria-hidden="true"><use href="#i-reset"/></svg></button>
+          <button type="button" id="city-right" title="Повернуть вправо (E)" aria-label="Повернуть вправо"><svg aria-hidden="true"><use href="#i-reset"/></svg></button>
+          <button type="button" id="city-up" title="Взгляд выше (R)" aria-label="Взгляд выше"><svg aria-hidden="true"><use href="#i-rise"/></svg></button>
+          <button type="button" id="city-down" title="Взгляд ниже (F)" aria-label="Взгляд ниже"><svg aria-hidden="true"><use href="#i-rise"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <div id="city-stick" aria-hidden="true" hidden><span></span></div>
+    <div id="city-status" role="status" hidden><span id="city-message"></span><button type="button" id="city-retry" hidden>Повторить</button></div>
+    <div id="city-legend"><span id="city-metre"></span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></div>
+    <div class="city-time" role="group" aria-label="Время на карте">
+      <div id="city-years">
+        <button type="button" id="city-a" aria-pressed="false"><span>Слева</span><strong>1010</strong></button>
+        <button type="button" id="city-b" aria-pressed="true"><span>Справа</span><strong>2026</strong></button>
+      </div>
+      <div class="city-clock">
+        <button type="button" id="city-dates" aria-haspopup="dialog" title="Ключевые даты"><svg aria-hidden="true"><use href="#i-menu"/></svg><span id="city-era">Ключевые даты</span></button>
+        <input id="city-year" type="range" min="0" max="1" value="1" aria-label="Год на карте">
+        <div id="city-ticks" aria-hidden="true"></div>
+      </div>
+      <div class="city-step">
+        <button type="button" id="city-prev" title="Предыдущий год карты" aria-label="Предыдущий год карты"><svg aria-hidden="true"><use href="#i-left"/></svg></button>
+        <button type="button" id="city-play" class="round" title="Запустить смену лет" aria-label="Запустить смену лет"><svg aria-hidden="true"><use href="#i-play"/></svg></button>
+        <button type="button" id="city-next" title="Следующий год карты" aria-label="Следующий год карты"><svg aria-hidden="true"><use href="#i-right"/></svg></button>
+      </div>
+    </div>
+  </div>
+</section>
+<dialog id="city-help" aria-labelledby="city-help-title">
+  <div class="top">
+    <div><p class="overline">Ярославль · 1010–2026</p><h2 id="city-help-title">Как исследовать город</h2></div>
+    <button type="button" class="round close" aria-label="Закрыть подсказку"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="dialog-body">
+    <h3>С высоты</h3>
+    <p>Потяните карту или используйте стрелки. Колесо и щипок меняют масштаб. Поворот и наклон работают правой кнопкой мыши, с Shift или двумя пальцами. На клавиатуре используйте Q, E и R, F. Клавиша T даёт вид сверху, N направляет взгляд на север, 0 возвращает к Стрелке.</p>
+    <h3>На улице и в полёте</h3>
+    <p>Наведите центр карты на нужное место. Нажмите «Пешком» или «Бег», чтобы оказаться на ближайшем свободном участке суши. Во время ходьбы можно ускориться, удерживая Shift.</p>
+    <p>Нажмите «Полёт», чтобы подняться над городом. Меняйте высоту стрелками справа, колесом мыши, щипком или клавишами + и −. Для плавного подъёма удерживайте Page Up, для снижения — Page Down.</p>
+    <p>Двигайтесь джойстиком, стрелками или клавишами WASD. Потяните экран, чтобы осмотреться. Для возврата к обзору нажмите активную кнопку ещё раз или нажмите Esc.</p>
+    <h3>Сады и улицы</h3>
+    <p>Откройте «Места», чтобы попасть в сад, парк или двор выбранного года. Нажмите на ограду, дерево или скамью на карте, чтобы прочитать историю места и посмотреть источники. Форма отдельных посадок и оград предположительна.</p>
+    <h3>Истории и сравнение</h3>
+    <p>Нажмите на здание, дерево или судно. В карточке можно пролистать историю объекта. В режиме «Рядом» или «Шторка» выберите год слева или справа и передвиньте ползунок. Обе эпохи используют одну камеру.</p>
+    <p>Это художественная реконструкция. Положение и вид ранних построек предположительны. Для ряда домов время появления выбрано по типу застройки. Уточнения и источники есть в карточках.</p>
+    <p>Геоданные © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">участники OpenStreetMap</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a></p>
+    <section id="credits">
+      {{WALK}}
+      <details id="roadmap">
+        <summary>План развития</summary>
+    <ol class="stages">
+      <li><h3>Историческая точность</h3>
+        Сверять планы с фотографиями, возвращать утраченные здания, уточнять ширину и очертания улиц, рельеф, берега и планировку кварталов.</li>
+      <li><h3>От Стрелки к центру</h3>
+        Завершить реконструкцию города и расширять зону свободной прогулки. Для каждой эпохи проверять, где можно пройти и что видно с уровня глаз.</li>
+      <li><h3>Визуальное качество уровня AAA</h3>
+        После доработки города уделить внимание деталям моделей и материалам, физически правдоподобному свету, теням, воде, растительности и атмосферным эффектам. Добавить малые архитектурные формы.</li>
+      <li><h3>Скорость работы в браузере</h3>
+        Подбирать детализацию по расстоянию (LOD), рисовать повторяющиеся объекты вместе (инстансинг) и адаптировать качество к устройству. Проверять плавность и управление на компьютерах и телефонах.</li>
+    </ol>
+        <h3>Стрелка в этом выпуске</h3>
+        <p>На карте 1911 года можно рассмотреть <a href="#object=demidov-law&amp;year=1911">Демидовский лицей</a>, <a href="#object=tikhon-house&amp;year=1911">дом причта</a> и <a href="#object=volga-rail&amp;year=1911">ограду набережной</a>.</p>
+      </details>
+      <h3>Данные и права</h3>
+      <p>Картографическая основа © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">участники OpenStreetMap</a>. Выборка и производная база доступны по <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">Open Database License 1.0</a>.</p>
+      <a id="download">Скачать данные карты · JSON.GZ</a>
+      <details><summary>Источники и ориентиры</summary><div id="bibliography" class="links"></div></details>
+      <details><summary>Шрифты Golos Text и Prata</summary><pre>Copyright 2019 The Golos Text Project Authors (https://github.com/googlefonts/golos-text)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,&#32;
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+&quot;Font Software&quot; refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+&quot;Reserved Font Name&quot; refers to any names specified as such after the
+copyright statement(s).
+
+&quot;Original Version&quot; refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+&quot;Modified Version&quot; refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+&quot;Author&quot; refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION &amp; CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+Copyright 2011 The Prata Project Authors (https://github.com/cyrealtype/Prata)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://openfontlicense.org
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,&#32;
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+&quot;Font Software&quot; refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+&quot;Reserved Font Name&quot; refers to any names specified as such after the
+copyright statement(s).
+
+&quot;Original Version&quot; refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+&quot;Modified Version&quot; refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+&quot;Author&quot; refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION &amp; CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+</pre></details>
+    </section>
+  </div>
+</dialog>
+<dialog id="city-spots" aria-labelledby="city-spots-title">
+  <div class="top">
+    <div><p class="overline">Исторический центр</p><h2 id="city-spots-title">Места на карте</h2></div>
+    <button type="button" class="round close" aria-label="Закрыть список мест"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="dialog-body" id="city-options">
+    <div id="city-stops"></div>
+    <h3 id="garden-heading">Сады и улицы</h3>
+    <div id="garden-stops"></div>
+  </div>
+</dialog>
+
+<dialog id="events" aria-labelledby="dates-title">
+  <div class="top">
+    <div><p class="overline" id="dates-side"></p><h2 id="dates-title">Ключевые даты</h2></div>
+    <button type="button" class="round close" aria-label="Закрыть даты"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="dialog-body">
+    <form id="go">
+      <label for="jump">Найти год с 1010 по 2026</label>
+      <div class="row"><input id="jump" type="number" step="1" min="1010" max="2026" required inputmode="numeric"><button type="submit" class="solid">Перейти</button></div>
+      <small id="nearest">Для промежуточного года откроется ближайшая дата.</small>
+    </form>
+    <div id="event-list"></div>
+  </div>
+</dialog>
+<dialog id="directory" aria-labelledby="directory-title">
+  <div class="top">
+    <div><p class="overline">Истории объектов</p><h2 id="directory-title">Объекты и предания</h2></div>
+    <button type="button" class="round close" aria-label="Закрыть список"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="lookup">
+    <label><svg aria-hidden="true"><use href="#i-search"/></svg><input id="search" type="search" autocomplete="off" placeholder="Например, мост, Велес или № 102" aria-label="Название или номер объекта"></label>
+    <div class="tabs" id="filters">
+      <button type="button" data-filter="sites" aria-pressed="true">Модели</button>
+      <button type="button" data-filter="frame" aria-pressed="false">В этом году</button>
+      <button type="button" data-filter="all" aria-pressed="false">Все объекты</button>
+    </div>
+    <p id="count" role="status"></p>
+  </div>
+  <div id="matches"><div id="rows"></div><button type="button" id="more" class="pill" hidden>Показать ещё</button></div>
+</dialog>
+<dialog id="story" aria-labelledby="story-title">
+  <div class="top">
+    <div><p class="overline" id="story-type"></p><h2 id="story-title">История объекта</h2></div>
+    <div class="actions">
+      <button type="button" class="round" id="locate" aria-label="Найти другой объект" title="Найти другой объект"><svg aria-hidden="true"><use href="#i-search"/></svg></button>
+      <button type="button" class="round" id="share" aria-label="Скопировать ссылку" title="Скопировать ссылку"><svg aria-hidden="true"><use href="#i-link"/></svg></button>
+      <button type="button" class="round close" aria-label="Закрыть историю"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+  </div>
+  <div id="story-body">
+    <aside class="locator" aria-label="Положение в городе">
+      <span id="visibility" role="status"></span>
+    </aside>
+    <div id="notes">
+      <div id="viewer">
+        <div id="model-area">
+          <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii05NCAtOTQgMjUwIDI1MCIgc3Ryb2tlPSIjNzE4MjdjIiBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjEuNSI+CiAgICAgIDxjaXJjbGUgY3g9IjMxIiBjeT0iMzEiIHI9IjI5Ii8+CiAgICAgIDxwYXRoIGQ9Ik04IDQxaDQ2TTE5IDQxVjI5aDI0djEyTTI0IDI4di02bTE0IDZ2LTZtLTggNXYtNk0zMSA3djVtLTItM2g0Ii8+CiAgICAgIDxwYXRoIGQ9Ik0zMSAxMmMtMSAyLTcgNS0zIDloNmM0LTQtMi03LTMtOVpNMjIgMTVjLTEgMi02IDQtMyA4aDZjMy00LTItNi0zLThabTE4IDBjLTEgMi02IDQtMyA4aDZjMy00LTItNi0zLThaIi8+CiAgICAgIDxwYXRoIGQ9Ik0yMCAyOXEyLTYgNyAwIDQtNyA4IDAgNC02IDggMG0tMjAgNHY0bTgtNHY3bTgtN3Y0TTEzIDQ2cTMtMiA2IDB0NiAwIDYgMCA2IDAgNiAwIDYgMG0tMjkgNXEzLTIgNiAwdDYgMCA2IDAgNiAwIi8+CiAgICA8L3N2Zz4=" id="still" alt="Объект на нейтральном фоне" width="612" height="408">
+          <canvas id="model" tabindex="0" aria-label="Трёхмерная модель. Поворачивайте мышью или стрелками, меняйте масштаб клавишами плюс и минус."></canvas>
+          <div class="orbit-controls">
+            <button type="button" id="closer" class="round" aria-label="Приблизить модель"><svg aria-hidden="true"><use href="#i-add"/></svg></button>
+            <button type="button" id="farther" class="round" aria-label="Отдалить модель"><svg aria-hidden="true"><use href="#i-less"/></svg></button>
+            <button type="button" id="initial" class="round" aria-label="Вернуть исходный ракурс"><svg aria-hidden="true"><use href="#i-reset"/></svg></button>
+          </div>
+          <div id="spin" role="status"></div>
+          <div id="viewer-choice" class="tabs">
+            <button type="button" id="rotate" aria-pressed="true">Модель 3D</button>
+            <button type="button" id="district" aria-pressed="false">В городе</button>
+            <button type="button" id="places" aria-pressed="false" aria-describedby="place-note" hidden>Ориентиры</button>
+          </div>
+          <button type="button" id="screen" class="round" aria-label="Развернуть модель"><svg aria-hidden="true"><use href="#i-expand"/></svg></button>
+        </div>
+        <p id="place-note" hidden></p>
+      </div>
+      <div id="story-text">
+        <p id="duration" class="overline"></p>
+        <button type="button" id="city-focus" class="solid" hidden><svg aria-hidden="true"><use href="#i-place"/></svg><span id="city-focus-label">Показать на 3D-карте</span></button>
+        <p id="fact"></p>
+        <div id="phases" role="group" aria-label="Годы смены облика"></div>
+        <div id="essay-text" hidden></div>
+        <section id="related" hidden aria-labelledby="related-title">
+          <h3 id="related-title">Смотрите также</h3>
+          <div id="related-links"></div>
+        </section>
+        <details id="accuracy" open><summary>Как построена модель</summary>
+          <p id="approximation"></p><p id="dimensions"></p>
+        </details>
+        <details class="refs" open><summary>Источники</summary><div id="references"></div></details>
+        <p class="hint" id="share-state" role="status"></p>
+      </div>
+    </div>
+  </div>
+  <div class="story-track">
+    <div class="row"><button type="button" id="first" class="pill">Первый</button><button type="button" id="last" class="pill">Последний</button></div>
+    <div class="row"><button type="button" class="round" id="prior" aria-label="Предыдущая дата"><svg aria-hidden="true"><use href="#i-left"/></svg></button><input id="history" type="range" min="0" max="1" aria-label="Год в истории объекта"><button type="button" class="round" id="following" aria-label="Следующая дата"><svg aria-hidden="true"><use href="#i-right"/></svg></button></div>
+  </div>
+</dialog>
+<script id="edition" type="application/json">{{EDITION}}</script>
+<script src="/yaroslavl/atlas.js?v={{JS}}"></script>
+</body>
+</html>

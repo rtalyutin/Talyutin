@@ -2382,7 +2382,7 @@
 		border-left: 1px solid var(--edge);
 		white-space: nowrap;
 	}
-	#city-exit[hidden] + .city-brand {
+	.city-bar .city-brand {
 		padding-left: 0;
 		border-left: none;
 	}
@@ -3099,7 +3099,20 @@
 		}
 	}
 }
-/* 1911-walk:start */
+
+
+.city-title { position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip-path:inset(50%); }
+#city-help #credits { margin-block: 1.5rem; }
+#city-help #credits .strelka-walk { margin: 0 0 1.5rem; }
+
+#garden-heading { margin: 20px 0 6px; }
+#garden-stops section { border-bottom: 1px solid var(--edge); padding-bottom: 10px; }
+#garden-stops button { border: none; }
+#garden-stops details { font-size: 14px; padding: 0 12px; }
+#garden-stops details p, #garden-stops details a { display: block; margin-top: 10px; }
+#garden-stops summary, #roadmap summary { color: var(--ink); cursor: pointer; }
+#roadmap li { margin-block: 1em; }
+#roadmap li h3 { margin-bottom: 5px; }
 @layer atlas {
 	.strelka-walk {
 		display: flex;
@@ -3142,4 +3155,3 @@
 		color: var(--copper);
 	}
 }
-/* 1911-walk:end */

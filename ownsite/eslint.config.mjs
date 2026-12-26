@@ -10,8 +10,11 @@ export default [
   {
     files: [
       'public/**/*.js',
+      'yaroslavl-city/client.js',
       'scripts/studio-browser.mjs',
       'scripts/studio-walk-browser.mjs',
+      'scripts/studio-walk-benchmark.mjs',
+      'scripts/studio-walk-cards.mjs',
       'scripts/portfolio-*.mjs',
       'scripts/cat-modeler-browser.mjs',
       'scripts/simworld-browser.mjs',

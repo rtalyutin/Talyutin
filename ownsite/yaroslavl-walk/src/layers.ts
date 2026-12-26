@@ -21,7 +21,7 @@ import { groundLevel } from './ground.ts';
 const identity = [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0];
 const stride = identity.length;
 const model = /^[a-z0-9_-]{1,60}$/;
-export const lightRect: Rect = [585, 164, 384, 240];
+export const lightRect: Rect = [586, 16, 400, 512];
 
 interface Placement {
   id: number;
@@ -55,6 +55,18 @@ export async function layout(value: unknown, year: Year, item: CalendarEntry, bo
   );
   const active: Placement[] = [];
   const selected = new Set<number>();
+  const growth = value.growth;
+  requireData(growth === undefined || object(growth), 'посадки');
+  const planted = growth && Object.hasOwn(growth, year) ? growth[year] : {};
+  requireData(object(planted), 'посадки этого года');
+  const scales = new Map<number, number>();
+  for (const [id, factor] of Object.entries(planted)) {
+    requireData(
+      /^[1-9]\d{0,8}$/.test(id) && typeof factor === 'number' && factor >= 0.45 && factor < 1,
+      'размер посадки'
+    );
+    scales.set(Number(id), factor);
+  }
   let last = 0;
   for (const row of value.entries) {
     requireData(Array.isArray(row) && row.length === 6, 'размещение');
@@ -76,6 +88,7 @@ export async function layout(value: unknown, year: Year, item: CalendarEntry, bo
     last = id;
     if (year < from || year >= until) continue;
     if (motion !== null) {
+      requireData(!scales.has(id), 'посадка не может перемещаться');
       if (!Object.hasOwn(motion, year)) continue;
       const at = motion[year];
       requireData(vector(at, 2), 'положение на реке');
@@ -83,10 +96,17 @@ export async function layout(value: unknown, year: Year, item: CalendarEntry, bo
       copy[0] = at[0];
       copy[2] = at[1];
       active.push({ id, key, transform: copy });
+    } else if (scales.has(id)) {
+      requireData(/^(apple|tilia|spruce|shrub)-(near|far)$/.test(key), 'вид посадки');
+      const copy = pose.slice();
+      const scale = scales.get(id) ?? 1;
+      for (let k = 4; k <= 6; k++) copy[k] *= scale;
+      active.push({ id, key, transform: copy });
     } else active.push({ id, key, transform: pose });
     selected.add(id);
   }
   requireData(active.length === item.objects, 'число объектов');
+  for (const id of scales.keys()) requireData(selected.has(id), 'посадка вне своего интервала');
   const ids = new DataView(new ArrayBuffer(active.length * 4));
   for (const [index, { id }] of active.entries()) ids.setUint32(index * 4, id, true);
   await checked(ids.buffer, { bytes: ids.byteLength, sha256: item.selection }, 'состав квартала');
@@ -108,7 +128,15 @@ export async function layout(value: unknown, year: Year, item: CalendarEntry, bo
     active,
     heights: value.heights,
     bounds,
-    barriers: value.barriers.filter((shape) => selected.has(shape.id)),
+    barriers: value.barriers
+      .filter((shape) => selected.has(shape.id))
+      .map((shape) => {
+        const scale = scales.get(shape.id);
+        if (scale === undefined) return shape;
+        requireData('circle' in shape, 'ствол посадки');
+        const [x, z, r] = shape.circle;
+        return { id: shape.id, circle: [x, z, r * scale] as [number, number, number] };
+      }),
     sun: value.sun as Scene['sun'],
     cover: value.texture as Scene['cover'],
   };
@@ -146,7 +174,7 @@ export function tile(buffer: ArrayBuffer): Tile {
 
 interface Batch {
   parts: Draw[];
-  box: Box;
+  boxes: Box[];
   rows: number[][];
   omit: boolean;
 }
@@ -186,15 +214,15 @@ function batches(site: Layout, item: CalendarEntry, templates: Map<string, Draw[
     if (!group) {
       group = {
         parts,
-        box: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity],
+        boxes: parts.map(() => [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]),
         rows: [],
         omit,
       };
       cells.set(name, group);
     }
     group.rows.push(m);
-    // Foliage parts share one conservative bounding volume.
-    include(group.box, parts[0].box, m);
+    // The railing spans many camera frusta. Test each section against its own extent.
+    for (let i = 0; i < parts.length; i++) include(group.boxes[i], parts[i].box, m);
   }
   for (const p of site.active) add(p);
   for (const p of meadow) add(p);
@@ -242,8 +270,9 @@ export function assemble(year: Year, item: CalendarEntry, site: Layout, tiles: T
   let offset = 1;
   for (const group of batches(site, item, templates, meadow)) {
     const count = group.rows.length;
-    for (const part of group.parts) {
-      const draw = { ...part, box: group.box, offset, count };
+    for (const [i, part] of group.parts.entries()) {
+      const draw = { ...part, box: group.boxes[i], offset, count };
+      if (draw.pass === 'meadow') draw.box[1] -= 0.5; // Shader sinks distant grass by up to 50 cm.
       if (group.omit) draw.omitFromProbe = true;
       draws.push(draw);
     }

@@ -45,6 +45,19 @@ export class Passage<T extends Visit> {
     this.cancel();
     this.#services.release(this.#current);
   }
+  /** A local move reuses this epoch's resources. Keep the last visit if drawing fails. */
+  reposition(world: World) {
+    if (this.#disposed || this.#operation || world.year !== this.#current.world.year) return false;
+    const staged = { ...this.#current, world };
+    try {
+      this.#services.paint(staged);
+    } catch {
+      this.#services.paint(this.#current);
+      return false;
+    }
+    this.#current = staged;
+    return true;
+  }
   select(year: Year) {
     if (this.#disposed || year === this.pending) return;
     this.cancel();

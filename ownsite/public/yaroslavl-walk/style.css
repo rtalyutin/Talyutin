@@ -570,6 +570,77 @@ h3 {
 #details a:hover {
   color: #712d23;
 }
+#details:has(#district:not([hidden])) {
+  width: min(855px, 94vw);
+}
+#district:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 1fr);
+  gap: clamp(18px, 3vw, 36px);
+}
+#district > div:first-child {
+  width: min(100%, max(245px, 52dvh - 48px));
+  justify-self: center;
+}
+#stops h3 {
+  margin: 0 0 12px;
+}
+#stops div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  border-top: 1px solid #dcd5c6;
+}
+#stops button {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 10px 0;
+  font:
+    550 14px/1.35 Golos,
+    sans-serif;
+  text-align: left;
+  background: transparent;
+  color: #215650;
+  border: none;
+}
+#stops a {
+  padding: 13px 0;
+  font-size: 13px;
+}
+#stops b {
+  background: #215650;
+  color: #fff6e2;
+  line-height: 24px;
+  text-align: center;
+  border-radius: 50%;
+}
+#stops button:hover {
+  color: #712d23;
+}
+#stops button:hover b {
+  background: #712d23;
+}
+#stops :focus-visible {
+  outline: 2px solid #215650;
+}
+#mapStatus {
+  color: #712d23;
+}
+@media (max-width: 670px) {
+  #district:not([hidden]) {
+    grid-template-columns: 100%;
+    gap: 0;
+  }
+  #district > div:first-child {
+    width: min(100%, 32dvh);
+  }
+}
 #plan {
   width: 100%;
   height: auto;
@@ -579,8 +650,9 @@ h3 {
 }
 #district .legend {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 22px;
+  gap: 4px 14px;
   margin: 12px 0 22px;
   font-size: 13px;
 }

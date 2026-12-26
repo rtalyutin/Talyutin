@@ -177,7 +177,10 @@ export function webgl(canvas: HTMLCanvasElement, world: EpochData, bank: Texture
       const target = gl.TEXTURE_2D;
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(target, tex);
-      gl.texImage2D(target, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+      // The baked facade map encodes direct and ambient light only. RG8
+      // preserves both bytes without allocating unused blue and alpha planes.
+      if (key === 'walls') gl.texImage2D(target, 0, gl.RG8, gl.RG, gl.UNSIGNED_BYTE, bitmap);
+      else gl.texImage2D(target, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
       gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, rule.mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
       gl.texParameteri(
@@ -252,9 +255,10 @@ export function webgl(canvas: HTMLCanvasElement, world: EpochData, bank: Texture
       const error = gl.getError();
       if (error !== gl.NO_ERROR) throw new Error(`Сбой графики WebGL 2. Код ${error}.`);
     }
+    const panels = scene.barriers.flatMap((shape) => ('points' in shape && shape.opaque ? shape.opaque : []));
     function render(pose: Pose, time: number) {
       const view = camera(pose, canvas.width / canvas.height);
-      const batches = frame(scene.draws, view);
+      const batches = frame(scene.draws, view, panels);
       const reflect = batches.mirror.length > 0;
       // Preparation and rollback can change context-wide state while the original scene survives.
       gl.disable(gl.CULL_FACE);

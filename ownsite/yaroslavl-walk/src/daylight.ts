@@ -73,7 +73,7 @@ export function daylight(
     // Keep out-of-frame occluders. Only cull boxes fully outside the sun volume in plan.
     for (const d of geometry) {
       const box = d.box;
-      if (box[3] < 557 || box[0] > 1016 || box[5] < 40 || box[2] > 610) continue;
+      if (box[3] < 557 || box[0] > 1016 || box[5] < 0 || box[2] > 610) continue;
       submit(d);
     }
     const at = prepare(false);
