@@ -517,3 +517,50 @@ test('December 2026 has its own registered geometry, photo credit and three usab
   assert.equal(december[59], 2010);
   assert.equal(positions[27], 2010);
 });
+
+test('large scene downloads can run past 30 seconds, but stalls and endless transfers still expire', async (t) => {
+  const { watchTransfer } = await import('../yaroslavl-city/download.js');
+  const clock = t.mock.timers;
+  clock.enable({ apis: ['setTimeout'] });
+  for (const name of ['city3d-forms.bin', 'city3d-layout.bin', 'city3d-december.bin', 'profiles.bin']) {
+    let calls = 0;
+    let total = 0;
+    const watch = watchTransfer(
+      name,
+      () => calls++,
+      (n) => (total += n)
+    );
+    for (let i = 0; i < 5; i++) {
+      clock.tick(20_000);
+      watch.received(960_000);
+    }
+    assert.equal(calls, 0, name);
+    assert.equal(total, 4_800_000);
+    watch.close();
+    clock.tick(250_000);
+    assert.equal(calls, 0, name);
+  }
+  let aborted = 0;
+  let watch = watchTransfer('city3d-december.bin', () => aborted++);
+  clock.tick(60_000);
+  assert.equal(aborted, 1, 'no first byte');
+  watch.close();
+  watch = watchTransfer('city3d-layout.bin', () => aborted++);
+  watch.received(100);
+  clock.tick(25_000);
+  watch.received(0);
+  clock.tick(5_000);
+  assert.equal(aborted, 2, 'empty chunks are not progress');
+  watch.close();
+  watch = watchTransfer('city3d-forms.bin', () => aborted++);
+  for (let i = 0; i < 12; i++) {
+    watch.received(1);
+    clock.tick(20_000);
+  }
+  assert.equal(aborted, 3, 'hard limit');
+  watch.close();
+  watch = watchTransfer('mesh-elijah.bin', () => aborted++);
+  clock.tick(30_000);
+  assert.equal(aborted, 4, 'unchanged timeout for individual detail requests');
+  watch.close();
+});

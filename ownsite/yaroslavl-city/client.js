@@ -1,4 +1,5 @@
 'use strict';
+import { watchTransfer } from './download.js';
 import {
   WinterLayer,
   branches,
@@ -101,7 +102,7 @@ import {
   function requireAsset(ok) {
     if (!ok) throw new Error('Damaged or missing asset');
   }
-  async function bounded(stream, max, signal) {
+  async function bounded(stream, max, signal, received) {
     const reader = stream.getReader();
     const chunks2 = [];
     let length = 0;
@@ -112,6 +113,7 @@ import {
         if (done) break;
         length += value.byteLength;
         requireAsset(length <= max);
+        received?.(value.byteLength);
         chunks2.push(value);
       }
     } finally {
@@ -125,7 +127,7 @@ import {
     }
     return bytes.buffer;
   }
-  async function verified(name, stop2) {
+  async function verified(name, stop2, received) {
     stop2.throwIfAborted();
     requireAsset(Object.hasOwn(edition.assets, name));
     const max = 8 * MiB;
@@ -137,7 +139,7 @@ import {
     } else {
       const response = await fetch(asset(name), { signal: stop2 });
       requireAsset(response.ok && response.body);
-      raw = await bounded(response.body, max, stop2);
+      raw = await bounded(response.body, max, stop2, received);
     }
     const hash = await crypto.subtle.digest('SHA-256', raw);
     requireAsset(
@@ -149,14 +151,14 @@ import {
     const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'));
     return bounded(stream, 20 * MiB, stop2);
   }
-  async function readFile(name, verify, signal) {
+  async function readFile(name, verify, signal, progress) {
     signal?.throwIfAborted();
     const controller = new AbortController();
     const cancel = () => controller.abort();
     signal?.addEventListener('abort', cancel, { once: true });
-    const timeout = setTimeout(() => controller.abort(), 3e4);
+    const transfer = watchTransfer(verify && !edition.offline ? name : '', cancel, progress);
     try {
-      if (verify) return await verified(name, controller.signal);
+      if (verify) return await verified(name, controller.signal, transfer.received);
       let stream;
       if (edition.offline) {
         stream = new Blob([binary(element(`asset-${name}`).textContent ?? '')]).stream();
@@ -167,17 +169,17 @@ import {
       }
       return await new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     } finally {
-      clearTimeout(timeout);
+      transfer.close();
       signal?.removeEventListener('abort', cancel);
     }
   }
   function checkedAsset(name, signal) {
     return readFile(name, true, signal);
   }
-  function inflate(name, signal) {
+  function inflate(name, signal, progress) {
     const model = name === 'profiles.bin' || /^(city3d-|mesh-|houses-)/.test(name);
     const check = Boolean(edition.city && model && crypto.subtle);
-    return readFile(name, check, signal);
+    return readFile(name, check, signal, progress);
   }
   async function decoded(name) {
     const raw = await inflate(name);
@@ -1881,7 +1883,7 @@ void main(){
     forms = /* @__PURE__ */ new Map();
     tiles;
     palette = /* @__PURE__ */ new Map();
-    static async load(signal) {
+    static async load(signal, progress) {
       const meta = edition.city;
       requireData(
         meta?.format === 'Y3D1' &&
@@ -1893,9 +1895,9 @@ void main(){
       );
       const era = meta.eras[meta.eras.length - 1];
       const [layout2, forms, terrain] = await Promise.all([
-        inflate('city3d-layout.bin', signal),
-        inflate('city3d-forms.bin', signal),
-        inflate(`city3d-land-${era}.bin`, signal),
+        inflate('city3d-layout.bin', signal, progress),
+        inflate('city3d-forms.bin', signal, progress),
+        inflate(`city3d-land-${era}.bin`, signal, progress),
         loadProfiles(),
       ]);
       signal.throwIfAborted();
@@ -4518,7 +4520,18 @@ void main(){
         failed('Откройте атлас через HTTPS, на localhost или из автономного файла.');
         return false;
       }
-      const loaded = world ?? (await CityWorld.load(ctl.signal));
+      const started = performance.now();
+      let bytes = 0;
+      let shown = 0;
+      const progress = (chunk) => {
+        bytes += chunk;
+        const mb = Math.floor(bytes / 1e6);
+        if (stamp !== generation || ctl.signal.aborted || mb <= shown || performance.now() - started < 3500)
+          return;
+        shown = mb;
+        message(`Загружаем 3D-карту… Получено ${mb} МБ`, void 0, true);
+      };
+      const loaded = world ?? (await CityWorld.load(ctl.signal, progress));
       if (ctl.signal.aborted || stamp !== generation) return false;
       world = loaded;
       renderer = new CityRenderer(canvas, loaded, redraw, details);
@@ -4526,12 +4539,14 @@ void main(){
       const selected = Number.isSafeInteger(id) && id > 0 && id <= meta.count ? id : 0;
       return await show(request({ selected, focus: state.has('focus') }));
     } catch {
-      if (stamp === generation && !ctl.signal.aborted)
+      if (stamp === generation && !ctl.signal.aborted) {
+        ctl.abort();
         failed(
           edition.offline
             ? 'Не удалось открыть 3D-карту. Проверьте, что файл скачан целиком.'
             : 'Не удалось загрузить 3D-карту. Проверьте подключение и нажмите «Повторить».'
         );
+      }
       return false;
     }
   }
