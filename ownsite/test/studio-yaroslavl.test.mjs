@@ -115,7 +115,7 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
   assert.deepEqual(data.survey, { after: 42591, count: 1247 });
   assert.equal(data.sites['demidov-law'].row, 43840);
   assert.equal(data.timeline.length, 120);
-  assert.equal(Object.keys(data.sources).length, 183);
+  assert.equal(Object.keys(data.sources).length, 190);
   assert.equal(Object.keys(data.pastvu).length, 31);
   assert.deepEqual(data.pastvu.pv936065.years, [1948, 1948]);
   for (const [key, photo] of Object.entries(data.pastvu)) {
@@ -456,7 +456,7 @@ test('The American bridge keeps its links and changes with the transport network
   assert.match(data.stories.american[0], /2010.*136,4.*25,36/);
 });
 
-test('December 2026 has its own registered geometry, photo credit and three usable camera stops', async () => {
+test('December 2026 keeps five destinations and ten sculpture views in one registered scene', async () => {
   const { readDecember, clearEventSpace, branches } = await import('../yaroslavl-city/december.js');
   const data = JSON.parse(await readFile(new URL('../yaroslavl-city/edition.json', import.meta.url)));
   const last = data.timeline.at(-1);
@@ -464,16 +464,60 @@ test('December 2026 has its own registered geometry, photo credit and three usab
   assert.ok(last[3].includes('davidik2026'));
   assert.equal(data.sources.davidik2026[1], 'https://vk.ru/wall-44527927_12724');
   assert.match(last[2], /2027/);
-  assert.deepEqual(Object.keys(data.december), ['square', 'kirova', 'deputatskaya']);
-  for (const { title, note, camera } of Object.values(data.december)) {
+  for (const source of [
+    'kurennoi2026',
+    'cinema2026',
+    'moviecam2026',
+    'traders2026',
+    'kuchumov2026',
+    'purse2026',
+    'firebird2026',
+  ]) {
+    assert.ok(last[3].includes(source));
+    assert.ok(data.sources[source][1].startsWith('https://'));
+  }
+  const places = Object.entries(data.december);
+  const primary = places.filter(([, p]) => !p.parent).map(([key]) => key);
+  assert.deepEqual(primary, ['square', 'kirova', 'deputatskaya', 'nakhimsona', 'andropova']);
+  const details = places.filter(([, p]) => p.parent);
+  assert.deepEqual(details.map(([key]) => key).sort(), [
+    'bender',
+    'cat',
+    'cinema',
+    'director',
+    'firebird',
+    'kuchumov',
+    'moviecamera',
+    'romance',
+    'trader',
+    'wallet',
+  ]);
+  assert.equal(new Set(details.map(([, p]) => p.model)).size, details.length);
+  assert.equal(new Set(places.map(([, p]) => p.camera.join(','))).size, places.length);
+  for (const [, { title, note, camera, parent }] of places) {
     assert.ok(title && note && camera.length === 6 && camera.every(Number.isFinite));
-    assert.ok([0, 3].includes(camera[5]));
+    if (parent) {
+      assert.ok(primary.includes(parent));
+      assert.equal(camera[5], 1);
+    } else assert.ok([0, 3].includes(camera[5]));
   }
   const bytes = gunzipSync(await read('city3d-december.bin'));
   const pack = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
   const scene = readDecember(pack);
   assert.throws(() => readDecember(pack.slice(0, -1)));
   assert.equal(scene.year, 2026);
+  const [cinema, merchants] = scene.walks;
+  assert.deepEqual(cinema.slice(0, 2), merchants.slice(0, 2));
+  assert.ok(cinema[2] < 0 && cinema[3] < 0 && cinema[4] > 250 && cinema[4] < 260);
+  assert.ok(merchants[2] < 0 && merchants[3] > 0 && merchants[4] > 300 && merchants[4] < 310);
+  const broken = pack.slice(0);
+  const length = new DataView(broken).getUint32(0, true);
+  const header = new Uint8Array(broken, 4, length);
+  const fields = JSON.parse(new TextDecoder().decode(header));
+  fields.walks[0][2] = 0;
+  header.fill(32);
+  header.set(new TextEncoder().encode(JSON.stringify(fields)));
+  assert.throws(() => readDecember(broken));
   const models = new Map(scene.models.map((m) => [m.name, m]));
   for (const name of [
     'ice',
@@ -486,6 +530,11 @@ test('December 2026 has its own registered geometry, photo credit and three usab
     'wreath',
     'curtain',
     'portico',
+    'flags',
+    'swag',
+    'spiral',
+    'firebird',
+    'blueFir',
   ]) {
     const model = models.get(name);
     assert.ok(model?.count && model.lights.length > 0, name);
@@ -494,6 +543,19 @@ test('December 2026 has its own registered geometry, photo credit and three usab
     const { poses } = models.get(name);
     return new Float32Array(poses.buffer, poses.byteOffset, 6);
   };
+  assert.equal(models.get('flags').count, 12);
+  assert.equal(models.get('swag').count, 11);
+  assert.equal(models.get('playbills').count, 1);
+  for (const [key, { model, camera }] of details) {
+    assert.equal(models.get(model)?.count, 1, key);
+    const [x, y] = pose(model);
+    const distance = Math.hypot(x - camera[0], y - camera[1]);
+    const radians = (camera[3] * Math.PI) / 180;
+    const toward = ((x - camera[0]) * Math.sin(radians) + (y - camera[1]) * Math.cos(radians)) / distance;
+    assert.ok(distance > 3 && distance < 16 && toward > 0.97, key);
+  }
+  assert.ok(Math.hypot(pose('firebird')[0] + 2.95, pose('firebird')[1] - 122.9) < 1);
+  assert.ok(Math.hypot(pose('wallet')[0] - cinema[0], pose('wallet')[1] - cinema[1]) < 6);
   const tree = pose('spruce'),
     ice = pose('ice');
   assert.deepEqual(pose('canopy'), tree);
