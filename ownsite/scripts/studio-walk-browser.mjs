@@ -592,17 +592,18 @@ test(
       ['yaroslavl', 'atlas.js', 'city3d-forms.bin', '#city-message'],
       ['yaroslavl-walk', 'walk.js', 'walk.json', '#reason'],
     ]) {
-      const page = await browser.newPage({ viewport: { width: 360, height: 740 } });
       const url = origin + '/' + route;
-      const help = page.locator('#launch-help a');
+      // Isolate each injected response from in-flight requests and routing
+      // teardown on the previous document, including its WebGL context.
+      const open = () => browser.newPage({ viewport: { width: 360, height: 740 } });
       for (const status of [404, 410]) {
-        await page.route('**/' + client + '?*', (r) => r.fulfill({ status, body: 'Unavailable' }), {
-          times: 1,
-        });
-        await page.goto(url);
-        await help.click();
+        const page = await open();
+        await page.route('**/' + client + '?*', (r) => r.fulfill({ status, body: 'Unavailable' }));
+        await page.goto(url, { waitUntil: 'domcontentloaded' });
+        await page.locator('#launch-help[data-problem="SCRIPT_ERROR"] a').click();
         assert.match(await page.locator('#incident').innerText(), /SCRIPT_ERROR/);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        await page.close();
       }
       for (const [status, code] of [
         [404, 'HTTP_404'],
@@ -610,12 +611,12 @@ test(
         [503, 'HTTP_OTHER'],
         [200, 'MIME'],
       ]) {
-        await page.route(
-          '**/' + asset + '?*',
-          (r) => r.fulfill({ status, contentType: 'text/html', body: '<p>Wrong file</p>' }),
-          { times: 1 }
+        const page = await open();
+        const help = page.locator('#launch-help a');
+        await page.route('**/' + asset + '?*', (r) =>
+          r.fulfill({ status, contentType: 'text/html', body: '<p>Wrong file</p>' })
         );
-        await page.goto(url);
+        await page.goto(url, { waitUntil: 'domcontentloaded' });
         await page.waitForFunction(
           ([selector, code]) => document.querySelector(selector).textContent.includes(code),
           [reason, code],
@@ -629,7 +630,10 @@ test(
             await page.locator(route === 'yaroslavl' ? '#city-retry' : '#retry').textContent(),
             'Обновить страницу'
           );
+        await page.close();
       }
+      const page = await open();
+      const help = page.locator('#launch-help a');
       await page.route(
         '**/' + asset + '?*',
         async (r) => {
@@ -640,7 +644,7 @@ test(
         },
         { times: 1 }
       );
-      await page.goto(url);
+      await page.goto(url, { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(
         (selector) => document.querySelector(selector).textContent.includes('HASH'),
         reason,
