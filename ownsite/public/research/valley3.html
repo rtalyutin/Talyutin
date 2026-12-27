@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102f33">
+<meta name="description" content="Два берега, запас зерна и право решать. Локальная исследовательская игра о торговле и общих правилах.">
+<title>Междуречье III · Право решать</title>
+
+<link rel="stylesheet" href="valley3.css">
+<script src="plot-style.js" defer></script>
+<script src="valley3.js" defer></script>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="i-sun" viewBox="0 0 50 50"><circle cx="25" cy="25" r="22"/><path d="M12 24a13 13 0 0 1 26 0M4 25h42M6 32q8-5 18 0t20 0M10 39q8-5 16 0t14 0M24.5 7v5M10 14l5 3M39 14l-4 3"/></symbol>
+ <symbol id="i-new" viewBox="0 0 24 24"><path d="M4 6h7m4 0h5M4 12h3m4 0h9M4 18h10m4 0h2"/><circle cx="13" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></symbol>
+ <symbol id="i-load" viewBox="0 0 24 24"><path d="M4 19V5h6l2 3h8v3M4 19l3-8h15l-3 8Z"/></symbol>
+ <symbol id="i-save" viewBox="0 0 24 24"><path d="M4 4h13l3 3v13H4zM8 4v6h8V4M8 20v-6h8v6"/></symbol>
+ <symbol id="i-down" viewBox="0 0 24 24"><path d="M4 16v4h16v-4M12 3v12m-5-5 5 5 5-5"/></symbol>
+ <symbol id="i-play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8z" fill="currentColor"/></symbol>
+ <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5v14M17 5v14" stroke-width="4"/></symbol>
+ <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 4v7h7M4 11a8.5 8.5 0 1 1 2 7"/></symbol>
+ <symbol id="i-zoom" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+</svg>
+<header><div class="shell flex between">
+ <div class="brand flex"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg><div><div class="title">Междуречье <span>III</span></div><div class="eyebrow">Право решать</div></div></div>
+ <div class="flex topactions">
+  <button id="save" title="Сохранить текущий опыт в JSON"><svg class="icon"><use href="#i-save"/></svg>Сохранить</button>
+  <button id="load" title="Открыть файл опыта"><svg class="icon"><use href="#i-load"/></svg>Открыть</button>
+  <input id="file" type="file" accept=".json" hidden>
+  <button id="export"><svg class="icon"><use href="#i-down"/></svg>Экспорт</button>
+  <button id="new" class="accent"><svg class="icon"><use href="#i-new"/></svg>Новый мир</button>
+ </div>
+</div></header>
+<div class="shell">
+<nav aria-label="Разделы" id="nav">
+ <button data-page="world">Долина</button><button data-page="log">Хроника</button><button data-page="exchange">Обмен</button><button data-page="society">Общины</button><button data-page="compare">Сравнить</button><button data-page="research">Исследование</button><button data-page="guide">Справка</button>
+</nav>
+<div id="dock">
+ <div class="flex timeline">
+  <div id="clock"></div>
+  <button id="play" class="start">Старт</button>
+  <select id="speed" aria-label="Скорость, дней за секунду"><option value="1">1×</option><option value="5" selected>5×</option><option value="20">20×</option><option value="60">60×</option></select>
+  <button id="step" title="На один день вперёд">+1</button><button id="month" title="На один сезон вперёд">+30</button><button id="year" title="На год вперёд">+120</button>
+  <button id="reset" aria-label="Вернуться к началу" title="Вернуться к началу"><svg class="icon"><use href="#i-reset"/></svg></button>
+  <div class="flex seek"><label for="time" class="dim">0</label><input id="time" aria-label="День мира" min="0" max="480" type="range" value="0"><span id="rangeEnd"></span></div>
+  <button id="next" title="Искать значимое событие">До события</button>
+ </div>
+ <div id="jumpText" hidden></div>
+</div>
+<main>
+<section id="world" class="view">
+ <div class="flex between subhead"><div id="identity"></div><button class="plain" id="tour">Как начать · 4 истории →</button></div>
+ <div id="replayStrip" class="callout" hidden></div>
+ <div id="metrics" class="counters"></div>
+ <div class="workspace">
+  <div class="stack">
+   <div class="panel mapPanel">
+    <div class="flex between">
+     <div class="switch" id="banks"><button data-bank="both">Оба берега</button><button data-bank="0">Запад</button><button data-bank="1">Восток</button></div>
+     <div class="flex"><select id="layer" aria-label="Слой карты"><option value="land">Ресурсы</option><option value="contacts">Соседи</option><option value="paths">Маршрут семьи</option><option value="trade">Сделки</option><option value="claims">Права на землю</option><option value="groups">Амбары и голоса</option><option value="gaps">Нехватка</option><option value="heat">События</option></select><button id="zoom" aria-label="Увеличить карту" title="Увеличить карту"><svg class="icon"><use href="#i-zoom"/></svg></button></div>
+    </div>
+    <div class="mapwrap"><canvas id="map" tabindex="0" aria-label="Карта. Стрелки выбирают клетку, Enter открывает сведения. Семья выбирается также в списке справа."></canvas><div id="hover" hidden></div></div>
+    <div id="legend" class="legend"></div>
+    <div id="neighbours" hidden></div><div id="atCell"></div><div id="quickFamily"></div>
+   </div>
+   <div class="panel" id="momentPanel"><div class="flex between"><h2 id="momentTitle">Событие дня</h2><button class="plain" data-page="log">Вся хроника →</button></div><div id="moment"></div></div>
+   <div class="panel"><div class="flex between"><h2>Ход жизни</h2><select id="trend" aria-label="График"></select></div><canvas id="graph" class="chart" aria-label="Дневной график. Текущие значения под рисунком."></canvas><div class="legend" id="graphKey"></div><div class="hint" id="graphHint">Нажмите на график, чтобы перейти к дню</div></div>
+  </div>
+  <aside class="stack">
+   <div class="panel" id="familyPanel">
+    <div class="flex between"><h2>Семья</h2><div class="flex"><select id="side" aria-label="Берег семьи"><option value="0">Запад</option><option value="1">Восток</option></select><select id="family" aria-label="Номер семьи"></select></div></div>
+    <div id="pairedFamily"></div><div id="profile"></div>
+    <canvas id="life" aria-label="Дни семьи от начала мира"></canvas><div class="legend" id="lifeKey"></div><div id="recent"></div>
+    <div class="flex between"><button class="plain" id="familyJournal">История семьи →</button><button id="familyData" class="plain">CSV ↓</button></div>
+   </div>
+   <div class="panel" id="localSummary"></div>
+  </aside>
+ </div>
+</section>
+<section class="view stack" id="log" hidden>
+ <div class="heading"><span class="eyebrow">Трасса решений</span><h1>Хроника долины</h1><p>Выберите запись, чтобы узнать причину действия. Кнопка «На карту» открывает конец того же дня.</p></div>
+ <div class="panel">
+  <div class="flex filters"><select id="logSide" aria-label="Берег"><option value="">Два берега</option><option value="0">Запад</option><option value="1">Восток</option></select><select id="logType" aria-label="Категория события"></select><select id="logFamily" aria-label="Фильтр по семье"></select><label>С дня <input type="number" min="0" value="1" id="fromDay"></label><label>По <input type="number" min="0" id="toDay" placeholder="сегодня"></label><button id="clearLog">Сбросить</button><button class="quiet" id="logCSV">CSV ↓</button></div>
+  <div class="flex between"><small id="match"></small><div class="flex"><button class="plain" id="newer">← Позже</button><button class="plain" id="older">Раньше →</button></div></div>
+  <div class="workspace reverse"><div id="entries"></div><div id="eventView"></div></div>
+ </div>
+</section>
+<section class="view stack" id="exchange" hidden>
+ <div class="heading"><span class="eyebrow">Путь товара</span><h1>Между двумя сделками</h1><p>Семья берёт лишнюю единицу для будущего обмена. Отдельный резерв можно отдать третьей семье в другой день за нужное благо.</p></div>
+ <div class="panel"><div class="flex between"><h2>От предложения до результата</h2><button class="quiet" id="routeCSV">Цепочки CSV ↓</button></div><div id="funnel"></div></div>
+ <div class="panel"><div class="flex between"><h2>Тест устойчивости</h2><button class="plain" data-page="research">Результаты серий →</button></div><div id="money"></div></div>
+ <div class="panel"><div class="flex between"><h2>Путь одной единицы</h2><div class="flex"><select id="routeGood" aria-label="Товар"><option value="">Все товары</option><option value="0">Зерно</option><option value="1">Дерево</option><option value="2">Волокно</option></select><select id="routeStatus" aria-label="Исход цепочки"><option value="closed">Завершены</option><option value="wait">В резерве</option><option value="expired">Истёк срок</option><option value="all">Любой исход</option></select></div></div>
+ <div id="routeList"></div></div>
+</section>
+<section class="view stack" id="society" hidden>
+ <div class="heading"><span class="eyebrow">От участка до собрания</span><h1>Кто вправе решать</h1><p>Проследите, как семьи признают метки, делят запасы и доверяют голос соседям. Наличие процедуры ещё не доказывает её влияния.</p></div>
+ <div class="flex between"><div class="switch" id="institution"><button data-kind="funds">Амбары</button><button data-kind="marks">Участки</button><button data-kind="voice">Голоса</button></div><div class="flex"><select id="cSide" aria-label="Берег общин"><option value="0">Западный берег</option><option value="1">Восточный берег</option></select><label><input type="checkbox" id="archived"> Включая архив</label></div></div>
+ <div class="counters" id="counters"></div>
+ <div class="workspace reverse">
+  <div class="panel"><div class="flex between"><h2 id="listTitle"></h2><button class="plain" id="cCSV">CSV ↓</button></div><div id="communities"></div></div>
+  <div class="panel" id="cDetail"></div>
+ </div>
+</section>
+<section class="view stack" id="compare" hidden>
+ <div class="heading"><span class="eyebrow">Одинаковый старт</span><h1>Два мира рядом</h1><p>Мир Б пересчитывается с первого дня. Время общее, дома и типы участков совпадают. Меняется только выбранный набор правил.</p></div>
+ <div class="panel"><div class="flex"><label>Вариант Б <select id="variant"></select></label><button class="start" id="pair">Сравнить</button><button id="manualPair">Настроить Б</button><button id="stopPair">Убрать Б</button><button class="plain" id="pairCSV">Оба мира CSV ↓</button></div><div class="hint" id="difference"></div></div>
+ <div class="duo" id="pairCards"></div>
+ <details class="panel" id="diary" hidden>
+  <summary>Одна семья в двух мирах · найти день расхождения</summary>
+  <p>Здесь можно перелистывать уже прошедшие дни. Основные часы останутся на месте. Строка дня содержит место, здоровье, нехватку, запасы, семью, амбар, резерв и счёт. Первое различие в этих полях может возникнуть позже решения, которое его вызвало.</p>
+  <div class="flex"><label>Берег <select id="diarySide"><option value="0">Запад</option><option value="1">Восток</option></select></label><label>Семья <select id="diaryFamily"></select></label>
+   <label>Найти <select id="diaryMode"><option value="diff">Различия в строке дня</option><option value="needs">Разная нехватка</option><option value="better">Хватило только в А</option><option value="worse">Хватило только в Б</option><option value="exchange">Предложения и сделки</option><option value="help">Помощь и взносы</option><option value="land">Земля и споры</option><option value="any">Все дни</option></select></label>
+   <button class="plain" id="diaryFirst">Первое различие</button></div>
+  <div class="flex diaryClock"><strong id="diaryDate"></strong><input type="range" min="1" max="1" value="1" id="diarySlider" aria-label="День в жизни семьи">
+   <button id="diaryPrev" aria-label="Предыдущий день по фильтру">←</button><button id="diaryNext" aria-label="Следующий день по фильтру">→</button>
+  </div>
+  <small id="diaryInfo"></small>
+  <div class="duo" id="diaryWorlds"></div>
+  <p class="hint">Цветом отмечены разные значения. Раскройте событие, чтобы прочитать объяснение. Номера амбаров действуют внутри одного мира. Общий номер не гарантирует одинаковый состав.</p>
+  <div class="flex between"><button class="quiet" id="diaryGo">Перевести оба мира на этот день →</button><button id="diarySave">Обе истории CSV ↓</button></div>
+ </details>
+ <div class="panel" id="pairChart"><div class="flex between"><h2>Разница во времени</h2><select id="comparisonMetric" aria-label="Показатель сравнения"></select></div><canvas id="dualPlot" class="chart"></canvas><div id="dualKey" class="legend"></div><div id="dualHint" class="hint"></div><div id="deltas"></div><div id="pairWindow"></div></div>
+</section>
+<section class="view stack" id="research" hidden>
+ <div class="heading"><span class="eyebrow">Лаборатория · 2 688 расчётов и 48 контролей L</span><h1>Проверка гипотез</h1><p>Первые четыре года, включая год разогрева. В двух основных наборах по 24 начальных мира. Поиск X охватывает 16 новых seed. Последующие проверки Y и Z проведены ещё на двух наборах по 24 seed.</p></div>
+ <div class="switch" id="studyViews"><button data-study="findings">Выводы</button><button data-study="stress">Перепроверка</button><button data-study="peopleCheck">Люди и учёт</button><button data-study="archive">Архив</button><button data-study="lab">Своя серия</button></div>
+ <div id="findings" class="stack"></div>
+ <div id="peopleCheck" hidden class="stack"></div>
+ <div id="stress" hidden class="stack"></div>
+ <div id="archive" hidden class="stack">
+  <div class="panel"><div class="flex between"><h2>Данные выпуска</h2><button id="archiveCSV">Текущая выборка ↓</button></div>
+  <div class="flex filters"><select id="archiveSet" aria-label="Набор миров"><option value="AB">Оба основных набора</option><option>A</option><option>B</option><option value="X">X · поиск</option><option value="Y">Y · проверка</option><option value="Z">Z · проверка</option></select><select id="archiveArm" aria-label="Условие"></select><select id="archiveSort" aria-label="Сортировка"></select></div>
+  <div id="archiveRows"></div></div>
+ </div>
+ <div id="lab" hidden class="stack">
+  <div class="panel"><h2>Серия с парным контролем</h2><div id="labSettings"></div><p id="labA"></p><div class="flex filters">
+    <label>Б <select id="control"></select></label><label>Набор <select id="samples"><option value="own">Свои seed</option><option value="A">A · 24</option><option value="B">B · 24</option><option value="X">X · 16</option><option value="Y">Y · 24</option><option value="Z">Z · 24</option></select></label><label>С <input type="number" id="first" min="0" max="4294967295" value="101"></label><label>Пар <input type="number" id="howMany" min="1" max="48" value="3"></label>
+  </div><div class="flex"><button class="start" id="runSeries">Рассчитать</button><button id="abort" disabled>Остановить</button><button id="seriesCSV" disabled>CSV ↓</button><button id="seriesJSON" disabled>JSON ↓</button></div>
+  <progress id="progress" value="0" max="1"></progress><small id="progressNote"></small><div id="seriesSetup"></div><div id="seriesInference"></div><div id="seriesData"></div></div>
+ </div>
+</section>
+<section class="view stack" id="guide" hidden><div class="heading"><span class="eyebrow">Полевой справочник</span><h1>Как читать этот мир</h1><p>Каждое наблюдение можно повторить по seed. Даты и номера в стартовом уроке взяты из рассчитанного мира. Другой старт создаст другую историю.</p></div>
+<div class="panel"><h2>Первый опыт за три минуты</h2>
+<ol>
+ <li>При открытии идёт день 144 первого мира набора А. Расчёт на паузе. Дерево, принятое пять ночей назад, обменяли на зерно. Найдите обе сделки в хронике.</li>
+ <li>Нажмите «До события» и выберите «Влияние делегирования». Сравните фактическую выдачу, личные голоса и исправленный счёт. Затем откройте нужный амбар.</li>
+ <li>Во вкладке «Сравнить» выберите «Личное голосование». В мире Б меняется вся история с первого дня. Это другой вопрос, чем замена одного решения в уже существующем амбаре.</li>
+ <li>Вернитесь к моменту начала ползунком. На компьютере пробел ставит время на паузу, стрелки меняют день, когда курсор вне элементов управления. Кнопки +30 и +120 проходят сезон и год. Предел текущего наблюдения — 1800 дней.</li>
+</ol>
+<button class="quiet" data-story="2">Открыть историю с деревом</button>
+<p class="hint">История заменит текущий мир. Сначала сохраните его, если нужно. Сохранение содержит параметры и день. При открытии вычисления повторяются с начала. Серия и выбранные фильтры хранятся отдельно.</p>
+</div>
+<div class="panel"><h2>Карта и семья</h2>
+<p>Два изолированных берега по 16 × 15 клеток используют разные потоки случайных чисел. Дома стоят на постоянных местах. Семья за день выбирает доступный участок в радиусе трёх шагов от дома и возвращается с добычей. Линия пути соединяет места ежедневной работы. Контакты считаются по расстоянию между домами вдоль осей.</p>
+<p>На узком экране начните с одного берега. Золотая рамка вокруг дома отмечает выбранную семью. Светлая рамка вокруг клетки отмечает выбранную землю. Круг с номером показывает амбар. Его можно открыть под картой. На слое прав флаг означает временную метку на участке.</p>
+<p>Семья состоит из двух взрослых и иногда ребёнка. Она переживает смену главы каждые 270 модельных дней. Владелец нового поколения получает часть прежнего опыта. Плохое снабжение ослабляет семью, но исчезновение самого хозяйства здесь исключено. Пропущенные нужды измеряются на постоянном числе семей.</p>
+<p>Карта и карточка показывают конец дня. Внутри дня сначала обновляются запасы, затем идут добыча, обмен, решения амбаров и потребление. В ленте семьи верхняя полоса показывает снабжение, нижняя — членство, тёмный разделитель — смену главы. Можно нажать на дату.</p>
+</div>
+<div class="panel"><h2>Почему состоялась сделка</h2>
+<p>Обмен идёт один к одному, без цен и назначенного денежного блага. Встречаются местные соседи. Алгоритм видит заявленные нехватки и излишки у обоих. Прямое совпадение и исполнение прежнего резерва имеют приоритет. Сделка требует двух положительных оценок и может не состояться.</p>
+<p>Для непосредственной нужды учитываются нехватка, сегодняшний расход и ценность отдаваемого запаса. Для перепродажи используется личный прогноз сбыта. Оценка обновляется при завершении цепочки или истечении срока. В варианте «Постоянный прогноз» семья при решении всегда использует 37 %. Это способ отключить применение обучения. Случайность влияет на порог, ни один товар не гарантирован.</p>
+<p>Резерв не может быть потрачен дома или отдан обратно поставщику. Через указанное число дней в начале суток его возвращают семье, если есть место, иначе списывают. Такое жёсткое хранение задано нами. Из обращения вещи не следует наличие счётных цен, валюты, долга или денег как универсальной меры.</p>
+</div>
+<div class="panel"><h2>Земля и амбар</h2>
+<p>Семья может потратить дерево на метку сроком в 24 дня. Ресурс на этом участке восстанавливается на 32 % быстрее. Если посторонняя семья тоже выбрала участок, она может добровольно отступить. Если нет, держатель иногда тратит единицу зерна, чтобы остановить сбор. Опыт таких попыток меняет оценку риска. Метка не даёт безусловного исключительного права.</p>
+<p>Амбар создают минимум две согласные семьи в радиусе четырёх клеток. До девяти участников могут держать 18 единиц зерна. Вероятность вклада зависит от излишка, доверия и видимой истории помощи. Если своего зерна недостаточно, за один день можно запросить одну единицу, приоритет у слабых семей. При условии вклада нужен положительный видимый баланс.</p>
+<p>Три отказа, падение доверия или накопленные взносы без выдач могут привести к выходу. При числе участников меньше двух амбар распадается, остаток теряется. Эти процедуры и пределы заданы автором. Выход не равен свободной продаже доли.</p>
+<h3>Что известно участникам</h3>
+<p>Наблюдатель знает все перемещения. Семья помнит свои взносы и помощь. В доступной соседям памяти остаток без записи иногда сдвигается на единицу к нулю. Оплата записи одной единицей дерева предотвращает новые ошибки в течение десяти дней. Старые ошибки остаются. Запись нельзя передать за товар. История общей активности для выбора доверенного лица предполагается видимой.</p>
+<h3>Что значит большинство</h3>
+<p>Собрание каждые десять дней решает, ограничить ли выдачу и вести ли запись. Занятый участник может поручить голос готовому соседу. Получатель голосов голосует всем весом, передоверять нельзя. Для решения нужно больше половины. Прямое голосование на том же собрании рассчитывается отдельно.</p>
+<p>Длительная концентрация требует группы от пяти семей, одной семьи со строгим большинством минимум на трёх собраниях, интервала между крайними датами от 30 дней и хотя бы одного реального изменения получателей за такой срок. Это локальное влияние на правило. Военная сила, законы и формирование государства не моделируются.</p>
+</div>
+<div class="panel"><h2>Границы проверки</h2>
+<p>В «Перепроверке» можно открыть ещё 48 сравнений для волокна на тех же стартах Y и Z. Контроль L оставляет приём и хранение, но исключает передачу из резерва до истечения срока. После этого ту же единицу разрешено использовать, если ей нашлось место. В «Сравнении» и «Своей серии» этот контроль доступен для каждого товара. Постоянный прогноз 37 % заведомо завышает шанс передачи в таком режиме. При личном прогнозе участники могут учиться на просрочках.</p>
+<p>В архиве 1920 основных и 192 поисковых расчёта, затем 576 отдельных проверок на свежих seed. Измерения за дни 121–480 исключают первый год. Для резерва дополнительно прослеживается полный срок. Во вкладках текущего наблюдения цифры подписаны отдельно и могут учитывать весь срок. Варианты сравнения добавляют указанные изменения к текущим настройкам. Архив всегда открывает точные настройки опубликованного опыта.</p>
+<p>Знаки и интервалы оцениваются в каждой панели отдельно. Пары объединяют миры одинакового seed. Границы получены повторным отбором миров, 20 000 выборок. Ненужные в конкретный день товары не считаются пропущенными. Незаполненный знаменатель показан прочерком. Поисковые наборы X, Y, Z не входят в исходные выводы.</p>
+<p>Nioche и соавторы изучали выбор товара в лабораторной игре при иной информации и ограничениях. Kimbrough, Smith и Wilson сравнивали историю прав собственности в человеческих группах. Документы Нузи позволяют обсуждать запись и счёт, но не удостоверяют обменное обращение записи. Ни одно из этих наблюдений не калибрует здешние пороги.</p>
+<p class="hint">Источники, определения показателей и результаты отрицательных контролей приведены в отчёте. Файл работает без внешних запросов. При ограничении фоновых вычислений серия продолжится в текущей вкладке. Результаты полной пары появляются по мере готовности.</p></div>
+</section>
+</main>
+<footer class="flex between"><span>Междуречье III · локальная лаборатория</span><span id="status">Расчёт на устройстве</span></footer>
+</div>
+<div id="toast" hidden role="status"></div>
+<dialog id="modal"><div class="flex between dialogHead"><h2 id="modalTitle"></h2><button id="close" aria-label="Закрыть">×</button></div><div id="modalBody"></div></dialog>
+<div id="waiting" hidden><div class="panel"><h2 id="waitTitle"></h2><progress id="waitProgress"></progress><br><button id="cancelWait">Отменить</button></div></div>
+<noscript>Для локального расчёта откройте файл в браузере с JavaScript.</noscript>
+
+
+
+
+
+</body></html>

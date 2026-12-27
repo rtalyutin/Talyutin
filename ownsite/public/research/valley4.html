@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#153b39">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; worker-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Междуречье IV · Миры и институты</title>
+
+<link rel="stylesheet" href="valley4.css">
+<script src="plot-style.js" defer></script>
+<script src="valley4.js" defer></script>
+</head>
+<body>
+<a href="#main" class="skip">К наблюдениям</a>
+<header>
+<div class="mast wrap">
+<div class="brand">
+<svg viewBox="0 0 58 58" width="48" height="48" fill="none" aria-hidden="true">
+<circle cx="29" cy="29" r="26" stroke="#e6c078" stroke-width="1.4"/>
+<path d="M14 20l11-10m-7 14L31 11m-8 15L37 12m-8 16 13-13m-7 14 11-11m-6 12 9-8" stroke="#e6c078" stroke-width="1.8"/>
+<path d="M4 24q13 0 22 7t27 2M5 30q8-1 20 6t25 3M8 36q8 0 16 5t20 4M15 43q7 0 16 6" stroke="#fcf3db" stroke-width="2.2"/>
+</svg>
+<div><h1>Междуречье <em>IV</em></h1><div>Миры и институты</div></div>
+</div>
+<div class="actions"><button type="button" data-do="config" id="seedButton"></button><button type="button" data-do="export" id="saveButton" aria-label="Экспорт и сохранение"></button></div>
+</div>
+<nav class="wrap" aria-label="Разделы" id="tabs"></nav>
+</header>
+<div id="ribbon" class="wrap"></div>
+<main id="main" class="wrap" tabindex="-1">
+<noscript>Откройте файл в браузере с поддержкой JavaScript.</noscript>
+<div class="loading">Создаём поселения и восстанавливаем историю…</div>
+</main>
+<div class="clock" id="clock"><div class="wrap">
+<div class="clockstamp"><b id="date"></b><small id="month"></small></div>
+<div class="buttons">
+<button type="button" data-do="zero" aria-label="К началу" title="К началу"></button>
+<button type="button" id="play" data-do="play" class="primary" aria-label="Пуск"></button>
+<button type="button" data-do="step" title="Ещё месяц" aria-label="Ещё месяц">+1</button>
+<button type="button" data-do="year" title="Ещё год" aria-label="Ещё год">+12</button>
+<select id="speed" aria-label="Скорость в месяцах за секунду"><option value="1">1×</option><option value="4" selected>4×</option><option value="12">12×</option><option value="40">40×</option></select>
+</div>
+<div class="track">
+<input id="slider" type="range" min="0" step="1" max="252" value="0" aria-label="Месяц наблюдения">
+<div id="stages"></div>
+</div>
+<button type="button" class="finish" data-do="finish" title="Рассчитать до конца наблюдений, включая срок расчёта по долгам">До итога</button>
+</div></div>
+<dialog id="modal" aria-label="Управление"><div id="inside"></div></dialog>
+<input type="file" hidden id="import" accept=".json,application/json">
+<div role="status" id="toast" hidden></div>
+<div role="status" id="work" hidden></div>
+
+
+
+</body>
+</html>
