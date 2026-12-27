@@ -8,7 +8,7 @@
     <title>Время Сумрака — интерактивное исследование | Роман Талютин</title>
     <meta
       name="description"
-      content="Пройдите семь слоёв Сумрака, сравните ход двух часов и проверьте гипотезу о времени по сценам из «Дозоров» Сергея Лукьяненко.">
+      content="Вы — Иной из Ночного Дозора. Проведите минуту в Сумраке и узнайте, сколько вас ждали в мире людей. Опыт по «Дозорам» Сергея Лукьяненко.">
     <link rel="canonical" href="https://talyutin.ru/research/sumrak/">
     <link rel="icon" type="image/svg+xml" href="./mark.svg">
     <link rel="stylesheet" href="./style.css">
@@ -22,9 +22,9 @@
         ><img src="./mark.svg" width="44" height="44" alt="">Сумрак</a
       >
       <nav aria-label="Опыты">
-        <button type="button" data-mode="tour" aria-current="page">Круг</button>
-        <button type="button" data-mode="clocks">Двое часов</button>
-        <button type="button" data-mode="lab">Лаборатория</button>
+        <button type="button" data-mode="tour" aria-current="page">В Сумрак</button>
+        <button type="button" data-mode="clocks">Сравнить часы</button>
+        <button type="button" data-mode="lab">По книгам</button>
       </nav>
       <div class="tools">
         <button type="button" data-panel="creatures" aria-label="Существа" title="Существа">
@@ -41,7 +41,7 @@
             <path d="M12 6q-5-3-10-2v15q5-1 10 2 5-3 10-2V4q-5-1-10 2v15" /></svg
           ><span>Источники</span>
         </button>
-        <button type="button" data-copy aria-label="Скопировать опыт" title="Скопировать опыт">
+        <button type="button" data-copy aria-label="Скопировать ссылку" title="Скопировать ссылку">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="m10 14 4-4M7 11 4 14a4.25 4.25 0 0 0 6 6l3-3m-2-10 3-3a4.25 4.25 0 0 1 6 6l-3 3" />
           </svg>
@@ -52,112 +52,153 @@
     <div class="wrap" id="warning" role="alert" hidden></div>
     <main class="wrap">
       <div id="experiment">
-        <div id="dial" class="dial" role="group" aria-label="Кольцо слоёв"></div>
+        <div id="dial" class="dial" role="group" aria-label="Слои Сумрака по кругу"></div>
         <section id="tour" aria-labelledby="question">
           <div class="intro">
-            <div class="eyebrow"><span class="star" aria-hidden="true">✦</span> Прогноз модели</div>
-            <h1 id="question">Шесть минут в Сумраке.<br>А сколько на Земле?</h1>
-            <p id="subtitle">По минуте на каждом из шести скрытых слоёв.</p>
+            <div class="eyebrow"><span class="star" aria-hidden="true">✦</span> <span id="chapter">По «Дозорам»</span> · Наш расчёт</div>
+            <h1 id="question">Минута в Сумраке.<br>А сколько в мире людей?</h1>
+            <p id="subtitle"></p>
           </div>
           <div class="instruments">
             <div class="timers" role="group" aria-label="Минуты, секунды и сотые доли секунды">
-              <div><span>Путник <small>мин:с</small></span><strong id="local">00:00,00</strong></div>
-              <div><span>Земля <small>мин:с</small></span><strong id="earth">00:00,00</strong></div>
+              <div><span>Ваши часы <small>мин:с</small></span><strong id="local">00:00,00</strong></div>
+              <div><span>У друга <small>мин:с</small></span><strong id="earth">00:00,00</strong></div>
             </div>
             <div class="actions">
-              <button type="button" class="btn primary" id="play">
+              <button type="button" class="btn primary" id="step">Войти на минуту</button>
+              <button type="button" class="btn" id="play">
                 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2 18 10 5 18Z" /></svg
                 ><span>Пройти круг</span>
               </button>
-              <button type="button" class="btn" id="finish">Сразу к итогу</button>
+              <button type="button" class="btn" id="again" hidden>Пройти ещё раз</button>
             </div>
-            <div class="duration">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="13" r="8" />
-                <path d="M12 8v5l3 2M10 2h4M12 2v3" /></svg
-              ><span id="duration"></span>
-            </div>
+            <p class="duration" id="duration"></p>
             <div class="transport">
               <label for="path" id="stage"></label>
               <input
                 id="path"
-                aria-label="Путь в местных секундах"
+                aria-label="Ваше время в Сумраке в секундах"
                 type="range"
                 min="0"
                 max="360"
                 step="1"
                 value="0">
               <div class="row">
-                <button type="button" id="restart" class="text-btn">Сначала</button
-                ><button type="button" id="step" class="text-btn">Следующая граница →</button>
+                <button type="button" id="restart" class="text-btn">К началу</button>
+                <button type="button" id="finish" class="text-btn">Сразу к итогу →</button>
               </div>
             </div>
           </div>
         </section>
         <section id="clocks" hidden aria-labelledby="comparison">
-          <div class="eyebrow">Двое часов</div>
-          <h1 id="comparison">Почему часы совпали?</h1>
-          <p class="signals">Оба прибора получают одинаковую подпитку. Они запускаются и останавливаются по общему сигналу.</p>
-          <div class="selectors">
-            <button type="button" data-target="a" aria-pressed="true" aria-label="Выбирать часы A на кольце">
-              A
-            </button>
-            <select id="a" aria-label="Слой часов A"></select>
-            <button type="button" data-target="z" aria-pressed="false" aria-label="Выбирать часы B на кольце">
-              B
-            </button>
-            <select id="z" aria-label="Слой часов B"></select>
+          <div class="eyebrow">Часы Иных · Наш расчёт</div>
+          <h1 id="comparison">Где время идёт быстрее?</h1>
+          <p class="signals">Вы с напарником из Ночного Дозора разошлись по разным слоям. По сигналу друга вы одновременно запускаете и останавливаете часы.</p>
+          <div class="examples" role="group" aria-label="Примеры за одну секунду в мире людей">
+            <button type="button" data-pair="first">Земля и I</button>
+            <button type="button" data-pair="deep">I и III</button>
+            <button type="button" data-pair="middle">III и IV</button>
           </div>
+          <div id="readings" tabindex="-1"></div>
           <div class="interval">
-            <label for="interval">Секунд на Земле</label
-            ><input id="interval" type="text" inputmode="decimal" aria-describedby="interval-error">
+            <label for="interval">Секунды в мире людей</label>
+            <input id="interval" type="text" inputmode="decimal" aria-describedby="interval-error">
           </div>
-          <input
-            id="signal"
-            type="range"
-            min="0.1"
-            max="10"
-            step="0.1"
-            aria-label="Общий интервал на Земле в секундах">
+          <input id="signal" type="range" min="0.1" max="10" step="0.1" aria-label="Секунды в мире людей">
           <p id="interval-error" role="alert" hidden></p>
-          <div id="readings"></div>
-          <div class="switches">
-            <button type="button" class="btn primary" id="shift">Сдвинуть к памяти</button>
-            <button type="button" class="btn" id="linear">Убрать квадрат</button>
+          <p class="pick-hint">Выберите два места в списках или нажмите A или B и слой на круге.</p>
+          <div class="selectors">
+            <button type="button" data-target="a" aria-pressed="true" aria-label="Выбирать часы A на круге">A</button>
+            <select id="a" aria-label="Где часы A"></select>
+            <button type="button" data-target="z" aria-pressed="false" aria-label="Выбирать часы B на круге">B</button>
+            <select id="z" aria-label="Где часы B"></select>
           </div>
-          <p id="conditions"></p>
           <div class="row">
-            <button type="button" class="text-btn" id="to-lab">К условиям расчёта</button
-            ><button type="button" class="text-btn" id="pair-list">Существа слоёв</button>
+            <button type="button" class="text-btn" id="pair-list">Существа слоёв</button>
+            <button type="button" class="text-btn" id="to-lab">Сверить с книгами →</button>
           </div>
         </section>
       </div>
+      <section id="hypothesis" hidden aria-label="Что меняет ход часов">
+        <h2>А если усилить память Сумрака?</h2>
+        <p>Ведьма Арина говорит, что живые дают Сумраку волю, а умершие — память.
+          Представьте, что след вашего заклинания бежит от слоя к слою.
+          На каждом шаге он может двинуться в сторону воли или в сторону памяти.</p>
+        <p id="bias"></p>
+        <output id="impact"></output>
+        <div class="switches">
+          <button type="button" class="btn primary" id="shift">Усилить память до 51%</button>
+          <button type="button" class="btn" id="balance">Вернуть 50 на 50</button>
+        </div>
+        <details id="math-clock">
+          <summary>Как это посчитано и что изменит другая формула?</summary>
+          <p>По нашему предположению, чем дольше след заклинания добирается до мира людей,
+            тем больше дел Иной успевает сделать за счёт Силы. Часы получают одинаковую подпитку Силой,
+            стартуют и останавливаются по общему сигналу.</p>
+          <p id="steps-clock"></p>
+          <p id="conditions"></p>
+          <button type="button" class="btn" id="linear">Убрать квадрат из формулы</button>
+        </details>
+      </section>
       <section id="conclusion" hidden>
-        <h2>Ваши часы вернулись к обычному темпу. Прожитые минуты остались.</h2>
-        <p>
-          Это прогноз модели. В «Дозорах» полный круг так не измеряли. Мы предполагаем, что чем дольше
-          изменение добирается до мира людей, тем больше действий Иной успевает совершить за счёт Силы.
-          Порядок причин и следствий сохраняется.
-        </p>
-        <p id="explanation"></p>
-        <button type="button" class="text-btn" id="explain">Как мы считаем шаги и секунды →</button>
+        <div>
+          <div class="eyebrow">После выхода из Сумрака</div>
+          <h2>Куда делись остальные минуты?</h2>
+          <p id="explanation"></p>
+          <p>Так мы считаем время друга для каждого слоя. Складываем все отрезки и округляем только итог.
+            Нажмите на название в таблице, чтобы заглянуть на этот слой.</p>
+          <button type="button" class="text-btn" id="explain">Проверить по сценам из книг →</button>
+        </div>
+        <table id="stops">
+          <caption>Сколько времени прошло с начала пути</caption>
+          <thead><tr><th scope="col">Пройдено</th><th scope="col">У вас</th><th scope="col">У друга</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+      <section id="guide" aria-labelledby="guide-title">
+        <h2 id="guide-title">Подсказки Ночного Дозора</h2>
+        <details>
+          <summary>Кто такие Иные и как они входят в Сумрак?</summary>
+          <p>В «Дозорах» Сергея Лукьяненко Иные умеют пользоваться магией. Её источник называют Силой.
+            Светлые Иные из Ночного Дозора следят, чтобы Тёмные соблюдали Договор.
+            Дневной Дозор следит за Светлыми.</p>
+          <p>Сумрак — изнанка привычного мира. Иной может поднять свою тень и шагнуть в неё. Вокруг тот же город, но он выглядит иначе,
+            а люди словно замедляются. Это первый слой Сумрака. Можно шагнуть ещё глубже.</p>
+        </details>
+        <details>
+          <summary>Как читать круг и цифры со знаком ×?</summary>
+          <p id="legend"></p>
+          <p>Нажмите на кружок, чтобы заглянуть на этот слой. Ваши часы остановятся.
+            Закройте карточку, и вы сможете продолжить с того же места.</p>
+        </details>
+        <details>
+          <summary>Какие числа есть в книгах, а какие мы придумали?</summary>
+          <p>В «Ночном Дозоре», в сцене у дома Егора, Антон Городецкий прикидывает, что движется на первом слое
+            примерно втрое быстрее обычного человека.</p>
+          <p>Мы предположили, что часы Иного тоже идут втрое быстрее.
+            Остальные числа мы рассчитали сами. Можно поменять это правило и посмотреть, что получится.</p>
+          <div class="row">
+            <button type="button" class="text-btn" id="lift">Что случилось с лифтом? · Спойлер</button>
+            <button type="button" class="text-btn" id="rules">Изменить правило →</button>
+          </div>
+        </details>
       </section>
       <section id="lab" hidden></section>
-      <div id="pending" hidden>
-        <p>Это предварительный расчёт. Новый круг начнётся с нуля.</p>
-        <button type="button" class="btn primary" id="accept">Начать новый круг</button>
+      <div id="pending" role="group" aria-labelledby="preview" hidden>
+        <p id="preview" role="status">При смене условий путь начнётся сначала.</p>
+        <button type="button" class="btn primary" id="accept">Применить правила</button>
         <button type="button" class="btn" id="cancel">Отмена</button>
       </div>
     </main>
     <footer class="wrap">
       <a href="/#research">← Исследования</a>
       <span>По мотивам «Дозоров» Сергея Лукьяненко</span>
-      <button type="button" class="text-btn" id="reset">Сбросить всё</button>
+      <button type="button" class="text-btn" id="reset">Вернуть как было</button>
     </footer>
     <dialog aria-label="Материалы исследования" id="drawer">
       <div class="sheet-tools">
         <button type="button" class="text-btn" id="back">← Назад</button>
-        <button type="button" class="text-btn" data-copy>Скопировать опыт</button>
+        <button type="button" class="text-btn" data-copy>Скопировать ссылку</button>
         <button type="button" id="close" aria-label="Закрыть">×</button>
       </div>
       <div id="sheet" tabindex="-1"></div>

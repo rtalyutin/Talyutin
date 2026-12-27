@@ -19,7 +19,7 @@ export default [
       'scripts/portfolio-*.mjs',
       'scripts/cat-modeler-browser.mjs',
       'scripts/simworld-browser.mjs',
-      'scripts/sumrak-browser.mjs',
+      'scripts/sumrak-*.mjs',
       'scripts/simworld-card.mjs',
       'scripts/studio-card.mjs',
       'scripts/studio-screenshots.mjs',

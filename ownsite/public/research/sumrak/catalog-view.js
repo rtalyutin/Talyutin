@@ -1,10 +1,16 @@
 import { creaturesFor } from './content.js';
+import { compact } from './dial.js';
+import { minuteAt } from './journey.js';
 
 const roman = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
-const experiments = { tour: 'Круг', clocks: 'Двое часов', lab: 'Лаборатория' };
-const relations = { present: 'присутствие', visible: 'видимость', claimed: 'высказывание' };
-const viewModes = { present: 'личное наблюдение', 'clear-sight': '«ясный взгляд»', account: 'рассказ' };
-const kinds = { unique: 'Уникальное существо', group: 'Группа' };
+const experiments = { tour: 'В Сумрак', clocks: 'Сравнить часы', lab: 'Проверить по книгам' };
+const relations = { present: 'Встречается на', visible: 'Видно с', claimed: 'Описано для' };
+const viewModes = {
+  present: 'видит сам',
+  'clear-sight': 'использует «ясный взгляд»',
+  account: 'рассказ',
+};
+const kinds = { unique: 'Отдельное существо', group: 'Вид существ' };
 
 const numerals = (ids) => ids.map((n) => roman[n]).join(', ');
 const status = (item) =>
@@ -65,8 +71,10 @@ function rowButton(title, subtitle, action) {
 
 function linkText({ layers, relation }, trait) {
   const range = new Set(layers).size === 7 ? 'I–VII' : numerals(layers);
-  if (relation === 'claimed' && trait.status === 'statement') return range + ' · ' + status(trait);
-  return range + ' · ' + relations[relation];
+  if (relation === 'claimed' && trait.status === 'statement')
+    return status(trait) + ' · ' + (range === 'I–VII' ? 'все слои' : range);
+  const suffix = relation === 'visible' ? ' слоя' : relation === 'present' ? ' слое' : ' слоя';
+  return relations[relation] + ' ' + range + (layers.length === 1 ? suffix : '');
 }
 
 function allCreatures({ open }) {
@@ -77,16 +85,22 @@ function layerPanel(ctx, node) {
   const { catalog, model, params, open } = ctx;
   const layer = params.N === 7 && catalog?.byLayer.get(node);
   const title = params.N === 7 ? roman[node] + ' слой' : 'Узел ' + node;
-  const rate = model.K[node].toFixed(2).replace('.', ',');
+  const rate = compact(model.K[node]);
   return [
-    label('Прогноз модели'),
+    layer ? label('Из «Дозоров»') : null,
     heading(node === params.N ? (layer ? 'VII слой · Земля' : 'Земля') : title),
     layer ? paragraph(layer.summary) : null,
     element(
       'div',
       'catalog-block',
-      element('strong', 'catalog-tempo', '×' + rate),
-      paragraph('За одну земную секунду эталонные часы здесь отсчитают ' + rate + ' с.')
+      label('По нашему расчёту'),
+      element('strong', 'catalog-tempo', node === params.N ? 'Обычное время' : 'Ваша минута здесь'),
+      paragraph(
+        node === params.N
+          ? 'Вы рядом с другом. У вас обоих за минуту проходит 60 секунд.'
+          : 'Пока вы проживёте минуту, у друга пройдёт ' + minuteAt(model, node) + '.'
+      ),
+      note('×' + rate + ' означает ' + rate + ' с на ваших часах за одну секунду в мире людей.')
     ),
     layer
       ? group(
@@ -95,7 +109,9 @@ function layerPanel(ctx, node) {
         )
       : null,
     !catalog ? note('Справочник недоступен. Часы и расчёты продолжают работать.') : null,
-    !layer && catalog ? note('В этой модели узлы не связаны с книжными слоями.') : null,
+    !layer && catalog
+      ? note('Здесь мы поменяли число точек на круге. События из книг относятся к исходным семи слоям.')
+      : null,
     !layer && catalog ? allCreatures(ctx) : null,
   ];
 }
@@ -111,7 +127,7 @@ function creaturesPanel(ctx) {
     const entry = element(
       'li',
       '',
-      rowButton(creature.name, kinds[creature.kind], () => open(card))
+      rowButton(creature.name, creature.summary, () => open(card))
     );
     if (linked) {
       const badges = links.map((link) => {
@@ -121,7 +137,7 @@ function creaturesPanel(ctx) {
         badge.setAttribute('aria-description', [creature.name, trait.label].join(' · '));
         return badge;
       });
-      entry.append(badges.length ? group(...badges) : note('Нет привязки'));
+      entry.append(badges.length ? group(...badges) : note('Неизвестно, на каком слое обитает'));
     }
     list.append(entry);
   }
@@ -129,8 +145,10 @@ function creaturesPanel(ctx) {
     layers?.length ? label((layers.length === 1 ? 'Слой ' : 'Слои ') + numerals(layers)) : null,
     heading((layers?.length ? 'Существа' : 'Все существа') + ' · ' + rows.length),
     layers?.length ? allCreatures(ctx) : null,
-    !linked ? note('Сведения из книг относятся к семи слоям. Здесь показан общий список.') : null,
-    rows.length ? list : paragraph('В подборке нет существ с такой связью'),
+    !linked
+      ? note('Сведения из книг относятся к семи слоям. Здесь показан общий список.')
+      : note('«Видно с I слоя» значит, что там был наблюдатель. Само существо могло быть на другом слое.'),
+    rows.length ? list : paragraph('Для этого слоя в справочнике пока нет примеров.'),
   ];
 }
 
@@ -139,17 +157,22 @@ function observation(ctx, item, linkedSources = true) {
   const subject = ctx.catalog.bySubject.get(item.subjectId).name;
   const subjectScope =
     item.scope === 'all'
-      ? 'обобщение на все слои'
+      ? 'Речь обо всех слоях.'
       : item.scope === 'unknown'
-        ? 'слои неизвестны'
-        : (item.relation === 'visible' ? 'видимость через ' : 'проявление на ') +
-          numerals(item.manifestLayers);
-  const observer = [item.observer, numerals(item.observerLayers), viewModes[item.viewMode]]
+        ? 'Слой не указан.'
+        : (item.relation === 'visible' ? 'Сквозь какие слои видно — ' : 'Где это происходит — ') +
+          numerals(item.manifestLayers) +
+          '.';
+  const observer = [
+    item.observer,
+    numerals(item.observerLayers),
+    item.status === 'statement' && item.viewMode === 'present' ? 'мнение героя' : viewModes[item.viewMode],
+  ]
     .filter(Boolean)
     .join(' · ');
   const measured =
     m === null
-      ? 'Нет измерения'
+      ? null
       : [
           m.process,
           m.value + ' ± ' + m.uncertainty + ' ' + m.unit,
@@ -163,8 +186,9 @@ function observation(ctx, item, linkedSources = true) {
       [subject, status(item), item.relation === 'estimate' ? 'оценка' : null].filter(Boolean).join(' · ')
     ),
     paragraph(item.summary),
-    note('Наблюдатель — ' + observer + '. Область описания — ' + subjectScope + '.'),
-    note(measured + '. ' + item.unknown),
+    note(observer + '. ' + subjectScope),
+    measured === null ? null : note(measured),
+    note(item.unknown),
     linkedSources ? sourceLinks(ctx, item.sourceIds) : null
   );
 }
@@ -172,7 +196,7 @@ function observation(ctx, item, linkedSources = true) {
 function evidencePanel(ctx) {
   const entry = ctx.catalog.byLayer.get(ctx.panel.node);
   return [
-    label('Свидетельства'),
+    label('Что описано в книгах'),
     heading(roman[entry.id] + ' слой'),
     paragraph(entry.summary),
     sourceLinks(ctx, entry.sourceIds),
@@ -182,7 +206,7 @@ function evidencePanel(ctx) {
 
 function compareControls({ params, go, close, compare }, creature) {
   if (params.N !== 7) return button('Вернуть семь слоёв', () => go('base'), 'btn primary');
-  if (!creature.layerLinks.length) return button('Открыть стенд', close, 'btn primary');
+  if (!creature.layerLinks.length) return button('Вернуться к часам', close, 'btn primary');
   const present = new Set(
     creature.layerLinks
       .filter((link) => link.relation === 'present')
@@ -229,7 +253,7 @@ function traitBlock(ctx, creature, trait) {
     paragraph(trait.value)
   );
   if (expanded) {
-    block.append(label('Основание'), sourceLinks(ctx, trait.sourceIds));
+    block.append(label('Где об этом сказано'), sourceLinks(ctx, trait.sourceIds));
     for (const id of trait.evidenceIds) {
       const item = catalog.byObservation.get(id);
       block.append(
@@ -241,8 +265,8 @@ function traitBlock(ctx, creature, trait) {
       );
     }
   } else {
-    const show = button('Основание', () => open({ ...panel, trait: trait.id }));
-    show.setAttribute('aria-label', 'Основание · ' + trait.label);
+    const show = button('Откуда это известно?', () => open({ ...panel, trait: trait.id }));
+    show.setAttribute('aria-label', 'Откуда это известно? · ' + trait.label);
     block.append(show);
   }
   return block;
@@ -260,10 +284,10 @@ function creaturePanel(ctx) {
     ? [selected, ...creature.traits.filter((item) => item !== selected)]
     : creature.traits;
   return [
-    label('Существа · ' + kinds[creature.kind]),
+    label(kinds[creature.kind]),
     heading(creature.name),
-    paragraph(creature.summary),
-    examples.length ? note('Из известных примеров — ' + examples.join(', ')) : null,
+    selected ? null : paragraph(creature.summary),
+    examples.length ? note('В книгах встречается ' + examples.join(', ')) : null,
     compareControls(ctx, creature),
     ...traits.map((trait) => traitBlock(ctx, creature, trait)),
     element(
@@ -272,7 +296,7 @@ function creaturePanel(ctx) {
       label(creature.unknownLabel ?? 'Что неизвестно'),
       paragraph(creature.unknown)
     ),
-    otherScenes.length ? element('h3', '', 'Другие свидетельства') : null,
+    otherScenes.length ? element('h3', '', 'Другие эпизоды') : null,
     ...otherScenes.map((item) => observation(ctx, item)),
     allCreatures(ctx),
   ];
@@ -303,6 +327,7 @@ function sourcePanel(ctx) {
   const source = catalog.bySource.get(panel.source);
   if (!source) return sourcesPanel(ctx);
   const { calibration, observations, traits } = source;
+  const featured = observations.find((item) => item.id === panel.highlight);
   const otherCreatures = [...source.creatures].filter(
     (entry) => !traits.some((item) => item.creature === entry)
   );
@@ -317,23 +342,22 @@ function sourcePanel(ctx) {
     calibration &&
     [
       'Для разговора с Ариной в разборе текста насчитали ' + calibration.syllables + ' слогов.',
-      'В работе S10 измеряли обычную речь. Перенос среднего темпа ' +
+      'За основу мы взяли обычную речь из исследования S10. Скорость ' +
         String(calibration.syllablesPerSec).replace('.', ',') +
-        ' слога/с на эту сцену — допущение модели.',
+        ' слога в секунду для этой сцены — наше предположение.',
     ].join(' ');
   return [
     label(source.id.toUpperCase() + (source.kind === 'paper' ? ' · Исследование' : ' · Роман')),
     heading(source.title),
     paragraph(source.locator),
+    featured ? observation(ctx, featured, false) : null,
     group(link),
     calibration
-      ? element('div', 'catalog-block', label('Настройка по сцене'), paragraph(calibrationNote))
+      ? element('div', 'catalog-block', label('Как мы оценили время'), paragraph(calibrationNote))
       : null,
     group(
       ...[...modes].map((mode) =>
-        button(mode === 'lab' && calibration ? 'К калибровке в лаборатории' : experiments[mode], () =>
-          go(mode)
-        )
+        button(mode === 'lab' && calibration ? 'К разговору с Ариной' : experiments[mode], () => go(mode))
       )
     ),
     params.N === 7 && source.layers.length
@@ -363,7 +387,7 @@ function sourcePanel(ctx) {
           )
         )
       : null,
-    ...observations.map((item) => observation(ctx, item, false)),
+    ...observations.filter((item) => item !== featured).map((item) => observation(ctx, item, false)),
   ];
 }
 

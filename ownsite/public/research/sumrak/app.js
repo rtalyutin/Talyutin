@@ -1,7 +1,8 @@
 import { PRESETS, solve, tour, compare } from './model.js';
 import { initial, applyParams, makeLink, parseLink, readNumber, changesTour } from './session.js';
-import { decimal, mountDial, nameOf, symbol, time } from './dial.js';
-import { readings, showClocks } from './clocks.js';
+import { decimal, mountDial, symbol, time } from './dial.js';
+import { readings, showClocks, pairs } from './clocks.js';
+import { describe, explain, rateHint, renderStops } from './journey.js';
 import { mountLab } from './lab.js';
 import { createCatalog } from './content.js';
 import { renderCatalog } from './catalog-view.js';
@@ -9,8 +10,6 @@ import { renderCatalog } from './catalog-view.js';
 const $ = (id) => document.getElementById(id);
 const on = (id, fn) => $(id).addEventListener('click', fn);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const minutes = { 5: 'Пять', 6: 'Шесть', 7: 'Семь' };
-const lengths = { 5: 'пяти', 6: 'шести', 7: 'семи' };
 const dial = mountDial($('dial'), selectNode);
 const drawer = $('drawer'),
   sheet = $('sheet');
@@ -19,6 +18,7 @@ let state = initial(),
   catalog,
   previous,
   draft,
+  previewTrigger,
   afterAccept;
 let target = 'a',
   run,
@@ -35,6 +35,7 @@ function fail() {
   $('warning').textContent = 'Расчёт недоступен. Сбросьте условия или обновите страницу.';
   $('warning').hidden = false;
   $('experiment').hidden = $('lab').hidden = $('pending').hidden = $('conclusion').hidden = true;
+  $('guide').hidden = $('hypothesis').hidden = true;
   $('play').disabled = true;
   document.querySelector('.masthead').inert = true;
 }
@@ -50,19 +51,16 @@ function compute(params) {
 
 function renderTour() {
   const N = model.N;
-  $('question').innerHTML = minutes[N - 1] + ' минут в Сумраке.<br>А сколько на Земле?';
-  $('subtitle').textContent =
-    'По минуте на каждом из ' + lengths[N - 1] + (N === 7 ? ' скрытых слоёв.' : ' узлов вне Земли.');
   $('path').max = end();
-  $('duration').textContent = reduced.matches
-    ? 'Без анимации · Можно пройти по шагам'
-    : (N - 1) * 2 + ' секунд показа · Переходы мгновенны';
-  $('explanation').textContent =
-    'Среднее число шагов от первого узла до Земли — ' +
-    decimal(model.h[1]) +
-    '. Темп часов там равен ×' +
-    decimal(model.K[1]) +
-    '. Для каждого участка делим 60 местных секунд на его темп и складываем полученные земные секунды.';
+  $('legend').textContent =
+    (N === 7
+      ? 'VII вверху — мир людей. I, II и дальше до VI — шесть скрытых слоёв. '
+      : 'Вверху Земля. Цифрами отмечены остановки вашего пути. ') +
+    'Идите по часовой стрелке. ' +
+    rateHint(model, 1) +
+    ' Время на переходы мы не добавляем.';
+  $('explanation').textContent = explain(model);
+  renderStops($('stops').tBodies[0], model, selectNode);
   tick();
 }
 
@@ -74,37 +72,57 @@ function tick() {
   $('local').textContent = time(position.local);
   $('earth').textContent = time(position.earth);
   $('path').value = Math.floor(state.u);
-  $('path').setAttribute('aria-valuetext', time(state.u) + ' у путника');
+  $('path').setAttribute('aria-valuetext', time(state.u) + ' у вас');
   dial(state, model, position, !!run, target);
-  const key = [here, !!run, done, !!state.u, model.N].join('/');
+  const boundary = state.u % 60 === 0;
+  const key = [here, !!run, done, !!state.u, !run && boundary, model.N, reduced.matches].join('/');
   if (announced === key) return;
   announced = key;
-  const title = nameOf(here, model.N);
+  const story = describe(model, position, !!run);
+  $('chapter').textContent = story.chapter;
+  $('question').classList.toggle('result', !run && boundary && !!state.u);
+  $('question').replaceChildren(
+    ...story.title.map((line) => {
+      const span = document.createElement('span');
+      span.textContent = line;
+      return span;
+    })
+  );
+  $('subtitle').textContent = story.subtitle;
   const action = done
     ? 'Сравнить ' + symbol(3, model.N) + ' и ' + symbol(4, model.N)
     : run
       ? 'Пауза'
-      : state.u
-        ? 'Продолжить'
-        : 'Пройти круг';
+      : reduced.matches
+        ? 'Показать итог'
+        : state.u
+          ? 'Продолжить'
+          : 'Пройти круг';
   $('play').querySelector('span').textContent = action;
-  $('play').querySelector('svg').toggleAttribute('hidden', done);
+  $('play')
+    .querySelector('svg')
+    .toggleAttribute('hidden', done || reduced.matches);
   $('play')
     .querySelector('path')
     .setAttribute('d', run ? 'M4 3H8V17H4ZM12 3H16V17H12Z' : 'M5 2 18 10 5 18Z');
-  $('stage').textContent = done
-    ? 'Круг завершён · Земля · ×1'
-    : state.u || run
-      ? title + ' · ×' + decimal(model.K[here])
-      : 'Путь по кольцу';
-  $('finish').textContent = done ? 'Пройти ещё раз' : 'Сразу к итогу';
-  $('step').disabled = done;
+  $('stage').textContent = story.hint;
+  $('step').textContent =
+    !state.u && !run ? 'Войти на минуту' : boundary && !run ? 'Ещё минуту' : 'До конца минуты';
+  $('step').classList.toggle('primary', !done && !run);
+  $('play').classList.toggle('primary', done || !!run);
+  $('duration').textContent = done
+    ? 'Ниже — весь путь по минутам ↓'
+    : model.N -
+      1 +
+      (model.N === 7 ? ' слоёв' : ' остановок') +
+      ' по минуте · ' +
+      (reduced.matches ? 'Без анимации' : 'Показ за ' + (model.N - 1) * 2 + ' секунд');
+  const moveFocus = done && [$('step'), $('finish')].includes(document.activeElement);
+  $('step').hidden = $('finish').hidden = done;
+  $('again').hidden = !done;
   $('conclusion').hidden = !done;
-  say(
-    done
-      ? 'Круг завершён. У путника ' + time(position.local) + ', на Земле ' + time(position.earth)
-      : (run ? 'В пути. ' : state.u ? 'Пауза. ' : 'Старт. ') + title
-  );
+  if (moveFocus) $('play').focus({ preventScroll: true });
+  say([story.chapter, ...story.title, story.subtitle].join(' '));
 }
 
 function stop() {
@@ -164,6 +182,9 @@ function render() {
   $('experiment').hidden = state.mode === 'lab';
   $('lab').hidden = state.mode !== 'lab';
   $('conclusion').hidden = true;
+  $('guide').hidden = !tourMode;
+  $('hypothesis').hidden = !clocks;
+  $('hypothesis').inert = false;
   for (const item of document.querySelectorAll('[data-mode]')) {
     if (state.mode === item.dataset.mode) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
@@ -215,7 +236,7 @@ function apply(next, mode) {
   previous = changesTour(state.params, next.params) ? state : previous;
   model = result;
   state = next;
-  draft = afterAccept = undefined;
+  draft = previewTrigger = afterAccept = undefined;
   $('pending').hidden = true;
   if (mode && state.mode !== mode) go(mode);
   else render();
@@ -224,15 +245,19 @@ function apply(next, mode) {
 function propose(params, mode, overrides = {}) {
   const next = { ...applyParams(state, params), ...overrides };
   if (state.u > 0 && changesTour(state.params, params)) {
+    if (!draft) previewTrigger = document.activeElement;
     draft = next;
-    $('experiment').inert = true;
+    $('experiment').inert = $('hypothesis').inert = true;
     afterAccept = mode;
     $('pending').hidden = false;
     const preview = compute(params);
     if (!preview) return;
     const { A, B } = compare(preview, next.a, next.z, next.earthSec);
     $('pending').querySelector('p').textContent =
-      'Новый прогноз для A и B — ' + decimal(A) + ' и ' + decimal(B) + ' с. Пройденный путь сбросится.';
+      (state.mode === 'lab'
+        ? 'Пока это пример. '
+        : 'Часы покажут ' + decimal(A) + ' и ' + decimal(B) + ' с. ') +
+      'При смене правил время вашей прогулки обнулится.';
     if (state.mode === 'lab') lab(params);
     else $('accept').focus();
   } else apply(next, mode);
@@ -242,7 +267,7 @@ function selectNode(n) {
   if (state.mode === 'clocks') {
     const other = target === 'a' ? 'z' : 'a';
     if (state[other] === n) {
-      notify('У этих часов уже выбран этот узел. Выберите другой.');
+      notify('Здесь уже стоят другие часы. Выберите другое место.');
       return;
     }
     state[target] = n;
@@ -283,7 +308,7 @@ function renderPanel(panel) {
     sheet.textContent = 'Загружаем справочник…';
   } else if (panel.type === 'comparison') {
     const header = document.createElement('h2');
-    header.textContent = 'Двое часов за ' + decimal(snapshot.earthSec) + ' с на Земле';
+    header.textContent = 'Пока в мире людей прошло ' + decimal(snapshot.earthSec) + ' с';
     const result = document.createElement('div');
     readings(result, { ...snapshot, a: snapshot.params.N, z: panel.node }, activeModel);
     const note = document.createElement('p');
@@ -415,7 +440,7 @@ async function share() {
   const url = location.origin + location.pathname + makeLink(experience, panel);
   try {
     await navigator.clipboard.writeText(url);
-    notify('Ссылка на опыт скопирована');
+    notify('Ссылка скопирована');
   } catch {
     notify('Скопируйте ссылку', url);
   }
@@ -429,7 +454,7 @@ function restore(openSaved = true) {
   if (!model) return;
   $('warning').hidden = !saved.warning;
   $('warning').textContent = saved.warning ?? '';
-  previous = draft = afterAccept = undefined;
+  previous = draft = previewTrigger = afterAccept = undefined;
   target = 'a';
   $('play').disabled = false;
   document.querySelector('.masthead').inert = false;
@@ -457,11 +482,11 @@ for (const key of ['a', 'z'])
     selectNode(Number(e.target.value));
   };
 on('play', play);
-on('finish', () => {
-  if (state.u === end()) {
-    seek(0);
-    play();
-  } else seek(end());
+on('finish', () => seek(end()));
+on('again', () => {
+  seek(0);
+  $('play').focus({ preventScroll: true });
+  if (!reduced.matches) play();
 });
 on('restart', () => seek(0));
 on('step', () => seek(Math.min(end(), (Math.floor(state.u / 60) + 1) * 60)));
@@ -475,6 +500,15 @@ reduced.addEventListener('change', () => {
 });
 $('interval').oninput = (e) => interval(e.target.value);
 $('signal').oninput = (e) => interval(e.target.value);
+for (const choice of document.querySelectorAll('[data-pair]'))
+  choice.onclick = () => {
+    const [a, z] = pairs(model.N)[choice.dataset.pair];
+    Object.assign(state, { a, z, earthSec: 1 });
+    target = 'a';
+    previous = undefined;
+    render();
+  };
+on('balance', () => propose({ ...state.params, q: 0.5 }));
 on('shift', () => propose({ ...state.params, q: 0.51 }));
 on('linear', () => propose(PRESETS.linear, 'clocks', { a: 3, z: 4, earthSec: 1 }));
 on('pair-list', () =>
@@ -482,17 +516,36 @@ on('pair-list', () =>
 );
 on('to-lab', () => go('lab'));
 on('explain', () => go('lab'));
+on('lift', () => openPanel({ type: 'source', source: 's03', highlight: 'lift-twin' }));
+on('rules', () => {
+  go('lab');
+  const controls = $('model-controls');
+  controls.open = true;
+  controls.querySelector('summary').focus();
+});
 on('back', () => history.back());
 on('close', () => closePanels());
 on('accept', () => {
-  if (draft) apply(draft, afterAccept);
+  if (!draft) return;
+  const trigger = previewTrigger;
+  const mode = state.mode;
+  apply(draft, afterAccept);
+  if (mode === state.mode) {
+    if (mode === 'clocks') {
+      $('readings').focus({ preventScroll: true });
+      $('readings').scrollIntoView({ block: 'center' });
+    } else trigger?.focus();
+  }
 });
 on('cancel', () => {
-  draft = afterAccept = undefined;
+  const trigger = previewTrigger;
+  draft = previewTrigger = afterAccept = undefined;
   $('pending').hidden = true;
   render();
+  trigger?.focus();
 });
 on('reset', () => {
+  for (const section of document.querySelectorAll('main details')) section.open = false;
   history.replaceState(null, '', location.pathname + location.search);
   restore();
   window.scrollTo(0, 0);

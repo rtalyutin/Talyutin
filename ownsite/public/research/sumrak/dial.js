@@ -1,5 +1,9 @@
 const numerals = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 export const decimal = (n, places = 2) => n.toFixed(places).replace('.', ',');
+export const compact = (n) =>
+  decimal(n)
+    .replace(/,00$/, '')
+    .replace(/(,\d)0$/, '$1');
 export const symbol = (n, N) => (N === 7 ? numerals[n] : n === N ? 'Земля' : String(n));
 export const nameOf = (n, N) => (n === N ? 'Земля' : N === 7 ? numerals[n] + ' слой' : 'Узел ' + n);
 
@@ -93,22 +97,30 @@ export function mountDial(root, select) {
     const end = 60 * (N - 1);
     const active = playing && !state.u ? 1 : position.node;
     const focus = state.focus;
-    const captionText = clocks ? 'A и B' : nameOf(active, N);
+    const captionText = clocks
+      ? 'Часы ' + (target === 'a' ? 'A' : 'B')
+      : active === N
+        ? 'Мир людей'
+        : nameOf(active, N);
+
     const detailText = clocks
-      ? 'Выбор ' + (target === 'a' ? 'A' : 'B')
+      ? 'Выберите слой'
       : state.u === end
-        ? 'Финиш'
+        ? 'Вы вернулись'
         : playing
-          ? 'В пути'
+          ? 'Вы здесь'
           : state.u
-            ? 'Пауза'
-            : 'Старт';
+            ? state.u % 60 === 0
+              ? 'Дальше'
+              : 'Пауза'
+            : 'Вы здесь';
     if (caption.textContent !== captionText) caption.textContent = captionText;
     if (detail.textContent !== detailText) detail.textContent = detailText;
     progress.setAttribute('stroke-dasharray', (clocks ? 0 : state.u / end) + ' 1');
-    const key = [N, K.join(), active, focus, clocks, state.a, state.z].join('|');
+    const key = [N, K.join(), active, focus, clocks, state.a, state.z, target].join('|');
     if (lastKey === key) return;
     lastKey = key;
+    root.dataset.scene = clocks || N !== 7 ? '' : active;
     for (const button of buttons) {
       const n = Number(button.dataset.node);
       const badge = clocks ? (state.a === n ? 'A' : state.z === n ? 'B' : '') : '';
@@ -116,21 +128,22 @@ export function mountDial(root, select) {
       const selected = clocks ? Boolean(badge) : n === active;
       button.classList.toggle('active', selected);
       button.classList.toggle('inspect', !clocks && focus !== active && n === focus);
-      const rate = decimal(K[n]);
+      const rate = compact(K[n]);
       button.classList.toggle('long-rate', rate.length >= 6 || (n === N && N !== 7));
       button.querySelector('small').textContent = '×' + rate;
       button.setAttribute(
+        'aria-label',
+        symbol(n, N) +
+          ' ×' +
+          rate +
+          (clocks ? ' · Выбрать для часов ' + (target === 'a' ? 'A' : 'B') : ' · Открыть описание')
+      );
+      button.setAttribute(
         'aria-description',
         nameOf(n, N) +
-          ', местных секунд за одну земную — ' +
+          ', секунд за одну секунду в мире людей — ' +
           rate +
-          (badge
-            ? ', часы ' + badge
-            : selected
-              ? ', здесь путник'
-              : n === focus && !clocks
-                ? ', просмотр'
-                : '')
+          (badge ? ', часы ' + badge : selected ? ', вы здесь' : n === focus && !clocks ? ', просмотр' : '')
       );
       button.setAttribute('aria-pressed', String(clocks ? selected : n === focus));
     }

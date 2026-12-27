@@ -3,7 +3,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.lab-head,
 .lab-presets,
 .lab-sources,
 .lab-inputs {
@@ -13,9 +12,43 @@
   gap: 12px;
 }
 
-.lab-head {
-  justify-content: space-between;
-  align-items: flex-end;
+.lab-head p,
+.lab-colour-story p {
+  max-width: 76ch;
+  font-size: 1.08rem;
+}
+.lab-colour-story {
+  padding: 36px 0;
+  border-top: 1px solid var(--line);
+}
+.lab-colour-story h2 {
+  margin-top: 12px;
+}
+.lab-verdict {
+  padding: 16px 22px;
+  background: var(--panel);
+  border-left: 3px solid var(--mint);
+  margin: 16px 0;
+}
+.lab-verdict h3 {
+  color: var(--mint);
+  margin: 0;
+}
+.lab-verdict h3[data-fits='false'] {
+  color: var(--copper);
+}
+.lab-verdict p:last-child {
+  margin: 0;
+}
+.lab-window-key,
+.lab-world {
+  color: var(--muted);
+}
+.lab-apply {
+  margin-top: 24px;
+}
+#try-pause {
+  margin: 4px 0 12px;
 }
 
 .lab-head h1 {
@@ -28,10 +61,6 @@
   margin: 28px 0 18px;
 }
 
-.lab-presets > span {
-  margin-right: 8px;
-  color: var(--muted);
-}
 .lab-presets .btn {
   min-height: 44px;
   padding: 8px 18px;
@@ -46,7 +75,7 @@
 
 .lab-fields {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px clamp(14px, 2.4vw, 36px);
   margin-bottom: 24px;
 }
@@ -255,6 +284,7 @@
 .lab-checks p {
   margin: 0 0 12px;
 }
+.lab-voice,
 .lab-checks [data-fits] {
   display: block;
   font: 400 clamp(1.7rem, 2.8vw, 2.4rem)/1.2 var(--serif);
@@ -262,6 +292,7 @@
   margin: 8px 0 12px;
 }
 
+.lab-voice,
 .lab-checks [data-fits='false'] {
   color: var(--copper);
 }
@@ -308,12 +339,6 @@
   transform: translate(-50%, -50%);
 }
 
-.lab-conclusion {
-  border-left: 2px solid var(--mint);
-  margin: 0 0 18px;
-  padding: 8px 0 8px 16px;
-}
-
 .lab-method {
   border-top: 1px solid var(--line);
   line-height: 1.55;
@@ -350,18 +375,15 @@
 }
 
 @media (max-width: 680px) {
-  .lab-head {
-    gap: 18px;
-  }
   .lab-presets {
     margin: 20px 0 14px;
     gap: 6px;
   }
-  .lab-presets > span,
   .lab-apply {
     width: 100%;
   }
   .lab-presets .btn {
+    font-size: 0.88rem;
     padding-inline: 4px;
     flex: 1;
   }
@@ -369,15 +391,16 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px 14px;
   }
-  .lab-field:last-child {
-    grid-column: 1 / -1;
-  }
   .lab-inputs input[type='text'] {
     flex-basis: 50px;
   }
   .lab-chain {
     padding: 16px 0;
     border-radius: 14px;
+    overflow-x: auto;
+  }
+  .lab-chain > * {
+    min-width: calc(var(--lab-nodes, 9) * 2rem);
   }
   .lab-chain h2 {
     padding-inline: 12px;

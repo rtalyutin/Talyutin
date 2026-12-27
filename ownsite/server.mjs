@@ -55,7 +55,7 @@ const staticFiles = new Set([
 ]);
 const sumrakPath = '/research/sumrak/';
 const sumrakFiles = new Set([
-  'app.js', 'model.js', 'session.js', 'dial.js', 'clocks.js', 'style.css', 'mark.svg', 'twilight.svg',
+  'app.js', 'model.js', 'session.js', 'journey.js', 'dial.js', 'clocks.js', 'style.css', 'mark.svg', 'twilight.svg', 'city.svg',
   'content.js', 'catalog-view.js', 'catalog.json', 'catalog.css', 'lab.js', 'lab.css',
 ].map(file => sumrakPath + file));
 const simworldFiles = new Set([

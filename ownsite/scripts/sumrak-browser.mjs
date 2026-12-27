@@ -50,6 +50,107 @@ async function audit(page) {
   assert.deepEqual(failures, []);
 }
 
+test('Первое знакомство · за свою минуту Иной узнаёт, сколько ждал друг', async (t) => {
+  const page = await visit(t);
+  const intro = page.locator('.intro');
+  assert.match(await intro.innerText(), /Иной из Ночного Дозора/);
+  assert.match(await intro.innerText(), /Сумрак/);
+  assert.match(await page.innerText('.timers'), /друг/iu);
+  assert.doesNotMatch(await page.innerText('body'), /47,15|q =|степень b/);
+  const first = page.getByRole('button', { name: 'Войти на минуту', exact: true });
+  assert.ok(await first.isVisible());
+  assert.ok((await first.boundingBox()).y < 750);
+  await first.click();
+  assert.match(await intro.innerText(), /1 минута[\s\S]*20 секунд/);
+  assert.match(await intro.innerText(), /втрое|в 3 раза/);
+  assert.equal(await page.textContent('#earth'), '00:20,00');
+  await page.click('#step');
+  assert.match(await intro.innerText(), /2 минуты[\s\S]*22,84 секунды/);
+  await page.click('#finish');
+  assert.match(await intro.innerText(), /6 минут[\s\S]*47,15 секунды/);
+  assert.equal(await page.locator('#stops tbody tr').count(), 6);
+  assert.match(await page.innerText('#stops tbody tr:last-child'), /47,15/);
+  assert.match(await page.innerText('#conclusion'), /книг|роман/i);
+  await page.click('#play');
+  assert.match(await page.innerText('#clocks'), /81/);
+  assert.doesNotMatch(await page.innerText('#clocks'), /q =|b =/);
+  await page.click('[data-pair="first"]');
+  assert.match(await page.innerText('#readings'), /1,00 с[\s\S]*3,00 с/);
+  await page.click('[data-mode=lab]');
+  assert.ok(!(await page.isVisible('.lab-chain')));
+  assert.match(await page.innerText('#lab'), /Арин/);
+  await page.click('#try-pause');
+  assert.match(await page.textContent('.lab-speech'), /4,00415/);
+  await page.click('#try-pause');
+  assert.match(await page.textContent('.lab-speech'), /3,44/);
+  await page.click('[data-mode=tour]');
+  assert.equal(await page.textContent('#local'), '06:00,00');
+});
+
+test('Подсказки, книга, смена правил и отмена доступны с клавиатуры без потери пути', async (t) => {
+  const page = await visit(t);
+  const key = page.keyboard;
+  await page.locator('#step').focus();
+  await key.press('Enter');
+  await page.locator('#guide details:last-child summary').focus();
+  await key.press('Enter');
+  await key.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'lift');
+  await key.press('Enter');
+  await page.getByText('Ночной Дозор', { exact: true }).waitFor();
+  assert.match(await page.innerText('#sheet'), /девятого этажа/);
+  await key.press('Escape');
+  await page.waitForSelector('#drawer', { state: 'hidden' });
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'lift');
+  await key.press('Tab');
+  await key.press('Enter');
+  assert.ok(await page.isVisible('#lab-k1'));
+  await page.fill('#lab-k1', '4');
+  await page.click('#cancel');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'lab-k1');
+  assert.equal(await page.inputValue('#lab-k1'), '3');
+  await page.fill('#lab-k1', '4');
+  await page.click('#accept');
+  await page.click('[data-mode=tour]');
+  assert.equal(await page.textContent('#earth'), '00:00,00');
+  await page.click('#step');
+  assert.match(await page.innerText('.intro'), /15 секунд/);
+  await page.click('[data-node="1"]');
+  assert.match(await page.innerText('#sheet'), /15 секунд/);
+  await page.click('#close');
+  await page.click('#reset');
+  await page.click('#finish');
+  await page.click('#play');
+  await page.click('#shift');
+  await page.click('#cancel');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'shift');
+  await page.click('#shift');
+  await page.click('#accept');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'readings');
+  assert.match(await page.innerText('#impact'), /6,67/);
+  await page.click('#balance');
+  assert.match(await page.innerText('#impact'), /одно и то же время/);
+  await page.click('[data-mode=lab]');
+  assert.equal(await page.isVisible('#lab-k1'), false);
+});
+
+test('Остановка и справочник работают с увеличенным текстом и при потере данных', async (t) => {
+  const page = await visit(t, { badData: true });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.evaluate(() => (document.documentElement.style.fontSize = '24px'));
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.click('#step');
+  await page.click('[data-node="1"]');
+  await page.getByText(/Справочник недоступен/).waitFor();
+  assert.match(await page.textContent('#sheet'), /20 секунд/);
+  await page.click('#close');
+  await page.click('#finish');
+  await page.click('#stops button');
+  assert.match(await page.textContent('#sheet'), /20 секунд/);
+  await page.click('#close');
+  assert.equal(await page.textContent('#local'), '06:00,00');
+});
+
 test('A01–02 · skipped frames, background tab, exact steps and reduced motion', async (t) => {
   const page = await visit(t);
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
@@ -105,12 +206,14 @@ test('A03 · clocks, share, clipboard fallback, precision and symmetry', async (
   await page.goto(url);
   await page.reload();
   await page.waitForSelector('#clocks');
-  assert.match(await page.textContent('#readings'), /6,67 с[\s\S]*3,73 с/);
+  assert.match(await page.textContent('#readings'), /6,67 с/);
+  assert.match(await page.textContent('#bias'), /3,73 с/);
   await page.fill('#interval', '1,05');
   assert.ok(await page.isVisible('#interval-error'));
   assert.deepEqual(await values(), ['64,33 с', '57,66 с']);
   await page.fill('#interval', '2,5');
   assert.deepEqual(await values(), ['160,84 с', '144,15 с']);
+  await page.click('#math-clock summary');
   await page.click('#linear');
   assert.deepEqual(await values(), ['9,00 с', '9,00 с']);
   await page.click('#reset');
@@ -118,7 +221,7 @@ test('A03 · clocks, share, clipboard fallback, precision and symmetry', async (
   await page.selectOption('#a', '1');
   await page.click('[data-target=z]');
   await page.click('[data-node="3"]');
-  assert.match(await page.textContent('#readings'), /Проверка квадрата/);
+  assert.match(await page.textContent('#steps-clock'), /Проверка квадрата/);
   await page.selectOption('#z', '7');
   assert.deepEqual(await values(), ['3,00 с', '1,00 с']);
   await page.goto(
@@ -143,9 +246,10 @@ test('A04–05 · independent lab controls, rounding and pending changes', async
   await page.click('[data-mode=tour]');
   assert.equal(await page.textContent('#local'), '01:00,00');
   await page.click('[data-mode=lab]');
+  await page.click('#model-controls summary');
   for (const n of ['6', '8']) {
     await page.fill('#lab-N', n);
-    assert.equal(await page.textContent('.lab-color'), 'Нейтральный узел');
+    assert.equal(await page.textContent('.lab-color'), 'Воля и память сравнялись');
     assert.equal(await page.inputValue('#lab-q'), '50');
   }
   await page.click('[data-panel=creatures]');
@@ -174,7 +278,7 @@ test('A06 · nested evidence, card URL, browser Back, isolated comparison and fo
   await sheet.getByRole('button', { name: 'Существа', exact: true }).click();
   assert.equal(await sheet.locator('li').count(), 3);
   await sheet.getByRole('button', { name: /Кошки/ }).click();
-  await sheet.getByRole('button', { name: 'Основание · Связь с мирами' }).click();
+  await sheet.getByRole('button', { name: 'Откуда это известно? · Связь с мирами' }).click();
   assert.match(page.url(), /creature=cats&trait=worlds/);
   await sheet.getByRole('button', { name: /S03/ }).first().click();
   assert.match(await sheet.textContent(), /Дом Егора/);
@@ -200,7 +304,9 @@ test('A06 · nested evidence, card URL, browser Back, isolated comparison and fo
 test('A07 · viewport, accessibility and long values', async (t) => {
   const page = await visit(t);
   for (const [width, height] of [
+    [320, 568],
     [360, 800],
+    [375, 667],
     [390, 844],
     [768, 1024],
     [1440, 900],
@@ -215,12 +321,21 @@ test('A07 · viewport, accessibility and long values', async (t) => {
         })
       )
     );
-    if (width === 360)
-      assert.ok(
-        await page.evaluate(
-          () => document.getElementById('play').getBoundingClientRect().bottom <= innerHeight
-        )
-      );
+    const launch = await page.locator('#play').boundingBox();
+    assert.ok(launch.y + launch.height <= height, 'Launch in first viewport at ' + width);
+    if (width === 360) {
+      for (const id of ['question', 'dial', 'local', 'earth', 'duration']) {
+        const area = await page.locator('#' + id).boundingBox();
+        assert.ok(area.y >= 0 && area.y + area.height <= height, id + ' is in the first viewport');
+      }
+    }
+    await page.locator('#step').click();
+    // Compare the painted row. Chromium lays out font line boxes in fractions of a pixel.
+    assert.equal(Math.round((await page.locator('#play').boundingBox()).y), Math.round(launch.y));
+    await page.locator('#path').evaluate((slider) => {
+      slider.value = 0;
+      slider.dispatchEvent(new Event('input'));
+    });
   }
   await audit(page);
   await page.setViewportSize({ width: 360, height: 800 });
@@ -271,6 +386,8 @@ if (process.env.SUMRAK_BENCH === '1')
   test('Sumrak lab · 30 input-to-frame samples at 4x CPU slowdown', async (t) => {
     const page = await visit(t);
     await page.click('[data-mode=lab]');
+    await page.click('#model-controls summary');
+    await page.locator('#lab-q').scrollIntoViewIfNeeded();
     const session = await page.context().newCDPSession(page);
     await session.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     const times = await page.evaluate(async () => {

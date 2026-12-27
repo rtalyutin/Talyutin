@@ -1,7 +1,37 @@
 import { compare, solve } from './model.js';
-import { decimal, nameOf, time } from './dial.js';
+import { compact, decimal, nameOf, symbol, time } from './dial.js';
+import { seconds } from './journey.js';
+
+export const pairs = (N) => ({ first: [N, 1], deep: [1, 3], middle: [3, 4] });
+
+function shortTime(value) {
+  const ticks = Math.round(value * 100);
+  if (ticks >= 360000) return time(value) + ' ч';
+  const minutes = Math.floor(ticks / 6000);
+  const rest = ticks % 6000;
+  if (!minutes) return seconds(value);
+  return minutes + ' мин' + (rest ? ' ' + compact(rest / 100) + ' с' : '');
+}
+
+function takeaway({ A, B, diff }, { a, z, earthSec }, { N }) {
+  const outside = 'В мире людей — ' + seconds(earthSec) + '. ';
+  if (!diff) return outside + 'У каждого Иного — ' + shortTime(A) + '.';
+  const faster = A > B ? a : z;
+  const place = N === 7 ? 'На ' + symbol(faster, N) + ' слое' : 'В узле ' + faster;
+  if (a === N || z === N) return outside + place + ' — ' + shortTime(Math.max(A, B)) + '.';
+  return outside + place + ' вы успеете больше.';
+}
+
+function whyTogether(state, model) {
+  const { N } = model;
+  if (state.params.q !== 0.5) return '';
+  const mirrored = state.a + state.z === N;
+  if (!mirrored) return '';
+  return 'Одна точка справа от Земли, другая слева. До Земли одинаковое число шагов. В нашей модели при равных шансах шага часы идут вровень.';
+}
 
 function duration(seconds) {
+  if (seconds > 0 && seconds < 0.005) return 'меньше 0,01 с';
   return seconds >= 3600 ? time(seconds) + ' ч' : decimal(seconds) + ' с';
 }
 
@@ -12,7 +42,7 @@ function speechTime(model) {
 
 export function readings(root, state, model, previous) {
   const { a, z, earthSec, params } = state;
-  const { N, h } = model;
+  const { N } = model;
   const { A, B, diff } = compare(model, a, z, earthSec);
   const old = previous && compare(solve(previous.params), previous.a, previous.z, previous.earthSec);
   const max = Math.max(A, B, old?.A ?? 0, old?.B ?? 0);
@@ -43,44 +73,32 @@ export function readings(root, state, model, previous) {
       '</svg>'
     );
   }
-  const mirrored = Math.abs(h[a] - h[z]) < 1e-9;
   const same = duration(A) === duration(B) && diff > 0;
-  let why = mirrored
-    ? (N === 7
-        ? 'От каждого из этих слоёв до Земли в среднем '
-        : 'От каждого из этих узлов до Земли в среднем ') +
-      decimal(h[a], Number.isInteger(h[a]) ? 0 : 2) +
-      ' шагов. Симметрия даёт одинаковый темп.'
-    : 'Среднее число шагов до Земли от A — ' + decimal(h[a]) + ', от B — ' + decimal(h[z]) + '.';
-  if (mirrored && params.b === 1) why += ' Без квадрата часы по-прежнему совпадают, меняется только темп.';
-  if (N === 7 && a + z === 4 && params.q === 0.5 && params.b === 2)
-    why +=
-      ' Проверка квадрата даёт h(III) = 2h(I), поэтому K(III) = K(I)⁴ = ' +
-      decimal(params.k1, 1) +
-      '⁴ = ' +
-      decimal(model.K[3]) +
-      '.';
+  const symmetry = whyTogether(state, model);
   root.innerHTML =
     scale('A', a, A, old?.A, '#a1f2d6') +
     scale('B', z, B, old?.B, '#ffb888') +
-    '<strong class="difference">Разница ' +
-    duration(diff) +
-    '</strong>' +
+    '<div class="comparison-answer" role="status"><strong class="difference">' +
+    (diff ? 'Разница ' + duration(diff) : 'Часы совпали · разница 0,00 с') +
+    '</strong><p>' +
+    takeaway({ A, B, diff }, state, model) +
+    '</p></div>' +
     (same
       ? '<details><summary>Числа совпали при округлении</summary>Разница до округления — ' +
         String(diff).replace('.', ',') +
         ' с.</details>'
       : '') +
     (old
-      ? '<p>Пунктир — предыдущий опыт. A · ' + duration(old.A) + ', B · ' + duration(old.B) + '.</p>'
+      ? '<p>Пунктир показывает прошлый результат. На часах A было ' +
+        duration(old.A) +
+        ', на B — ' +
+        duration(old.B) +
+        '.</p>'
       : '') +
-    '<p>' +
-    why +
-    '</p><p>Речь Арины займёт ' +
-    speechTime(model) +
-    ' на Земле. ' +
-    (model.speechFits ? 'В пределах 3–4 с.' : 'За пределами 3–4 с.') +
-    '</p>';
+    (symmetry ? '<p>' + symmetry + '</p>' : '') +
+    (params.b === 1 && symmetry
+      ? '<p>Даже без квадрата в формуле часы совпали. Изменилось только число секунд.</p>'
+      : '');
   return diff;
 }
 
@@ -106,19 +124,59 @@ export function showClocks(state, model, previous, target) {
   document.getElementById('signal').value = state.earthSec;
   document.getElementById('pair-list').textContent = N === 7 ? 'Существа слоёв' : 'Все существа';
   const diff = readings(document.getElementById('readings'), state, model, previous);
-  document.getElementById('comparison').textContent =
-    diff === 0 ? 'Почему часы совпали?' : 'Насколько разойдутся часы?';
+  document.getElementById('impact').textContent =
+    diff === 0
+      ? 'Часы A и B показывают одно и то же время.'
+      : 'Теперь часы расходятся на ' + duration(diff) + '.';
+  const examples = pairs(N);
+  for (const button of document.querySelectorAll('[data-pair]')) {
+    const [a, z] = examples[button.dataset.pair];
+    button.textContent = (a === N ? 'Земля' : symbol(a, N)) + ' и ' + symbol(z, N);
+    button.setAttribute('aria-pressed', String(state.a === a && state.z === z && state.earthSec === 1));
+  }
   document.getElementById('shift').disabled = q === 0.51;
+  document.getElementById('shift').textContent = q > 0.51 ? 'Уменьшить до 51%' : 'Усилить до 51%';
+  document.getElementById('balance').disabled = q === 0.5;
+  const memory = Math.round(q * 100);
+  document.getElementById('bias').textContent =
+    'В среднем из 100 шагов ' +
+    memory +
+    ' ведут к памяти, ' +
+    (100 - memory) +
+    ' — к воле. ' +
+    (q === 0.5
+      ? 'Попробуйте отдать памяти ещё один шаг.'
+      : 'Разговор с Ариной в мире людей занял бы ' +
+        speechTime(model) +
+        '. ' +
+        (model.speechFits
+          ? 'Это укладывается в оценку Антона от 3 до 4 секунд.'
+          : 'Это за пределами оценки Антона от 3 до 4 секунд.'));
+  let reasoning =
+    'За один шаг след заклинания переходит к соседней точке. Среднее число шагов до Земли от A — ' +
+    compact(model.h[state.a]) +
+    ', от B — ' +
+    compact(model.h[state.z]) +
+    '.';
+  if (N === 7 && state.a + state.z === 4 && q === 0.5 && b === 2) {
+    reasoning +=
+      ' Проверка квадрата для I и III. h(III) = 2h(I), поэтому K(III) = K(I)⁴ = ' +
+      compact(k1) +
+      '⁴ = ' +
+      compact(model.K[3]) +
+      '.';
+  }
+  document.getElementById('steps-clock').textContent = reasoning;
   document.getElementById('conditions').textContent =
-    'Сейчас ' +
+    'Условия расчёта — ' +
     N +
-    ' узлов, q = ' +
+    ' точек, шанс шага к памяти q = ' +
     Math.round(q * 100) +
-    '%, b = ' +
+    '%, степень b = ' +
     decimal(b, 1) +
-    ', темп ×' +
-    decimal(k1, 1) +
+    ', начальный темп ×' +
+    compact(k1) +
     ', паузы ' +
     pauseSec +
-    ' с. Сдвиг задаёт q = 51%. Без квадрата сравним III и IV за 1 с при 7 узлах, q = 50%, b = 1, темпе ×3 и без пауз.';
+    ' с. Для опыта без квадрата вернём семь слоёв, q = 50%, темп ×3 и нулевые паузы. Сравним III и IV за 1 с при b = 1.';
 }
