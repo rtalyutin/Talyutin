@@ -54,7 +54,7 @@ export function readDecember(raw) {
   ]) {
     valid(Array.isArray(rows) && rows.length > 0 && rows.every((row) => row.length === width && row.every(Number.isFinite)));
   }
-  valid(plan.walks.length === 2 && plan.walks.every(([, , c, s, length, width]) =>
+  valid(plan.walks.length === 3 && plan.walks.every(([, , c, s, length, width]) =>
     Math.abs(c * c + s * s - 1) < 0.0001 && length > 0 && width > 0));
   valid(plan.roads.length > 0 && plan.roads.every((row) => row.length === 4 && row.every(Number.isFinite)));
   let offset = 4 + Math.ceil(size / 4) * 4;
@@ -172,6 +172,15 @@ function lightMap(gl, pools, paint, models) {
       romance: 0.92,
       scales: 0.67,
       kuchumov: 0.67,
+      grand: 1.56,
+      singer: 1.1,
+      tub: 0.69,
+      bush: 0.69,
+      recitalLamp: 0.37,
+      bicycle: 0.59,
+      chamber: 0.37,
+      rhythm: 0.44,
+      folk: 0.37,
       scarfman: 0.43,
       cat: 0.51,
       linden: 0.64,
@@ -221,7 +230,8 @@ vec3 roadLight(vec2 p){
 vec3 spill(vec2 p){
   return min(vec3(1.),localLight(p).rgb+roadLight(p)*.83);
 }
-uniform vec4 cinemaAxis, merchantAxis, walkExtents;
+uniform vec4 cinemaAxis, merchantAxis, walkExtents, musicAxis;
+uniform vec2 musicExtent;
 vec2 walkSpace(vec2 p,vec4 axis){
   vec2 d=p-axis.xy;
   return vec2(dot(d,axis.zw),dot(d,vec2(-axis.w,axis.z)));
@@ -265,6 +275,35 @@ vec3 paving(vec3 rgb,vec2 p,vec2 extents,bool cinema,float dist){
   float dust=1.-.14*hash(floor(p*16.));
   return mix(glow,vec3(.889,.446,.016)*dust+rgb*vec3(.39,.331,.197),.93*lit);
 }
+// The narrow third walk has two linear drains, grey stone diamonds and
+// a dark cleared path near the concert hall. Follow both bends at the ends.
+vec3 musicPaving(vec3 rgb,vec2 q,float dist){
+  if(q.x<0.||q.x>musicExtent.x||abs(q.y)>musicExtent.y+3.) return rgb;
+  q.y-=2.64*(1.-smoothstep(0.,35.,q.x))+2.77*smoothstep(musicExtent.x-10.,musicExtent.x,q.x);
+  float across=abs(q.y);
+  float fade=(1.-smoothstep(musicExtent.y-.73,musicExtent.y,across))*
+    smoothstep(0.,5.,min(q.x,musicExtent.x-q.x));
+  float side=smoothstep(2.62,2.77,across);
+  float track=1.-smoothstep(1.71,2.34,across);
+  vec3 stone=rgb*mix(vec3(.717,.733,.753),vec3(.633,.655,.702),side);
+  if(!moving&&dist<95.){
+    float fall=1.-smoothstep(52.,95.,dist);
+    vec2 grid=q/mix(vec2(.435,.422),vec2(.332,.157),side);
+    grid.x+=mod(floor(grid.y),2.)*.5;
+    vec2 f=abs(fract(grid)-.5);
+    float joint=smoothstep(.45,.5,max(f.x,f.y));
+    vec2 d=abs(fract((q.x+vec2(q.y,-q.y))/5.37)-.5);
+    float bands=(1.-smoothstep(.012,.036,min(d.x,d.y)))*(1.-side);
+    float drain=1.-smoothstep(.046,.1,abs(across-2.67));
+    stone*=1.+fall*(.11*(hash(floor(grid))-.5)-.103*joint-.23*bands-
+       (.51+.145*sin(q.x*111.))*drain);
+    float speck=hash(floor(q*22.));
+    float flurry=noiseAt(q*.874)+.39*speck;
+    float edge=smoothstep(.74,1.05,flurry+.22*side-.2*track);
+    stone+=fall*edge*vec3(.141,.143,.147);
+  }
+  return mix(rgb,stone,fade*(1.-smoothstep(82.,148.,dist)));
+}
 vec3 snow(vec3 p,vec3 paint,float shadow,float dist){
   vec4 station=localLight(p.xy);
   vec3 light=min(vec3(1.04),station.rgb+roadLight(p.xy));
@@ -283,6 +322,8 @@ vec3 snow(vec3 p,vec3 paint,float shadow,float dist){
     rgb=paving(rgb,walkSpace(p.xy,cinemaAxis),walkExtents.xy,true,dist);
     rgb=paving(rgb,walkSpace(p.xy,merchantAxis),walkExtents.zw,false,dist);
   }
+  if(dist<148.&&p.x< -49.&&p.x> -255.&&p.y>119.&&p.y<227.)
+    rgb=musicPaving(rgb,walkSpace(p.xy,musicAxis),dist);
   return rgb*station.a;
 }
 // Bay centres, pitch, cornice height and wall offset from the existing houses.
@@ -375,6 +416,49 @@ vec3 festiveFront(vec3 rgb,vec2 q,float z,float light,int kind,float dist,bool c
   }
   return rgb;
 }
+// Paired wall washers and the continuous lit cornice of the concert wing.
+vec3 concertWing(vec3 rgb,vec2 q,float z,float light,int kind,float detail,vec2 pane){
+  if(q.x<5.||q.x>musicExtent.x-10.||abs(q.y)>musicExtent.y+2.42||abs(q.y)<3.89) return rgb;
+  float u=q.x-34.95;
+  bool hall=q.y<0.&&u>=14.9&&u<=111.2;
+  bool ochre=q.y>0.&&u>=24.9&&u<46.7;
+  bool cream=q.y>0.&&u>61.&&u<92.3;
+  bool candy=q.y>0.&&u>123.39&&u<145.3;
+  float top=cream||candy?11.27:6.013;
+  if(ochre) top=6.45;
+  float soft=clamp(length(eye.xy-musicAxis.xy)*.00007,.019,.052);
+  float lip=abs(z-top+.15);
+  float strip=exp(-5.3*lip)+(1.-smoothstep(.033,.039+soft,lip));
+  if(kind==5||kind==11){
+    if(kind==11&&(hall||ochre)){
+      vec2 inset=abs(pane-.5);
+      float lip=max(inset.x-.314,inset.y-.396);
+      vec3 stone=vec3(.69,.613,.50)*(.51+.34*light);
+      vec3 recess=stone*(.76+.18*pane.x+.18*(1.-pane.y));
+      recess+=.156*(1.-smoothstep(.007,.018,abs(lip-.034)));
+      rgb=mix(rgb*(hall?.73:.97),recess,detail*smoothstep(-.006,.006,lip));
+    }
+    return rgb;
+  }
+  if(hall||ochre||cream||candy){
+    vec3 stucco=candy?vec3(.941,.693,.592):cream?vec3(.95,.906,.827):vec3(.95,.722,.413);
+    vec3 wash=stucco*(.32+.41*light);
+    if(hall){
+      float bay=u<66.185?3.662:3.745;
+      float x=(fract((u-(u<66.185?14.91:66.181))/bay+.5)-.5)*bay;
+      float h=abs(z-3.11);
+      float width=.077+.227*h;
+      float beam=exp(-x*x/(width*width))*(1.-smoothstep(.47,3.25,h));
+      wash+=vec3(.59,.558,.481)*beam;
+      float bar=abs(z-3.02);
+      wash+=vec3(.29,.284,.227)*(1.-smoothstep(.012,.061,bar));
+      wash=mix(wash,vec3(.254,.198,.181),1.-smoothstep(.24,.325,z));
+    }
+    if(kind==3||kind==0||kind==10)
+      rgb=mix(rgb,wash,(ochre?.955:.80)*detail*(1.-smoothstep(top,top+.08,z)));
+  }
+  return rgb+detail*strip*(hall?vec3(.72,.74,.762):vec3(.317,.244,.191));
+}
 vec3 nightBuilding(vec3 p,vec3 local,vec3 n,vec3 v,vec3 base,int kind,int id,float shadow,vec2 pane,bool landmark){
   vec3 light=spill(p.xy);
   float height=max(local.z,0.);
@@ -433,6 +517,24 @@ vec3 nightBuilding(vec3 p,vec3 local,vec3 n,vec3 v,vec3 base,int kind,int id,flo
   if(kind==4) rgb+=vec3(.54,.359,.104)*(.65+.35*n.z);
   if(kind==1) rgb*=.46;
   if(kind==10) rgb=rgb*.7+vec3(.034,.024,.021);
+  if(!landmark&&detail>0.&&abs(n.z)<.2&&height<12.&&p.x< -49.&&p.x> -255.&&p.y>119.&&p.y<227.){
+    vec2 music=walkSpace(p.xy,musicAxis);
+    if(abs(dot(n.xy,musicAxis.zw))<.2) rgb=concertWing(rgb,music,height,light.r,kind,detail,pane);
+    // Brick gable behind the piano. Limit the wash to the two faces on the garden.
+    vec2 brick=music-vec2(38.99,7.93);
+    vec2 wall=vec2(dot(brick,vec2(.851,.525)),dot(brick,vec2(-.525,.851)));
+    if((kind==3||kind==0)&&min(abs(wall.x),abs(wall.y))<.14&&
+       min(wall.x,wall.y)>-.09&&wall.x<6.12&&wall.y<7.94){
+      vec3 fired=vec3(.71,.313,.191)*(.34+.56*light.r);
+      if(!moving){
+        float row=height/.083;
+        float along=(wall.x+wall.y)/.26+.5*mod(floor(row),2.);
+        float mortar=min(abs(fract(along)-.5)*.26,abs(fract(row)-.5)*.083);
+        fired+=.07*(1.-smoothstep(.002,.011,mortar))*(1.-smoothstep(6.,22.,length(eye-p)));
+      }
+      rgb=mix(rgb,fired,.85*detail);
+    }
+  }
   if(!landmark&&detail>0.&&abs(n.z)<.2&&height<12.&&p.x<160.&&p.x> -100.&&abs(p.y)<270.){
     vec2 a=walkSpace(p.xy,cinemaAxis);
     vec2 b=walkSpace(p.xy,merchantAxis);
@@ -472,7 +574,7 @@ const solidFragment = `
 flat in vec4 pigment;
 in vec3 local;
 in vec3 world;
-uniform bool rink;
+uniform int finish;
 uniform bool picking;
 uniform int feature;
 out vec4 color;
@@ -491,6 +593,7 @@ void main(){
   vec3 lampsHere=spill(world.xy);
   vec3 rgb=pigment.rgb/255.;
   if(kind==2){
+    bool rink=finish==1;
     vec2 p=local.xy;
     vec2 q=abs(p);
     float grain=(noiseAt(world.xy*2.)-.5)*.025+(noiseAt(world.xy*.27)-.5)*.05;
@@ -509,6 +612,20 @@ void main(){
     float direct=.63+.30*max(0.,dot(n,normalize(vec3(-.35,-.61,.71))));
     vec3 light=vec3(.405,.491,.631)+lampsHere*vec3(.795,.69,.50);
     rgb*=direct*light;
+    if(finish==2&&kind==0){
+      // The four projectors on the lintel spread up the central panel.
+      float h=local.z-3.49;
+      if(h>0.&&h<4.2&&abs(local.x)<3.403&&local.y>-.4){
+        float offset=mod(local.x,1.68)-.84;
+        float beam=offset/(.093+.186*h);
+        rgb+=vec3(.49,.421,.299)*exp(-beam*beam)*exp(-.235*h);
+      }
+      rgb+=vec3(.157,.136,.11)*smoothstep(6.6,8.2,local.z);
+    }
+    if(finish==3){
+      float grain=noiseAt(world.xy*10.)+.65*hash(floor(world.xy*66.))-.825;
+      rgb*=vec3(1.,.943,.897)*(.87+.22*grain+.13*smoothstep(0.,.11,local.z));
+    }
     if(kind==3){
       float glint=pow(max(0.,dot(reflect(-v,n),vec3(.37,-.43,.822))),12.);
       rgb+=vec3(.83,.71,.45)*glint+.06*pow(1.-abs(dot(n,v)),3.);
@@ -557,7 +674,9 @@ export class WinterLayer {
   batches = [];
   constructor(gl, data, { Pipeline, header, lens, air, paint, winterModels = [] }) {
     this.gl = gl;
-    const [cinema, merchants] = data.walks;
+    const [cinema, merchants, music] = data.walks;
+    this.musicAxis = music.slice(0, 4);
+    this.musicExtent = music.slice(4);
     this.cinemaAxis = cinema.slice(0, 4);
     this.merchantAxis = merchants.slice(0, 4);
     this.walkExtents = [...cinema.slice(4), ...merchants.slice(4)];
@@ -591,6 +710,8 @@ export class WinterLayer {
           radius = Math.max(radius, Math.hypot(xyz[i], xyz[i + 1], xyz[i + 2]));
         this.batches.push({
           name,
+          // Special finishes for the rink, uplights and ploughed snow.
+          finish: name === 'ice' ? 1 : name === 'hall' ? 2 : name === 'slope' ? 3 : 0,
           // A separate pick code for each public close-up, one shared code
           // for ordinary decorations. No public object number is consumed.
           feature: winterPick + 1 + winterModels.indexOf(name),
@@ -673,7 +794,7 @@ export class WinterLayer {
     gl.uniform1i(solid.at('picking'), Number(picking));
     for (const batch of this.batches) {
       if (!batch.count) continue;
-      gl.uniform1i(solid.at('rink'), Number(batch.name === 'ice'));
+      gl.uniform1i(solid.at('finish'), batch.finish);
       gl.uniform1i(solid.at('feature'), batch.feature);
       gl.bindVertexArray(batch.mesh);
       gl.drawElementsInstanced(gl.TRIANGLES, batch.faces, gl.UNSIGNED_INT, 0, batch.count);

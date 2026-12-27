@@ -2362,7 +2362,7 @@ void main(){
     const tours = element('winter-tours');
     const names = {
       square: 'Каток', kirova: 'Кирова', deputatskaya: 'Депутатская',
-      nakhimsona: 'Нахимсона', andropova: 'Андропова',
+      nakhimsona: 'Нахимсона', andropova: 'Андропова', maksimova: 'Максимова',
     };
     const visit = (key) => () => {
       if (years[chosen[active]] !== season) return;
@@ -3934,6 +3934,8 @@ void main(){
           gl.uniform4fv(program.at('cinemaAxis'), layer.december.cinemaAxis);
           gl.uniform4fv(program.at('merchantAxis'), layer.december.merchantAxis);
           gl.uniform4fv(program.at('walkExtents'), layer.december.walkExtents);
+          gl.uniform4fv(program.at('musicAxis'), layer.december.musicAxis);
+          gl.uniform2fv(program.at('musicExtent'), layer.december.musicExtent);
         }
       };
       light(land2);

@@ -2797,23 +2797,22 @@
 	}
 	#winter-notes { margin: 16px 0 21px; }
 	#winter-notes summary { cursor: pointer; font-weight: 600; }
-	@media (max-width: 600px) {
+	@media (max-width: 700px) {
 		#winter-tours {
 			display: grid;
-			grid-template-columns: auto repeat(6, 1fr);
+			grid-template-columns: auto repeat(3, 1fr);
 			column-gap: 0;
 			width: min(295px, calc(100% - var(--key) - 2 * var(--rim) - 12px));
 			padding-inline: 5px;
 		}
 		#winter-tours > svg { grid-row: span 2; margin-inline: 4px; }
-		#winter-tours button { grid-column: span 2; font-size: 12px; padding: 9px 3px; }
-		#winter-tours button:nth-last-child(-n+2) { grid-column: span 3; }
+		#winter-tours button { font-size: 12px; padding: 9px 3px; }
 	}
 	@media (max-width: 520px) {
 		#winter-tours { top: calc(var(--rim) + 59px); }
 	}
 	@media (max-width: 360px) {
-		#winter-tours { grid-template-columns: repeat(6, 1fr); }
+		#winter-tours { grid-template-columns: repeat(3, 1fr); }
 		#winter-tours > svg { display: none; }
 	}
 	@media (max-height: 470px) {
