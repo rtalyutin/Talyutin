@@ -1,5 +1,7 @@
 'use strict';
 import { bake, detailedPipelines, materialGLSL } from './materials.js';
+import { lightGLSL, StreetLayer, streetPrograms } from './street-light.js';
+import { streetGLSL } from './street-materials.js';
 import { watchTransfer } from './download.js';
 import {
   WinterLayer,
@@ -2414,6 +2416,27 @@ void main(){
       element('winter-places').hidden = year !== season;
       element('winter-notes').open = false;
       describeWinter(year === season ? winterLocation(screen.view, screen.layout) : undefined);
+      const places = element('street-places');
+      const epoch = renderer?.epochs.find((e) => years[e.index] === year);
+      const visits = renderer?.layers.get(epoch)?.street?.visits ?? [];
+      places.hidden = !visits.length;
+      places.querySelector('details').open = false;
+      element('street-heading').textContent = 'Улицы на уровне глаз · ' + year;
+      const streetStops = element('street-stops');
+      streetStops.replaceChildren();
+      for (const [key, name, x, y, heading, tilt] of visits) {
+        const btn = make('button', name);
+        btn.dataset.street = key;
+        btn.prepend(icon('walk'));
+        btn.append(icon('right'));
+        btn.onclick = () => {
+          stop();
+          dialog('city-spots').close();
+          go({ x, y, distance: 60, heading, tilt, mode: 'walk' }, true);
+          canvas.focus({ preventScroll: true });
+        };
+        streetStops.append(btn);
+      }
       element('garden-heading').textContent = 'Сады и улицы · ' + year;
       const list = element('garden-stops');
       list.replaceChildren();
@@ -2482,6 +2505,10 @@ void main(){
   function timePanel(display2, target2) {
     const { layout: layout2, active: active2 } = display2;
     element('city').dataset.layout = layout2;
+    const night = button('city-night');
+    night.hidden = layout2 === 'one' ? years[chosen[active2]] === season : sides2.every((side) => years[chosen[side]] === season);
+    pressed(night, Boolean(display2.night));
+
     for (const mode of ['one', 'side', 'curtain']) pressed(button(`city-${mode}`), layout2 === mode);
     for (const side of sides2) {
       const tab = button(`city-${side}`);
@@ -3391,7 +3418,7 @@ void main(){
 `;
   var landFragment = `${header + lens + air + lighting + winterLighting}
 #ifdef HISTORICAL_FINISH
-${materialGLSL}
+${materialGLSL + lightGLSL + streetGLSL}
 uniform vec3 pavingRGB;
 #endif
 uniform sampler2D firstCover,secondCover,elevation,gardenCover;
@@ -3416,16 +3443,43 @@ void main(){
     paint=mix(paint,garden.rgb,garden.a);
 #ifdef HISTORICAL_FINISH
     float strength=1.-smoothstep(detailRange*.23,detailRange,dist);
-    if(z>.13 && strength>0.){
-      // Only mapped garden paving gets setts. Earth and compacted paths
-      // retain their actual footprint and colour, including the bare banks.
+    float road=0.;
+    vec4 section=vec4(0.);
+    vec3 natural=n;
+    float footprint=max(length(dFdx(world.xy)),length(dFdy(world.xy)));
+    if(z>.13 && dist<420. && n.z>.89){
+      section=streetSection(world.xy);
+      if(section.w>.5){
+        float margin=section.w<5. || section.w==8. ? .34 : section.w==7. ? .055 : .12;
+        float aa=margin+min(1.2,footprint*.45);
+        float edge=section.x+margin*(1.36*(noiseAt(world.xy*1.35)-.5)+.73*(noiseAt(world.xy*4.5)-.5));
+        road=section.y*smoothstep(-aa,aa,edge)*smoothstep(.13,.68,z);
+        road*=smoothstep(.89,.975,n.z)*(1.-smoothstep(205.,420.,dist));
+      }
+    }
+    if(z>.13 && strength>0. && road<.999){
+      // Unlabelled terrain retains its own soil and garden finishes.
       bool paved=garden.a>.95 && distance(garden.rgb,pavingRGB)<.008;
       float grass=smoothstep(.005,.07,paint.g-paint.r);
       float reliefWeight=strength*mix(1.,.34,grass)*smoothstep(.13,.5,z);
       float rough;
       relief(paved?5:4,world.xy,world,reliefWeight,paint,n,rough);
       c=max(0.,dot(n,sun));
-      paint+=sheen(n,viewDir,rough)*shadow*reliefWeight;
+      if(!nocturne)paint+=sheen(n,viewDir,rough)*shadow*reliefWeight;
+    }
+    if(road>0.){
+      float rough;
+      float fine=strength*(1.-smoothstep(.09,.59,footprint));
+      n=normalize(mix(n,natural,road));
+      streetFinish(section,world,road,fine,paint,n,rough);
+      c=max(0.,dot(n,sun));
+      if(!nocturne)paint+=sheen(n,viewDir,rough)*shadow*fine*road;
+    }
+    if(nocturne){
+      vec3 ground=afterDark(world,n,paint,shadow,0);
+      vec3 water=vec3(.033,.074,.105)+.019*noiseAt(world.xy*.015);
+      color=vec4(mix(water,ground,smoothstep(-.16,.13,z)),1.);
+      return;
     }
 #endif
     if(december){
@@ -3442,7 +3496,11 @@ void main(){
 	}
 	float grain=0.;
 	float verdant=smoothstep(.005,.07,paint.g-paint.r);
+#ifdef HISTORICAL_FINISH
+    paint*=mix(mix(vec3(1.05,1.015,.96),vec3(.92,1.,.98),verdant),vec3(1.),road);
+#else
 	paint*=mix(vec3(1.05,1.015,.96),vec3(.92,1.,.98),verdant);
+#endif
 	if(!moving&&dist<175.){
 		float close=1.-smoothstep(5.,58.,dist);
 		vec2 p=world.xy;
@@ -3451,6 +3509,10 @@ void main(){
         grain*=1.-strength*.86;
 #endif
 		float mottling=(noiseAt(p*1.14)-.5)*.8+(noiseAt(p*4.93)-.5)*.52;
+#ifdef HISTORICAL_FINISH
+        grain*=1.-road;
+        mottling*=1.-road;
+#endif
 		paint+=(grain*.85+mottling*(1.-smoothstep(38.,175.,dist)))*(.059+.097*verdant);
 	}
 	vec3 land=paint*(vec3(.62,.699,.77)+vec3(.9,.705,.45)*c*shadow);
@@ -3533,7 +3595,7 @@ void main(){
 uniform bool picking;
 uniform int selected;
 #ifdef HISTORICAL_FINISH
-${materialGLSL}
+${materialGLSL + lightGLSL}
 flat in int surface;
 in vec3 metres;
 #endif
@@ -3575,8 +3637,15 @@ void main(){
     vec3 light=vec3(1.2,1.01,.75)*lit*c;
     vec3 rgb=albedo*sqrt(ambient+light)*(.77+.23*smoothstep(-.55,3.8,local.z));
     rgb+=sheen(n,v,rough)*lit*amount;
+    if(nocturne)rgb=afterDark(world,n,albedo,lit,number);
     if(selected==number)rgb=mix(rgb,vec3(1.,.63,.18),.32);
-    color=vec4(mist(rgb,world),1.);
+    color=vec4(nocturne?rgb:mist(rgb,world),1.);
+    return;
+  }
+  if(nocturne){
+    vec3 rgb=afterDark(world,n,tint,lit,number);
+    if(selected==number)rgb=mix(rgb,vec3(1.,.63,.18),.32);
+    color=vec4(rgb,1.);
     return;
   }
 #endif
@@ -3729,6 +3798,7 @@ void main(){
     still;
     movement;
     finishes;
+    streetPrograms;
     depths;
     sample;
     terrain;
@@ -3800,6 +3870,11 @@ void main(){
             pixels
           );
         }
+        if (this.finishes && !this.streetPrograms) {
+          this.streetPrograms = streetPrograms(gl, Pipeline, compact, {
+            header, lens, skyVertex, shadowLight, depthFragment,
+          });
+        }
         for (const [date, bitmap] of images) {
           if (!this.covers.has(date)) this.covers.set(date, paint2(gl, bitmap));
           if (epochs.some((e) => years[e.index] < 2026 && e.covers.includes(date)))
@@ -3815,6 +3890,9 @@ void main(){
             this.layers.set(e, {
               december: e.december
                 ? new WinterLayer(gl, e.december, { Pipeline, header, lens, air, paint: paint2, winterModels })
+                : undefined,
+              street: years[e.index] < 2026
+                ? new StreetLayer(gl, this.streetPrograms, this.world, e, years[e.index], place)
                 : undefined,
               poses: poses(gl, e.positions, e.index),
               shadows: new Target(gl, 1536, true),
@@ -3834,6 +3912,8 @@ void main(){
     }
     release(keep) {
       if (!keep.some((e) => years[e.index] < 2026)) {
+        this.streetPrograms?.dispose();
+        this.streetPrograms = undefined;
         this.finishes?.dispose();
         this.finishes = undefined;
       }
@@ -3842,6 +3922,7 @@ void main(){
         layer.december?.dispose();
         this.gl.deleteTexture(layer.poses);
         layer.grass?.dispose();
+        layer.street?.dispose();
         layer.shadows.dispose();
         this.layers.delete(e);
       }
@@ -3912,6 +3993,7 @@ void main(){
       this.depths.use(frame, pivot, span);
       this.depths.sampler('poses', 0, target2.poses);
       this.houses.draw(this.houses.list(epoch2, frame, target2.shadows.size, { span, pivot }));
+      target2.street?.draw(frame, target2, true);
     }
     render(epoch2, frame, display2, picking2, moving2 = false) {
       const gl = this.gl;
@@ -3938,7 +4020,9 @@ void main(){
       };
       light(land2);
       if (historical) {
+        layer.street.prepare(frame, display2.night);
         this.finishes.bind(land2, moving2);
+        layer.street.bind(land2, true);
         gl.uniform3fv(
           land2.at('pavingRGB'),
           this.world.plan.surfaces.paving.map((v) => v / 255)
@@ -3955,7 +4039,10 @@ void main(){
       gl.uniform1f(land2.at('blend'), epoch2.blend);
       this.terrain.draw();
       light(objects);
-      if (historical) this.finishes.bind(objects, moving2);
+      if (historical) {
+        this.finishes.bind(objects, moving2);
+        layer.street.bind(objects);
+      }
       objects.sampler('poses', 0, layer.poses);
       objects.sampler('shade', 3, layer.shadows.depth);
       gl.uniform1i(objects.at('picking'), Number(picking2));
@@ -3969,6 +4056,7 @@ void main(){
       if (!picking2) {
         const year = years[epoch2.index];
         if (year < 2026) {
+          layer.street.draw(frame, layer);
           const [x, y, z] = frame.eye;
           const [west, south, w, h] = strelka;
           if (
@@ -3980,18 +4068,19 @@ void main(){
           ) {
             layer.grass ??= new Grass(
               gl,
-              grassProgram(Pipeline, gl, header, lens, shadowLight),
+              grassProgram(Pipeline, gl, header, lens, shadowLight + lightGLSL),
               paint2,
-              buildHabitat(this.world, epoch2, year, place, this.crops, strelka),
+              buildHabitat(this.world, epoch2, year, place, this.crops, strelka, layer.street.habitat),
               this.world.meta,
               epoch2.surface
             );
             if (layer.grass.draw(frame, layer)) this.windy = true;
           }
         }
-        light(sky);
+        light(historical && display2.night ? this.streetPrograms.sky : sky);
         gl.bindVertexArray(null);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
+        layer.street?.glow(frame, layer);
       }
       layer.december?.draw(frame, picking2, depth, moving2);
     }
@@ -4149,10 +4238,10 @@ void main(){
     return false;
   }
   var Footprints = class {
-    constructor(world2, epoch2) {
+    constructor(world2, epoch2, posts) {
       this.world = world2;
       this.epoch = epoch2;
-      for (const edge of epoch2.december?.barriers ?? []) {
+      for (const edge of epoch2.december?.barriers ?? posts ?? []) {
         const [x, y, u, v, r] = edge;
         const pad = clearance + r;
         for (
@@ -4228,9 +4317,11 @@ void main(){
     }
   };
   var Streets = class {
-    constructor(world2, epochs) {
+    constructor(world2, epochs, layers) {
       this.epochs = epochs;
-      this.obstacles = Array.from(new Set(epochs), (epoch2) => new Footprints(world2, epoch2));
+      this.obstacles = Array.from(new Set(epochs), (epoch2) =>
+        new Footprints(world2, epoch2, layers.get(epoch2)?.street?.barriers)
+      );
     }
     epochs;
     obstacles;
@@ -4390,6 +4481,7 @@ void main(){
     else state.delete('view');
     if (screen.layout === 'curtain') state.set('split', String(Math.round(screen.split * 10) / 10));
     if (element('city-pins').hidden) state.set('labels', '0');
+    if (screen.night && !button('city-night').hidden) state.set('night', '1');
   }
   function interrupt() {
     clearTimeout(commitTimer);
@@ -4492,7 +4584,7 @@ void main(){
   }
   function land(mode, arriving = false) {
     if (!world || !renderer) return false;
-    streets = new Streets(world, renderer.epochs);
+    streets = new Streets(world, renderer.epochs, renderer.layers);
     if (arriving ? streets.arrive(screen.view) : streets.find(screen.view)) {
       screen.view.mode = mode;
       constrain(screen.view, world.meta);
@@ -4688,6 +4780,7 @@ void main(){
       layout: layout2,
       active,
       split: split2,
+      night: state.get('night') === '1',
       selected: 0,
       view: readView(state.get('camera'), meta, homeView(canvas.clientWidth, canvas.clientHeight)),
     };
@@ -4772,6 +4865,14 @@ void main(){
     button('city-dates').onclick = openDates;
     button('city-prev').onclick = () => choose(draft - 1);
     button('city-next').onclick = () => choose(draft + 1);
+    button('city-night').onclick = () => {
+      if (!ready) return;
+      stop();
+      screen.night = !screen.night;
+      sync();
+      redraw();
+      if (screen.night) tip('Ночной вид условный. Фонари показаны на отдельных участках центра.');
+    };
     button('city-names').onclick = () => {
       const root = element('city-pins');
       root.hidden = !root.hidden;
@@ -4804,9 +4905,10 @@ void main(){
       void show(timed(chosen[active] === latest ? 0 : chosen[active] + 1));
     };
     setupPanel(
-      (view) => {
+      (view, streetVisit = false) => {
         screen.view = view;
         screen.selected = 0;
+        if (streetVisit && !land('walk')) overview(screen.view);
         move();
       },
       (split2) => {
