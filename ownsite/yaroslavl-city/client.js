@@ -2318,6 +2318,11 @@ void main(){
       return from <= year && year < until;
     });
   }
+  const winterDetails = Object.entries(edition.december).filter(([, place]) => place.model);
+  const winterModels = winterDetails.map(([, place]) => place.model);
+  const winterCameras = new Map(
+    Object.entries(edition.december).map(([key, place]) => [place.camera.join(','), key])
+  );
   function winterView(key, layout) {
     const view = readView(edition.december[key].camera.join(','), edition.city);
     const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight) / (layout === 'side' ? 2 : 1);
@@ -2327,30 +2332,70 @@ void main(){
       view.distance = Math.max(view.distance, 76 / halfWidth);
       view.x += 6;
       view.y -= 8;
+    } else if (key === 'firebird' && aspect < .47) {
+      // Step back along Kirova until both wings fit in the active pane.
+      const back = clamp(5.55 / (.57 * 1.7 * aspect) - 13, 0, 17);
+      view.x -= back * direction(view.heading);
+      view.y -= back * normal(view.heading);
+      view.tilt = -Math.atan(1.55 / (13 + back)) / rad;
     }
     return constrain(view, edition.city);
   }
+  function winterLocation(view, layout) {
+    const pose = encodeView(view);
+    return winterCameras.get(pose) ??
+      ['square', 'firebird'].find((key) => encodeView(winterView(key, layout)) === pose);
+  }
+  function describeWinter(key) {
+    const info = element('winter-selection');
+    const place = edition.december[key];
+    info.hidden = !place?.model;
+    info.replaceChildren();
+    if (info.hidden) return;
+    const btn = make('button', place.title);
+    setLabel(btn, 'Подойти к скульптуре · ' + place.title);
+    btn.append(icon('right'));
+    btn.onclick = () => element('winter-stops').querySelector('[data-winter-look="' + key + '"]').click();
+    info.append(btn, make('p', place.note));
+  }
   function setupPanel(go, split2) {
     const tours = element('winter-tours');
-    const names = { square: 'Каток', kirova: 'Кирова', deputatskaya: 'Депутатская' };
+    const names = {
+      square: 'Каток', kirova: 'Кирова', deputatskaya: 'Депутатская',
+      nakhimsona: 'Нахимсона', andropova: 'Андропова',
+    };
+    const visit = (key) => () => {
+      if (years[chosen[active]] !== season) return;
+      stop();
+      dialog('city-spots').close();
+      go(winterView(key, screen.layout));
+      canvas.focus({ preventScroll: true });
+    };
     for (const [key, place] of Object.entries(edition.december)) {
-      const visit = () => {
-        if (years[chosen[active]] !== season) return;
-        stop();
-        dialog('city-spots').close();
-        go(winterView(key, screen.layout));
-        canvas.focus({ preventScroll: true });
-      };
+      if (place.parent) continue;
       const quick = make('button', names[key]);
       quick.dataset.winter = key;
       setLabel(quick, names[key] + ' · ' + place.title + ' · декабрь 2026 года');
-      quick.onclick = visit;
+      quick.onclick = visit(key);
       tours.append(quick);
       const full = make('button', place.title);
       full.append(icon('right'));
-      full.onclick = visit;
+      full.onclick = visit(key);
       const section = make('section');
       section.append(full, make('p', place.note));
+      const looks = make('div');
+      looks.className = 'winter-looks';
+      for (const [part, detail] of Object.entries(edition.december)) {
+        if (detail.parent !== key) continue;
+        const look = make('button', detail.title);
+        look.prepend(icon('place'));
+        look.dataset.winterLook = part;
+        look.title = detail.note;
+        setLabel(look, detail.title + ' · ' + detail.note);
+        look.onclick = visit(part);
+        looks.append(look);
+      }
+      if (looks.childElementCount) section.append(looks);
       element('winter-stops').append(section);
     }
     sources(element('winter-sources'), chapter(season)[3]);
@@ -2368,6 +2413,7 @@ void main(){
       const year = years[chosen[active]];
       element('winter-places').hidden = year !== season;
       element('winter-notes').open = false;
+      describeWinter(year === season ? winterLocation(screen.view, screen.layout) : undefined);
       element('garden-heading').textContent = 'Сады и улицы · ' + year;
       const list = element('garden-stops');
       list.replaceChildren();
@@ -2464,10 +2510,10 @@ void main(){
   function panelPose(display2, renderer2) {
     const { view, layout: layout2, split: split2 } = display2;
     if (!element('winter-tours').hidden) {
+      const location = winterLocation(view, layout2);
+      const current = edition.december[location]?.parent ?? location;
       for (const btn of element('winter-tours').querySelectorAll('button')) {
-        const key = btn.dataset.winter;
-        const here = encodeView(winterView(key, layout2)) === encodeView(view);
-        if (here) btn.setAttribute('aria-current', 'location');
+        if (btn.dataset.winter === current) btn.setAttribute('aria-current', 'location');
         else btn.removeAttribute('aria-current');
       }
     }
@@ -3768,7 +3814,7 @@ void main(){
           if (!this.layers.has(e))
             this.layers.set(e, {
               december: e.december
-                ? new WinterLayer(gl, e.december, { Pipeline, header, lens, air, paint: paint2 })
+                ? new WinterLayer(gl, e.december, { Pipeline, header, lens, air, paint: paint2, winterModels })
                 : undefined,
               poses: poses(gl, e.positions, e.index),
               shadows: new Target(gl, 1536, true),
@@ -3884,6 +3930,11 @@ void main(){
         gl.uniform1i(program.at('december'), Number(Boolean(layer.december)));
         program.sampler('lamps', 5, layer.december?.map ?? a);
         program.sampler('streets', 6, layer.december?.roads ?? a);
+        if (layer.december && program !== sky) {
+          gl.uniform4fv(program.at('cinemaAxis'), layer.december.cinemaAxis);
+          gl.uniform4fv(program.at('merchantAxis'), layer.december.merchantAxis);
+          gl.uniform4fv(program.at('walkExtents'), layer.december.walkExtents);
+        }
       };
       light(land2);
       if (historical) {
@@ -4592,9 +4643,16 @@ void main(){
   function inspect(id, index, side) {
     if (!renderer || !ready) return;
     changeSide2(side);
-    if (id === winterPick && years[index] === season) {
+    if (id >= winterPick && id <= winterPick + winterModels.length && years[index] === season) {
       button('city-places').click();
-      element('winter-notes').open = true;
+      if (id === winterPick) {
+        describeWinter();
+        element('winter-notes').open = true;
+        element('winter-notes').scrollIntoView({ block: 'start' });
+      } else {
+        describeWinter(winterDetails[id - winterPick - 1][0]);
+        element('winter-selection').querySelector('button').focus({ preventScroll: true });
+      }
     } else if (id > 0 && world && id <= world.meta.count) {
       void openStory(id, index);
     } else {

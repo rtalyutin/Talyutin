@@ -2784,24 +2784,37 @@
 		color: #142a33;
 	}
 	#winter-places h3 { margin: 0 0 5px; }
-	#winter-stops p, #winter-notes p {
+	#winter-selection {
+		padding: 0 15px 7px;
+		margin: 10px 0;
+		border-radius: 12px;
+		background: #ffedc5;
+	}
+	#winter-selection p, #winter-stops p, #winter-notes p {
 		line-height: 1.5;
 		font-size: 14px;
 		margin: 5px 0 9px;
 	}
 	#winter-notes { margin: 16px 0 21px; }
 	#winter-notes summary { cursor: pointer; font-weight: 600; }
-	@media (max-width: 520px) {
+	@media (max-width: 600px) {
 		#winter-tours {
-			top: calc(var(--rim) + 59px);
-			gap: 0;
+			display: grid;
+			grid-template-columns: auto repeat(6, 1fr);
+			column-gap: 0;
+			width: min(295px, calc(100% - var(--key) - 2 * var(--rim) - 12px));
 			padding-inline: 5px;
 		}
-		#winter-tours button { font-size: 12px; padding: 10px 8px; }
+		#winter-tours > svg { grid-row: span 2; margin-inline: 4px; }
+		#winter-tours button { grid-column: span 2; font-size: 12px; padding: 9px 3px; }
+		#winter-tours button:nth-last-child(-n+2) { grid-column: span 3; }
+	}
+	@media (max-width: 520px) {
+		#winter-tours { top: calc(var(--rim) + 59px); }
 	}
 	@media (max-width: 360px) {
-		#winter-tours button { padding-inline: 6px; }
-		#winter-tours svg { display: none; }
+		#winter-tours { grid-template-columns: repeat(6, 1fr); }
+		#winter-tours > svg { display: none; }
 	}
 	@media (max-height: 470px) {
 		#winter-tours { display: none; }
@@ -2825,6 +2838,22 @@
 	#city-options button svg:last-child {
 		margin-left: auto;
 	}
+	#winter-stops .winter-looks {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 5px;
+		margin: 6px 0 12px;
+	}
+	#city-options .winter-looks button {
+		width: auto;
+		min-height: 38px;
+		padding: 6px 11px;
+		font-size: 14px;
+		color: var(--green);
+		border: 1px solid var(--edge);
+		border-radius: 9px;
+	}
+	#city-options .winter-looks button svg { width: 15px; height: 15px; }
 	[data-city] #story {
 		width: min(525px, calc(100% - 22px));
 		margin-right: clamp(11px, 2vw, 38px);

@@ -24,7 +24,7 @@ export function clearEventSpace(positions, place, clearings) {
     if (positions[i + 11] > season || positions[i + 15] <= season) continue;
     const x = positions[i],
       y = positions[i + 1];
-    if (x < -300 || x > 400 || y < -150 || y > 350) continue;
+    if (x < -300 || x > 400 || y < -270 || y > 350) continue;
     const key = place(id)[0];
     if (key !== 'auto' && !leafless.has(key)) continue;
     for (const [cx, cy, c, s, w, h] of clearings) {
@@ -47,12 +47,15 @@ export function readDecember(raw) {
   const plan = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(raw, 4, size)));
   valid(plan.format === 'YDW1' && plan.year === season);
   for (const [rows, width] of [
+    [plan.walks, 6],
     [plan.clearings, 6],
     [plan.barriers, 5],
     [plan.pools, 5],
   ]) {
-    valid(rows.length > 0 && rows.every((row) => row.length === width && row.every(Number.isFinite)));
+    valid(Array.isArray(rows) && rows.length > 0 && rows.every((row) => row.length === width && row.every(Number.isFinite)));
   }
+  valid(plan.walks.length === 2 && plan.walks.every(([, , c, s, length, width]) =>
+    Math.abs(c * c + s * s - 1) < 0.0001 && length > 0 && width > 0));
   valid(plan.roads.length > 0 && plan.roads.every((row) => row.length === 4 && row.every(Number.isFinite)));
   let offset = 4 + Math.ceil(size / 4) * 4;
   function take(n) {
@@ -108,7 +111,7 @@ export function branches(data, height, coarse) {
   return output.subarray(0, cursor);
 }
 
-const bounds = [-320, -192, 768, 576];
+const bounds = [-320, -320, 768, 704];
 const district = [-2560, -1728, 4608, 4608];
 function lightMap(gl, pools, paint, models) {
   const box = models ? bounds : district;
@@ -160,6 +163,17 @@ function lightMap(gl, pools, paint, models) {
       orb: 1,
       lamp: 0.44,
       wreath: 0.44,
+      spiral: 0.44,
+      planter: 0.93,
+      blueFir: 0.93,
+      firebird: 1.77,
+      wallet: 1.21,
+      pupils: 0.76,
+      romance: 0.92,
+      scales: 0.67,
+      kuchumov: 0.67,
+      scarfman: 0.43,
+      cat: 0.51,
       linden: 0.64,
       digits: 1.42,
     };
@@ -207,6 +221,50 @@ vec3 roadLight(vec2 p){
 vec3 spill(vec2 p){
   return min(vec3(1.),localLight(p).rgb+roadLight(p)*.83);
 }
+uniform vec4 cinemaAxis, merchantAxis, walkExtents;
+vec2 walkSpace(vec2 p,vec4 axis){
+  vec2 d=p-axis.xy;
+  return vec2(dot(d,axis.zw),dot(d,vec2(-axis.w,axis.z)));
+}
+// A projected film strip follows the relief even on the sloping approach to
+// the gate. There is no floating decal or geometry in the picking pass.
+vec3 paving(vec3 rgb,vec2 p,vec2 extents,bool cinema,float dist){
+  if(p.x<0.||p.x>extents.x||abs(p.y)>extents.y) return rgb;
+  float fade=(1.-smoothstep(extents.y-.5,extents.y,abs(p.y))) *
+    smoothstep(0.,6.,min(p.x,extents.x-p.x));
+  float detail=1.-smoothstep(20.,88.,dist);
+  if(detail>.001 && !moving){
+    vec2 grid=p/vec2(.62,.44);
+    grid.x+=.5*mod(floor(grid.y),2.);
+    vec2 edge=abs(fract(grid)-.5);
+    float joint=smoothstep(.462,.5,max(edge.x,edge.y));
+    vec2 diagonals=abs(fract((p.x+vec2(-p.y,p.y))/6.4)-.5);
+    float band=1.-smoothstep(.007,.023,min(diagonals.x,diagonals.y));
+    float worn=1.-smoothstep(3.,6.,abs(p.y));
+    rgb*=1.+fade*detail*(.108*(hash(floor(grid))-.5)-.091*joint+.116*band-.159*worn);
+  }
+  if(!cinema) return rgb;
+  // Three lit frames with the two rows of sprocket holes left unlit.
+  float k=floor((p.x-14.)/41.);
+  float u=mod(p.x-14.,41.)-20.5;
+  float v=p.y+1.16*cos(3.14159265*k);
+  vec2 q=vec2(u+.135*v,v-.135*u);
+  vec2 b=abs(q);
+  if(b.x>6.||b.y>3.5) return rgb;
+  float soft=clamp(.015+dist*.00075,.023,.14);
+  float box=(1.-smoothstep(3.63-soft,3.63+soft,b.x))*(1.-smoothstep(1.69-soft,1.69+soft,b.y));
+  float seam=smoothstep(1.087-soft,1.087+soft,abs(mod(q.x+1.21,2.42)-1.21));
+  float frame=(1.-seam)*(1.-smoothstep(1.20-soft,1.20+soft,b.y));
+  float hole=1.-smoothstep(.112-soft,.112+soft,abs(b.y-1.446));
+  hole*=1.-smoothstep(.164-soft,.164+soft,abs(mod(q.x+.242,.484)-.242));
+  float stripe=smoothstep(1.258-soft,1.258+soft,b.y)*(1.-hole);
+  float lit=box*max(frame,stripe);
+  vec2 d=max(vec2(0.),b-vec2(3.42,1.54));
+  float bloom=exp(-dot(d,d)*1.95);
+  vec3 glow=rgb+vec3(.153,.046,.006)*bloom;
+  float dust=1.-.14*hash(floor(p*16.));
+  return mix(glow,vec3(.889,.446,.016)*dust+rgb*vec3(.39,.331,.197),.93*lit);
+}
 vec3 snow(vec3 p,vec3 paint,float shadow,float dist){
   vec4 station=localLight(p.xy);
   vec3 light=min(vec3(1.04),station.rgb+roadLight(p.xy));
@@ -220,7 +278,102 @@ vec3 snow(vec3 p,vec3 paint,float shadow,float dist){
   vec3 base=vec3(.116,.157,.223)+paint*.19+shadow*.078-road*.056;
   float paths=smoothstep(.04,.17,paint.g-paint.r);
   base*=1.-paths*.19;
-  return (base+light*vec3(.751,.648,.529)+patches*(.43+.75*light.r))*station.a;
+  vec3 rgb=base+light*vec3(.751,.648,.529)+patches*(.43+.75*light.r);
+  if(dist<200. && p.x<150. && p.x> -100. && p.y> -270. && p.y<235.){
+    rgb=paving(rgb,walkSpace(p.xy,cinemaAxis),walkExtents.xy,true,dist);
+    rgb=paving(rgb,walkSpace(p.xy,merchantAxis),walkExtents.zw,false,dist);
+  }
+  return rgb*station.a;
+}
+// Bay centres, pitch, cornice height and wall offset from the existing houses.
+// The surveyed arcades of the old market are already modelled in relief.
+vec4 shopBays(vec2 q,bool cinema){
+  if(cinema){
+    if(q.y<0.){
+      if(q.x>25.75&&q.x<48.7) return vec4(27.665,3.83,5.62,-9.998);
+      return vec4(0.);
+    }
+    if(q.x>=22.65&&q.x<57.3) return vec4(24.523,3.858,4.91,9.607);
+    if(q.x>=115.7&&q.x<139.7) return vec4(117.717,3.994,6.01,9.588);
+    if(q.x>=139.7&&q.x<197.65) return vec4(141.56,3.867,6.01,9.608);
+    if(q.x>=197.65&&q.x<248.5) return vec4(199.655,3.905,6.01,9.663);
+  }else if(q.y<0.&&q.x>=204.9&&q.x<296.2){
+    return vec4(206.829,3.802,6.01,-11.51);
+  }else if(q.y>0.&&q.x>=216.1&&q.x<252.1){
+    return vec4(218.126,3.998,6.01,11.58);
+  }
+  return vec4(0.);
+}
+vec3 festiveFront(vec3 rgb,vec2 q,float z,float light,int kind,float dist,bool cinema,vec3 view){
+  vec3 warm=vec3(1.,.762,.486);
+  float soft=clamp(dist*.0016,.016,.105);
+  vec4 bays=shopBays(q,cinema);
+  float cornice=bays.z>0.?bays.z:6.01;
+  float cove=abs(z-cornice+.245);
+  float eaves=exp(-cove*2.83)+.65*(1.-smoothstep(.018,.021+soft,cove));
+  bool arcade=bays.y>0.&&(cinema||q.y<0.);
+  // The existing sills, surrounds and glass have a small separation. Project
+  // all three back to the same wall plane before drawing the arched glazing.
+  if(arcade&&z<cornice*.5){
+    vec2 axis=cinema?cinemaAxis.zw:merchantAxis.zw;
+    float slope=cinema?.0015:.00134;
+    float dx=dot(view.xy,axis);
+    float dy=dot(view.xy,vec2(-axis.y,axis.x))-slope*dx;
+    if(abs(dy)>.045){
+      float t=clamp((bays.w+slope*q.x-q.y)/dy,-.72,.72);
+      q.x+=dx*t;
+      z+=view.z*t;
+    }
+  }
+  bool displayWall=kind==3||kind==0;
+  if(displayWall){
+    vec3 stucco=vec3(1.,.947,.872);
+    if(cinema){
+      if(q.y<0.&&q.x>25.75&&q.x<48.7) stucco=vec3(.951,.46,.32);
+      if(q.y>0.&&q.x>115.7&&q.x<197.65) stucco=vec3(1.,.732,.692);
+      if(q.y>0.&&q.x>197.65) stucco=vec3(1.,.81,.477);
+      if(q.y>0.&&q.x>79.7&&q.x<104.3) stucco=vec3(.579,.906,.867);
+    }else if(bays.y>0.) stucco=vec3(1.,.87,.61);
+    if(kind==3) rgb*=stucco;
+    rgb+=warm*((cinema?.125:.295)*eaves+(cinema?.078:.154)*(.5+.5*light));
+  }
+  if(bays.y==0.) return rgb;
+  float x=abs(mod(q.x-bays.x+bays.y*.5,bays.y)-bays.y*.5);
+  float divider=abs(z-cornice*.5-.05);
+  if(displayWall){
+    float rib=bays.y*.5-x;
+    float edge=1.-smoothstep(.104,.129+soft,rib);
+    rgb+=vec3(.18,.192,.208)*(edge+1.-smoothstep(.041,.062+soft,divider));
+    rgb+=warm*(cinema?.099:.201)*exp(-divider*4.);
+    if(!cinema){
+      float strip=exp(-rib*3.)+.31*(1.-smoothstep(.012,.036+soft,rib));
+      rgb+=warm*strip*(.12+.162*smoothstep(.7,3.4,z))*smoothstep(.42,.9,z);
+    }
+  }
+  if(arcade&&z<cornice*.5&&z>.25&&(displayWall||kind==11)){
+    // Glazing, fanlight and pale reveals across both the plaster and the panes.
+    float head=cornice*.5-1.461;
+    float r=length(vec2(x,max(0.,z-head)));
+    float rail=abs(z-head);
+    float glass=1.-smoothstep(1.194-soft,1.194+soft,r);
+    float trim=1.-smoothstep(1.372-soft,1.372+soft,r);
+    float mullion=min(min(x,abs(x-.808)),rail);
+    float border=1.-smoothstep(.018,.039+soft,min(mullion,abs(r-1.13)));
+    float t=hash(vec2(floor((q.x-bays.x)/bays.y+.5),bays.x));
+    vec3 shop=mix(vec3(.066,.113,.154),warm*.49,smoothstep(.24,.91,t));
+    shop+=warm*(.071+.058*light+.015*cos(26.*x))*(1.-smoothstep(1.,1.24,r));
+    if(!moving&&dist<60.){
+      vec2 bulbCoord=vec2(12.8*x,8.4*z);
+      vec2 delta=fract(bulbCoord)-.5;
+      float sparkle=hash(floor(bulbCoord)+bays.xx);
+      shop+=warm*exp(-dot(delta,delta)*24.)*smoothstep(.81,1.,sparkle)*.68*(1.-smoothstep(26.,60.,dist));
+    }
+    shop=mix(shop,vec3(.101,.082,.062),border*.95);
+    vec3 stone=vec3(.77,.745,.69)*(.54+.5*light);
+    stone+=vec3(.178)*exp(-abs(r-1.311)*51.);
+    rgb=mix(rgb,mix(stone,shop,glass),trim*smoothstep(.254,.371,z));
+  }
+  return rgb;
 }
 vec3 nightBuilding(vec3 p,vec3 local,vec3 n,vec3 v,vec3 base,int kind,int id,float shadow,vec2 pane,bool landmark){
   vec3 light=spill(p.xy);
@@ -280,6 +433,15 @@ vec3 nightBuilding(vec3 p,vec3 local,vec3 n,vec3 v,vec3 base,int kind,int id,flo
   if(kind==4) rgb+=vec3(.54,.359,.104)*(.65+.35*n.z);
   if(kind==1) rgb*=.46;
   if(kind==10) rgb=rgb*.7+vec3(.034,.024,.021);
+  if(!landmark&&detail>0.&&abs(n.z)<.2&&height<12.&&p.x<160.&&p.x> -100.&&abs(p.y)<270.){
+    vec2 a=walkSpace(p.xy,cinemaAxis);
+    vec2 b=walkSpace(p.xy,merchantAxis);
+    bool cinema=a.x>5.&&a.x<walkExtents.x&&abs(abs(a.y)-10.)<1.22&&abs(dot(n.xy,cinemaAxis.zw))<.2;
+    bool merchants=b.x>5.&&b.x<walkExtents.z&&abs(abs(b.y)-11.66)<1.261&&abs(dot(n.xy,merchantAxis.zw))<.2;
+    if(cinema||merchants){
+      rgb=mix(rgb,festiveFront(rgb,cinema?a:b,height,light.r,kind,length(eye-p),cinema,v),detail);
+    }
+  }
   return rgb;
 }
 `;
@@ -385,7 +547,7 @@ void main(){
 }
 `;
 
-// One vertex buffer per template, reused across the two streets. Keep picking
+// One vertex buffer per template, reused across the streets. Keep picking
 // numbers in a reserved range outside the public building catalogue.
 export const winterPick = 0xff0000;
 
@@ -393,8 +555,12 @@ export class WinterLayer {
   buffers = [];
   arrays = [];
   batches = [];
-  constructor(gl, data, { Pipeline, header, lens, air, paint }) {
+  constructor(gl, data, { Pipeline, header, lens, air, paint, winterModels = [] }) {
     this.gl = gl;
+    const [cinema, merchants] = data.walks;
+    this.cinemaAxis = cinema.slice(0, 4);
+    this.merchantAxis = merchants.slice(0, 4);
+    this.walkExtents = [...cinema.slice(4), ...merchants.slice(4)];
     const vertex = header + lens + placeVertex;
     try {
       this.map = lightMap(gl, data.pools, paint, data.models);
@@ -425,6 +591,9 @@ export class WinterLayer {
           radius = Math.max(radius, Math.hypot(xyz[i], xyz[i + 1], xyz[i + 2]));
         this.batches.push({
           name,
+          // A separate pick code for each public close-up, one shared code
+          // for ordinary decorations. No public object number is consumed.
+          feature: winterPick + 1 + winterModels.indexOf(name),
           count,
           radius,
           instances,
@@ -505,7 +674,7 @@ export class WinterLayer {
     for (const batch of this.batches) {
       if (!batch.count) continue;
       gl.uniform1i(solid.at('rink'), Number(batch.name === 'ice'));
-      gl.uniform1i(solid.at('feature'), winterPick);
+      gl.uniform1i(solid.at('feature'), batch.feature);
       gl.bindVertexArray(batch.mesh);
       gl.drawElementsInstanced(gl.TRIANGLES, batch.faces, gl.UNSIGNED_INT, 0, batch.count);
     }
