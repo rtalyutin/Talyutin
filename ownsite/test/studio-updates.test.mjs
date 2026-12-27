@@ -20,7 +20,16 @@ test('history and both plans come from the registry, with Moscow dates and only 
   assert.equal((history.match(/<details [^>]+ open>/g) ?? []).length, 1);
   assert.ok(history.startsWith(`<li><details id="release-${registry.releases[0].id}" open>`));
   assert.match(history, /datetime="2026-12-23">23 декабря 2026 г\./);
-  for (const key of ['nakhimsona', 'andropova', 'wallet', 'firebird']) {
+  for (const key of [
+    'nakhimsona',
+    'andropova',
+    'wallet',
+    'firebird',
+    'maksimova',
+    'strings',
+    'piano',
+    'conductor',
+  ]) {
     assert.ok(history.includes('/yaroslavl#winter=' + key + '&amp;year=2026'));
   }
   assert.doesNotMatch(html, /<script|<canvas|github\.com|\.bin|walk\.js|atlas\.js|updates\.json/);

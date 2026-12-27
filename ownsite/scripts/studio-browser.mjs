@@ -2383,17 +2383,18 @@ test('Yaroslavl keeps the winter stops and lights local to December 2026', async
   await page.waitForSelector('#city-map[data-dates="2026"]');
   assert.deepEqual(await cityCamera(page), baseline);
   assert.ok(await page.isVisible('#winter-tours'));
-  for (const key of ['kirova', 'deputatskaya', 'nakhimsona', 'andropova', 'square']) {
+  for (const key of ['kirova', 'deputatskaya', 'nakhimsona', 'andropova', 'maksimova', 'square']) {
     await page.click('[data-winter="' + key + '"]');
     await page.waitForSelector('[data-winter="' + key + '"][aria-current="location"]');
     const here = await cityCamera(page);
-    assert.equal(here.at(-1), key === 'square' ? 0 : 3);
+    assert.equal(here.at(-1), key === 'square' ? 0 : key === 'maksimova' ? 1 : 3);
   }
   await page.click('#city-places');
-  assert.equal(await page.locator('#winter-stops [data-winter-look]').count(), 10);
+  assert.equal(await page.locator('#winter-stops [data-winter-look]').count(), 17);
   await page.locator('#winter-notes summary').click();
   assert.ok(await page.locator('#winter-sources a[href="https://vk.ru/wall-44527927_12724"]').isVisible());
   assert.ok(await page.locator('#winter-sources a[href*="76835065"]').isVisible());
+  assert.ok(await page.locator('#winter-sources a[href*="formaf.ru/projects/"]').isVisible());
   await page.keyboard.press('Escape');
   await page.click('#city-prev');
   await page.waitForSelector('#city-map[data-dates="2025"]');
@@ -2413,7 +2414,7 @@ test('Yaroslavl keeps the winter stops and lights local to December 2026', async
       );
     })
   );
-  assert.deepEqual(stops, [true, true, true, true, true]);
+  assert.deepEqual(stops, [true, true, true, true, true, true]);
   await page.click('[data-winter="nakhimsona"]');
   await page.waitForSelector('[data-winter="nakhimsona"][aria-current="location"]');
   await page.click('#city-places');
@@ -2431,4 +2432,19 @@ test('Yaroslavl keeps the winter stops and lights local to December 2026', async
   assert.equal((await cityCamera(page)).at(-1), 1);
   await page.click('#city-places');
   assert.equal(await page.innerText('#winter-selection button'), '«Кошелёк»');
+  await page.keyboard.press('Escape');
+  await page.goto(origin + '/yaroslavl#winter=maksimova&year=2026');
+  await page.waitForSelector('[data-winter="maksimova"][aria-current="location"]');
+  const { december } = JSON.parse(await readFile(new URL('../yaroslavl-city/edition.json', import.meta.url)));
+  const music = await cityCamera(page);
+  assert.deepEqual(music, december.maksimova.camera);
+  await page.click('#city-places');
+  await page.click('[data-winter-look="piano"]');
+  await page.waitForSelector('#city-spots', { state: 'hidden' });
+  // The dialog closes before the next frame records the position. Both views
+  // share the same active street, so wait for the full camera pose.
+  await page.waitForSelector('#city-map[data-view="' + december.piano.camera.join(',') + '"]');
+  await page.locator('#city-map').click();
+  await page.waitForSelector('#winter-selection button');
+  assert.equal(await page.innerText('#winter-selection button'), 'Фонтан-рояль');
 });
