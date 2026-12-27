@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
+import { reconstructionKey } from '../yaroslavl-city/reconstruction.js';
 
 const statuses = { planned: 'Запланировано', active: 'В работе', released: 'Выпущено' };
 const moscow = { timeZone: 'Europe/Moscow' };
-const day = new Intl.DateTimeFormat('sv-SE', moscow);
-const dateLabel = new Intl.DateTimeFormat('ru-RU', { ...moscow, dateStyle: 'long' });
+export const day = new Intl.DateTimeFormat('sv-SE', moscow);
+export const dateLabel = new Intl.DateTimeFormat('ru-RU', { ...moscow, dateStyle: 'long' });
 
-function text(value) {
+export function text(value) {
   assert.ok(typeof value === 'string' && value.trim(), 'Missing update text');
   return value
     .replaceAll('&', '&amp;')
@@ -14,22 +15,48 @@ function text(value) {
     .replaceAll('"', '&quot;');
 }
 
-function instant(value) {
+export function instant(value) {
   assert.match(value, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
   const time = new Date(value);
   assert.equal(time.toISOString(), value.replace('Z', '.000Z'), 'Invalid update date');
   return time;
 }
 
+// Sharing an object uses landmark slugs or a numeric row for surveyed buildings.
+export function objectKey(key, year, { edition, profiles }) {
+  const numeric = /^[1-9]\d*$/.test(key);
+  const row = numeric ? Number(key) : edition.sites[key]?.row;
+  const stable = reconstructionKey(edition, profiles, row);
+  assert.ok(stable && (numeric ? !edition.sites[stable] : stable === key), 'Unknown atlas object');
+  const [, start, end] = profiles.objects[row];
+  const gap = profiles.gaps[row];
+  assert.ok(
+    start <= year && year < end && !(gap && gap[0] <= year && year < gap[1]),
+    'Object absent that year'
+  );
+  return stable;
+}
+
 // Use the actual year and model bounds, not just a successful HTTP response for the page.
-function link({ label, href, image }, { edition, walk, profiles }) {
+function link({ label, href, image, objectId }, { edition, walk, profiles }) {
   const match = /^\/yaroslavl(-walk)?#(?:(object|garden|winter)=([a-z0-9-]+)&)?year=(\d{4})$/.exec(href);
   const pair = /^\/yaroslavl#compare=(\d{4}),(\d{4})&view=(?:side|curtain)$/.exec(href);
-  assert.ok(match || pair, `Invalid atlas link: ${href}`);
+  const street =
+    /^\/yaroslavl#year=(\d{4})&camera=(-?\d{1,5}),(-?\d{1,5}),60,(-?\d{1,3}),(-?\d\d?),1(?:&night=1)?$/.exec(
+      href
+    );
+  assert.ok(match || pair || street || href === '/yaroslavl/orders', `Invalid atlas link: ${href}`);
   const validYear = (year) => edition.calendar.includes(Number(year));
-  if (pair) {
+  if (street) {
+    const [year, x, y, heading, tilt] = street.slice(1).map(Number);
+    const { origin, grid, cell } = edition.city;
+    const inside = (value, axis) =>
+      value >= origin[axis] + 6 && value <= origin[axis] + (grid[axis] - 1) * cell - 6;
+    assert.ok(validYear(year) && year < 2026 && inside(x, 0) && inside(y, 1), href);
+    assert.ok(Math.abs(heading) <= 180 && tilt >= -77 && tilt <= 74, href);
+  } else if (pair) {
     assert.ok(validYear(pair[1]) && validYear(pair[2]) && pair[1] !== pair[2], href);
-  } else {
+  } else if (match) {
     const [, walking, type, key, date] = match;
     const year = Number(date);
     assert.ok(validYear(year), href);
@@ -42,13 +69,8 @@ function link({ label, href, image }, { edition, walk, profiles }) {
       const [start, end] = edition.landscape[key] ?? [];
       assert.ok(edition.gardenFocus[key] && start <= year && year < end, href);
     } else if (type === 'object') {
-      const row = edition.sites[key]?.row;
-      const [name, start, end] = profiles.objects[row] ?? [];
-      const gap = profiles.gaps[row];
-      assert.ok(
-        name === key && start <= year && year < end && !(gap && gap[0] <= year && year < gap[1]),
-        href
-      );
+      const stable = objectKey(key, year, { edition, profiles });
+      assert.equal(objectId ?? key, stable, 'Atlas link changed its target');
     }
   }
   let picture = '';
@@ -72,9 +94,14 @@ export function renderUpdates({ releases, plan }, scene) {
   assert.ok(Array.isArray(releases) && releases.length && Array.isArray(plan) && plan.length);
   let previous = Infinity;
   const history = releases
-    .map(({ id, changedAt, publishedAt, title, changes, links = [] }, index) => {
+    .map(({ id, changedAt, publishedAt, publishedOn, title, changes, links = [] }, index) => {
       register(id);
       const changed = instant(changedAt);
+      // Same-day releases can record the Moscow calendar day without guessing a deployment time.
+      if (publishedOn !== undefined) {
+        assert.equal(publishedAt, undefined, 'Use only one publication date');
+        assert.equal(publishedOn, day.format(changed), 'Use publishedAt for a later release');
+      }
       const date = publishedAt === undefined ? changed : instant(publishedAt);
       assert.ok(date >= changed && date <= previous, `Check release order and dates: ${id}`);
       previous = date;
@@ -89,11 +116,11 @@ export function renderUpdates({ releases, plan }, scene) {
       return `<li><details id="release-${id}"${index === 0 ? ' open' : ''}>
       <summary>
         <span class="date"><time datetime="${day.format(date)}">${dateLabel.format(date)}</time>
-          <span>${publishedAt ? 'Дата выпуска' : 'Дата изменения исходников'}</span>
+          <span>${publishedAt || publishedOn ? 'Дата выпуска' : 'Дата изменения исходников'}</span>
         </span>
         <span class="title">${text(title)}</span>
       </summary>
-      <div class="notes">
+      <div class="notes" id="notes-${id}">
         <div><ul>${items.join('\n')}</ul>${others.map((l) => link(l, scene)).join('\n')}</div>
 ${photos.map((l) => link(l, scene)).join('')}
       </div>

@@ -115,6 +115,17 @@ test('Yaroslavl history and legacy plan work on mobile and desktop without WebGL
     for (const start of ['/yaroslavl', '/yaroslavl-walk']) {
       await page.goto(origin + start);
       await page.waitForSelector(start === '/yaroslavl' ? '#city-retry:visible' : '#failure:visible');
+      const sections = page.getByRole('button', { name: 'Разделы', exact: true });
+      assert.equal(await sections.isVisible(), width <= 1020);
+      if (await sections.isVisible()) {
+        await sections.click();
+        await page.keyboard.press('Escape');
+        assert.ok(await page.locator('#atlas-sections').isHidden());
+        await sections.press('Enter');
+      }
+      const desk = page.getByRole('link', { name: 'Стол заказов', exact: true });
+      assert.ok(await desk.isVisible());
+      assert.equal(await desk.getAttribute('href'), '/yaroslavl/orders');
       const link = page.getByRole('link', { name: 'Что нового', exact: true });
       assert.equal(await link.getAttribute('href'), '/yaroslavl/updates');
       await link.click();
@@ -151,6 +162,67 @@ test('Yaroslavl history and legacy plan work on mobile and desktop without WebGL
   }
 });
 
+test('Yaroslavl orders work without JS, loading a model or composing a message', async (t) => {
+  const { page, requests } = await session(t, { javaScriptEnabled: false });
+  await page.goto(origin + '/yaroslavl/updates');
+  await page.getByRole('navigation').getByRole('link', { name: 'Стол заказов' }).click();
+  await page.waitForURL(origin + '/yaroslavl/orders');
+  assert.ok(await page.getByRole('heading', { name: 'Стол заказов' }).isVisible());
+  assert.equal(await page.locator('canvas, input, textarea, form').count(), 0);
+  assert.ok(requests.every(({ url }) => !/\.(?:js|json|bin|gz)(?:\?|$)/.test(url)));
+  assert.equal(requests.filter(({ url }) => url.startsWith('https://t.me/')).length, 0);
+  await page.getByRole('link', { name: 'Написать', exact: true }).click();
+  await page.waitForURL('https://t.me/evieer');
+  assert.equal(requests.at(-1).data, null);
+  assert.equal(requests.at(-1).headers.referer, undefined);
+});
+
+test('Yaroslavl orders fit a narrow touch screen, expose both sections and link back to the archive', async (t) => {
+  const { page } = await session(t, {
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 320, height: 720 },
+  });
+  await page.goto(origin + '/yaroslavl/orders');
+  await page.evaluate(axe.source);
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 840 });
+    await page.evaluate(() => document.fonts.ready);
+    await checkAccessibility(page);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    assert.equal(await page.locator('.register h2').count(), 2);
+    const contact = page.getByRole('link', { name: 'Написать', exact: true });
+    assert.ok(await contact.isVisible());
+    assert.equal(await contact.getAttribute('href'), 'https://t.me/evieer');
+  }
+  await page.locator('header').getByRole('link', { name: 'Что нового' }).tap();
+  await page.waitForURL(origin + '/yaroslavl/updates');
+  await page.goto(origin + '/yaroslavl/updates#notes-streets-and-lanterns');
+  await page.waitForSelector('#release-streets-and-lanterns[open] .notes');
+});
+
+test('Yaroslavl has a direct Telegram link inside a surveyed building on mobile', async (t) => {
+  const { page, requests } = await session(t, {
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 320, height: 720 },
+  });
+  page.setDefaultTimeout(40000);
+  await page.goto(origin + '/yaroslavl#object=15389&year=2026');
+  const write = page.locator('#story[open]').getByRole('link', { name: 'Написать', exact: true });
+  await write.waitFor();
+  assert.equal(await page.innerText('#story-title'), 'Собинова, 33');
+  assert.equal(await write.getAttribute('href'), 'https://t.me/evieer');
+  const rect = await write.boundingBox();
+  assert.ok(rect.x >= 0 && rect.x + rect.width <= 320);
+  await write.tap();
+  await page.waitForURL('https://t.me/evieer');
+  assert.deepEqual(
+    requests.filter(({ url }) => url.startsWith('https://t.me/')).map(({ url }) => url),
+    ['https://t.me/evieer']
+  );
+});
+
 test('Yaroslavl 3D shares dates and landmark IDs with the atlas under the site CSP', async (t) => {
   const { page, requests } = await session(t, { viewport: { width: 900, height: 660 } });
   page.setDefaultTimeout(40000);
@@ -179,6 +251,7 @@ test('Yaroslavl 3D shares dates and landmark IDs with the atlas under the site C
   await page.click('#rows [data-row="41778"]');
   await page.waitForSelector('#story[open] #city-focus:enabled');
   assert.equal(await page.textContent('#story-title'), 'Успенский собор');
+  assert.equal(await page.getAttribute('#order-action:not([hidden]) a', 'href'), 'https://t.me/evieer');
   await page.click('#city-focus');
   await page.waitForSelector('#city-map[data-selected="41778"]');
   await page.waitForFunction(() =>

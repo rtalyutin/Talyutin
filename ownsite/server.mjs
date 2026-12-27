@@ -332,7 +332,10 @@ function sendLanding(req, res, type, body, extra = {}) {
 // The atlases and the walk have independent asset allowlists and ETags.
 // Load each manifest lazily so other routes work even if one release is missing.
 const atlasRoutes = ['pereslavl', 'yaroslavl', 'yaroslavl-walk'];
-const atlasUpdates = '/yaroslavl/updates';
+const atlasDocuments = new Map([
+  ['/yaroslavl/updates', 'updates.html'],
+  ['/yaroslavl/orders', 'orders.html'],
+]);
 const atlasReleases = new Map();
 function atlasPolicy(localFonts) {
   return `default-src 'none'; script-src 'self'; style-src 'self'; font-src ${localFonts ? "'self'" : 'data:'}; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'`;
@@ -344,8 +347,8 @@ async function sendAtlas(req, res, city, url, webvisor) {
     atlasReleases.set(city, JSON.parse(readFileSync(join(directory, 'manifest.json'), 'utf8')).files);
   }
   const atlasFiles = atlasReleases.get(city);
-  const updates = url.pathname === atlasUpdates;
-  const name = updates ? 'updates.html' : url.pathname === prefix ? 'index.html' : url.pathname.slice(prefix.length + 1);
+  const document = atlasDocuments.get(url.pathname);
+  const name = document ?? (url.pathname === prefix ? 'index.html' : url.pathname.slice(prefix.length + 1));
   if (!Object.hasOwn(atlasFiles, name)) return send(res, 404, 'text/plain', 'Not found');
   const type = name.endsWith('.bin') || name.endsWith('.gz') ? 'application/gzip' : mime[extname(name)];
   const walk = city === 'yaroslavl-walk';
@@ -357,13 +360,13 @@ async function sendAtlas(req, res, city, url, webvisor) {
   if (webvisor && type === 'text/html') {
     // The manifest hash identifies the original file, not the HTML with analytics.
     return sendProject(req, res, true, type, await readFile(join(directory, name)), {
-      'Content-Security-Policy': atlasPolicy(walk || updates),
+      'Content-Security-Policy': atlasPolicy(walk || Boolean(document)),
       'Referrer-Policy': 'no-referrer',
     });
   }
   const etag = 'W/"' + atlasFiles[name] + '"';
   const headers = {
-    'Content-Security-Policy': atlasPolicy(walk || updates),
+    'Content-Security-Policy': atlasPolicy(walk || Boolean(document)),
     'Referrer-Policy': 'no-referrer',
     'Cache-Control': versioned ? 'public, max-age=31536000, immutable' : 'public, no-cache',
     ETag: etag,
@@ -432,12 +435,13 @@ async function sendFilm(req, res) {
   }
 }
 
-const publicPages = [...servicePaths, ...atlasRoutes.map(city => '/' + city), atlasUpdates, '/simworld', '/cat-modeler'];
+const publicPages = [...servicePaths, ...atlasRoutes.map(city => '/' + city), ...atlasDocuments.keys(), '/simworld', '/cat-modeler'];
 const publicAssets = ['/studio/', '/ai-code/', '/ai-code-matrix/', '/php2shell/', '/simworld/', '/cat-modeler/',
   ...atlasRoutes.map(city => '/' + city + '/')];
 
 // Redirect only known document aliases. Asset paths remain case-sensitive.
-const pageAliases = new Map([['/index.html', '/'], [atlasUpdates + '.html', atlasUpdates]]);
+const pageAliases = new Map([['/index.html', '/']]);
+for (const path of atlasDocuments.keys()) pageAliases.set(path + '.html', path);
 for (const path of publicPages) {
   pageAliases.set(path + '/', path);
   pageAliases.set(path + '/index.html', path);

@@ -44,9 +44,26 @@ test('history and both plans come from the registry, with Moscow dates and only 
   assert.equal(revised.history, history);
 });
 
+test('orders release records its Moscow day and is linked to the completed step', () => {
+  const entry = registry.releases.find((r) => r.id === 'reconstruction-orders');
+  const step = registry.plan.find((p) => p.id === 'orders').tasks.find((t) => t.release === entry.id);
+  assert.equal(step.status, 'released');
+  assert.equal(entry.publishedOn, '2026-12-27');
+  assert.ok(entry.links.some((link) => link.href === '/yaroslavl/orders'));
+  const { history } = renderUpdates(
+    { releases: [entry], plan: [{ id: 'desk', tasks: [step], title: 'Стол' }] },
+    scene
+  );
+  assert.match(history, /datetime="2026-12-27"[^<]*<\/time>\s*<span>Дата выпуска/);
+  const bad = structuredClone(registry);
+  bad.releases.find((r) => r.id === entry.id).publishedOn = '2026-12-28';
+  assert.throws(() => renderUpdates(bad, scene), /Use publishedAt/);
+});
+
 test('confirmed publication overrides the source date, with text escaped', () => {
   const release = {
     ...registry.releases[0],
+    publishedOn: undefined,
     changedAt: '2026-12-26T12:00:00Z',
     publishedAt: '2026-12-26T21:05:00Z',
     title: '<a href="x">Атлас & прогулка</a>',
@@ -69,13 +86,28 @@ test('reject incomplete, unsorted or duplicate entries and links outside the pub
     (r) => delete r.releases[0].changes[0].category,
     (r) => (r.releases[0].title = ' '),
     (r) => (r.plan[0].tasks[0].status = 'unknown'),
-    (r) => (r.plan[0].tasks[0].status = 'released'),
+    (r) => r.plan[0].tasks.push({ status: 'released', text: 'Нет ссылки на выпуск' }),
+    (r) => r.plan[0].tasks.push({ status: 'active', text: 'Ещё не выпущено', release: r.releases[0].id }),
     (r) => (r.plan[0].tasks[0].link = { label: 'Место', href: '//example.net' }),
     (r) => (r.releases[0].links = [{ label: 'Место', href: 'javascript:alert(1)' }]),
     (r) => (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl#winter=square&year=2025' }]),
     (r) => (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl#winter=unknown&year=2026' }]),
     (r) => (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl#object=demidov-law&year=1929' }]),
     (r) => (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl#object=missing&year=1911' }]),
+    (r) =>
+      (r.releases[0].links = [
+        { label: 'Дом', href: '/yaroslavl#object=15389&year=1255', objectId: 'house-w115478389' },
+      ]),
+    (r) =>
+      (r.releases[0].links = [
+        { label: 'Дом', href: '/yaroslavl#object=15389&year=2026', objectId: 'house-w1' },
+      ]),
+    (r) =>
+      (r.releases[0].links = [{ label: 'Улица', href: '/yaroslavl#year=1911&camera=9000,42,60,94,13,1' }]),
+    (r) =>
+      (r.releases[0].links = [
+        { label: 'Улица', href: '/yaroslavl#year=1911&camera=-481,42,60,94,13,1&night=1&x=1' },
+      ]),
     (r) => (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl#compare=1911,2500&view=side' }]),
     (r) =>
       (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl-walk#garden=green-lookout&year=1010' }]),

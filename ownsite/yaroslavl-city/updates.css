@@ -83,6 +83,8 @@ details {
   border: 1px solid var(--edge);
   border-radius: 12px;
 }
+.notes:target { scroll-margin-top: 10rem }
+details:has(.notes:target) { border-color: var(--copper) }
 details[open] { background: var(--page); box-shadow: 0 4px 16px #2c3d3008 }
 summary {
   cursor: pointer;
@@ -149,7 +151,7 @@ details[open] summary::before { background: var(--copper); border-color: var(--c
 .picture img { display: block; width: 100%; aspect-ratio: 1.5; border-radius: 7px; object-fit: cover; background: var(--paper) }
 .picture span, .explore { display: inline-block; font-size: .91rem; font-weight: 550; text-decoration: underline; text-underline-offset: .24em; text-decoration-thickness: 1px }
 .picture span { margin-top: 10px }
-.explore { margin-top: 16px }
+.explore { margin-top: 16px; margin-right: 14px }
 .picture span::after, .explore span::after { content: ' ↗' / '' }
 #roadmap { padding-top: 68px }
 #roadmap h2 { font-size: clamp(2rem,4vw,2.9rem) }
@@ -191,8 +193,6 @@ footer a:last-child { white-space: nowrap }
   .skyline { width: 36% }
 }
 @media (max-width: 680px) {
-  .bar { min-height: 70px }
-  .brand div { display: none }
   .brand svg { width: 41px }
   nav { column-gap: clamp(13px, 4.5vw, 22px) }
   nav a { font-size: .855rem }
@@ -215,6 +215,15 @@ footer a:last-child { white-space: nowrap }
   .picture { width: 100% }
   .directions li { display: flex; flex-direction: column; gap: 12px }
   .directions p { display: flex; flex-direction: column; gap: 5px }
+}
+@media (max-width: 820px) {
+  .bar { min-height: 70px }
+  .brand div { display: none }
+}
+@media (max-width: 540px) {
+  nav a[aria-current] { display: none }
+  nav { justify-content: space-between; gap: 0 12px; flex: 1 }
+  .bar { column-gap: 14px }
 }
 @media (max-width: 370px) {
   :root { --inset: 14px; --rail: 21px }

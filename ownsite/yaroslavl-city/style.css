@@ -2745,7 +2745,6 @@
 		border-radius: 50%;
 		box-shadow: var(--panel-shadow);
 	}
-	#city-help,
 	#winter-tours {
 		position: absolute;
 		top: calc(var(--rim) + var(--key) + 10px);
@@ -3212,9 +3211,29 @@
   text-decoration-color: var(--edge);
 }
 .city-bar .updates-link:hover { color: var(--copper); text-decoration-color: currentColor; }
-@media (max-width: 760px) {
-  .city-bar .updates-link { font-size: 13px; }
+#order-action:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 12px;
+  margin-block: 14px 10px;
+  border-block: 1px solid var(--edge);
+  font-size: 14px;
+  color: var(--text);
 }
+#order-action span { flex: 1 1 148px; text-wrap: balance; }
+#order-action a {
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--green);
+  border-radius: 8px;
+  color: var(--green);
+  font-weight: 550;
+  text-decoration: none;
+}
+#order-action a:hover { background: var(--green); color: var(--page); }
 @media (max-width: 365px) {
   .city-bar .tabs button { width: 38px; }
 }
