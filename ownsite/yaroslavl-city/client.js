@@ -1,5 +1,8 @@
 'use strict';
 import { bake, detailedPipelines, materialGLSL } from './materials.js';
+import { Trees, treeStand } from './trees.js';
+import { species } from './tree-model.js';
+import { treePortrait } from './tree-portrait.js';
 import { lightGLSL, StreetLayer, streetPrograms } from './street-light.js';
 import { streetGLSL } from './street-materials.js';
 import { watchTransfer } from './download.js';
@@ -590,7 +593,7 @@ void main(){
       button('rotate').onclick = () => {
         if (!this.mesh && this.failed) {
           this.contextView = false;
-          void this.set(this.key);
+          void this.set(this.key, this.study, this.row);
         } else this.show(false);
       };
       button('district').onclick = () => this.show(true);
@@ -748,7 +751,9 @@ void main(){
       pressed(button('rotate'), !contextView);
     }
     failed = false;
-    async set(key) {
+    async set(key, study, row) {
+      this.study = study;
+      this.row = row;
       const revision2 = ++this.revision;
       this.key = key;
       this.mesh = void 0;
@@ -764,7 +769,7 @@ void main(){
       };
       this.show(hasDistrict && this.contextView && !this.container.classList.contains('places'));
       try {
-        const mesh = await meshFor(key);
+        const mesh = study ? study(key, row) : await meshFor(key);
         if (this.revision !== revision2) return;
         const engine = this.init();
         engine.upload(mesh);
@@ -905,7 +910,10 @@ void main(){
       else errorNotice(problem);
     }
   }
-  function describe(id) {
+  function studyFor(id, index) {
+    if (years[index] < 2026 && species.has(place(id)[0])) return treePortrait;
+  }
+  function describe(id, index) {
     essayKey = '';
     button('city-focus').hidden = !edition.city;
     story.classList.remove('essay');
@@ -962,7 +970,7 @@ void main(){
     first.onclick = () => void tell(from);
     last.onclick = () => void tell(to);
     shownId = id;
-    void inspector.set(model);
+    void inspector.set(model, studyFor(id, index), id);
   }
   function scrub(i) {
     slider(historyBar, i);
@@ -988,7 +996,7 @@ void main(){
       const target2 = mapIndex(place(id), index);
       element('city-focus-label').textContent =
         target2 === index ? 'Показать на 3D-карте' : `Показать на 3D-карте · ${years[target2]} год`;
-      if (shownId !== id) describe(id);
+      if (shownId !== id || inspector.study !== studyFor(id, index)) describe(id, index);
       inspecting = id;
       storyIndex = index;
       setLabel(button('share'), 'Скопировать ссылку');
@@ -1029,7 +1037,7 @@ void main(){
       if (!story.open || essayKey) {
         inspecting = id;
         storyIndex = index;
-        describe(id);
+        describe(id, index);
       }
       showStory();
       await tell(index, id);
@@ -1960,7 +1968,15 @@ void main(){
       }
       if (december) clearEventSpace(positions, place, december.clearings);
       const gardens = activeGardens(years[index]);
+      let forest;
+      if (years[index] < 2026) {
+        // Use the same dated, transformed building triangles as the walk.
+        // This temporary index excludes the vegetation being tested.
+        const sites = new Footprints(this, { index, positions, surface: surface2 }, undefined, true);
+        forest = treeStand(this, years[index], gardens, positions, surface2, place, sites);
+      }
       return {
+        forest,
         index,
         surface: surface2,
         covers: [from, to],
@@ -3220,6 +3236,7 @@ void main(){
       }
       for (const group of this.world.groups) {
         const { key, form: form2, plant } = group;
+        if (epoch2.forest && species.has(key)) continue;
         const dormant = epoch2.december && shedsLeaves(key);
         if (dormant && !this.bare.has(key)) {
           this.bare.set(
@@ -3802,6 +3819,7 @@ void main(){
     movement;
     finishes;
     streetPrograms;
+    trees;
     depths;
     sample;
     terrain;
@@ -3878,6 +3896,9 @@ void main(){
             header, lens, skyVertex, shadowLight, depthFragment,
           });
         }
+        if (this.finishes && !this.trees) {
+          this.trees = new Trees(gl, Pipeline, compact, { header, lens, air, shadowLight });
+        }
         for (const [date, bitmap] of images) {
           if (!this.covers.has(date)) this.covers.set(date, paint2(gl, bitmap));
           if (epochs.some((e) => years[e.index] < 2026 && e.covers.includes(date)))
@@ -3915,6 +3936,8 @@ void main(){
     }
     release(keep) {
       if (!keep.some((e) => years[e.index] < 2026)) {
+        this.trees?.dispose();
+        this.trees = undefined;
         this.streetPrograms?.dispose();
         this.streetPrograms = undefined;
         this.finishes?.dispose();
@@ -3996,9 +4019,10 @@ void main(){
       this.depths.use(frame, pivot, span);
       this.depths.sampler('poses', 0, target2.poses);
       this.houses.draw(this.houses.list(epoch2, frame, target2.shadows.size, { span, pivot }));
+      if (epoch2.forest) this.trees.draw(epoch2.forest, frame, target2, depth, { shadow: true });
       target2.street?.draw(frame, target2, true);
     }
-    render(epoch2, frame, display2, picking2, moving2 = false) {
+    render(epoch2, frame, display2, picking2, moving2 = false, pixel) {
       const gl = this.gl;
       const layer = this.layers.get(epoch2);
       const elevation = this.lands.get(epoch2.surface.era);
@@ -4061,6 +4085,15 @@ void main(){
       const list = this.lists.get(epoch2);
       requireData(list);
       this.houses.draw(list);
+      if (epoch2.forest) {
+        const breeze = this.trees.draw(epoch2.forest, frame, layer, depth, {
+          picking: picking2,
+          pixel,
+          moving: moving2,
+          selected: variantAt(display2.selected, epoch2.index) ?? 0,
+        });
+        if (!picking2 && breeze && !this.slow) this.windy = true;
+      }
       if (!picking2) {
         const year = years[epoch2.index];
         if (year < 2026) {
@@ -4177,7 +4210,7 @@ void main(){
       gl.viewport(port.left - x, -y, port.width, canvas2.height);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       const epoch2 = this.epochs[i];
-      this.render(epoch2, frame, display2, true);
+      this.render(epoch2, frame, display2, true, false, [x, y]);
       const rgba = new Uint8Array(4);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -4246,7 +4279,7 @@ void main(){
     return false;
   }
   var Footprints = class {
-    constructor(world2, epoch2, posts) {
+    constructor(world2, epoch2, posts, solidsOnly = false) {
       this.world = world2;
       this.epoch = epoch2;
       for (const edge of epoch2.december?.barriers ?? posts ?? []) {
@@ -4275,6 +4308,7 @@ void main(){
         if (year < p[i + 11] || year >= p[i + 15]) continue;
         const row = place(id);
         if (row[6] === 'navigation' || row[0] === 'reed') continue;
+        if (solidsOnly ? species.has(row[0]) : epoch2.forest?.omitted.has(id)) continue;
         const mesh = world2.forms.get(row[0]);
         if (!mesh) continue;
         const radius = this.tree(row)
