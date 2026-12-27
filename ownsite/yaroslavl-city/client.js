@@ -16,6 +16,9 @@ import {
   shedsLeaves,
   winterPick,
 } from './december.js';
+import {
+  sobinovaKey, sobinovaMesh, sobinovaRow, sobinovaFinish, sobinovaPortrait, sobinovaTitle, sobinovaMatch,
+} from './sobinova.js';
 import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.js';
 
 (() => {
@@ -911,6 +914,7 @@ void main(){
     }
   }
   function studyFor(id, index) {
+    if (years[index] === season && id === sobinovaRow && place(id)[0] === sobinovaKey) return sobinovaPortrait;
     if (years[index] < 2026 && species.has(place(id)[0])) return treePortrait;
   }
   function describe(id, index) {
@@ -923,13 +927,14 @@ void main(){
     const model = item2[0];
     const info = edition.models[model];
     const [fact, notes, refs] = facts(item2);
+    const parish = studyFor(id, index) === sobinovaPortrait;
     const category = edition.sites[model]
       ? 'Архитектура и памятники'
       : item2[6] === 'survey'
         ? 'По контуру карты'
         : (edition.landscape[item2[6]]?.[2] ?? originNotes[item2[6]][0]);
     element('story-type').textContent = `${category} · № ${id}`;
-    element('story-title').textContent = label(item2);
+    element('story-title').textContent = parish ? sobinovaTitle : label(item2);
     links(edition.related[model] ?? []);
     element('fact').textContent = fact;
     element('approximation').textContent = notes;
@@ -945,6 +950,14 @@ void main(){
           `Место на OpenStreetMap · ${item2[8]}`,
           `https://www.openstreetmap.org/${type}/${item2[8].slice(1)}`
         );
+    }
+    if (parish) {
+      element('fact').textContent =
+        'Жилой дом церкви Власия. Двухэтажное кирпичное здание на улице Собинова, 33. На уличном фасаде шесть окон второго этажа, вход под козырьком справа.';
+      element('approximation').textContent =
+        'В публикации со ссылкой на мэрию указан 1878 год. Начало показа в атласе с 1860 года условно. Для 2026 года фасад уточнён по наружным снимкам. Высоты, цвет кирпича и вид со двора приблизительны.';
+      link(target2, 'Фасад и датировка дома, 31 мая 2022 года', 'https://msk1.ru/text/gorod/2022/05/31/71374250/');
+      link(target2, 'Городской конкурс, серия «Бюро 33»', 'https://kr76.ru/luchshee-novogodnee-oformlenie-fasadov-zdanij-i-territorij-obektov-torgovli-i-sfery-uslug-zayavki-ot-uchastnikov/');
     }
     const phases = element('phases');
     phases.replaceChildren();
@@ -1442,7 +1455,8 @@ void main(){
       return row2;
     }
     const p = place(id);
-    const row = card(p[0], label(p), `${yearsOf(p)} · № ${id}`, id);
+    const title = studyFor(id, at) === sobinovaPortrait ? sobinovaTitle : label(p);
+    const row = card(p[0], title, `${yearsOf(p)} · № ${id}`, id);
     row.dataset.row = String(id);
     row.onclick = () => void openStory(id, at, true);
     return row;
@@ -1473,6 +1487,7 @@ void main(){
         .map((t) => inflections.get(t) ?? t);
       const matches = (text2) => tokens.every((t) => text2.includes(t));
       const found = [];
+      const addressMatch = years[index] === season && sobinovaMatch(query) && data.objects[sobinovaRow]?.[0] === sobinovaKey;
       const include = (id) => {
         if (data.redirects[id]) {
           if (!number) return;
@@ -1484,7 +1499,7 @@ void main(){
         if (number && id !== (data.redirects[number] ?? number)) return;
         if (!number && tokens.length) {
           const haystack = corpus(id, p);
-          if (!matches(haystack)) return;
+          if (!matches(haystack) && !(addressMatch && id === sobinovaRow)) return;
         }
         found.push(id);
       };
@@ -1492,6 +1507,7 @@ void main(){
       const byDate = (a, b) => place(a)[1] - place(b)[1];
       if (currentFilter === 'sites' && !number) {
         for (const { row } of Object.values(edition.sites)) include(row);
+        if (addressMatch) include(sobinovaRow);
         if (tokens.length) {
           const seen = new Set();
           for (const [phase, ids] of gardenObjects()) {
@@ -1826,8 +1842,14 @@ void main(){
     const data = new Float32Array(count * 5);
     let p = 0;
     for (const id of rows) {
-      const item2 = items.get(place(id)[0]);
+      const model = place(id)[0];
+      const item2 = items.get(model);
       requireData(item2);
+      // Welding changes the vertices, but preserves this index interval in both
+      // the survey shell and the streamed tile. No duplicate tile or new public id.
+      if (id === sobinovaRow && model === sobinovaKey) {
+        data.sobinova = { id, start: p / 5, end: p / 5 + item2.data.length / 4 };
+      }
       for (let j = 0; j < item2.data.length; j += 4) {
         data[p++] = item2.data[j];
         data[p++] = item2.data[j + 1];
@@ -2893,7 +2915,7 @@ void main(){
       indices[i] = slots[slot] - 1;
     }
     const packed = compact.subarray(0, size * words);
-    return { packed, indices, bytes: packed.byteLength + indices.byteLength };
+    return { packed, indices, bytes: packed.byteLength + indices.byteLength, sobinova: vertices.sobinova };
   }
   var Batch = class {
     constructor(gl, vertices, instances2) {
@@ -2902,6 +2924,7 @@ void main(){
       const { packed, indices, bytes } =
         vertices instanceof Float32Array ? weld(vertices, Boolean(instances2)) : vertices;
       this.count = indices.length;
+      this.sobinova = vertices.sobinova;
       const vao = gl.createVertexArray(),
         buffer = gl.createBuffer();
       requireData(vao && buffer);
@@ -3084,6 +3107,7 @@ void main(){
     overview = /* @__PURE__ */ new Map();
     bare = new Map();
     streets = [];
+    sobinova;
     detailed = /* @__PURE__ */ new Map();
     used = 0;
     running = /* @__PURE__ */ new Map();
@@ -3232,7 +3256,16 @@ void main(){
           !shadow && best < focal * (moving2 ? 0.36 : 1.1)
             ? this.ask(part.name, (focal * 15) / best)
             : void 0;
-        objects.push({ batch: detail || part.batch, first: 0, count: 0 });
+        const batch = detail || part.batch;
+        if (epoch2.december && !shadow && batch.sobinova && Number.isFinite(distance(batch.sobinova.id, 17))) {
+          // Keep the original low-detail shadow proxy. Swap only the visible
+          // facade and its picking pass, even in a two-year comparison.
+          const { id, start, end } = batch.sobinova;
+          if (start) objects.push({ batch, length: start });
+          this.sobinova ??= new Batch(this.gl, sobinovaMesh(id));
+          objects.push({ batch: this.sobinova });
+          if (end < batch.count) objects.push({ batch, start: end, length: batch.count - end });
+        } else objects.push({ batch });
       }
       for (const group of this.world.groups) {
         const { key, form: form2, plant } = group;
@@ -3296,12 +3329,15 @@ void main(){
       const gl = this.gl;
       gl.bindBuffer(gl.ARRAY_BUFFER, this.instances);
       gl.bufferData(gl.ARRAY_BUFFER, ids, gl.STREAM_DRAW);
-      for (const { batch, first, count } of objects) {
+      for (const { batch, first, count, start = 0, length = batch.count } of objects) {
         gl.bindVertexArray(batch.vao);
         if (count) {
           gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 4, first * 4);
           gl.drawElementsInstanced(gl.TRIANGLES, batch.count, batch.indexType, 0, count);
-        } else gl.drawElements(gl.TRIANGLES, batch.count, batch.indexType, 0);
+        } else {
+          const stride = batch.indexType === gl.UNSIGNED_SHORT ? 2 : 4;
+          gl.drawElements(gl.TRIANGLES, length, batch.indexType, start * stride);
+        }
       }
       gl.bindVertexArray(null);
     }
@@ -3312,6 +3348,7 @@ void main(){
       this.priorities.clear();
       for (const controller of this.running.values()) controller.abort();
       for (const item2 of this.streets) item2.batch.dispose();
+      this.sobinova?.dispose();
       for (const batch of this.base.values()) batch.dispose();
       for (const batch of this.overview.values()) batch.dispose();
       for (const pair of this.bare.values()) for (const batch of pair) batch.dispose();
@@ -3609,7 +3646,7 @@ void main(){
 	gl_Position=project(world);
 }
 `;
-  var objectFragment = `${header + lens + air + lighting + winterLighting}
+  var objectFragment = `${header + lens + air + lighting + winterLighting + sobinovaFinish}
 uniform bool picking;
 uniform int selected;
 #ifdef HISTORICAL_FINISH
@@ -3671,6 +3708,7 @@ void main(){
     vec3 rgb=nightBuilding(world,local,n,v,tint,kind,number,lit,pane,landmark>0);
     if(number==${edition.sites.nevsky.row}||number==${edition.sites.sretenie.row})
       rgb=brickLighting(rgb,world,local,n,tint,kind,lit,number==${edition.sites.nevsky.row});
+    if(number==${sobinovaRow})rgb=parishFinish(rgb,local,n,v,kind);
     if(number==${edition.sites.elijah.row}){
       float glow=.51+.36*max(0.,dot(n,normalize(vec3(-.72,-.3,-.6))))+.13*lit;
       if(kind==4) rgb=vec3(1.,.79,.325)*glow;
