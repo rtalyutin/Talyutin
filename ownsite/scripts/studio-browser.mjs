@@ -308,6 +308,7 @@ for (const mobile of [false, true]) {
     await page.goto(origin + '/yaroslavl');
     await page.waitForSelector('#city-map[data-dates="2026"]');
     assert.equal(await page.getAttribute('#city-map', 'data-renderer'), 'WebGL2');
+    assert.ok(await page.isHidden('#city-night'));
     const before = await cityCamera(page);
     if (mobile) await page.tap('#city-in');
     else await page.keyboard.press('+');
@@ -320,7 +321,16 @@ for (const mobile of [false, true]) {
     await page.locator('#jump').press('Enter');
     await page.waitForSelector('#city-map[data-dates="1911"]');
     assert.match(await page.getAttribute('#city-map', 'data-gardens'), /green-lyceum/);
+    const day = await cityCamera(page);
+    if (mobile) await page.tap('#city-night');
+    else await page.click('#city-night');
+    assert.equal(await page.getAttribute('#city-night', 'aria-pressed'), 'true');
+    assert.equal(new URL(page.url()).hash.includes('night=1'), true);
+    assert.deepEqual(await cityCamera(page), day);
     await page.click('#city-places');
+    assert.ok(await page.isVisible('[data-street="portico"]'));
+    assert.ok(await page.isVisible('[data-street="vlas"]'));
+    assert.equal(await page.locator('[data-street="green-ruins"]').count(), 0);
     await page.click('[data-garden="green-lyceum"]');
     await page.waitForFunction(() =>
       document.querySelector('#city-map').dataset.view.startsWith('759,-307,')

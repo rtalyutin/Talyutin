@@ -21,7 +21,7 @@ export function cropCover(bitmap, meta, bounds) {
   return g.getImageData(0, 0, g.canvas.width, g.canvas.height).data;
 }
 
-export function buildHabitat(world, epoch, year, place, covers, bounds) {
+export function buildHabitat(world, epoch, year, place, covers, bounds, streetHabitat) {
   const [west, south, w, h] = bounds;
   const g = sheet(bounds),
     effects = sheet(bounds);
@@ -147,12 +147,14 @@ export function buildHabitat(world, epoch, year, place, covers, bounds) {
     if (u < 0 || u >= cols || v < 0 || v >= rows) return;
     const j = 4 * (u + v * cols);
     if (mask[j + 2]) return;
+    const street = streetHabitat?.(x, y);
+    if (street === 'sealed') return;
     const z = epoch.surface.level(x, y);
     if (z < 0.28) return;
     const wet = unit(1 - z / 3);
     const shade = light[j + 1] / 255,
       disturbed = light[j] / 255;
-    const plot = mask[j],
+    const plot = street === 'yard' ? plots.yard : mask[j],
       wear = mask[j + 1] / 255;
     const green = mix(j + 1) - mix(j);
     // Outside explicit plots the two dated land covers provide a
@@ -292,6 +294,7 @@ void main(){
  float glow=max(0.,dot(normalize(root.xyz-eye),sun));
  if(card)leaf=mix(leaf,vec3(.39,.53,.27),.57);
  tint=leaf*(.58+.57*t)*(.75+.25*light+.21*glow*glow);
+ if(nocturne)tint=afterDark(root.xyz,vec3(0.,0.,1.),leaf*(.58+.57*t),light,0);
 }`;
 const fragment = `
 in vec3 tint;
@@ -393,6 +396,7 @@ export class Grass {
       p = this.program,
       [near, far] = this.ranges;
     p.use(frame, layer.centre, layer.span);
+    layer.street.bind(p);
     p.sampler('shade', 3, layer.shadows.depth);
     p.sampler('blades', 5, this.card);
     gl.uniform1f(p.at('time'), performance.now() * 0.001);

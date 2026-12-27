@@ -24,6 +24,7 @@
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
   <symbol id="i-expand" viewBox="0 0 24 24"><path d="M3 10V3h7m4 0h7v7M3 14v7h7m4 0h7v-7"/></symbol>
   <symbol id="i-single" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="1.5"/></symbol>
+  <symbol id="i-night" viewBox="0 0 24 24"><path d="M20.5 15A9 9 0 0 1 9 3.5 9 9 0 1 0 20.5 15Z"/><path d="M16 3v6m-3-3h6"/></symbol>
   <symbol id="i-place" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></symbol>
   <symbol id="i-waves" viewBox="0 0 24 24"><path d="M2 6q2.5-2 5 0t5 0 5 0 5 0M2 12q2.5-2 5 0t5 0 5 0 5 0M2 18q2.5-2 5 0t5 0 5 0 5 0"/></symbol>
@@ -68,6 +69,7 @@
     <div id="city-seam" tabindex="0" role="slider" aria-label="Граница эпох" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" hidden><span><svg aria-hidden="true"><use href="#i-grip"/></svg></span></div>
     <div class="city-corners">
       <div class="city-tools" role="group" aria-label="Места и движение">
+        <button type="button" id="city-night" aria-pressed="false" aria-label="Ночь в исторической сцене" title="Ночь в исторической сцене · условная реконструкция" hidden><svg aria-hidden="true"><use href="#i-night"/></svg><span>Ночь</span></button>
         <button type="button" id="city-places" aria-haspopup="dialog" title="Перейти к месту"><svg aria-hidden="true"><use href="#i-place"/></svg><span>Места</span></button>
         <button type="button" id="city-walk" aria-pressed="false" title="Спуститься на улицу"><svg aria-hidden="true"><use href="#i-walk"/></svg><span>Пешком</span></button>
         <button type="button" id="city-run" aria-pressed="false" title="Бежать по улице"><svg aria-hidden="true"><use href="#i-run"/></svg><span>Бег</span></button>
@@ -351,6 +353,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <details id="winter-notes"><summary>Фотографии и реконструкция</summary>
         <p>Оформление центра воссоздано по пяти снимкам Александра Давидика от 24 декабря. Размеры катка, расстановка украшений, освещение и фигуры прохожих приблизительны.</p>
         <div class="links" id="winter-sources"></div>
+      </details>
+      <h3>Город</h3>
+    </section>
+    <section id="street-places" hidden>
+      <h3 id="street-heading">Улицы на уровне глаз</h3>
+      <div id="street-stops"></div>
+      <details><summary>Как восстановлены дороги и свет</summary>
+        <p>Маршруты сверены с планами и видами города. Ширина дорог, колеи и износ условны. Для ранних веков использована планировка дворов из атласа.</p>
+        <p>На снимке лицея 1910 года виден фонарь у портика. На Казанском бульваре известно электрическое освещение. Места и вид остальных стоек предположительны. Ночной режим показывает отдельные участки. Темнота за их границами не доказывает отсутствие света.</p>
+        <div class="links"><a href="https://yarkremlin.ru/lp/yaroslavl_100_let_nazad/" target="_blank" rel="noopener noreferrer">Фотоальбом музея</a><a href="https://doi.org/10.46726/H.2023.3.13" target="_blank" rel="noopener noreferrer">Исследование Я. В. Пуневского</a></div>
       </details>
       <h3>Город</h3>
     </section>
