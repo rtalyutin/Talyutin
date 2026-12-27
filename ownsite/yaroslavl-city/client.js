@@ -5,6 +5,7 @@ import { species } from './tree-model.js';
 import { treePortrait } from './tree-portrait.js';
 import { lightGLSL, StreetLayer, streetPrograms } from './street-light.js';
 import { streetGLSL } from './street-materials.js';
+import { reconstructionKey } from './reconstruction.js';
 import { watchTransfer } from './download.js';
 import {
   WinterLayer,
@@ -883,6 +884,7 @@ void main(){
       storyIndex = -1;
       essayKey = key;
       story.classList.add('essay');
+      element('order-action').hidden = true;
       button('city-focus').hidden = true;
       element('story-type').textContent = entry.category;
       element('story-title').textContent = edition.models[key].name;
@@ -997,6 +999,7 @@ void main(){
     const index = clamp(i, 0, latest),
       date = years[index];
     scrub(index);
+    element('order-action').hidden = true;
     const relative = variantAt(requested, index);
     const id = relative ?? requested;
     button('city-focus').disabled = true;
@@ -1010,6 +1013,7 @@ void main(){
       element('city-focus-label').textContent =
         target2 === index ? 'Показать на 3D-карте' : `Показать на 3D-карте · ${years[target2]} год`;
       if (shownId !== id || inspector.study !== studyFor(id, index)) describe(id, index);
+      element('order-action').hidden = !relative || !reconstructionKey(edition, indexData, id);
       inspecting = id;
       storyIndex = index;
       setLabel(button('share'), 'Скопировать ссылку');
@@ -2305,6 +2309,7 @@ void main(){
     window.addEventListener('keydown', (e) => {
       if (
         document.querySelector('dialog[open]') ||
+        ('popover' in HTMLElement.prototype && element('atlas-sections').matches(':popover-open')) ||
         e.defaultPrevented ||
         e.metaKey ||
         e.ctrlKey ||

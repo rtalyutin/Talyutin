@@ -47,7 +47,7 @@
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 3 21 11M5 10v11h5v-6h4v6h5V10"/></symbol>
 </svg>
 <h1 class="city-title">Ярославль · 3D-карта с 1010 по 2026 год</h1>
-<noscript>Для работы 3D-карты включите JavaScript и WebGL 2. <a href="/yaroslavl/updates">Что нового</a></noscript>
+<noscript>Для работы 3D-карты включите JavaScript и WebGL 2. <a href="/yaroslavl/updates">Что нового</a> · <a href="/yaroslavl/orders">Стол заказов</a></noscript>
 <section id="city" aria-label="Ярославль на 3D-карте" hidden>
   <div class="city-bar">
     <div class="city-brand">Ярославль <small>3D</small></div>
@@ -56,7 +56,7 @@
       <button type="button" id="city-side" aria-pressed="false" aria-label="Рядом" title="Рядом"><svg aria-hidden="true"><use href="#i-compare"/></svg><span>Рядом</span></button>
       <button type="button" id="city-curtain" aria-pressed="false" aria-label="Шторка" title="Шторка"><svg aria-hidden="true"><use href="#i-curtain"/></svg><span>Шторка</span></button>
     </div>
-    <a class="updates-link" href="/yaroslavl/updates">Что нового</a>
+    {{SECTIONS}}
     <button type="button" id="city-search" class="solid" aria-label="Поиск объектов" title="Поиск объектов" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-search"/></svg><span>Объекты</span></button>
     <button type="button" id="city-guide" aria-label="Как управлять картой" title="Как управлять картой" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-info"/></svg></button>
   </div>
@@ -443,6 +443,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <div id="story-text">
         <p id="duration" class="overline"></p>
         <button type="button" id="city-focus" class="solid" hidden><svg aria-hidden="true"><use href="#i-place"/></svg><span id="city-focus-label">Показать на 3D-карте</span></button>
+        <div id="order-action" hidden>
+          <span id="order-copy">Заказать более точную 3D-реконструкцию</span>
+          <a href="{{CONTACT}}" rel="noreferrer" aria-describedby="order-copy" title="Открыть чат в Telegram">Написать</a>
+        </div>
         <p id="fact"></p>
         <div id="phases" role="group" aria-label="Годы смены облика"></div>
         <div id="essay-text" hidden></div>

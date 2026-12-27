@@ -85,6 +85,7 @@ test('production enables one site counter on studio pages and standalone project
     '/simworld',
     '/yaroslavl',
     '/yaroslavl/updates',
+    '/yaroslavl/orders',
     '/yaroslavl-walk',
     '/pereslavl',
   ]) {

@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 import { renderUpdates } from './studio-updates.mjs';
+import { renderOrders } from './studio-orders.mjs';
 import {
   byYear,
   publicFiles,
@@ -25,6 +26,15 @@ const source = resolve(site, 'yaroslavl-walk');
 const output = resolve(site, 'public/yaroslavl-walk');
 const atlas = resolve(site, 'public/yaroslavl');
 const brand = (await readFile(resolve(source, 'brand.html'), 'utf8')).trimEnd();
+const sectionStyles = await readFile(resolve(source, 'atlas-sections.css'), 'utf8');
+const contact = 'https://t.me/evieer';
+const sections = (attrs = '') =>
+  `<a${attrs} href="/yaroslavl/updates">Что нового</a><a${attrs} href="/yaroslavl/orders">Стол заказов</a>`;
+const navigation = `<nav class="atlas-navigation" aria-label="Разделы атласа">
+  <div class="atlas-wide">${sections(' class="plain updates-link"')}</div>
+  <button type="button" class="plain" popovertarget="atlas-sections">Разделы</button>
+  <div id="atlas-sections" popover="auto">${sections()}</div>
+</nav>`;
 const [action, input] = process.argv.slice(2);
 const paired = action === '--edition';
 const update = action === '--write' || action === '--import' || paired;
@@ -172,7 +182,7 @@ async function prepareWalk() {
   });
   assert.ok(Object.keys(bundle.metafile.inputs).every((path) => path.startsWith('yaroslavl-walk/src/')));
   const code = bundle.outputFiles[0].contents;
-  let css = await readText(source, 'style.css');
+  let css = (await readText(source, 'style.css')) + sectionStyles;
   for (const font of ['Prata-Regular.ttf', 'GolosText.ttf']) {
     css = replaceOnce(css, font, `${font}?v=${version(bytes.get(font))}`);
   }
@@ -183,6 +193,7 @@ async function prepareWalk() {
     .replace(/[ \t]+$/gm, '');
   let page = await readText(source, 'index.html');
   page = replaceOnce(page, '{{BRAND}}', brand);
+  page = replaceOnce(page, '{{SECTIONS}}', navigation);
   page = replaceOnce(page, '{{STYLE}}', `/yaroslavl-walk/style.css?v=${version(css)}`);
   page = replaceOnce(page, '{{BUNDLE}}', `/yaroslavl-walk/walk.js?v=${version(code)}`);
   page = replaceOnce(page, '<!--OFL-->', escape(licenses));
@@ -275,7 +286,10 @@ async function linkAtlas({ files, walk }) {
     }
   }
   const css =
-    (await readText(city, 'style.css')).trimEnd() + '\n' + (await readText(source, 'atlas-link.css'));
+    (await readText(city, 'style.css')).trimEnd() +
+    '\n' +
+    (await readText(source, 'atlas-link.css')) +
+    sectionStyles;
   const bundle = await build({
     entryPoints: [resolve(city, 'client.js')],
     bundle: true,
@@ -291,11 +305,14 @@ async function linkAtlas({ files, walk }) {
     '{{PREVIEW}}',
     files['preview.webp'].slice(0, 16)
   );
-  const { history, roadmap } = renderUpdates(JSON.parse(await readText(city, 'updates.json')), {
-    edition,
-    walk,
-    profiles: JSON.parse(gunzipSync(await readData(root, 'profiles.bin'))),
-  });
+  const scene = { edition, walk, profiles: JSON.parse(gunzipSync(await readData(root, 'profiles.bin'))) };
+  const changes = JSON.parse(await readText(city, 'updates.json'));
+  const { history, roadmap } = renderUpdates(changes, scene);
+  const { queue, published } = renderOrders(
+    JSON.parse(await readText(city, 'orders.json')),
+    changes.releases,
+    scene
+  );
   let updatesCss = await readText(city, 'updates.css');
   for (const font of ['Prata-Regular.ttf', 'GolosText.ttf']) {
     updatesCss = replaceOnce(updatesCss, font, font + '?v=' + files[font].slice(0, 16));
@@ -305,7 +322,17 @@ async function linkAtlas({ files, walk }) {
   updates = replaceOnce(updates, '{{CSS}}', version(updatesCss));
   updates = replaceOnce(updates, '{{HISTORY}}', history);
   updates = replaceOnce(updates, '{{ROADMAP}}', roadmap);
+  const ordersCss = await readText(city, 'orders.css');
+  let orders = await readText(city, 'orders.html');
+  orders = replaceOnce(orders, '{{BRAND}}', brand);
+  orders = replaceOnce(orders, '{{CSS}}', version(updatesCss));
+  orders = replaceOnce(orders, '{{ORDERS_CSS}}', version(ordersCss));
+  orders = replaceOnce(orders, '{{CONTACT}}', contact);
+  orders = replaceOnce(orders, '{{QUEUE}}', queue);
+  orders = replaceOnce(orders, '{{PUBLISHED}}', published);
   let html = await readText(city, 'index.html');
+  html = replaceOnce(html, '{{SECTIONS}}', navigation);
+  html = replaceOnce(html, '{{CONTACT}}', contact);
   html = replaceOnce(html, '{{ROADMAP}}', roadmap);
   html = replaceOnce(html, '{{WALK}}', link);
   html = replaceOnce(html, '{{CSS}}', version(css));
@@ -318,6 +345,8 @@ async function linkAtlas({ files, walk }) {
     ['style.css', css],
     ['updates.html', updates],
     ['updates.css', updatesCss],
+    ['orders.html', orders],
+    ['orders.css', ordersCss],
   ]) {
     put(atlas, name, bytes);
     manifest.files[name] = sha(bytes);

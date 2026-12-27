@@ -69,13 +69,28 @@ test('reject incomplete, unsorted or duplicate entries and links outside the pub
     (r) => delete r.releases[0].changes[0].category,
     (r) => (r.releases[0].title = ' '),
     (r) => (r.plan[0].tasks[0].status = 'unknown'),
-    (r) => (r.plan[0].tasks[0].status = 'released'),
+    (r) => r.plan[0].tasks.push({ status: 'released', text: 'Нет ссылки на выпуск' }),
+    (r) => r.plan[0].tasks.push({ status: 'active', text: 'Ещё не выпущено', release: r.releases[0].id }),
     (r) => (r.plan[0].tasks[0].link = { label: 'Место', href: '//example.net' }),
     (r) => (r.releases[0].links = [{ label: 'Место', href: 'javascript:alert(1)' }]),
     (r) => (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl#winter=square&year=2025' }]),
     (r) => (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl#winter=unknown&year=2026' }]),
     (r) => (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl#object=demidov-law&year=1929' }]),
     (r) => (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl#object=missing&year=1911' }]),
+    (r) =>
+      (r.releases[0].links = [
+        { label: 'Дом', href: '/yaroslavl#object=15389&year=1255', objectId: 'house-w115478389' },
+      ]),
+    (r) =>
+      (r.releases[0].links = [
+        { label: 'Дом', href: '/yaroslavl#object=15389&year=2026', objectId: 'house-w1' },
+      ]),
+    (r) =>
+      (r.releases[0].links = [{ label: 'Улица', href: '/yaroslavl#year=1911&camera=9000,42,60,94,13,1' }]),
+    (r) =>
+      (r.releases[0].links = [
+        { label: 'Улица', href: '/yaroslavl#year=1911&camera=-481,42,60,94,13,1&night=1&x=1' },
+      ]),
     (r) => (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl#compare=1911,2500&view=side' }]),
     (r) =>
       (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl-walk#garden=green-lookout&year=1010' }]),

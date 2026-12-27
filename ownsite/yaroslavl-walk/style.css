@@ -188,6 +188,7 @@ button svg,
   text-shadow: 0 1px 5px #07141555;
 }
 #about,
+#top .atlas-navigation button,
 .navigation .updates-link {
   background: #0c202a99;
   padding: 0 16px;

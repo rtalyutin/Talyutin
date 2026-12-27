@@ -99,6 +99,7 @@ async function checkPage() {
     await readFile(resolve(root, 'public/research/sumrak/index.html'), 'utf8'),
     yaroslavl,
     await readFile(resolve(root, 'public/yaroslavl/updates.html'), 'utf8'),
+    await readFile(resolve(root, 'public/yaroslavl/orders.html'), 'utf8'),
     await readFile(resolve(root, 'public/yaroslavl-walk/index.html'), 'utf8'),
   ]) {
     const report = await validator.validateString(page);
