@@ -1,4 +1,5 @@
-import { type FileInfo, requireData } from './contract.ts';
+import { LaunchError } from './launch.ts';
+import { type FileInfo } from './contract.ts';
 
 declare function httpHash(value: Uint8Array): Uint8Array;
 const text = new TextDecoder('utf-8', { fatal: true });
@@ -12,12 +13,17 @@ export function json(buffer: ArrayBuffer): unknown {
 }
 
 export async function checked(buffer: ArrayBuffer, info: FileInfo, key: string): Promise<ArrayBuffer> {
-  requireData(buffer.byteLength === info.bytes, key);
+  const meta = { asset: key, expectedVersion: info.sha256.slice(0, 16), bytes: buffer.byteLength };
+  if (buffer.byteLength !== info.bytes) throw new LaunchError('SIZE', 'integrity', meta);
   const bytes = globalThis.crypto?.subtle
-    ? new Uint8Array(await crypto.subtle.digest('SHA-256', buffer))
+    ? new Uint8Array(
+        await crypto.subtle.digest('SHA-256', buffer).catch(() => {
+          throw new LaunchError('CRYPTO', 'integrity', meta);
+        })
+      )
     : httpHash(new Uint8Array(buffer));
   const sha = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  requireData(sha === info.sha256, key);
+  if (sha !== info.sha256) throw new LaunchError('HASH', 'integrity', meta);
   return buffer;
 }
 
@@ -32,7 +38,7 @@ export async function bounded(stream: ReadableStream<Uint8Array>, maximum: numbe
       if (part.done) break;
       if (length + part.value.byteLength > maximum) {
         await reader.cancel();
-        throw new Error('Размер данных превышает размер в манифесте.');
+        throw new LaunchError('SIZE', 'integrity', { bytes: length + part.value.byteLength });
       }
       data.set(part.value, length);
       length += part.value.byteLength;

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Проверка запуска · Атлас Ярославля</title>
+    <link rel="stylesheet" href="/yaroslavl-check/style.css?v=8b0a7c2a64463344" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <svg viewBox="0 0 310 280" fill="none" stroke="#90c6b6" aria-hidden="true">
+          <defs><path id="shore" d="M22 0C27 61 118 106 241 140C156 164 129 222 94 280" /></defs>
+          <g stroke-width="1">
+            <use href="#shore" />
+            <use href="#shore" x="-14" />
+            <use href="#shore" x="-28" />
+            <use href="#shore" x="-42" />
+            <use href="#shore" x="-56" />
+            <use href="#shore" x="-70" />
+            <use href="#shore" x="-84" />
+            <use href="#shore" x="-98" />
+            <path
+              d="M70 0 Q135 94 320 115 M112 0 Q165 72 320 95 M136 280 Q148 215 320 149 M163 280 Q196 212 320 169"
+            />
+          </g>
+          <circle cx="241" cy="140" r="6" fill="#ffdb86" />
+        </svg>
+        <span class="k">АТЛАС ЯРОСЛАВЛЯ</span>
+        <h1>Проверка запуска</h1>
+        <p>
+          Проверьте устройство в том же браузере, где не открылся город. Проверка займёт несколько секунд.
+        </p>
+      </header>
+      <section>
+        <p id="incident" role="status" hidden></p>
+        <h2>Что произошло?</h2>
+        <div class="pair">
+          <label
+            >Где возникла проблема<select id="route">
+              <option>Оба режима</option>
+              <option>3D-карта города</option>
+              <option>Прогулка по Стрелке</option>
+            </select></label
+          >
+          <label
+            >Что было на экране<select id="sym">
+              <option>Не знаю</option>
+              <option>Страница не открылась</option>
+              <option>Пустой экран</option>
+              <option>Загрузка не закончилась</option>
+              <option>Предложили повторить</option>
+              <option>Пропала картинка</option>
+              <option>Сбой при смене года</option>
+              <option>Сейчас всё работает</option>
+            </select></label
+          >
+        </div>
+        <label class="context"
+          >Где открывали ссылку<select id="via">
+            <option>Не помню, где открывал</option>
+            <option>В обычном браузере</option>
+            <option>Внутри Telegram</option>
+            <option>Внутри другого приложения</option>
+          </select></label
+        >
+        <div id="actions">
+          <button id="go" disabled>Проверить браузер</button
+          ><button id="net" class="alt" disabled>Проверить файлы сайта</button
+          ><button id="cancel" hidden>Отменить</button>
+        </div>
+        <p class="fine" id="policy">Проверка браузера не загружает сцену. Отчёт остаётся здесь.</p>
+        <small id="start"
+          >Если кнопки недоступны, проверьте, включён ли JavaScript. Попробуйте открыть эту страницу в обычном
+          браузере.</small
+        >
+      </section>
+      <section id="results" hidden>
+        <h2>Результаты</h2>
+        <p id="progress" role="status"></p>
+        <p id="summary" aria-live="polite"></p>
+        <div id="rows"></div>
+        <p class="fine">
+          Проверка оценивает возможности браузера. Она не выделяет память под весь город и не рисует первый
+          кадр. Результат относится к текущему окну.
+        </p>
+      </section>
+      <section id="export" hidden>
+        <h2>Отчёт для поддержки</h2>
+        <small
+          >Проверьте текст перед отправкой. В него входят выбранный симптом, версия браузера, время и
+          результаты тестов. Передать отчёт можете только вы.</small
+        >
+        <textarea id="out" readonly aria-label="Текст отчёта" spellcheck="false"></textarea
+        ><button id="copy">Скопировать отчёт</button> <button id="save" class="alt">Сохранить TXT</button
+        ><small id="copymsg" role="status"></small>
+      </section>
+      <footer><a href="/yaroslavl">Открыть карту</a> · <a href="/yaroslavl-walk">Открыть прогулку</a></footer>
+    </main>
+    <script src="/yaroslavl-check/check.js?v=be5264ed41fff7b0"></script>
+  </body>
+</html>

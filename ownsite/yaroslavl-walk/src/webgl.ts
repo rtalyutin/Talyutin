@@ -1,3 +1,4 @@
+import { walkTextureLimit, LaunchError } from './launch.ts';
 import { camera, frame, mirrorSize, type Pose, type Renderer } from './camera.ts';
 import {
   type Draw,
@@ -32,12 +33,14 @@ export function openContext(canvas: HTMLCanvasElement) {
       ? { ...contextOptions, powerPreference: 'low-power' }
       : contextOptions
   );
-  if (!gl)
-    throw new Error(
-      'Для прогулки нужен WebGL 2. Проверьте аппаратное ускорение в настройках браузера или откройте приложение в свежей версии Chrome, Firefox или Edge.'
+  if (!gl) throw new LaunchError('WEBGL2', 'capabilities');
+  if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < walkTextureLimit)
+    throw new LaunchError(
+      'TEXTURE_LIMIT',
+      'capabilities',
+      {},
+      `Для прогулки нужны текстуры ${walkTextureLimit} × ${walkTextureLimit}. Попробуйте другое устройство.`
     );
-  if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096)
-    throw new Error('Для этого квартала нужна поддержка текстур 4096 × 4096 в WebGL 2.');
   return gl;
 }
 

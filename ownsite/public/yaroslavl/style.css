@@ -3357,3 +3357,76 @@
     display: block;
   }
 }
+
+#launch-help:not([hidden]) {
+  position: fixed;
+  z-index: 10000;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: max-content;
+  max-width: 94vw;
+  padding: 8px 14px;
+  border: 1px solid #e8d4a9;
+  border-radius: 12px;
+  background: #102e33;
+  color: #fff;
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+  text-align: center;
+  pointer-events: auto;
+}
+#launch-help a,
+#launch-help button {
+  color: #ffe6af;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+a[data-check] {
+  text-decoration: underline;
+  pointer-events: auto;
+}
+#city-status,
+#reason {
+  overflow-wrap: anywhere;
+}
+#city-status a[data-check]:not([hidden]),
+#failure a[data-check] {
+  display: block;
+  padding: 6px;
+  color: inherit;
+}
+#launch-help[data-problem]:not([hidden]) {
+  top: 50%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  border-radius: 18px;
+  padding: 22px 18px;
+  box-shadow: 0 8px 48px #132a3244;
+}
+#launch-help[data-problem] span {
+  display: block;
+  font:
+    normal 22px/1.2 Georgia,
+    serif;
+  margin-bottom: 14px;
+}
+#launch-help[data-problem] a,
+#launch-help[data-problem] button {
+  display: block;
+  width: 100%;
+  padding: 11px 6px;
+  border-radius: 10px;
+}
+#launch-help[data-problem] a {
+  background: #ffe6af;
+  color: #162d30;
+  text-decoration: none;
+}
+#launch-help[data-problem] button {
+  margin: 4px 0 0;
+}

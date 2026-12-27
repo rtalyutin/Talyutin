@@ -1,3 +1,4 @@
+import { asFailure } from './launch.ts';
 import type { Renderer } from './camera.ts';
 import { type Checkpoint, restorable } from './checkpoint.ts';
 import { initialYear, type Manifest, type Scene, type Year } from './contract.ts';
@@ -49,7 +50,12 @@ export function sessions(view: HTMLCanvasElement, manifest: Manifest) {
       signal.throwIfAborted();
       const { world, message } = place(data.scene);
       progress(87);
-      const draw = webgl(view, data, bank);
+      let draw: Renderer;
+      try {
+        draw = webgl(view, data, bank);
+      } catch (error) {
+        throw asFailure(error, 'RENDER', 'gpu');
+      }
       return { visit: { world, draw, scene: data.scene, cover: keepPlan(data.images), slow }, message };
     } catch (error) {
       for (const image of Object.values(data.images)) image.close();

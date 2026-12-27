@@ -170,3 +170,39 @@ test('the walk serves only one checked release, preserving gzip and conditional 
     }
   }
 });
+
+test('both entries keep a static escape route and serve a separate, versioned checker', async (t) => {
+  const get = await start(t);
+  for (const [route, client] of [
+    ['yaroslavl', 'atlas.js'],
+    ['yaroslavl-walk', 'walk.js'],
+  ]) {
+    const body = await (await get('/' + route)).text();
+    const boot = body.match(/src="(\/yaroslavl-check\/start.js\?v=[a-f0-9]{16})"/);
+    assert.ok(boot && boot.index < body.indexOf('/' + route + '/' + client));
+    assert.equal((await get(boot[1])).status, 200);
+    assert.ok(body.split('href="/yaroslavl-check#' + route + '"').length >= 4);
+  }
+  const page = await get('/yaroslavl-check');
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get('cache-control'), /no-cache/);
+  assert.match(page.headers.get('x-robots-tag'), /noindex/);
+  assert.doesNotMatch(page.headers.get('content-security-policy'), /unsafe-inline|unsafe-eval/);
+  const html = await page.text();
+  assert.doesNotMatch(html, /metrika|<style|style=|<script>/);
+  const resources = [...html.matchAll(/(?:src|href)="(\/yaroslavl-check\/[\w.]+\?v=([a-f0-9]{16}))"/g)];
+  assert.equal(resources.length, 2);
+  for (const [, url, hash] of resources) {
+    const res = await get(url);
+    assert.equal(
+      createHash('sha256')
+        .update(await res.text())
+        .digest('hex')
+        .slice(0, 16),
+      hash
+    );
+    assert.match(res.headers.get('cache-control'), /immutable/);
+    assert.equal((await get(url + 'x')).status, 410);
+  }
+  assert.equal((await get('/yaroslavl-check/manifest.json')).status, 404);
+});

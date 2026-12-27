@@ -6,6 +6,7 @@ import { treePortrait } from './tree-portrait.js';
 import { lightGLSL, StreetLayer, streetPrograms } from './street-light.js';
 import { streetGLSL } from './street-materials.js';
 import { reconstructionKey } from './reconstruction.js';
+import { launch, LaunchError, checkResponse, capabilities, asFailure } from '../yaroslavl-walk/src/launch.ts';
 import { watchTransfer } from './download.js';
 import {
   WinterLayer,
@@ -26,6 +27,7 @@ import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.j
 
 (() => {
   // city-link
+  const startup = launch('yaroslavl');
   var currentCity;
   function activateCity(link2) {
     currentCity = link2;
@@ -125,7 +127,7 @@ import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.j
         const { value, done } = await reader.read();
         if (done) break;
         length += value.byteLength;
-        requireAsset(length <= max);
+        if (length > max) throw new LaunchError('SIZE', 'integrity', { bytes: length });
         received?.(value.byteLength);
         chunks2.push(value);
       }
@@ -151,25 +153,50 @@ import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.j
       raw = binary(encoded);
     } else {
       const response = await fetch(asset(name), { signal: stop2 });
-      requireAsset(response.ok && response.body);
-      raw = await bounded(response.body, max, stop2, received);
+      raw = await bounded(checkResponse(response, name, edition.assets[name]), max, stop2, received);
     }
-    const hash = await crypto.subtle.digest('SHA-256', raw);
-    requireAsset(
-      Array.from(new Uint8Array(hash), (value) => value.toString(16).padStart(2, '0')).join('') ===
-        edition.assets[name]
-    );
+    const meta = {
+      asset: name,
+      expectedVersion: edition.assets[name].slice(0, 16),
+      bytes: raw.byteLength,
+      status: edition.offline ? undefined : 200,
+    };
+    const hash = await crypto.subtle.digest('SHA-256', raw).catch(() => {
+      throw new LaunchError('CRYPTO', 'integrity', meta);
+    });
+    if (
+      Array.from(new Uint8Array(hash), (value) => value.toString(16).padStart(2, '0')).join('') !==
+      edition.assets[name]
+    )
+      throw new LaunchError('HASH', 'integrity', meta);
     stop2.throwIfAborted();
     if (name.endsWith('.webp')) return raw;
-    const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'));
-    return bounded(stream, 20 * MiB, stop2);
+    try {
+      const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'));
+      return await bounded(stream, 20 * MiB, stop2);
+    } catch (error) {
+      stop2.throwIfAborted();
+      throw asFailure(error, 'GZIP_STREAM', 'unpack', meta);
+    }
   }
   async function readFile(name, verify, signal, progress) {
     signal?.throwIfAborted();
     const controller = new AbortController();
     const cancel = () => controller.abort();
     signal?.addEventListener('abort', cancel, { once: true });
-    const transfer = watchTransfer(verify && !edition.offline ? name : '', cancel, progress);
+    let expired = false,
+      received = 0;
+    const transfer = watchTransfer(
+      verify && !edition.offline ? name : '',
+      () => {
+        expired = true;
+        cancel();
+      },
+      (n) => {
+        received += n;
+        progress?.(n);
+      }
+    );
     try {
       if (verify) return await verified(name, controller.signal, transfer.received);
       let stream;
@@ -181,6 +208,14 @@ import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.j
         stream = response.body;
       }
       return await new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (!verify) throw error;
+      throw asFailure(error, expired ? 'TIMEOUT' : 'FETCH', 'fetch', {
+        asset: name,
+        expectedVersion: edition.assets[name]?.slice(0, 16),
+        bytes: received,
+      });
     } finally {
       transfer.close();
       signal?.removeEventListener('abort', cancel);
@@ -3945,7 +3980,14 @@ void main(){
         );
         for (const [i, date] of missing.entries()) {
           signal.throwIfAborted();
-          const bitmap = await createImageBitmap(new Blob([images[i]], { type: 'image/webp' }));
+          const bitmap = await createImageBitmap(new Blob([images[i]], { type: 'image/webp' })).catch(() => {
+            const asset = `city3d-cover-${date}.webp`;
+            throw new LaunchError('WEBP_DECODE', 'image', {
+              asset,
+              expectedVersion: edition.assets[asset].slice(0, 16),
+              bytes: images[i].byteLength,
+            });
+          });
           bitmaps.set(date, bitmap);
           requireData(
             bitmap.width === this.world.meta.paint[0] && bitmap.height === this.world.meta.paint[1]
@@ -4557,13 +4599,15 @@ void main(){
   var ready = false;
   var cancelInput;
   var generation = 0;
-  function message(text2 = '', retry, blocking = false) {
+  function message(text2 = '', retry, blocking = false, reload = false) {
     clearTimeout(hideTimer);
     const status2 = element('city-status');
     status2.hidden = !text2;
     status2.toggleAttribute('data-blocking', blocking);
     element('city-message').textContent = text2;
     const b = button('city-retry');
+    element('city-check').hidden = !retry;
+    b.textContent = reload ? 'Обновить страницу' : 'Повторить';
     b.hidden = !retry;
     b.onclick = retry ?? null;
   }
@@ -4653,12 +4697,19 @@ void main(){
     }
   }
   function failed(reason) {
+    const failure = typeof reason === 'string' ? new LaunchError('RENDER', 'gpu', {}, reason) : reason;
+    const reload = failure.code === 'HTTP_410';
     const state = new URLSearchParams();
     save(state);
     release();
     interactive(false);
     city.setAttribute('aria-busy', 'false');
-    message(reason, () => void enterCity(state), true);
+    message(
+      startup.fail(failure),
+      reload ? () => location.reload() : () => void enterCity(state),
+      true,
+      reload
+    );
   }
   function leaveCity() {
     if (city.hidden) return;
@@ -4686,6 +4737,7 @@ void main(){
       panelPose(screen, renderer);
       pins(screen, world, renderer, inspect);
       canvas.dataset.renderer = 'WebGL2';
+      if (!canvas.dataset.dates) startup.ready(years[chosen[active]]);
       canvas.dataset.gardens = renderer.epochs.map((e) => e.gardens.join(' ')).join(',');
       canvas.dataset.dates = renderer.epochs.map((e) => years[e.index]).join(',');
       canvas.dataset.view = encodeView(screen.view);
@@ -4794,15 +4846,22 @@ void main(){
     if (ready && !same) message(`Загружаем ${indices.map((i) => years[i]).join(' и ')}…`);
     try {
       if (!same) await target2.prepare(indices, sequence.signal);
-    } catch {
+    } catch (error) {
       if (pending !== sequence || renderer !== target2) return false;
       sequence.abort();
       pending = void 0;
       pause2();
       city.setAttribute('aria-busy', 'false');
-      if (!ready) throw new Error('Initial terrain unavailable');
+      const failure = asFailure(error, 'DATA', 'fetch');
+      if (!ready) throw failure;
       sync();
-      message('Карта за выбранный год не загрузилась. Сохранён предыдущий вид.', () => void show(next));
+      const reload = failure.code === 'HTTP_410';
+      message(
+        startup.fail(failure, years[indices[0]]) + ' Сохранён предыдущий вид.',
+        reload ? () => location.reload() : () => void show(next),
+        false,
+        reload
+      );
       return false;
     }
     if (pending !== sequence || renderer !== target2) return false;
@@ -4826,11 +4885,15 @@ void main(){
       }
       city.setAttribute('aria-busy', 'false');
       ready = true;
-      if (initialLoad) interactive(true);
+      if (initialLoad) {
+        interactive(true);
+        startup.stage('firstFrame');
+      }
       status();
       sync();
       draw();
       if (!ready) return false;
+      if (canvas.dataset.renderer) startup.ready(years[chosen[active]]);
       if (airborne) tip('Берег изменился. Камера поднялась над городом.');
       tick();
       return true;
@@ -4927,21 +4990,21 @@ void main(){
     message('Открываем 3D-карту Ярославля…', void 0, true);
     const ctl = new AbortController();
     sceneRequest = ctl;
+    startup.begin(years[chosen[active]]);
+    let phase = 'capabilities';
     try {
-      if (
-        !canvas.getContext('webgl2', {
-          alpha: false,
-          antialias: true,
-          preserveDrawingBuffer: false,
-        })
-      ) {
-        failed('3D-карта требует WebGL 2. Проверьте аппаратное ускорение браузера.');
-        return false;
-      }
-      if (!window.isSecureContext || !crypto.subtle) {
-        failed('Откройте атлас через HTTPS, на localhost или из автономного файла.');
-        return false;
-      }
+      const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, preserveDrawingBuffer: false });
+      if (!gl) throw new LaunchError('WEBGL2', phase);
+      if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < Math.max(...meta.paint))
+        throw new LaunchError(
+          'TEXTURE_LIMIT',
+          phase,
+          {},
+          'Для карты нужны текстуры ' + meta.paint.join(' × ') + '. Попробуйте другое устройство.'
+        );
+      capabilities(false);
+      phase = 'fetch';
+      startup.stage(phase);
       const started = performance.now();
       let bytes = 0;
       let shown = 0;
@@ -4956,18 +5019,16 @@ void main(){
       const loaded = world ?? (await CityWorld.load(ctl.signal, progress));
       if (ctl.signal.aborted || stamp !== generation) return false;
       world = loaded;
+      phase = 'gpu';
+      startup.stage(phase);
       renderer = new CityRenderer(canvas, loaded, redraw, details);
       const id = Number(state.get('focus') ?? state.get('selected'));
       const selected = Number.isSafeInteger(id) && id > 0 && id <= meta.count ? id : 0;
       return await show(request({ selected, focus: state.has('focus') }));
-    } catch {
+    } catch (error) {
       if (stamp === generation && !ctl.signal.aborted) {
         ctl.abort();
-        failed(
-          edition.offline
-            ? 'Не удалось открыть 3D-карту. Проверьте, что файл скачан целиком.'
-            : 'Не удалось загрузить 3D-карту. Проверьте подключение и нажмите «Повторить».'
-        );
+        failed(asFailure(error, phase === 'gpu' ? 'RENDER' : 'DATA', phase));
       }
       return false;
     }
@@ -5049,10 +5110,15 @@ void main(){
     });
     canvas.addEventListener('webglcontextlost', (event) => {
       event.preventDefault();
-      if (!city.hidden) failed('Графическая память недоступна. После восстановления нажмите «Повторить».');
+      if (!city.hidden) failed(new LaunchError('CONTEXT_LOST', 'gpu'));
     });
     canvas.addEventListener('webglcontextrestored', () => {
-      if (!city.hidden && !ready) failed('Графика восстановлена. Сейчас можно открыть карту снова.');
+      if (!city.hidden && !ready)
+        message(
+          'Графика восстановлена. Сейчас можно открыть карту снова.',
+          () => void enterCity(new URLSearchParams(location.hash.slice(1))),
+          true
+        );
     });
     window.addEventListener('resize', redraw);
     document.addEventListener('visibilitychange', () => {

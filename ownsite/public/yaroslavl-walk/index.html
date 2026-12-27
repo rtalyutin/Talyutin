@@ -19,9 +19,14 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%231a2828'/%3E%3Cpath d='M32 6v14m-5-9h10M17 51V36Q12 28 32 17Q52 28 47 36V51M10 51h44M24 50V38q8-11 16 0v12' stroke='%23f8dda3' stroke-width='3' fill='none'/%3E%3C/svg%3E"
     >
-    <link rel="stylesheet" href="/yaroslavl-walk/style.css?v=b285d3c0b00edcbf">
+    <link rel="stylesheet" href="/yaroslavl-walk/style.css?v=d441f2252bea23b4">
   </head>
   <body id="app" data-mode="loading">
+    <div id="launch-help" data-route="yaroslavl-walk" data-build="8253d28832c5f5e3">
+      <span>Долго загружается?</span> <a data-check href="/yaroslavl-check#yaroslavl-walk">Проверить запуск</a>
+      <button type="button" hidden>Обновить страницу</button>
+    </div>
+    <script src="/yaroslavl-check/start.js?v=e1ee12f4f9254e4c"></script>
     <canvas
       id="view"
       tabindex="-1"
@@ -135,7 +140,7 @@
       </div>
       <div id="failure" hidden>
         <p id="reason" role="alert"></p>
-        <button type="button" id="retry" class="primary">Повторить</button>
+        <button type="button" id="retry" class="primary">Повторить</button><a data-check href="/yaroslavl-check#yaroslavl-walk">Проверить запуск</a>
       </div>
       <noscript>Для прогулки включите JavaScript и откройте страницу заново.</noscript>
     </main>
@@ -233,7 +238,7 @@
     </div>
     <div id="storage" role="status" hidden></div>
     <div id="feedback" hidden>
-      <span id="message" role="status"></span>
+      <span><span id="message" role="status"></span> <a data-check hidden id="feedback-check" href="/yaroslavl-check#yaroslavl-walk">Проверить запуск</a></span>
       <button type="button" id="again" hidden>Повторить</button>
       <button type="button" id="dismiss" aria-label="Скрыть сообщение">
         <svg>
@@ -311,7 +316,7 @@
         </svg>
       </button>
       <div id="detailsYear" class="kicker">Ярославль · 1911 год</div>
-      <h2 id="dialogTitle">О реконструкции</h2>
+      <h2 id="dialogTitle">О реконструкции</h2><a data-check href="/yaroslavl-check#yaroslavl-walk">Проверить запуск</a>
       <section id="history">
         <p id="chapter"></p>
         <p>
@@ -575,6 +580,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         </div>
       </section>
     </dialog>
-    <script type="module" src="/yaroslavl-walk/walk.js?v=8611a576b694448a"></script>
+    <script type="module" src="/yaroslavl-walk/walk.js?v=8253d28832c5f5e3"></script>
   </body>
 </html>
