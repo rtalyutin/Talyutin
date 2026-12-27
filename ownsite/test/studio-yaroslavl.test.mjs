@@ -376,6 +376,28 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
   }
 });
 
+test('city diagnostics follow the current atlas build, paint dimensions and download size', async () => {
+  const { files } = JSON.parse(await read('manifest.json'));
+  const html = await read('index.html');
+  const { city } = JSON.parse(
+    html.toString().match(/<script id="edition" type="application\/json">(.*?)<\/script>/s)[1]
+  );
+  const script = (await read('../yaroslavl-check/check.js')).toString();
+  const release = JSON.parse(script.match(/^const release = (.*);\n/)[1]);
+  assert.deepEqual(release.paint, city.paint);
+  assert.ok(html.includes('data-build="' + files['atlas.js'].slice(0, 16) + '"'));
+  assert.deepEqual(release.assets.yaroslavl.sort(), Object.keys(files).sort());
+  const pins = release.pins.yaroslavl;
+  assert.equal(pins['atlas.js'], files['atlas.js']);
+  assert.equal(pins['city3d-layout.bin'], files['city3d-layout.bin']);
+  let total = html.length;
+  for (const [file, hash] of Object.entries(pins)) {
+    assert.equal(hash, files[file], file);
+    total += (await read(file)).length;
+  }
+  assert.equal(release.volumes.yaroslavl, total);
+});
+
 test('garden sources, placements and walk stops belong to the same calendar', async () => {
   const html = (await read('index.html')).toString();
   const data = JSON.parse(html.match(/<script id="edition" type="application\/json">(.*?)<\/script>/s)[1]);
