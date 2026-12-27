@@ -115,7 +115,7 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
   assert.deepEqual(data.survey, { after: 42591, count: 1247 });
   assert.equal(data.sites['demidov-law'].row, 43840);
   assert.equal(data.timeline.length, 120);
-  assert.equal(Object.keys(data.sources).length, 197);
+  assert.equal(Object.keys(data.sources).length, 201);
   assert.equal(Object.keys(data.pastvu).length, 31);
   assert.deepEqual(data.pastvu.pv936065.years, [1948, 1948]);
   for (const [key, photo] of Object.entries(data.pastvu)) {
@@ -456,7 +456,7 @@ test('The American bridge keeps its links and changes with the transport network
   assert.match(data.stories.american[0], /2010.*136,4.*25,36/);
 });
 
-test('December 2026 keeps six destinations and seventeen close-ups in one registered scene', async () => {
+test('December 2026 keeps eight destinations and twenty-one close-ups in one registered scene', async () => {
   const { readDecember, clearEventSpace, branches } = await import('../yaroslavl-city/december.js');
   const data = JSON.parse(await readFile(new URL('../yaroslavl-city/edition.json', import.meta.url)));
   const last = data.timeline.at(-1);
@@ -465,6 +465,8 @@ test('December 2026 keeps six destinations and seventeen close-ups in one regist
   assert.equal(data.sources.davidik2026[1], 'https://vk.ru/wall-44527927_12724');
   assert.match(last[2], /2027/);
   assert.match(last[2], /Максимова/);
+  assert.match(last[2], /Депутатском переулке/);
+  assert.match(last[2], /часовни Александра Невского/);
   for (const source of [
     'kurennoi2026',
     'cinema2026',
@@ -480,15 +482,31 @@ test('December 2026 keeps six destinations and seventeen close-ups in one regist
     'maxpiano2026',
     'maxhall2026',
     'maxsobinov2026',
+    'lace2026',
+    'nevsky2026',
+    'basin2026',
+    'overhaul2026',
   ]) {
     assert.ok(last[3].includes(source));
     assert.ok(data.sources[source][1].startsWith('https://'));
   }
   const places = Object.entries(data.december);
   const primary = places.filter(([, p]) => !p.parent).map(([key]) => key);
-  assert.deepEqual(primary, ['square', 'kirova', 'deputatskaya', 'nakhimsona', 'andropova', 'maksimova']);
+  assert.deepEqual(primary, [
+    'square',
+    'kirova',
+    'deputatskaya',
+    'nakhimsona',
+    'andropova',
+    'maksimova',
+    'pereulok',
+    'chapel',
+  ]);
   const details = places.filter(([, p]) => p.parent);
   assert.deepEqual(details.map(([key]) => key).sort(), [
+    'arcade',
+    'ballerinas',
+    'basin',
     'benches',
     'bender',
     'cat',
@@ -498,6 +516,7 @@ test('December 2026 keeps six destinations and seventeen close-ups in one regist
     'drums',
     'firebird',
     'kuchumov',
+    'lace',
     'moviecamera',
     'philharmonic',
     'piano',
@@ -514,7 +533,7 @@ test('December 2026 keeps six destinations and seventeen close-ups in one regist
     if (parent) {
       assert.ok(primary.includes(parent));
       assert.equal(camera[5], 1);
-    } else if (key === 'maksimova') assert.equal(camera[5], 1);
+    } else if (['maksimova', 'pereulok', 'chapel'].includes(key)) assert.equal(camera[5], 1);
     else assert.ok([0, 3].includes(camera[5]));
   }
   const bytes = gunzipSync(await read('city3d-december.bin'));
@@ -522,8 +541,8 @@ test('December 2026 keeps six destinations and seventeen close-ups in one regist
   const scene = readDecember(pack);
   assert.throws(() => readDecember(pack.slice(0, -1)));
   assert.equal(scene.year, 2026);
-  assert.equal(scene.walks.length, 3);
-  const [cinema, merchants, music] = scene.walks;
+  assert.equal(scene.walks.length, 4);
+  const [cinema, merchants, music, lane] = scene.walks;
   const end = ([x, y, c, s, length]) => [x + c * length, y + s * length];
   const [junctionX, junctionY] = end(merchants);
   const [east, north] = end(music);
@@ -565,6 +584,14 @@ test('December 2026 keeps six destinations and seventeen close-ups in one regist
     'notesHall',
     'notesBay',
     'notesShop',
+    'ballerinas',
+    'arcade',
+    'fiveLamp',
+    'laceBird',
+    'rosette',
+    'snowBranch',
+    'forecourt',
+    'chapelLight',
   ]) {
     const model = models.get(name);
     assert.ok(model?.count && model.lights.length > 0, name);
@@ -576,6 +603,19 @@ test('December 2026 keeps six destinations and seventeen close-ups in one regist
   assert.equal(models.get('flags').count, 12);
   assert.equal(models.get('swag').count, 11);
   assert.equal(models.get('playbills').count, 1);
+  assert.equal(models.get('snowBranch').count, 2);
+  assert.equal(models.get('rosette').count, 2);
+  assert.equal(models.get('laceBird').count, 1);
+  assert.ok(lane[2] > 0 && lane[3] < 0 && lane[4] > 145 && lane[4] < 146);
+  const [lx, ly] = end(lane);
+  const [bx, by] = pose('ballerinas');
+  assert.ok(Math.hypot(lx - bx, ly - by) < 0.1);
+  const [cx, cy] = pose('chapelLight');
+  const [fx, fy] = pose('stoneBasin');
+  assert.ok(Math.hypot(cx - 63.6, cy - 51.6) < 0.01);
+  assert.ok(Math.hypot(cx - fx, cy - fy) > 29 && Math.hypot(cx - fx, cy - fy) < 31);
+  assert.equal(data.december.basin.parent, 'chapel');
+  assert.equal(data.december.ballerinas.parent, 'pereulok');
   for (const [key, count] of [
     ['notesHall', 10],
     ['notesBay', 8],

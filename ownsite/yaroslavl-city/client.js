@@ -2355,7 +2355,7 @@ void main(){
     info.replaceChildren();
     if (info.hidden) return;
     const btn = make('button', place.title);
-    setLabel(btn, 'Подойти к скульптуре · ' + place.title);
+    setLabel(btn, 'Подойти ближе · ' + place.title);
     btn.append(icon('right'));
     btn.onclick = () => element('winter-stops').querySelector('[data-winter-look="' + key + '"]').click();
     info.append(btn, make('p', place.note));
@@ -2365,6 +2365,7 @@ void main(){
     const names = {
       square: 'Каток', kirova: 'Кирова', deputatskaya: 'Депутатская',
       nakhimsona: 'Нахимсона', andropova: 'Андропова', maksimova: 'Максимова',
+      pereulok: 'Переулок', chapel: 'У часовни',
     };
     const visit = (key) => () => {
       if (years[chosen[active]] !== season) return;
@@ -3651,6 +3652,8 @@ void main(){
 #endif
   if(december){
     vec3 rgb=nightBuilding(world,local,n,v,tint,kind,number,lit,pane,landmark>0);
+    if(number==${edition.sites.nevsky.row}||number==${edition.sites.sretenie.row})
+      rgb=brickLighting(rgb,world,local,n,tint,kind,lit,number==${edition.sites.nevsky.row});
     if(number==${edition.sites.elijah.row}){
       float glow=.51+.36*max(0.,dot(n,normalize(vec3(-.72,-.3,-.6))))+.13*lit;
       if(kind==4) rgb=vec3(1.,.79,.325)*glow;
@@ -4017,6 +4020,9 @@ void main(){
           gl.uniform4fv(program.at('merchantAxis'), layer.december.merchantAxis);
           gl.uniform4fv(program.at('walkExtents'), layer.december.walkExtents);
           gl.uniform4fv(program.at('musicAxis'), layer.december.musicAxis);
+          gl.uniform4fv(program.at('laneAxis'), layer.december.laneAxis);
+          gl.uniform2fv(program.at('laneExtent'), layer.december.laneExtent);
+          gl.uniform2fv(program.at('globes[0]'), layer.december.globes);
           gl.uniform2fv(program.at('musicExtent'), layer.december.musicExtent);
         }
       };

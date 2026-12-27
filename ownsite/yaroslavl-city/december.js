@@ -54,7 +54,7 @@ export function readDecember(raw) {
   ]) {
     valid(Array.isArray(rows) && rows.length > 0 && rows.every((row) => row.length === width && row.every(Number.isFinite)));
   }
-  valid(plan.walks.length === 3 && plan.walks.every(([, , c, s, length, width]) =>
+  valid(plan.walks.length === 4 && plan.walks.every(([, , c, s, length, width]) =>
     Math.abs(c * c + s * s - 1) < 0.0001 && length > 0 && width > 0));
   valid(plan.roads.length > 0 && plan.roads.every((row) => row.length === 4 && row.every(Number.isFinite)));
   let offset = 4 + Math.ceil(size / 4) * 4;
@@ -177,6 +177,13 @@ function lightMap(gl, pools, paint, models) {
       tub: 0.69,
       bush: 0.69,
       recitalLamp: 0.37,
+      fiveLamp: 0.47,
+      snowBranch: 0.74,
+      rosette: 0.99,
+      laceBird: 0.99,
+      ballerinas: 2.92,
+      slats: 0.76,
+      evergreen: 1.91,
       bicycle: 0.59,
       chamber: 0.37,
       rhythm: 0.44,
@@ -230,8 +237,8 @@ vec3 roadLight(vec2 p){
 vec3 spill(vec2 p){
   return min(vec3(1.),localLight(p).rgb+roadLight(p)*.83);
 }
-uniform vec4 cinemaAxis, merchantAxis, walkExtents, musicAxis;
-uniform vec2 musicExtent;
+uniform vec4 cinemaAxis, merchantAxis, walkExtents, musicAxis, laneAxis;
+uniform vec2 musicExtent, laneExtent, globes[3];
 vec2 walkSpace(vec2 p,vec4 axis){
   vec2 d=p-axis.xy;
   return vec2(dot(d,axis.zw),dot(d,vec2(-axis.w,axis.z)));
@@ -304,6 +311,42 @@ vec3 musicPaving(vec3 rgb,vec2 q,float dist){
   }
   return mix(rgb,stone,fade*(1.-smoothstep(82.,148.,dist)));
 }
+// Granite courses and snow caught in the joints of the lane and forecourt.
+// The pattern from the cut-metal globes is projected from the actual lamps.
+vec3 squareStone(vec3 rgb,vec2 p,vec2 q,float dist,bool lane){
+  float across=abs(q.y);
+  vec2 inside=lane ? vec2(min(q.x-3.,laneExtent.x-q.x),laneExtent.y-across) :
+    vec2(27.6-abs(q.x-101.2),min(-8.1-q.y,q.y+70.));
+  float amount=min(inside.x,inside.y);
+  if(amount<=0.) return rgb;
+  float side=lane?smoothstep(3.57,3.83,across):0.;
+  float joint=lane?abs(across-3.74):abs(mod(q.x-82.6,9.3)-4.65);
+  vec3 colour=rgb*mix(vec3(.641,.666,.689),vec3(.78,.771,.77),side);
+  if(!moving&&dist<88.){
+    float fall=1.-smoothstep(42.,88.,dist);
+    vec2 grid=q/(lane?vec2(.55,.36):vec2(.84,.507));
+    grid.x+=mod(floor(grid.y),2.)*.5;
+    vec2 f=abs(fract(grid)-.5);
+    float grain=hash(floor(grid))*.075-.037;
+    float rime=noiseAt(p*.56)+.28*hash(floor(p*22.));
+    colour+=fall*(grain-.101*smoothstep(.453,.5,max(f.x,f.y))
+      +.151*smoothstep(.63,1.08,rime+.107*side));
+    colour*=1.-fall*.45*(1.-smoothstep(.043,.069,joint));
+    if(lane&&q.y<.46&&dist<30.){
+      for(int i=0;i<3;i++){
+        vec2 d=p-globes[i];
+        float r=length(d);
+        if(r<3.12&&r>.22){
+          float a=atan(d.y,d.x);
+          float lace=abs(sin(14.*atan(r)+sin(8.*a)*2.))+abs(cos(8.*a+sin(7.*r)));
+          colour+=vec3(.37,.259,.095)*(1.-smoothstep(.68,1.45,lace))
+            *(1.-smoothstep(1.13,3.12,r))*(1.-smoothstep(17.,30.,dist));
+        }
+      }
+    }
+  }
+  return mix(rgb,colour,smoothstep(0.,2.8,amount)*(1.-smoothstep(94.,177.,dist)));
+}
 vec3 snow(vec3 p,vec3 paint,float shadow,float dist){
   vec4 station=localLight(p.xy);
   vec3 light=min(vec3(1.04),station.rgb+roadLight(p.xy));
@@ -324,6 +367,10 @@ vec3 snow(vec3 p,vec3 paint,float shadow,float dist){
   }
   if(dist<148.&&p.x< -49.&&p.x> -255.&&p.y>119.&&p.y<227.)
     rgb=musicPaving(rgb,walkSpace(p.xy,musicAxis),dist);
+  if(dist<177.&&p.x> -153.&&p.x< -46.&&p.y> -45.&&p.y<94.)
+    rgb=squareStone(rgb,p.xy,walkSpace(p.xy,laneAxis),dist,true);
+  if(dist<177.&&p.x>35.&&p.x<145.&&p.y>16.&&p.y<121.)
+    rgb=squareStone(rgb,p.xy,walkSpace(p.xy,merchantAxis),dist,false);
   return rgb*station.a;
 }
 // Bay centres, pitch, cornice height and wall offset from the existing houses.
@@ -459,6 +506,38 @@ vec3 concertWing(vec3 rgb,vec2 q,float z,float light,int kind,float detail,vec2 
   }
   return rgb+detail*strip*(hall?vec3(.72,.74,.762):vec3(.317,.244,.191));
 }
+// Raking light under the eaves and individual bricks on the two red
+// churches. The chapel's lamps illuminate the arches from below.
+vec3 brickLighting(vec3 rgb,vec3 p,vec3 local,vec3 n,vec3 tint,int kind,float shadow,bool chapel){
+  float z=local.z;
+  float facing=clamp(.53+.37*dot(n,normalize(vec3(-.69,.34,.64)))+.15*shadow,.18,1.);
+  float side=abs(n.z);
+  float nearest=length(eye-p);
+  float detail=1.-smoothstep(8.,47.,nearest);
+  float lintel=chapel?min(abs(z-5.77),abs(z-9.73)):min(abs(z-10.15),abs(z-15.31));
+  float pool=exp(-lintel*1.72)+.57*exp(-abs(z-2.46)*1.61);
+  float wash=.38+.49*facing+.36*pool;
+  if(kind==8){
+    float u=local.x+local.y;
+    float row=z/.087;
+    float brick=u/.274+.5*mod(floor(row),2.);
+    float mortar=min(.274*abs(fract(brick)-.5),.087*abs(fract(row)-.5));
+    vec3 fired=vec3(.559,.273,.187)*wash*(chapel?1.14:.97);
+    float up=exp(-abs(z-1.11)*.65)*smoothstep(.88,1.,cos(u*2.35));
+    fired+=vec3(.28,.183,.095)*up;
+    if(!moving&&detail>.001){
+      fired*=1.+detail*(hash(floor(vec2(brick,row)))-.5)*.216;
+      fired+=detail*vec3(.093,.116,.13)*(1.-smoothstep(.002,.012,mortar))*(1.-side);
+    }
+    return fired+vec3(.154,.091,.028)*pool;
+  }
+  if(kind==0&&tint.r>.79&&tint.b>.76)
+    return vec3(.83,.773,.685)*(.36+.51*facing+.448*pool+.111*side);
+  if(kind==4) return vec3(.925,.643,.213)*(.44+.42*facing+.34*max(0.,n.z));
+  if(kind==2||kind==7) return mix(rgb,vec3(.263,.31,.327)*(.66+.72*facing),.48);
+  if(kind==5||kind==11) return mix(rgb,vec3(.06,.099,.149),.73);
+  return rgb*.82;
+}
 vec3 nightBuilding(vec3 p,vec3 local,vec3 n,vec3 v,vec3 base,int kind,int id,float shadow,vec2 pane,bool landmark){
   vec3 light=spill(p.xy);
   float height=max(local.z,0.);
@@ -517,6 +596,19 @@ vec3 nightBuilding(vec3 p,vec3 local,vec3 n,vec3 v,vec3 base,int kind,int id,flo
   if(kind==4) rgb+=vec3(.54,.359,.104)*(.65+.35*n.z);
   if(kind==1) rgb*=.46;
   if(kind==10) rgb=rgb*.7+vec3(.034,.024,.021);
+  if(kind==3&&detail>0.&&p.x> -124.&&p.x< -94.&&p.y>8.&&p.y<53.){
+    // Keep the windows of w45014996. Only its street face has a pink
+    // upper storey and a dark shopfront beneath the illuminated cornice.
+    vec2 lane=walkSpace(p.xy,laneAxis);
+    if(lane.x>45.42&&lane.x<81.81&&abs(lane.y+7.37)<.21&&abs(dot(n.xy,laneAxis.zw))<.08){
+      float x=mod(lane.x-45.462,4.0336)-2.0168;
+      float wash=.51+light.r*.49+.118*exp(-x*x*.77);
+      vec3 rose=vec3(.82,.561,.519)*wash;
+      vec3 stone=vec3(.257,.234,.235)*wash;
+      vec3 wall=mix(stone,rose,smoothstep(3.,3.12,height));
+      rgb=mix(rgb,wall,detail*.93);
+    }
+  }
   if(!landmark&&detail>0.&&abs(n.z)<.2&&height<12.&&p.x< -49.&&p.x> -255.&&p.y>119.&&p.y<227.){
     vec2 music=walkSpace(p.xy,musicAxis);
     if(abs(dot(n.xy,musicAxis.zw))<.2) rgb=concertWing(rgb,music,height,light.r,kind,detail,pane);
@@ -668,13 +760,42 @@ void main(){
 // numbers in a reserved range outside the public building catalogue.
 export const winterPick = 0xff0000;
 
+// Hitting the small gaps in the sheet metal should still select the globe.
+// Only the ID pass uses this shell. Other opaque objects still win on depth.
+function globeShell() {
+  const points = [];
+  function p(i, j) {
+    const a = i * Math.PI / 10;
+    const b = j * Math.PI / 10;
+    const r = .926 * Math.sin(b);
+    return [r * Math.cos(a), r * Math.sin(a), 1.014 - .926 * Math.cos(b), 0];
+  }
+  for (let i = 0; i < 20; i++) {
+    for (let j = 0; j < 10; j++) {
+      const a = p(i, j), b = p(i + 1, j), c = p(i + 1, j + 1), d = p(i, j + 1);
+      if (j) points.push(...a, ...b, ...c);
+      if (j < 9) points.push(...c, ...d, ...a);
+    }
+  }
+  return new Float32Array(points);
+}
+
 export class WinterLayer {
   buffers = [];
   arrays = [];
   batches = [];
   constructor(gl, data, { Pipeline, header, lens, air, paint, winterModels = [] }) {
     this.gl = gl;
-    const [cinema, merchants, music] = data.walks;
+    const [cinema, merchants, music, lane] = data.walks;
+    this.laneAxis = lane.slice(0, 4);
+    this.laneExtent = lane.slice(4);
+    this.globes = [];
+    for (const { name, poses } of data.models) {
+      if (name !== 'laceBird' && name !== 'rosette') continue;
+      const points = new Float32Array(poses.buffer, poses.byteOffset, poses.length / 4);
+      for (let i = 0; i < points.length; i += 6) this.globes.push(points[i], points[i + 1]);
+    }
+    valid(this.globes.length === 6);
     this.musicAxis = music.slice(0, 4);
     this.musicExtent = music.slice(4);
     this.cinemaAxis = cinema.slice(0, 4);
@@ -704,6 +825,8 @@ export class WinterLayer {
         const mesh = this.array(vertices, instances, false);
         this.buffer(indices, gl.ELEMENT_ARRAY_BUFFER);
         const points = lights.length ? this.array(lights, instances, true) : null;
+        const globe = name === 'laceBird' || name === 'rosette';
+        const shell = globe ? globeShell() : null;
         const xyz = new Float32Array(vertices.buffer, vertices.byteOffset, vertices.length / 4);
         let radius = 0;
         for (let i = 0; i < xyz.length; i += 4)
@@ -714,7 +837,8 @@ export class WinterLayer {
           finish: name === 'ice' ? 1 : name === 'hall' ? 2 : name === 'slope' ? 3 : 0,
           // A separate pick code for each public close-up, one shared code
           // for ordinary decorations. No public object number is consumed.
-          feature: winterPick + 1 + winterModels.indexOf(name),
+          feature: winterPick + 1 + winterModels.indexOf(globe ? 'laceBird' : name),
+          shell: shell && { mesh: this.array(shell, instances, false), count: shell.length / 4 },
           count,
           radius,
           instances,
@@ -798,6 +922,10 @@ export class WinterLayer {
       gl.uniform1i(solid.at('feature'), batch.feature);
       gl.bindVertexArray(batch.mesh);
       gl.drawElementsInstanced(gl.TRIANGLES, batch.faces, gl.UNSIGNED_INT, 0, batch.count);
+      if (picking && batch.shell) {
+        gl.bindVertexArray(batch.shell.mesh);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, batch.shell.count, batch.count);
+      }
     }
     if (!picking) {
       stars.use(frame, [0, 0, 0], 1);

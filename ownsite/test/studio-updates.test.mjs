@@ -29,6 +29,10 @@ test('history and both plans come from the registry, with Moscow dates and only 
     'strings',
     'piano',
     'conductor',
+    'pereulok',
+    'ballerinas',
+    'chapel',
+    'basin',
   ]) {
     assert.ok(history.includes('/yaroslavl#winter=' + key + '&amp;year=2026'));
   }
