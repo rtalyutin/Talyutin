@@ -7,6 +7,7 @@
 - [Графика портфолио, анимация и неподвижный кадр](docs/adr/007-portfolio-relief.md)
 - [Модель цены и примеры обращений](docs/studio-contract.md)
 - [Протокол приёмки и снимки](docs/studio-acceptance.md)
+- [Время Сумрака, расчёты и справочник](docs/sumrak.md)
 - [Лаборатория поведения ИИКота на /cat-modeler](docs/cat-modeler.md)
 - [Симуляция «Песни двух рифов» и фильм на /simworld](docs/simworld.md)
 - [Атлас Переславля на /pereslavl](docs/pereslavl.md)

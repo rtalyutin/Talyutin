@@ -1,0 +1,765 @@
+{
+  "schemaVersion": "1.0",
+  "layers": [
+    {
+      "id": 1,
+      "summary": "Узнаваемый город. В доме Егора двойник лифта поднимается отдельно от кабины.",
+      "sourceIds": ["s03"]
+    },
+    {
+      "id": 2,
+      "summary": "Дверь, которую не удалось открыть на I, здесь поддаётся. У порога появляется кот.",
+      "sourceIds": ["s03"]
+    },
+    {
+      "id": 3,
+      "summary": "Под ногами бесцветные каменные плиты. На соседнем слое цвет уже можно различить.",
+      "sourceIds": ["s06"]
+    },
+    {
+      "id": 4,
+      "summary": "При внимательном взгляде в песчинках проступают цвета. Сравните показания часов с III слоем.",
+      "sourceIds": ["s06"]
+    },
+    {
+      "id": 5,
+      "summary": "Давление ослабевает. Антон замечает энергетическое равновесие.",
+      "sourceIds": ["s07"]
+    },
+    {
+      "id": 6,
+      "summary": "Возвращаются запахи и знакомая Луна. Здесь Антон встречает ушедших Иных.",
+      "sourceIds": ["s01", "s07"]
+    },
+    {
+      "id": 7,
+      "summary": "Выйдя с VI слоя, Антон оказывается в человеческом мире. Здесь идут наши обычные часы.",
+      "sourceIds": ["s01"]
+    }
+  ],
+  "creatures": [
+    {
+      "id": "vampires",
+      "name": "Вампиры",
+      "kind": "group",
+      "aliases": ["Вампир"],
+      "summary": "Иные, для которых вход в чужой дом связан с приглашением.",
+      "traits": [
+        {
+          "id": "invitation",
+          "label": "Ограничение",
+          "value": "По словам Антона, вампиру нужно приглашение, чтобы войти в чужой дом.",
+          "status": "statement",
+          "speaker": "Антон",
+          "sourceIds": ["s03"],
+          "evidenceIds": []
+        },
+        {
+          "id": "roof",
+          "label": "Видимость",
+          "value": "На крыше Антон видит вампиршу с первого слоя.",
+          "status": "scene",
+          "speaker": null,
+          "sourceIds": ["s04"],
+          "evidenceIds": []
+        }
+      ],
+      "layerLinks": [
+        {
+          "layers": [1],
+          "relation": "visible",
+          "traitId": "roof"
+        }
+      ],
+      "exampleSubjectIds": [],
+      "unknown": "Видимость с I не устанавливает слой пребывания или темп движения."
+    },
+    {
+      "id": "golems",
+      "name": "Големы",
+      "kind": "group",
+      "aliases": ["Голем"],
+      "summary": "Искусственные создания. Облик и устройство могут различаться.",
+      "traits": [
+        {
+          "id": "clay",
+          "label": "Устройство",
+          "value": "Антон описывает классический вариант из глины с рунами.",
+          "status": "statement",
+          "speaker": "Антон",
+          "sourceIds": ["s07"],
+          "evidenceIds": []
+        },
+        {
+          "id": "guard",
+          "label": "Пример формы",
+          "value": "Страж в облике двуглавой змеи на V слое.",
+          "status": "scene",
+          "speaker": null,
+          "sourceIds": ["s07"],
+          "evidenceIds": []
+        }
+      ],
+      "layerLinks": [
+        {
+          "layers": [5],
+          "relation": "present",
+          "traitId": "guard"
+        }
+      ],
+      "exampleSubjectIds": [],
+      "unknown": "Не установлено, что все големы имеют одинаковую форму или материал."
+    },
+    {
+      "id": "dual",
+      "name": "Двуединый",
+      "kind": "unique",
+      "aliases": [],
+      "summary": "Сущность, в чьём облике сочетаются черты двух людей.",
+      "traits": [
+        {
+          "id": "voices",
+          "label": "Проявление",
+          "value": "В ресторане у Двуединого различимы два голоса.",
+          "status": "scene",
+          "speaker": null,
+          "sourceIds": ["s14"],
+          "evidenceIds": []
+        }
+      ],
+      "layerLinks": [
+        {
+          "layers": [7],
+          "relation": "present",
+          "traitId": "voices"
+        }
+      ],
+      "exampleSubjectIds": [],
+      "unknown": "Проявление в мире людей не определяет место происхождения."
+    },
+    {
+      "id": "cats",
+      "name": "Кошки",
+      "kind": "group",
+      "aliases": ["Кошка", "Кот"],
+      "summary": "Животные, которым Антон приписывает одновременное существование в нескольких мирах.",
+      "traits": [
+        {
+          "id": "worlds",
+          "label": "Связь с мирами",
+          "value": "По словам Антона, кошки существуют во всех мирах сразу.",
+          "status": "statement",
+          "speaker": "Антон",
+          "sourceIds": ["s03"],
+          "evidenceIds": ["cats-all"]
+        },
+        {
+          "id": "example",
+          "label": "Пример",
+          "value": "Грэйсик появляется у двери квартиры Егора на II слое.",
+          "status": "scene",
+          "speaker": null,
+          "sourceIds": ["s03"],
+          "evidenceIds": ["graysik-encounter"]
+        }
+      ],
+      "layerLinks": [
+        {
+          "layers": [2],
+          "relation": "present",
+          "traitId": "example"
+        },
+        {
+          "layers": [1, 2, 3, 4, 5, 6, 7],
+          "relation": "claimed",
+          "traitId": "worlds"
+        }
+      ],
+      "exampleSubjectIds": ["graysik"],
+      "unknownLabel": "Пульс Грэйсика · Нет измерения",
+      "unknown": "Пульс, скорость движения и синхронность процессов на разных слоях не измерены."
+    },
+    {
+      "id": "werewolves",
+      "name": "Оборотни",
+      "kind": "group",
+      "aliases": ["Оборотень"],
+      "summary": "Иные, способные менять облик. Один из описанных обликов — волчий.",
+      "traits": [
+        {
+          "id": "wolf",
+          "label": "Способность",
+          "value": "Антон рассуждает о том, как долго оборотни сохраняют волчий облик.",
+          "status": "statement",
+          "speaker": "Антон",
+          "sourceIds": ["s15"],
+          "evidenceIds": []
+        },
+        {
+          "id": "chase",
+          "label": "Видимость",
+          "value": "Перейдя на II, Антон видит бегущих оборотней.",
+          "status": "scene",
+          "speaker": null,
+          "sourceIds": ["s08"],
+          "evidenceIds": []
+        }
+      ],
+      "layerLinks": [
+        {
+          "layers": [2],
+          "relation": "visible",
+          "traitId": "chase"
+        }
+      ],
+      "exampleSubjectIds": [],
+      "unknown": "Слой, откуда видны оборотни, сам по себе не устанавливает их местонахождение."
+    },
+    {
+      "id": "blue-moss",
+      "name": "Синий мох",
+      "kind": "group",
+      "aliases": ["Мох"],
+      "summary": "Форма жизни Сумрака, реагирующая на тепло.",
+      "traits": [
+        {
+          "id": "heat",
+          "label": "Реакция",
+          "value": "В доме Егора синий мох реагирует на тепло на I слое.",
+          "status": "scene",
+          "speaker": null,
+          "sourceIds": ["s03"],
+          "evidenceIds": []
+        },
+        {
+          "id": "second",
+          "label": "Необычный случай",
+          "value": "Антон сам видит пятна мха на дороге и стенах на II слое. Ольга удивлена его появлением.",
+          "status": "scene",
+          "speaker": null,
+          "sourceIds": ["s12"],
+          "evidenceIds": []
+        }
+      ],
+      "layerLinks": [
+        {
+          "layers": [1],
+          "relation": "present",
+          "traitId": "heat"
+        },
+        {
+          "layers": [2],
+          "relation": "present",
+          "traitId": "second"
+        }
+      ],
+      "exampleSubjectIds": [],
+      "unknown": "Из одного эпизода нельзя судить о распространённости мха на II слое."
+    },
+    {
+      "id": "tiger",
+      "name": "Тигр",
+      "kind": "unique",
+      "aliases": [],
+      "summary": "Сущность, связанная с пророками. Её природа остаётся предметом спора.",
+      "traits": [
+        {
+          "id": "nature",
+          "label": "Версия происхождения",
+          "value": "Антон рассматривает версию Фан Веньяна о Тигре как облике Сумрака.",
+          "status": "statement",
+          "speaker": "Антон",
+          "sourceIds": ["s13"],
+          "evidenceIds": []
+        }
+      ],
+      "layerLinks": [],
+      "exampleSubjectIds": [],
+      "unknown": "По этому фрагменту не присваиваем слой обитания или собственный темп времени."
+    }
+  ],
+  "sources": [
+    {
+      "id": "s01",
+      "title": "Последний Дозор",
+      "locator": "Мерлин, выход с VI в человеческий мир и круг Силы",
+      "url": "https://valib.ru/lukya003/00000023.htm",
+      "kind": "novel",
+      "checked": "from-theory-v1"
+    },
+    {
+      "id": "s02",
+      "title": "Шестой Дозор",
+      "locator": "Разговор Антона с Ариной в Саркофаге о воле и памяти",
+      "url": "https://loveread.ec/read_book.php?id=40690&p=74",
+      "kind": "novel",
+      "checked": "from-theory-v1"
+    },
+    {
+      "id": "s03",
+      "title": "Ночной Дозор",
+      "locator": "Дом Егора. Подъём в лифте, дверь, кот и оценка темпа на I",
+      "url": "https://books.yandex.ru/books/dozory-nochnoy-dozor-dnevnoy-dozor-sumerechnyy-dozor-OW4cj7ML/read-online",
+      "kind": "novel",
+      "checked": "from-theory-v1"
+    },
+    {
+      "id": "s04",
+      "title": "Ночной Дозор",
+      "locator": "На крыше. Антон переходит на II во время боя с коброй",
+      "url": "https://loveread.ec/read_book.php?id=2355&p=44",
+      "kind": "novel",
+      "checked": "from-theory-v1"
+    },
+    {
+      "id": "s05",
+      "title": "Шестой Дозор",
+      "locator": "Погоня. Надя в поле «ясного взгляда» Антона",
+      "url": "https://loveread.ec/read_book.php?id=40690&p=63",
+      "kind": "novel",
+      "checked": "from-theory-v1"
+    },
+    {
+      "id": "s06",
+      "title": "Последний Дозор",
+      "locator": "Тренировка с Гесером. Песчинки IV и каменные плиты III",
+      "url": "https://valib.ru/lukya003/00000002.htm",
+      "kind": "novel",
+      "checked": "from-theory-v1"
+    },
+    {
+      "id": "s07",
+      "title": "Последний Дозор",
+      "locator": "Эдинбург. Выход на V и VI, ослабление давления и запахи",
+      "url": "https://valib.ru/lukya003/00000007.htm",
+      "kind": "novel",
+      "checked": "from-theory-v1"
+    },
+    {
+      "id": "s08",
+      "title": "Сумеречный Дозор",
+      "locator": "Переход Арины на II и начало разговора",
+      "url": "https://loveread.ec/read_book.php?id=2356&p=61",
+      "kind": "novel",
+      "checked": "from-theory-v1"
+    },
+    {
+      "id": "s09",
+      "title": "Сумеречный Дозор",
+      "locator": "Конец боя. Выход Антона на I и оценка земного времени",
+      "url": "https://loveread.ec/read_book.php?id=2356&p=62",
+      "kind": "novel",
+      "checked": "from-theory-v1"
+    },
+    {
+      "id": "s10",
+      "title": "Светлана Степанова, ICPhS 2011",
+      "locator": "Russian Spontaneous Speech Rate, таблица 1, 5,31 слога/с",
+      "url": "https://www.internationalphoneticassociation.org/icphs-proceedings/ICPhS2011/OnlineProceedings/RegularSession/Stepanova/Stepanova.pdf",
+      "kind": "paper",
+      "checked": "from-theory-v1"
+    },
+    {
+      "id": "s11",
+      "title": "Сумеречный Дозор",
+      "locator": "Байконур. Антон объясняет невозможность обратного портала Кости",
+      "url": "https://loveread.ec/read_book.php?id=2356&p=101",
+      "kind": "novel",
+      "checked": "from-theory-v1"
+    },
+    {
+      "id": "s12",
+      "title": "Новый Дозор",
+      "locator": "На пути к Семёну. Разговор о синем мхе на II",
+      "url": "https://loveread.ec/read_book.php?id=14432&p=14",
+      "kind": "novel",
+      "checked": "excerpt"
+    },
+    {
+      "id": "s13",
+      "title": "Новый Дозор",
+      "locator": "Антон сопоставляет версии о Тигре и его связи с пророками",
+      "url": "https://loveread.ec/read_book.php?id=14432&p=70",
+      "kind": "novel",
+      "checked": "excerpt"
+    },
+    {
+      "id": "s14",
+      "title": "Шестой Дозор",
+      "locator": "Появление Двуединого в ресторане, два разных голоса",
+      "url": "https://loveread.ec/read_book.php?id=40690&p=76",
+      "kind": "novel",
+      "checked": "excerpt"
+    },
+    {
+      "id": "s15",
+      "title": "Сумеречный Дозор",
+      "locator": "Рассуждение Антона о волчьем облике оборотней",
+      "url": "https://loveread.ec/read_book.php?id=2356&p=55",
+      "kind": "novel",
+      "checked": "excerpt"
+    }
+  ],
+  "subjects": [
+    {
+      "id": "cat",
+      "name": "Кошки",
+      "kind": "taxon",
+      "taxonId": null,
+      "creatureId": "cats"
+    },
+    {
+      "id": "graysik",
+      "name": "Грэйсик",
+      "kind": "individual",
+      "taxonId": "cat",
+      "creatureId": null
+    },
+    {
+      "id": "nadya",
+      "name": "Надя",
+      "kind": "individual",
+      "taxonId": null,
+      "creatureId": null
+    },
+    {
+      "id": "cobra",
+      "name": "Огненная кобра",
+      "kind": "construct",
+      "taxonId": null,
+      "creatureId": null
+    },
+    {
+      "id": "lift",
+      "name": "Лифт",
+      "kind": "object",
+      "taxonId": null,
+      "creatureId": null
+    },
+    {
+      "id": "door",
+      "name": "Дверь Егора",
+      "kind": "object",
+      "taxonId": null,
+      "creatureId": null
+    },
+    {
+      "id": "kostya",
+      "name": "Костя",
+      "kind": "individual",
+      "taxonId": null,
+      "creatureId": null
+    },
+    {
+      "id": "anton",
+      "name": "Антон",
+      "kind": "individual",
+      "taxonId": null,
+      "creatureId": null
+    },
+    {
+      "id": "twilight",
+      "name": "Сумрак",
+      "kind": "environment",
+      "taxonId": null,
+      "creatureId": null
+    },
+    {
+      "id": "speech",
+      "name": "Разговор с Ариной",
+      "kind": "event",
+      "taxonId": null,
+      "creatureId": null
+    }
+  ],
+  "observations": [
+    {
+      "id": "graysik-encounter",
+      "subjectId": "graysik",
+      "property": "presence",
+      "status": "scene",
+      "sourceIds": ["s03"],
+      "observer": "Антон",
+      "speaker": null,
+      "viewMode": "present",
+      "observerLayers": [2],
+      "manifestLayers": [2],
+      "scope": "listed",
+      "relation": "seen",
+      "summary": "Антон встречает кота у двери, открыв её на II.",
+      "unknown": "Не измерены пульс и темп движений.",
+      "experimentIds": ["clocks"],
+      "measurement": null
+    },
+    {
+      "id": "cats-all",
+      "subjectId": "cat",
+      "property": "presence",
+      "status": "statement",
+      "sourceIds": ["s03"],
+      "observer": "Антон",
+      "speaker": "Антон",
+      "viewMode": "present",
+      "observerLayers": [2],
+      "manifestLayers": [],
+      "scope": "all",
+      "relation": "claimed",
+      "summary": "Антон считает, что кошки живут во всех мирах сразу.",
+      "unknown": "Есть ли у разных проявлений единая физиология?",
+      "experimentIds": ["clocks"],
+      "measurement": null
+    },
+    {
+      "id": "cobra-fight",
+      "subjectId": "cobra",
+      "property": "motion",
+      "status": "scene",
+      "sourceIds": ["s04"],
+      "observer": "Антон",
+      "speaker": null,
+      "viewMode": "present",
+      "observerLayers": [1, 2],
+      "manifestLayers": [1, 2],
+      "scope": "listed",
+      "relation": "seen",
+      "summary": "При переходе на II Антон по-прежнему видит быструю схватку кобры с Завулоном.",
+      "unknown": "Нет синхронных измерений на двух слоях.",
+      "experimentIds": ["clocks"],
+      "measurement": null
+    },
+    {
+      "id": "cobra-all",
+      "subjectId": "cobra",
+      "property": "reach",
+      "status": "statement",
+      "sourceIds": ["s04"],
+      "observer": "Антон",
+      "speaker": "Антон",
+      "viewMode": "present",
+      "observerLayers": [2],
+      "manifestLayers": [],
+      "scope": "all",
+      "relation": "claimed",
+      "summary": "Антон объясняет видимый темп тем, что бой идёт сразу во всех слоях.",
+      "unknown": "Общее ли у боя физическое время?",
+      "experimentIds": ["clocks"],
+      "measurement": null
+    },
+    {
+      "id": "nadya-wave",
+      "subjectId": "nadya",
+      "property": "motion",
+      "status": "scene",
+      "sourceIds": ["s05"],
+      "observer": "Антон",
+      "speaker": null,
+      "viewMode": "clear-sight",
+      "observerLayers": [7],
+      "manifestLayers": [1, 2],
+      "scope": "listed",
+      "relation": "visible",
+      "summary": "Антон смотрит сквозь I и II. Надя отвечает жестами без заметного для него замедления.",
+      "unknown": "Физическое пребывание на I и II и скорость внутренних процессов не установлены.",
+      "experimentIds": ["clocks"],
+      "measurement": null
+    },
+    {
+      "id": "lift-twin",
+      "subjectId": "lift",
+      "property": "position",
+      "status": "scene",
+      "sourceIds": ["s03"],
+      "observer": "Антон",
+      "speaker": null,
+      "viewMode": "present",
+      "observerLayers": [1],
+      "manifestLayers": [1, 7],
+      "scope": "listed",
+      "relation": "seen",
+      "summary": "Сумеречный лифт доезжает до девятого этажа, обычный остаётся на первом.",
+      "unknown": "Как согласуются положения после выхода?",
+      "experimentIds": ["tour"],
+      "measurement": null
+    },
+    {
+      "id": "door-one",
+      "subjectId": "door",
+      "property": "lock",
+      "status": "scene",
+      "sourceIds": ["s03"],
+      "observer": "Антон",
+      "speaker": null,
+      "viewMode": "present",
+      "observerLayers": [1],
+      "manifestLayers": [1],
+      "scope": "listed",
+      "relation": "seen",
+      "summary": "Антон не может открыть дверь на I.",
+      "unknown": "Причина не устанавливается одним наблюдением.",
+      "experimentIds": ["tour"],
+      "measurement": null
+    },
+    {
+      "id": "door-two",
+      "subjectId": "door",
+      "property": "lock",
+      "status": "scene",
+      "sourceIds": ["s03"],
+      "observer": "Антон",
+      "speaker": null,
+      "viewMode": "present",
+      "observerLayers": [2],
+      "manifestLayers": [2],
+      "scope": "listed",
+      "relation": "seen",
+      "summary": "При переходе на II Антон может открыть дверь.",
+      "unknown": "Не прослежено, как изменяются замки в других слоях.",
+      "experimentIds": ["tour"],
+      "measurement": null
+    },
+    {
+      "id": "anton-pace",
+      "subjectId": "anton",
+      "property": "motion",
+      "status": "statement",
+      "sourceIds": ["s03"],
+      "observer": "Антон",
+      "speaker": "Антон",
+      "viewMode": "present",
+      "observerLayers": [1],
+      "manifestLayers": [1],
+      "scope": "listed",
+      "relation": "estimate",
+      "summary": "Антон оценивает свой темп относительно людей примерно как тройной.",
+      "unknown": "Это оценка движения в одном эпизоде.",
+      "experimentIds": ["tour", "clocks", "lab"],
+      "measurement": null
+    },
+    {
+      "id": "return",
+      "subjectId": "twilight",
+      "property": "topology",
+      "status": "scene",
+      "sourceIds": ["s01"],
+      "observer": "Антон",
+      "speaker": null,
+      "viewMode": "present",
+      "observerLayers": [6, 7],
+      "manifestLayers": [6, 7],
+      "scope": "listed",
+      "relation": "seen",
+      "summary": "С VI слоя Антон с Надей попадает в мир людей.",
+      "unknown": "Длительность самого перехода неизвестна.",
+      "experimentIds": ["tour"],
+      "measurement": null
+    },
+    {
+      "id": "memory",
+      "subjectId": "twilight",
+      "property": "structure",
+      "status": "statement",
+      "sourceIds": ["s02"],
+      "observer": "Антон",
+      "speaker": "Арина",
+      "viewMode": "account",
+      "observerLayers": [],
+      "manifestLayers": [],
+      "scope": "unknown",
+      "relation": "claimed",
+      "summary": "Арина связывает волю Сумрака с живыми, а память с умершими.",
+      "unknown": "Вероятность шага q и её связь с цветом в сцене не заданы.",
+      "experimentIds": ["lab"],
+      "measurement": null
+    },
+    {
+      "id": "colour",
+      "subjectId": "twilight",
+      "property": "colour",
+      "status": "scene",
+      "sourceIds": ["s06"],
+      "observer": "Антон",
+      "speaker": null,
+      "viewMode": "present",
+      "observerLayers": [3, 4],
+      "manifestLayers": [3, 4],
+      "scope": "listed",
+      "relation": "seen",
+      "summary": "На III видны бесцветные плиты, на IV в отдельных песчинках проступают цвета.",
+      "unknown": "Маркирует ли это смену влияния воли и памяти?",
+      "experimentIds": ["lab", "clocks"],
+      "measurement": null
+    },
+    {
+      "id": "balance",
+      "subjectId": "twilight",
+      "property": "sensation",
+      "status": "scene",
+      "sourceIds": ["s07"],
+      "observer": "Антон",
+      "speaker": null,
+      "viewMode": "present",
+      "observerLayers": [5],
+      "manifestLayers": [5],
+      "scope": "listed",
+      "relation": "seen",
+      "summary": "На V Антон отмечает исчезновение слабости и давления.",
+      "unknown": "Не задана скорость расхода Силы.",
+      "experimentIds": ["tour"],
+      "measurement": null
+    },
+    {
+      "id": "smell",
+      "subjectId": "twilight",
+      "property": "sensation",
+      "status": "scene",
+      "sourceIds": ["s07"],
+      "observer": "Антон",
+      "speaker": null,
+      "viewMode": "present",
+      "observerLayers": [6],
+      "manifestLayers": [6],
+      "scope": "listed",
+      "relation": "seen",
+      "summary": "На VI Антон ощущает запахи, видит привычную Луну.",
+      "unknown": "Полнота ощущений не измеряет время.",
+      "experimentIds": ["tour"],
+      "measurement": null
+    },
+    {
+      "id": "arina-window",
+      "subjectId": "speech",
+      "property": "earth-window",
+      "status": "statement",
+      "sourceIds": ["s08", "s09"],
+      "observer": "Антон",
+      "speaker": "Антон",
+      "viewMode": "present",
+      "observerLayers": [1],
+      "manifestLayers": [2, 1, 7],
+      "scope": "listed",
+      "relation": "estimate",
+      "summary": "После перехода с II на I Антон оценивает прошедшее в человеческом мире время в три или четыре секунды.",
+      "unknown": "Неизвестны точные границы интервала, длительность пауз и темп речи.",
+      "experimentIds": ["lab"],
+      "measurement": null
+    },
+    {
+      "id": "kostya-return",
+      "subjectId": "kostya",
+      "property": "power",
+      "status": "statement",
+      "sourceIds": ["s11"],
+      "observer": "Антон",
+      "speaker": "Антон",
+      "viewMode": "account",
+      "observerLayers": [7],
+      "manifestLayers": [7],
+      "scope": "listed",
+      "relation": "claimed",
+      "summary": "Антон объясняет невозможность обратного портала удалением Кости от живых источников.",
+      "unknown": "Точная зависимость доступной Силы от расстояния неизвестна.",
+      "experimentIds": ["tour"],
+      "measurement": null
+    }
+  ]
+}

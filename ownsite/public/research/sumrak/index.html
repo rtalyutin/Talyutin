@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#091522">
+    <title>Время Сумрака — интерактивное исследование | Роман Талютин</title>
+    <meta
+      name="description"
+      content="Пройдите семь слоёв Сумрака, сравните ход двух часов и проверьте гипотезу о времени по сценам из «Дозоров» Сергея Лукьяненко.">
+    <link rel="canonical" href="https://talyutin.ru/research/sumrak/">
+    <link rel="icon" type="image/svg+xml" href="./mark.svg">
+    <link rel="stylesheet" href="./style.css">
+    <link rel="stylesheet" href="./catalog.css">
+    <link rel="stylesheet" href="./lab.css">
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <header class="masthead wrap">
+      <a class="wordmark" href="./" aria-label="Сумрак, в начало"
+        ><img src="./mark.svg" width="44" height="44" alt="">Сумрак</a
+      >
+      <nav aria-label="Опыты">
+        <button type="button" data-mode="tour" aria-current="page">Круг</button>
+        <button type="button" data-mode="clocks">Двое часов</button>
+        <button type="button" data-mode="lab">Лаборатория</button>
+      </nav>
+      <div class="tools">
+        <button type="button" data-panel="creatures" aria-label="Существа" title="Существа">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 18q-1-2 2-5l2-2q3-3 6 0l2 2q3 3 2 5c-1 4-5 1-7 1s-6 3-7-1Z" />
+            <ellipse cx="8.5" cy="5" rx="1.6" ry="2.6" />
+            <ellipse cx="15.5" cy="5" rx="1.6" ry="2.6" />
+            <ellipse cx="3" cy="10" rx="1.5" ry="2.2" />
+            <ellipse cx="21" cy="10" rx="1.5" ry="2.2" /></svg
+          ><span>Существа</span>
+        </button>
+        <button type="button" data-panel="sources" aria-label="Источники" title="Источники">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 6q-5-3-10-2v15q5-1 10 2 5-3 10-2V4q-5-1-10 2v15" /></svg
+          ><span>Источники</span>
+        </button>
+        <button type="button" data-copy aria-label="Скопировать опыт" title="Скопировать опыт">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m10 14 4-4M7 11 4 14a4.25 4.25 0 0 0 6 6l3-3m-2-10 3-3a4.25 4.25 0 0 1 6 6l-3 3" />
+          </svg>
+        </button>
+      </div>
+    </header>
+    <noscript>Для расчёта времени и просмотра справочника включите JavaScript.</noscript>
+    <div class="wrap" id="warning" role="alert" hidden></div>
+    <main class="wrap">
+      <div id="experiment">
+        <div id="dial" class="dial" role="group" aria-label="Кольцо слоёв"></div>
+        <section id="tour" aria-labelledby="question">
+          <div class="intro">
+            <div class="eyebrow"><span class="star" aria-hidden="true">✦</span> Прогноз модели</div>
+            <h1 id="question">Шесть минут в Сумраке.<br>А сколько на Земле?</h1>
+            <p id="subtitle">По минуте на каждом из шести скрытых слоёв.</p>
+          </div>
+          <div class="instruments">
+            <div class="timers" role="group" aria-label="Минуты, секунды и сотые доли секунды">
+              <div><span>Путник <small>мин:с</small></span><strong id="local">00:00,00</strong></div>
+              <div><span>Земля <small>мин:с</small></span><strong id="earth">00:00,00</strong></div>
+            </div>
+            <div class="actions">
+              <button type="button" class="btn primary" id="play">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2 18 10 5 18Z" /></svg
+                ><span>Пройти круг</span>
+              </button>
+              <button type="button" class="btn" id="finish">Сразу к итогу</button>
+            </div>
+            <div class="duration">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="13" r="8" />
+                <path d="M12 8v5l3 2M10 2h4M12 2v3" /></svg
+              ><span id="duration"></span>
+            </div>
+            <div class="transport">
+              <label for="path" id="stage"></label>
+              <input
+                id="path"
+                aria-label="Путь в местных секундах"
+                type="range"
+                min="0"
+                max="360"
+                step="1"
+                value="0">
+              <div class="row">
+                <button type="button" id="restart" class="text-btn">Сначала</button
+                ><button type="button" id="step" class="text-btn">Следующая граница →</button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section id="clocks" hidden aria-labelledby="comparison">
+          <div class="eyebrow">Двое часов</div>
+          <h1 id="comparison">Почему часы совпали?</h1>
+          <p class="signals">Оба прибора получают одинаковую подпитку. Они запускаются и останавливаются по общему сигналу.</p>
+          <div class="selectors">
+            <button type="button" data-target="a" aria-pressed="true" aria-label="Выбирать часы A на кольце">
+              A
+            </button>
+            <select id="a" aria-label="Слой часов A"></select>
+            <button type="button" data-target="z" aria-pressed="false" aria-label="Выбирать часы B на кольце">
+              B
+            </button>
+            <select id="z" aria-label="Слой часов B"></select>
+          </div>
+          <div class="interval">
+            <label for="interval">Секунд на Земле</label
+            ><input id="interval" type="text" inputmode="decimal" aria-describedby="interval-error">
+          </div>
+          <input
+            id="signal"
+            type="range"
+            min="0.1"
+            max="10"
+            step="0.1"
+            aria-label="Общий интервал на Земле в секундах">
+          <p id="interval-error" role="alert" hidden></p>
+          <div id="readings"></div>
+          <div class="switches">
+            <button type="button" class="btn primary" id="shift">Сдвинуть к памяти</button>
+            <button type="button" class="btn" id="linear">Убрать квадрат</button>
+          </div>
+          <p id="conditions"></p>
+          <div class="row">
+            <button type="button" class="text-btn" id="to-lab">К условиям расчёта</button
+            ><button type="button" class="text-btn" id="pair-list">Существа слоёв</button>
+          </div>
+        </section>
+      </div>
+      <section id="conclusion" hidden>
+        <h2>Ваши часы вернулись к обычному темпу. Прожитые минуты остались.</h2>
+        <p>
+          Это прогноз модели. В «Дозорах» полный круг так не измеряли. Мы предполагаем, что чем дольше
+          изменение добирается до мира людей, тем больше действий Иной успевает совершить за счёт Силы.
+          Порядок причин и следствий сохраняется.
+        </p>
+        <p id="explanation"></p>
+        <button type="button" class="text-btn" id="explain">Как мы считаем шаги и секунды →</button>
+      </section>
+      <section id="lab" hidden></section>
+      <div id="pending" hidden>
+        <p>Это предварительный расчёт. Новый круг начнётся с нуля.</p>
+        <button type="button" class="btn primary" id="accept">Начать новый круг</button>
+        <button type="button" class="btn" id="cancel">Отмена</button>
+      </div>
+    </main>
+    <footer class="wrap">
+      <a href="/#research">← Исследования</a>
+      <span>По мотивам «Дозоров» Сергея Лукьяненко</span>
+      <button type="button" class="text-btn" id="reset">Сбросить всё</button>
+    </footer>
+    <dialog aria-label="Материалы исследования" id="drawer">
+      <div class="sheet-tools">
+        <button type="button" class="text-btn" id="back">← Назад</button>
+        <button type="button" class="text-btn" data-copy>Скопировать опыт</button>
+        <button type="button" id="close" aria-label="Закрыть">×</button>
+      </div>
+      <div id="sheet" tabindex="-1"></div>
+    </dialog>
+    <div class="sr" id="announce" role="status"></div>
+    <div id="notice" role="status" hidden></div>
+  </body>
+</html>

@@ -28,6 +28,7 @@ npm run check
 - [Схема приложения, аналитика и откат](ownsite/docs/studio.md)
 - [Условия и расчёты из модели](ownsite/docs/studio-contract.md)
 - [Приёмка новой главной и снимки двух тем](ownsite/docs/studio-acceptance.md)
+- [Время Сумрака, расчёты и справочник](ownsite/docs/sumrak.md)
 - [Лаборатория поведения ИИКота](ownsite/docs/cat-modeler.md)
 - [Портфолио, Tg-mcp, PHP2Shell и обе версии услуги по коду](ownsite/README.md)
 - [«Песни двух рифов» на /simworld](ownsite/docs/simworld.md)

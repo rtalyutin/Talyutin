@@ -53,6 +53,11 @@ const staticFiles = new Set([
   '/portfolio/relief.js', '/portfolio/relief.webp', '/portfolio/marks.svg',
   '/tool.html', '/tool.js', '/tool.css',
 ]);
+const sumrakPath = '/research/sumrak/';
+const sumrakFiles = new Set([
+  'app.js', 'model.js', 'session.js', 'dial.js', 'clocks.js', 'style.css', 'mark.svg', 'twilight.svg',
+  'content.js', 'catalog-view.js', 'catalog.json', 'catalog.css', 'lab.js', 'lab.css',
+].map(file => sumrakPath + file));
 const simworldFiles = new Set([
   '/simworld', '/simworld/app.js', '/simworld/styles.css', '/simworld/icon.svg', '/simworld/cover.jpg', '/simworld/film.ru.vtt',
   '/simworld/fonts/lora-cyrillic.woff2', '/simworld/fonts/lora-latin.woff2', '/simworld/fonts/lora-OFL.txt',
@@ -530,6 +535,16 @@ async function handle(req, res, database, { studioHome, indexable, studioIndexin
     if (url.pathname === '/' + city || url.pathname.startsWith('/' + city + '/')) {
       return sendAtlas(req, res, city, url, webvisor);
     }
+  }
+  if (url.pathname === sumrakPath.slice(0, -1) || url.pathname === sumrakPath + 'index.html') {
+    return send(res, 308, 'text/plain', 'Moved', { Location: sumrakPath + url.search });
+  }
+  if (url.pathname === sumrakPath || sumrakFiles.has(url.pathname)) {
+    const path = url.pathname === sumrakPath ? sumrakPath + 'index.html' : url.pathname;
+    return sendLanding(req, res, mime[extname(path)], await readFile(join(root, path)), {
+      'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'",
+    });
   }
   if (url.pathname === '/simworld/film.mp4') return sendFilm(req, res);
   if (simworldFiles.has(url.pathname)) {

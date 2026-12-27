@@ -96,6 +96,7 @@ async function checkPage() {
       ['', '12345'].map((id) => renderStudio(id, kind))
     ),
     counter,
+    await readFile(resolve(root, 'public/research/sumrak/index.html'), 'utf8'),
     yaroslavl,
     await readFile(resolve(root, 'public/yaroslavl/updates.html'), 'utf8'),
     await readFile(resolve(root, 'public/yaroslavl-walk/index.html'), 'utf8'),
