@@ -44,9 +44,26 @@ test('history and both plans come from the registry, with Moscow dates and only 
   assert.equal(revised.history, history);
 });
 
+test('orders release records its Moscow day and is linked to the completed step', () => {
+  const entry = registry.releases.find((r) => r.id === 'reconstruction-orders');
+  const step = registry.plan.find((p) => p.id === 'orders').tasks.find((t) => t.release === entry.id);
+  assert.equal(step.status, 'released');
+  assert.equal(entry.publishedOn, '2026-12-27');
+  assert.ok(entry.links.some((link) => link.href === '/yaroslavl/orders'));
+  const { history } = renderUpdates(
+    { releases: [entry], plan: [{ id: 'desk', tasks: [step], title: 'Стол' }] },
+    scene
+  );
+  assert.match(history, /datetime="2026-12-27"[^<]*<\/time>\s*<span>Дата выпуска/);
+  const bad = structuredClone(registry);
+  bad.releases.find((r) => r.id === entry.id).publishedOn = '2026-12-28';
+  assert.throws(() => renderUpdates(bad, scene), /Use publishedAt/);
+});
+
 test('confirmed publication overrides the source date, with text escaped', () => {
   const release = {
     ...registry.releases[0],
+    publishedOn: undefined,
     changedAt: '2026-12-26T12:00:00Z',
     publishedAt: '2026-12-26T21:05:00Z',
     title: '<a href="x">Атлас & прогулка</a>',

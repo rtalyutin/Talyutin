@@ -94,9 +94,14 @@ export function renderUpdates({ releases, plan }, scene) {
   assert.ok(Array.isArray(releases) && releases.length && Array.isArray(plan) && plan.length);
   let previous = Infinity;
   const history = releases
-    .map(({ id, changedAt, publishedAt, title, changes, links = [] }, index) => {
+    .map(({ id, changedAt, publishedAt, publishedOn, title, changes, links = [] }, index) => {
       register(id);
       const changed = instant(changedAt);
+      // Same-day releases can record the Moscow calendar day without guessing a deployment time.
+      if (publishedOn !== undefined) {
+        assert.equal(publishedAt, undefined, 'Use only one publication date');
+        assert.equal(publishedOn, day.format(changed), 'Use publishedAt for a later release');
+      }
       const date = publishedAt === undefined ? changed : instant(publishedAt);
       assert.ok(date >= changed && date <= previous, `Check release order and dates: ${id}`);
       previous = date;
@@ -111,7 +116,7 @@ export function renderUpdates({ releases, plan }, scene) {
       return `<li><details id="release-${id}"${index === 0 ? ' open' : ''}>
       <summary>
         <span class="date"><time datetime="${day.format(date)}">${dateLabel.format(date)}</time>
-          <span>${publishedAt ? 'Дата выпуска' : 'Дата изменения исходников'}</span>
+          <span>${publishedAt || publishedOn ? 'Дата выпуска' : 'Дата изменения исходников'}</span>
         </span>
         <span class="title">${text(title)}</span>
       </summary>
