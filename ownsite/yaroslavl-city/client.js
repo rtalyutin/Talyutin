@@ -20,6 +20,8 @@ import {
 import {
   sobinovaKey, sobinovaMesh, sobinovaRow, sobinovaFinish, sobinovaPortrait, sobinovaTitle, sobinovaMatch,
 } from './sobinova.js';
+import { plazaRow, plazaKey, plazaTitle, plazaMatch, plazaPortrait, plazaMesh, plazaFinish } from './volkov-plaza.js';
+import { vlasLayout } from './vlas-garden.js';
 import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.js';
 
 (() => {
@@ -916,7 +918,8 @@ void main(){
     }
   }
   function studyFor(id, index) {
-    if (years[index] === season && id === sobinovaRow && place(id)[0] === sobinovaKey) return sobinovaPortrait;
+    if (years[index] >= 2020 && id === plazaRow && place(id)[0] === plazaKey) return plazaPortrait;
+    if (years[index] >= 2020 && id === sobinovaRow && place(id)[0] === sobinovaKey) return sobinovaPortrait;
     if (years[index] < 2026 && species.has(place(id)[0])) return treePortrait;
   }
   function describe(id, index) {
@@ -929,14 +932,15 @@ void main(){
     const model = item2[0];
     const info = edition.models[model];
     const [fact, notes, refs] = facts(item2);
-    const parish = studyFor(id, index) === sobinovaPortrait;
+    const study = studyFor(id, index);
+    const parish = study === sobinovaPortrait;
     const category = edition.sites[model]
       ? 'Архитектура и памятники'
       : item2[6] === 'survey'
         ? 'По контуру карты'
         : (edition.landscape[item2[6]]?.[2] ?? originNotes[item2[6]][0]);
     element('story-type').textContent = `${category} · № ${id}`;
-    element('story-title').textContent = parish ? sobinovaTitle : label(item2);
+    element('story-title').textContent = parish ? sobinovaTitle : study === plazaPortrait ? plazaTitle : label(item2);
     links(edition.related[model] ?? []);
     element('fact').textContent = fact;
     element('approximation').textContent = notes;
@@ -957,9 +961,17 @@ void main(){
       element('fact').textContent =
         'Жилой дом церкви Власия. Двухэтажное кирпичное здание на улице Собинова, 33. На уличном фасаде шесть окон второго этажа, вход под козырьком справа.';
       element('approximation').textContent =
-        'В публикации со ссылкой на мэрию указан 1878 год. Начало показа в атласе с 1860 года условно. Для 2026 года фасад уточнён по наружным снимкам. Высоты, цвет кирпича и вид со двора приблизительны.';
+        'В публикации со ссылкой на мэрию указан 1878 год. Начало показа в атласе с 1860 года условно. В срезах с 2020 года показан общий облик фасада по наружным снимкам. Новогодние гирлянды показаны только зимой 2026 года. Высоты, цвет кирпича и вид со двора приблизительны.';
       link(target2, 'Фасад и датировка дома, 31 мая 2022 года', 'https://msk1.ru/text/gorod/2022/05/31/71374250/');
       link(target2, 'Городской конкурс, серия «Бюро 33»', 'https://kr76.ru/luchshee-novogodnee-oformlenie-fasadov-zdanij-i-territorij-obektov-torgovli-i-sfery-uslug-zayavki-ot-uchastnikov/');
+    }
+    if (study === plazaPortrait) {
+      element('fact').textContent =
+        'Общественный центр на площади Волкова, 3. К Власьевскому саду обращён стеклянный фасад с вертикальными рёбрами и выступающим объёмом второго этажа.';
+      element('approximation').textContent =
+        'Архитектурное бюро указывает период реализации 2014–2020. Высоты, ритм остекления, детали крыши и вид со двора приблизительны.';
+      element('duration').textContent = 'Современный облик в атласе с 2020 года.';
+      link(target2, 'Архитектурное бюро ДК · фотографии и план', 'https://www.dainov-dk.ru/ru/projects/39');
     }
     const phases = element('phases');
     phases.replaceChildren();
@@ -1459,7 +1471,8 @@ void main(){
       return row2;
     }
     const p = place(id);
-    const title = studyFor(id, at) === sobinovaPortrait ? sobinovaTitle : label(p);
+    const study = studyFor(id, at);
+    const title = study === sobinovaPortrait ? sobinovaTitle : study === plazaPortrait ? plazaTitle : label(p);
     const row = card(p[0], title, `${yearsOf(p)} · № ${id}`, id);
     row.dataset.row = String(id);
     row.onclick = () => void openStory(id, at, true);
@@ -1491,7 +1504,9 @@ void main(){
         .map((t) => inflections.get(t) ?? t);
       const matches = (text2) => tokens.every((t) => text2.includes(t));
       const found = [];
-      const addressMatch = years[index] === season && sobinovaMatch(query) && data.objects[sobinovaRow]?.[0] === sobinovaKey;
+      const addressMatch = years[index] < 2020 ? null
+        : sobinovaMatch(query) && data.objects[sobinovaRow]?.[0] === sobinovaKey ? sobinovaRow
+        : plazaMatch(query) && data.objects[plazaRow]?.[0] === plazaKey ? plazaRow : null;
       const include = (id) => {
         if (data.redirects[id]) {
           if (!number) return;
@@ -1503,7 +1518,7 @@ void main(){
         if (number && id !== (data.redirects[number] ?? number)) return;
         if (!number && tokens.length) {
           const haystack = corpus(id, p);
-          if (!matches(haystack) && !(addressMatch && id === sobinovaRow)) return;
+          if (!matches(haystack) && id !== addressMatch) return;
         }
         found.push(id);
       };
@@ -1511,7 +1526,7 @@ void main(){
       const byDate = (a, b) => place(a)[1] - place(b)[1];
       if (currentFilter === 'sites' && !number) {
         for (const { row } of Object.values(edition.sites)) include(row);
-        if (addressMatch) include(sobinovaRow);
+        if (addressMatch) include(addressMatch);
         if (tokens.length) {
           const seen = new Set();
           for (const [phase, ids] of gardenObjects()) {
@@ -1851,8 +1866,8 @@ void main(){
       requireData(item2);
       // Welding changes the vertices, but preserves this index interval in both
       // the survey shell and the streamed tile. No duplicate tile or new public id.
-      if (id === sobinovaRow && model === sobinovaKey) {
-        data.sobinova = { id, start: p / 5, end: p / 5 + item2.data.length / 4 };
+      if ((id === sobinovaRow && model === sobinovaKey) || (id === plazaRow && model === plazaKey)) {
+        (data.facades ??= []).push({ id, start: p / 5, end: p / 5 + item2.data.length / 4 });
       }
       for (let j = 0; j < item2.data.length; j += 4) {
         data[p++] = item2.data[j];
@@ -1965,7 +1980,9 @@ void main(){
       const n = this.meta.count,
         raw = this.fields,
         elevation = this.meta.eras.indexOf(era) + 13;
-      const positions = new Float32Array(Math.ceil((n + 1) / 256) * 4096);
+      const gardens = activeGardens(years[index]);
+      const park = vlasLayout(years[index], gardens, this, place);
+      const positions = new Float32Array(Math.ceil(((park?.count ?? n) + 1) / 256) * 4096);
       for (let i = 0; i < n; i++) {
         const id = i + 1,
           row = place(id);
@@ -1993,13 +2010,14 @@ void main(){
         positions[id * 16 + 1] = y;
       }
       if (december) clearEventSpace(positions, place, december.clearings);
-      const gardens = activeGardens(years[index]);
+      park?.apply(positions, surface2);
       let forest;
       if (years[index] < 2026) {
         // Use the same dated, transformed building triangles as the walk.
         // This temporary index excludes the vegetation being tested.
-        const sites = new Footprints(this, { index, positions, surface: surface2 }, undefined, true);
-        forest = treeStand(this, years[index], gardens, positions, surface2, place, sites);
+        const sites = new Footprints(this, { index, positions, surface: surface2, park }, undefined, true);
+        const identify = park ? (id) => place(park.publicId(id)) : place;
+        forest = treeStand(park ?? this, years[index], gardens, positions, surface2, identify, sites);
       }
       return {
         forest,
@@ -2009,7 +2027,8 @@ void main(){
         blend,
         positions,
         gardens,
-        gardenKey: gardens.join('/'),
+        park,
+        gardenKey: gardens.join('/') + (park ? '/vlas-modern' : ''),
         december,
       };
     }
@@ -2826,7 +2845,7 @@ void main(){
       // The angle has been expanded into sine and cosine. Reuse its texel
       // to mark the monuments with architectural lighting.
       gpu[i + 3] = 0;
-      if (active2 && year === season) {
+      if (active2 && year === season && i / 16 <= edition.city.count) {
         const row = place(i / 16);
         gpu[i + 3] = Number(row[6] === 'site');
       }
@@ -2920,7 +2939,7 @@ void main(){
       indices[i] = slots[slot] - 1;
     }
     const packed = compact.subarray(0, size * words);
-    return { packed, indices, bytes: packed.byteLength + indices.byteLength, sobinova: vertices.sobinova };
+    return { packed, indices, bytes: packed.byteLength + indices.byteLength, facades: vertices.facades };
   }
   var Batch = class {
     constructor(gl, vertices, instances2) {
@@ -2929,7 +2948,7 @@ void main(){
       const { packed, indices, bytes } =
         vertices instanceof Float32Array ? weld(vertices, Boolean(instances2)) : vertices;
       this.count = indices.length;
-      this.sobinova = vertices.sobinova;
+      this.facades = vertices.facades;
       const vao = gl.createVertexArray(),
         buffer = gl.createBuffer();
       requireData(vao && buffer);
@@ -3112,7 +3131,7 @@ void main(){
     overview = /* @__PURE__ */ new Map();
     bare = new Map();
     streets = [];
-    sobinova;
+    facades = new Map();
     detailed = /* @__PURE__ */ new Map();
     used = 0;
     running = /* @__PURE__ */ new Map();
@@ -3231,7 +3250,7 @@ void main(){
     list(epoch2, frame, height, shadow, moving2 = false) {
       const { positions } = epoch2,
         year = years[epoch2.index];
-      const ids = new Float32Array(this.world.meta.count);
+      const ids = new Float32Array(epoch2.park?.count ?? this.world.meta.count);
       let n = 0;
       const objects = [];
       const focal = height / (frame.vertical * 2);
@@ -3262,17 +3281,26 @@ void main(){
             ? this.ask(part.name, (focal * 15) / best)
             : void 0;
         const batch = detail || part.batch;
-        if (epoch2.december && !shadow && batch.sobinova && Number.isFinite(distance(batch.sobinova.id, 17))) {
-          // Keep the original low-detail shadow proxy. Swap only the visible
-          // facade and its picking pass, even in a two-year comparison.
-          const { id, start, end } = batch.sobinova;
-          if (start) objects.push({ batch, length: start });
-          this.sobinova ??= new Batch(this.gl, sobinovaMesh(id));
-          objects.push({ batch: this.sobinova });
-          if (end < batch.count) objects.push({ batch, start: end, length: batch.count - end });
-        } else objects.push({ batch });
+        let offset = 0;
+        // The shell and the streamed tile can contain both facades. Preserve
+        // all intervening indices, including for comparison and picking.
+        if (year >= 2020 && batch.facades) {
+          for (const { id, start, end } of batch.facades) {
+            if (!Number.isFinite(distance(id, id === plazaRow ? 42 : 17))) continue;
+            if (start > offset) objects.push({ batch, start: offset, length: start - offset });
+            const festive = id === sobinovaRow && Boolean(epoch2.december);
+            const key = festive ? 'sobinova-winter' : id;
+            if (!this.facades.has(key)) {
+              const mesh = id === plazaRow ? plazaMesh(id) : sobinovaMesh(id, festive);
+              this.facades.set(key, new Batch(this.gl, mesh));
+            }
+            objects.push({ batch: this.facades.get(key) });
+            offset = end;
+          }
+        }
+        if (offset < batch.count) objects.push({ batch, start: offset, length: batch.count - offset });
       }
-      for (const group of this.world.groups) {
+      for (const group of epoch2.park?.groups ?? this.world.groups) {
         const { key, form: form2, plant } = group;
         if (epoch2.forest && species.has(key)) continue;
         const dormant = epoch2.december && shedsLeaves(key);
@@ -3353,7 +3381,7 @@ void main(){
       this.priorities.clear();
       for (const controller of this.running.values()) controller.abort();
       for (const item2 of this.streets) item2.batch.dispose();
-      this.sobinova?.dispose();
+      for (const batch of this.facades.values()) batch.dispose();
       for (const batch of this.base.values()) batch.dispose();
       for (const batch of this.overview.values()) batch.dispose();
       for (const pair of this.bare.values()) for (const batch of pair) batch.dispose();
@@ -3640,6 +3668,7 @@ void main(){
 	world=position(tint);
   landmark=int(texelFetch(poses,ivec2((int(row)&255)*4,int(row)>>8),0).w);
 	local=point;
+  if(int(row)==${plazaRow}&&(int(paint.w)&64)!=0) landmark=-1;
 	kind=int(paint.w)&15;
 #ifdef HISTORICAL_FINISH
   surface=surfaceIndex(kind,paint.rgb);
@@ -3651,7 +3680,7 @@ void main(){
 	gl_Position=project(world);
 }
 `;
-  var objectFragment = `${header + lens + air + lighting + winterLighting + sobinovaFinish}
+  var objectFragment = `${header + lens + air + lighting + winterLighting + sobinovaFinish + plazaFinish}
 uniform bool picking;
 uniform int selected;
 #ifdef HISTORICAL_FINISH
@@ -3676,6 +3705,16 @@ void main(){
 	vec3 v=normalize(eye-world);
 	float c=max(0.,dot(n,sun));
 	float lit=illumination(world,c);
+  if(landmark==-1){
+    bool dark=december;
+#ifdef HISTORICAL_FINISH
+    dark=dark||nocturne;
+#endif
+    vec3 rgb=plazaLight(tint,local,v,n,kind,c,lit,dark);
+    if(selected==number)rgb=mix(rgb,vec3(1.,.63,.18),.38);
+    color=vec4(dark&&!december?rgb:mist(rgb,world),1.);
+    return;
+  }
 #ifdef HISTORICAL_FINISH
   if(surface>=0){
     // Dominant local plane, stable under rotation, instancing and camera motion.
@@ -3951,7 +3990,7 @@ void main(){
           if (!this.lands.has(e.surface.era))
             this.lands.set(e.surface.era, heights(gl, this.world.meta, e.surface));
           if (!this.gardens.has(e.gardenKey)) {
-            this.gardens.set(e.gardenKey, gardenMaterial(gl, this.world.plan, e.gardens));
+            this.gardens.set(e.gardenKey, gardenMaterial(gl, e.park?.plan ?? this.world.plan, e.gardens));
           }
           if (!this.layers.has(e))
             this.layers.set(e, {
@@ -4260,7 +4299,7 @@ void main(){
       this.check();
       const row = rgba[0] + rgba[1] * 256 + rgba[2] * 65536;
       const side = display2.layout === 'one' ? display2.active : i === 0 ? 'a' : 'b';
-      return { row, index: epoch2.index, side };
+      return { row: epoch2.park?.publicId(row) ?? row, index: epoch2.index, side };
     }
     dispose() {
       if (this.fence) this.gl.deleteSync(this.fence);
@@ -4346,10 +4385,10 @@ void main(){
       }
       const p = epoch2.positions,
         year = years[epoch2.index];
-      for (let id = 1; id <= world2.meta.count; id++) {
+      for (let id = 1; id <= (epoch2.park?.count ?? world2.meta.count); id++) {
         const i = id * 16;
         if (year < p[i + 11] || year >= p[i + 15]) continue;
-        const row = place(id);
+        const row = place(epoch2.park?.publicId(id) ?? id);
         if (row[6] === 'navigation' || row[0] === 'reed') continue;
         if (solidsOnly ? species.has(row[0]) : epoch2.forest?.omitted.has(id)) continue;
         const mesh = world2.forms.get(row[0]);
@@ -4388,7 +4427,7 @@ void main(){
       const p = this.epoch.positions;
       for (const id of this.occupants.get(bucket(x, y)) ?? []) {
         const i = id * 16,
-          row = place(id);
+          row = place(this.epoch.park?.publicId(id) ?? id);
         const dx = x - p[i],
           dy = y - p[i + 1];
         if (this.tree(row)) {

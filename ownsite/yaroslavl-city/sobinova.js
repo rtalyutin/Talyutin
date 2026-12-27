@@ -10,12 +10,15 @@ export function sobinovaMatch(query) {
 // The same relief and openings in the rotating object card. The in-ground
 // skirt of the survey shell is hidden at street level in this view too.
 export function sobinovaPortrait() {
-  const raw = sobinovaMesh(sobinovaRow),
-    words = new Uint32Array(raw.buffer),
+  return surveyPortrait(sobinovaMesh(sobinovaRow), 119);
+}
+
+export function surveyPortrait(raw, angle) {
+  const words = new Uint32Array(raw.buffer),
     body = [];
   for (let i = 0; i < raw.length; i += 5) {
     const paint = words[i + 3],
-      tag = paint >>> 24;
+      tag = (paint >>> 24) & 15;
     body.push(
       raw[i],
       raw[i + 1],
@@ -26,11 +29,11 @@ export function sobinovaPortrait() {
       tag === 5 || tag === 15 ? 0.62 : 0.064
     );
   }
-  return orbitMesh(body, 119);
+  return orbitMesh(body, angle);
 }
 
 // Sobinova 33. Survey shell axes are local to house-w115478389, not city
-// coordinates. Only the December pass uses this facade. See docs/yaroslavl-sobinova.md.
+// coordinates. Shared by the survey dates from 2020. See docs/yaroslavl-sobinova.md.
 export const sobinovaRow = 15389;
 export const sobinovaKey = 'house-w115478389';
 
@@ -58,7 +61,7 @@ const street = [2.45, 6, 8.29, 10.58, 13.65, 17.52];
 const floor = 3.35,
   eaves = 7.84;
 
-export function sobinovaMesh(id) {
+export function sobinovaMesh(id, festive = false) {
   const data = [];
   function point(u, v, z, paint) {
     const x = u / length,
@@ -266,6 +269,39 @@ export function sobinovaMesh(id) {
       quad(p(i, 0.157), p(i + 1, 0.157), p(i + 1, eaves), p(i, eaves), zinc);
     }
   }
+  if (festive) {
+    // Tapered pots and dry sprigs between the windows, from the winter series.
+    for (const x of [0.85, 4.13, 7.16, 9.44, 12.06, 15.26]) {
+      const rim = (i, z, r) => [
+        x + r * Math.cos((i * Math.PI) / 4),
+        -0.8 + r * Math.sin((i * Math.PI) / 4),
+        z,
+      ];
+      for (let i = 0; i < 8; i++) {
+        quad(
+          rim(i, -0.13, 0.19),
+          rim(i + 1, -0.13, 0.19),
+          rim(i + 1, 0.77, 0.28),
+          rim(i, 0.77, 0.28),
+          [125, 86, 62, 14]
+        );
+        triangle(rim(i, 0.77, 0.28), rim(i + 1, 0.77, 0.28), [x, -0.8, 0.77], frame);
+      }
+      for (let j = 0; j < 31; j++) {
+        const a = j * 2.4 + x;
+        const spread = 0.12 + 0.32 * Math.sin(a * 2.27) ** 2;
+        const z = 1.77 - spread + 0.21 * Math.sin(x + j * 4.71);
+        const sprig = (t, w) => [
+          x + t * spread * Math.cos(a) + w * Math.sin(a),
+          -0.8 + t * spread * Math.sin(a) - w * Math.cos(a),
+          0.75 + t * (z - 0.75),
+        ];
+        const leaf = j % 3 ? [49, 74, 59, 14] : [169, 108, 61, 14];
+        triangle(sprig(0, -0.03), sprig(0, 0.03), sprig(1, 0), leaf);
+        for (const sign of [-1, 1]) triangle(sprig(0.13, 0), sprig(0.55, 0), sprig(0.82, sign * 0.095), leaf);
+      }
+    }
+  }
   const vertices = new Float32Array(data);
   const words = new Uint32Array(vertices.buffer);
   for (let j = 3; j < words.length; j += 5) words[j] = data[j];
@@ -302,6 +338,32 @@ vec3 parishFinish(vec3 rgb, vec3 p, vec3 n, vec3 v, int kind) {
     float u=x/.62,px=fwidth(u);
     float seam=1.-smoothstep(.008,.029+px*.5,abs(fract(u)-.5));
     rgb*=1.-.24*seam*(1.-smoothstep(.11,.42,px));
+  }
+  // A curtain of warm lights across the street front, stopping over the entrance.
+  vec2 rel=p.xy-vec2(-4.42771,10.39903);
+  float u=dot(rel,along),d=dot(rel,across);
+  vec2 pixel=max(fwidth(vec2(u,p.z)),vec2(.0001));
+  if(d<.23&&d>-.31&&u>.04&&u<19.27&&p.z>.29&&p.z<7.61&&
+     (p.z>3.18||abs(u-17.52)>1.24)&&abs(dot(n.xy,across))>.63){
+    float col=floor(u/.172);
+    float phase=hash(vec2(col,.89));
+    float z=(p.z+phase*.28)/(.168+.041*phase);
+    vec2 bulb=vec2(col,floor(z));
+    float power=hash(bulb+.391);
+    float offset=.5+.21*sin(p.z*1.41+phase*25.)+.36*(phase-.5);
+    vec2 q=vec2((fract(u/.172)-offset)*.172,(fract(z)-.5+.23*(power-.5))*.188);
+    float width=max(pixel.x,pixel.y);
+    float radius=.016+.01*power;
+    float filterWidth=clamp(width,.004,.119);
+    float fade=1.-smoothstep(.064,.196,width);
+    float core=1.-smoothstep(max(.0,radius-.39*filterWidth),radius+.58*filterWidth,length(q));
+    float glow=exp(-dot(q,q)*493.);
+    float cable=1.-smoothstep(.0008,.003+.42*filterWidth,abs(q.x));
+    rgb*=1.-.24*cable*fade;
+    vec3 gold=vec3(1.,.616,.203);
+    float lit=step(.16,power)*(.61+power*.69);
+    rgb+=gold*(.114+.111*phase)*(.84+.16*fade);
+    rgb+=fade*lit*(gold*.54*glow+vec3(1.23,1.04,.81)*core*min(1.,.041/width));
   }
   return rgb;
 }
