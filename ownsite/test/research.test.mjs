@@ -11,7 +11,7 @@ test('research navigation, local demonstrations and downloads use the strict sit
   const home = await (await fetch(origin)).text();
   const section = home.match(/<section id="research"[\s\S]*?<\/section>/)[0];
   const queue = new Set();
-  for (const slug of ['veles', 'makosh', 'perun']) {
+  for (const slug of ['veles', 'makosh', 'perun', 'kapitsa']) {
     const path = '/research/' + slug + '.html';
     assert.ok(section.includes('href="' + path + '"'));
     queue.add(path);
@@ -23,6 +23,10 @@ test('research navigation, local demonstrations and downloads use the strict sit
     const body = Buffer.from(await response.arrayBuffer());
     assert.ok(body.length, path);
     if (path.endsWith('.zip')) assert.equal(body.subarray(0, 2).toString(), 'PK');
+    if (path.endsWith('.pdf')) {
+      assert.match(response.headers.get('content-type'), /^application\/pdf/);
+      assert.equal(body.subarray(0, 5).toString(), '%PDF-');
+    }
     if (!path.endsWith('.html')) continue;
     assert.match(response.headers.get('content-type'), /^text\/html/);
     const html = body.toString();
@@ -32,8 +36,11 @@ test('research navigation, local demonstrations and downloads use the strict sit
       if (link.pathname.startsWith('/research/')) queue.add(link.pathname);
     }
   }
-  for (const demo of ['valley', 'museum', 'compare', 'open']) {
+  for (const demo of ['valley', 'museum', 'compare', 'open', 'valley3', 'valley4', 'mechanics', 'review']) {
     assert.ok(queue.has('/research/' + demo + '.html'));
+  }
+  for (const file of ['arena01', 'arena02', 'arena03', 'arena04', 'arena05', 'arena06', 'starter06', 'valley3', 'valley4', 'mechanics']) {
+    assert.ok(queue.has('/research/' + file + '.zip'), file);
   }
   assert.equal((await fetch(origin + '/research/unknown.txt')).status, 404);
 });
