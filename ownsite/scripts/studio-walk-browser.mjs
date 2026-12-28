@@ -867,6 +867,13 @@ test(
     assert.equal((await saved()).year, 2026);
     assert.ok(await page.locator('#tour').isHidden());
     assert.deepEqual(await page.evaluate(() => window.walkTest.violations), []);
+    // Only the fragment changes when returning to the same entry in this tab.
+    await page.goto(link);
+    await ready(page);
+    await page.waitForSelector(loaded, { timeout: 55000 });
+    assert.equal((await saved()).year, 2026);
+    assert.ok(await page.locator('#tour').isVisible());
+    assert.deepEqual(await page.evaluate(() => window.walkTest.violations), []);
     assert.deepEqual(errors, []);
     await page.close();
   }

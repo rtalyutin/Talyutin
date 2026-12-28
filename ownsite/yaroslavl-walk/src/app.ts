@@ -16,6 +16,7 @@ import { initialView } from './world.ts';
 
 type Mode = 'loading' | 'ready' | 'walking' | 'paused' | 'error';
 const timeout = 45_000;
+const lyceumHash = '#lyceum-1911';
 const storageWarning = 'Сохранение недоступно. Прогулка продолжится до закрытия страницы.';
 
 function toggleMessage(target: HTMLElement, message: string) {
@@ -374,7 +375,7 @@ export function startApp() {
       const state = journal.read();
       toggleMessage(find('#storage'), state.kind === 'unavailable' ? storageWarning : '');
       // A shared view ignores the saved position until the visitor starts walking.
-      const lyceum = location.hash === '#lyceum-1911';
+      const lyceum = location.hash === lyceumHash;
       const saved = !lyceum && state.kind === 'candidate' ? state.data : undefined;
       const group = sessions(view, manifest);
       progress.value = 7;
@@ -550,6 +551,13 @@ export function startApp() {
           fail(error);
         }
     });
+  });
+  // Following the link again after walking can change only the fragment.
+  // Re-enter through the same validated startup path as a fresh tab.
+  window.addEventListener('hashchange', () => {
+    if (location.hash !== lyceumHash) return;
+    if (mode === 'walking') save();
+    location.reload();
   });
   void prepare();
   return () => passage?.current.world;
