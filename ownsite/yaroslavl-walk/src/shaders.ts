@@ -1,3 +1,4 @@
+import { gardenFragment, gardenLight, gardenVertex } from './garden-light.ts';
 import type { MapName, Pass } from './contract.ts';
 
 export const textureRules: Record<MapName, { repeat: boolean; mips: boolean }> = {
@@ -84,6 +85,17 @@ void main(){
   place(local,n,paint);
   kind=int(normalCode.w);
   uv=st;
+#ifdef DETAIL
+  if(kind==11){
+    float wind=sin(time*1.29+point.y*1.55+anchor.x*.65)+.39*sin(point.z*2.7+time*2.8);
+    local.xz+=wind*vec2(.044,.018)*smoothstep(.0,5.,point.y);
+  }
+  if(kind==8 && length(point.xz)<.84){
+    float flare=1.-smoothstep(.03,1.67,point.y);
+    float groove=sin(atan(point.z,point.x)*7.+.5*sin(point.y*.84));
+    local.xz*=1.+flare*(.421+.168*groove)+.055*groove;
+  }
+#endif
   if(kind==12){
     float d=distance(eye.xz,anchor.xz);
     local.y-=.50*smoothstep(29.,53.,d);
@@ -125,7 +137,17 @@ float visibility(vec3 p,vec3 norm){
   // Receiver-plane bias for the broader footprint of the north–south walk.
   // A fixed depth offset on horizontal sand produced stripes at low sun angles.
   vec2 stepSize=.55/vec2(textureSize(wallsTex,0));
+#ifdef DETAIL
+  // The grazing angle changes with both the hillside and the light.
+  // Account for the depth slope across all four bilinear comparisons.
+  vec3 right=normalize(vec3(sun.z,0.,-sun.x));
+  vec3 up=cross(sun,right);
+  vec2 slope=vec2(dot(norm,right)*426.,dot(norm,up)*350.)/(640.*max(front,.215));
+  vec2 footprint=stepSize/.55;
+  uvw.z-=dot(abs(slope),footprint)*.92;
+#else
   uvw.z-=stepSize.y*.43*(1.-front);
+#endif
   float s=.25*(texture(wallsTex,uvw+vec3(stepSize,0.))+
     texture(wallsTex,uvw-vec3(stepSize,0.))+
     texture(wallsTex,uvw+vec3(stepSize.x,-stepSize.y,0.))+
@@ -137,15 +159,23 @@ uniform sampler2D reflectionTex;
 uniform sampler2D wallsTex;
 #endif
 
+${gardenLight}
 const vec3 warmth=vec3(1.15,.975,.742);
 float sat(float v){return clamp(v,0.,1.);}
 vec3 sq(vec3 v){return v*v;}
 vec3 finishColour(vec3 linearRGB){
   // Shoulder preserves bright limestone details. All effects above it are in linear light.
   vec3 base=max(vec3(.0),linearRGB);
+#ifdef DETAIL
+  vec3 shoulder=max(base-.61,vec3(0.));
+  base+=shoulder/(1.+shoulder*2.52)-shoulder;
+  vec3 film=1.062*sqrt(base)-.045;
+  return clamp(mix(vec3(dot(film,vec3(.2126,.7152,.0722))),film,1.04),.0,1.);
+#else
   vec3 excess=max(base-vec3(.69),vec3(.0));
   base=base-excess+excess/(1.+excess*2.99);
   return clamp(sqrt(base)*1.046-.037,0.,1.);
+#endif
 }
 vec3 haze(vec3 ray){
   float morning=pow(sat(dot(ray,sun)),4.);
@@ -162,6 +192,23 @@ vec3 air(vec3 color,vec3 ray,float d){
 vec3 sky(vec3 ray){
   float y=sat(ray.y);
   float glare=sat(dot(ray,sun));
+#ifdef DETAIL
+  // Rotate the HDR sky so its sun coincides with the site's recorded light
+  // direction. The elevation mapping pins both horizon and zenith.
+  float lon=atan(ray.z,ray.x)-atan(sun.z,sun.x);
+  float lat=asin(min(1.,y))*.63661977;
+  float l=clamp(asin(sun.y)*.63661977,.05,.95);
+  float h=lat+clamp((.421-l)/(l*(1.-l)),-.8,.8)*lat*(1.-lat);
+  vec2 dome=vec2(.59937+.15915494*lon,1.-h);
+  vec3 radiance=.25*(exp2(5.*textureLod(cloudsTex,dome,0.).rgb)-1.);
+  vec3 tone=radiance*vec3(1.92,2.13,2.28);
+  float luminance=dot(tone,vec3(.2126,.7152,.0722));
+  float over=max(0.,luminance-.59);
+  tone*=(luminance-over+over/(1.+1.78*over))/max(.001,luminance);
+  tone=mix(tone,vec3(.213,.442,.752),.162*smoothstep(.033,.31,y));
+  vec3 light=mix(haze(ray),tone,smoothstep(.0,.125,y));
+  return light+warmth*(.46*pow(glare,733.)+3.48*smoothstep(.99987,.999997,glare));
+#else
   vec3 horizon=haze(ray);
   vec3 clear=mix(horizon,vec3(.033,.185,.411),1.-exp(-4.15*y));
   clear+=vec3(.28,.164,.067)*pow(glare,9.);
@@ -175,18 +222,48 @@ vec3 sky(vec3 ray){
   clear+=vec3(1.72,1.37,.79)*(pow(glare,170.)+.39*pow(glare,22.))*(1.-cloud.r*.79);
   clear+=vec3(4.0,3.8,2.7)*smoothstep(.99989,.99998,glare);
   return clear;
+#endif
 }
 vec3 naturalLight(vec3 norm,vec2 light){
   float halfSky=.5+.5*norm.y;
+#ifdef DETAIL
+  vec3 diffuse=mix(vec3(.31,.252,.183),vec3(.331,.408,.564),halfSky);
+  vec3 bounce=vec3(.068,.056,.031)*(1.-max(0.,norm.y));
+  return (diffuse+bounce)*(.07+.93*light.y)+vec3(1.48,1.31,1.03)*max(0.,dot(norm,sun))*light.x;
+#else
   vec3 diffuse=mix(vec3(.37,.309,.242),vec3(.318,.444,.627),halfSky);
   float contact=.121+.9*light.y;
   return diffuse*contact+warmth*1.12*max(0.,dot(norm,sun))*light.x;
+#endif
 }
+#ifdef GARDEN
+uniform vec4 visitorTile[4];
+uniform sampler2D silhouettes;
+float movingShadow(vec2 xz){
+  float direct=1.;
+  for(int i=0;i<4;i++){
+    vec2 pos=xz-visitorTile[i].xy;
+    vec2 tile=(pos+vec2(0.,2.))*vec2(.25,.2)+.5;
+    if(any(greaterThan(abs(tile-.5),vec2(.497))))continue;
+    vec2 offset=visitorTile[i].zw+tile*.5;
+    const vec2 w=vec2(.0016,0.);
+    float shade=.25*(textureLod(silhouettes,offset+w,0.).x+textureLod(silhouettes,offset-w,0.).x+
+      textureLod(silhouettes,offset+w.yx,0.).x+textureLod(silhouettes,offset-w.yx,0.).x);
+    float contact=exp(-19.*dot(pos,pos));
+    direct*=min(1.-.71*contact,.036+.964*shade);
+  }
+  return direct;
+}
+#endif
 vec3 landLight(vec2 xz){
   vec2 v=(xz-lightRect.xy)/lightRect.zw;
   vec3 sampleLight=texture(landlightTex,v).rgb;
 #ifdef DATED
   sampleLight.r=visibility(local,normalize(n));
+#endif
+#ifdef GARDEN
+  sampleLight.rg=mix(sampleLight.rg,texture(gardenMap,parkUV(xz)).rg,parkWeight(xz));
+  sampleLight.r*=movingShadow(xz);
 #endif
   vec2 margin=min(v,vec2(1.)-v)*lightRect.zw;
   return mix(vec3(1.,.865,.0),sampleLight,smoothstep(.0,10.,min(margin.x,margin.y)));
@@ -194,6 +271,9 @@ vec3 landLight(vec2 xz){
 `;
 
 const stone = `
+#if defined(DETAIL) && defined(DATED)
+uniform float soot;
+#endif
 float fineBar(float along,float halfWidth){
   float distanceToEdge=abs(fract(along+.5)-.5);
   float aa=clamp(fwidth(along)*.62,.001,.55);
@@ -255,12 +335,56 @@ void main(){
     float wood=texture(mineralTex,coord*vec2(2.42,.19)).r-.5;
     pigment*=1.+(wood*.33+grain*.29+pat.r*.16)*detail;
   }
+#ifdef DETAIL
+  float surfaceSpec=0.;
+#ifdef DATED
+  // These are stains on surviving masonry, never a new building footprint.
+  if(soot>0. && (kind==1 || kind==2 || kind==9)){
+    vec2 wall=vec2(dot(local.xz,vec2(.53427,-.845313)),local.y-20.55);
+    float plume=texture(mineralTex,wall*vec2(.48,.088)+pat.rg*.072).g-.5;
+    float mark=texture(mineralTex,wall*vec2(.152,.065)+grain*.073).r-.5;
+    float streak=texture(mineralTex,wall*vec2(1.742,.267)).b-.5;
+    float ash=clamp(.19+.61*smoothstep(2.1,13.,wall.y)+1.08*mark+2.18*plume+.56*streak+.45*blot+.33*grain,0.,1.);
+    float edge=1.-smoothstep(.0,.43,wall.y+grain*.19);
+    float charred=soot*max(.34*edge,ash*(.53+.42*smoothstep(.1,6.,wall.y)));
+    vec3 coal=mix(vec3(.258,.212,.189),vec3(.107,.103,.098),smoothstep(.54,.91,ash));
+    pigment=mix(pigment,coal*(.975+.88*pat.r+.67*grain),charred*(kind==2?.765:.898));
+    pigment*=mix(vec3(1.),vec3(.77,.74,.72),soot);
+    norm=microNormal(local,norm,coord,vec2(grain,pat.r)*soot*.35);
+  }
+#endif
+  if(kind==1||kind==2){
+    vec2 wall=coord*.88;
+    Surface lime=sampleSurface(wall,vec2(1.,0.));
+    float fade=1.-smoothstep(16.,87.,d);
+    norm=microNormal(local,norm,wall,lime.slope*(kind==2?.59:.84)*fade);
+    pigment*=mix(vec3(1.),lime.colour*vec3(1.51,1.58,1.66),.48*fade);
+    float cavity=1.-smoothstep(.06,.68,light.g);
+    pigment*=vec3(1.,.992,.972)*(1.-.145*cavity);
+    surfaceSpec=gloss(norm,ray,lime.roughness)*light.x;
+  }
+  if(kind==8||kind==7||kind==3){
+    Surface wood=sampleSurface(coord*vec2(1.04,.7),vec2(0.));
+    pigment*=mix(vec3(1.),wood.colour*vec3(1.94,2.,2.22),detail*.57);
+    if(kind==8){
+      norm=microNormal(local,norm,coord,wood.slope*1.37*detail);
+      pigment=mix(pigment,wood.colour*vec3(1.02,1.06,1.1),detail*.72);
+    }
+  }
+  if(kind==5){
+    pigment*=mix(vec3(.56,.64,.65),vec3(1.),smoothstep(0.,53.,d));
+    pigment*=1.+grain*.33+pat.x*.13;
+  }
+#endif
   vec3 halfVector=normalize(sun-ray);
   float shine=max(dot(norm,halfVector),0.);
   vec3 reflection=reflect(ray,norm);
   float fresnel=pow(1.-sat(dot(-ray,norm)),4.);
   vec3 base=sq(pigment);
   vec3 color=base*naturalLight(norm,light)+.025*warmth*light.r*pow(shine,13.);
+#ifdef DETAIL
+  color+=surfaceSpec*warmth;
+#endif
   if(kind==4){
     // Gilding: a dark band below the skyline and a narrow, view-dependent glint.
     float h=reflection.y;
@@ -284,6 +408,14 @@ void main(){
     vec3 mirrored=mix(sky(r),sq(probe.rgb),probe.a);
     float mask=smoothstep(-.32,.19,r.y)*.65+.35;
     color=base*.58+mirrored*vec3(.77,.87,1.)*(.30+.49*fresnel)*(.34+.68*light.y)*mask+warmth*light.x*pow(shine,113.);
+#ifdef DETAIL
+    float pane=.5+.5*sin(dot(floor(coord*vec2(2.2,1.43)),vec2(17.92,83.5)));
+    vec3 glass=vec3(.062,.074,.071)*(.29+.78*pane);
+    vec3 reflected=mix(mirrored,sky(r),.17+.28*sat(r.y+.1));
+    float gleam=pow(sat(dot(sun,r)),215.);
+    color=glass+reflected*vec3(.89,.95,1.)*(.225+.67*fresnel)*(.49+.51*light.y)*(.74+.26*pane)*mask;
+    color+=gleam*warmth*light.x;
+#endif
     if(kind==16||kind==17){
       vec3 bar=sq(vec3(.84,.80,.71))*naturalLight(norm,light);
       if(kind==17){color*=.46;bar*=.56;}
@@ -373,6 +505,33 @@ void main(){
   leaf=mix(leaf,vec3(.384,.451,.247),.66*smoothstep(29.,90.,d));
   leaf*=mix(vec3(.692,.74,.72),vec3(1.284,1.235,1.18),sat(.40+broad.r+drift.x*.9+.67*mid.r));
   leaf*=1.+.104*grit.r+.125*mid.b+.118*grit.b+.107*bump.z;
+#ifdef DETAIL
+  // Real-world scale. The broad phase drift is shared by the albedo and tangent-space normals.
+  vec2 metric=p+drift*.64;
+  Surface gravel=sampleSurface(metric/2.48,vec2(0.,1.));
+  Surface lawn=sampleSurface(metric/2.,vec2(1.));
+  float close=1.-smoothstep(32.,81.,d);
+  float nearPark=0.;
+#ifdef GARDEN
+  nearPark=parkWeight(p);
+  float grass=texture(gardenMap,parkUV(p)).b;
+  meadow=mix(meadow,smoothstep(.13,.78,grass+.54*grit.b+.27*mid.r),nearPark);
+#endif
+  float bank=1.-shore;
+  float road=1.-hard*(1.-nearPark);
+  vec3 sandTint=gravel.colour*vec3(1.07,1.26,1.48);
+  vec3 groundTone=mix(vec3(.978,.995,1.038),vec3(1.06,1.036,.964),worn);
+  vec3 wornSoil=sandTint*groundTone*(1.+.22*mid.r+.37*broad.g-.12*broad.r);
+  soil=mix(soil,wornSoil,bank*close*road*.89);
+  vec3 fieldTone=mix(vec3(.578,.684,.514),vec3(.786,.854,.69),sat(.51+1.94*broad.r+mid.b));
+  vec3 wildGrass=lawn.colour*fieldTone*vec3(1.03,1.06,.993)*(1.+mid.r*.23);
+  float small=sat(.49+2.35*grit.b-.66*mid.g+drift.x*.67);
+  wildGrass*=mix(vec3(.852,.888,.931),vec3(1.20,1.13,1.043),small);
+  leaf=mix(leaf,wildGrass,close*.79);
+  vec2 bumpDetail=mix(gravel.slope*1.52*road,lawn.slope*.92,meadow);
+  norm=normalize(norm+vec3(bumpDetail.x,0.,-bumpDetail.y)*bank*close);
+  float roughness=mix(gravel.roughness,lawn.roughness,meadow);
+#endif
   vec3 pigment=mix(soil,leaf,meadow*(1.-shore));
   float sand=(1.-meadow)*(1.-smoothstep(2.6,4.7,local.y))*(1.-smoothstep(.16,.42,flux.b));
   pigment=mix(pigment,vec3(.835,.751,.589)*(1.+.13*broad.r+.11*mid.g+.07*grit.b),sand*.78);
@@ -380,7 +539,11 @@ void main(){
   pigment*=.73+.27*dry;
   vec3 result=sq(pigment)*naturalLight(norm,flux.xy);
   result*=1.-.21*meadow*smoothstep(36.,280.,d);
+#ifdef DETAIL
+  result+=gloss(norm,here/d,roughness)*warmth*flux.x*close*.67;
+#else
   result+=vec3(.022,.016,.009)*flux.y*meadow;
+ #endif
   result*=1.-.38*smoothstep(390.,655.,d)*meadow;
   result*=1.+(.63*drift.y-.40*drift.x)*meadow*smoothstep(15.,70.,d);
   finalColour=vec4(finishColour(air(result,here/d,d)),1.);
@@ -388,6 +551,9 @@ void main(){
 
 const cutout = `
 void main(){
+#ifdef GARDEN
+  if(kind==12&&parkWeight(local.xz)>.51&&local.z>312.&&local.z<392.) discard;
+#endif
   vec4 texel=kind==13?texture(groveTex,uv):texture(herbsTex,uv);
   if(texel.a<(kind==12?.39:.36))discard;
   vec3 here=local-eye;
@@ -403,6 +569,11 @@ void main(){
     vec3 lighting=vec3(.34,.403,.411)*(.82+.43*n.y)+warmth*(.15+max(.0,lambert)*.91);
     lighting+=vec3(.95,.88,.33)*through*.67;
     pigment*=mix(texel.rrr,texel.rgb,.47)*vec3(1.48,1.40,1.53);
+#ifdef DETAIL
+    float canopyTone=texture(mineralTex,local.xz*.19+local.y*.064).g;
+    lighting*=.67+canopyTone*.85;
+    pigment*=vec3(1.04,1.01,.923);
+#endif
     color=sq(pigment)*lighting;
   }else{
     vec2 flux=landLight(local.xz).rg;
@@ -443,7 +614,16 @@ void main(){
     float amount=.76*smoothstep(.0,.02,min(margin.x,margin.y));
     incoming=incoming*(1.-amount*boat.a)+boat.rgb*amount;
   }
+#ifdef DETAIL
+  vec3 deepWater=mix(vec3(.031,.084,.093),vec3(.068,.135,.11),sat(.42+wind.x+.73*swell.y));
+  // Shallow thermals, capillary ripples and the changing width of the sun trail.
+  float bands=texture(mineralTex,course*vec2(.0023,.044)+time*.00091).g;
+  vec3 water=mix(deepWater,min(incoming,vec3(2.4)),.149+.553*f);
+  water*=.83+.31*bands;
+  water+=vec3(1.2,1.04,.8)*pow(sat(dot(reflected,sun)),78.)*max(0.,2.8*bands-1.42);
+#else
   vec3 water=mix(vec3(.037,.125,.150),incoming,.115+.53*f);
+#endif
   water*=.98+.11*swell.x+.14*wind.x;
   water+=vec3(2.9,2.36,1.77)*pow(sat(dot(reflected,sun)),299.);
   finalColour=vec4(finishColour(air(water,ray,d)),1.);
@@ -471,8 +651,26 @@ const mirror = {
    colour=vec4(tintMirror,1.);
  }`,
 };
-export function shader(pass: Pass | 'mirror', softwareSampling: boolean, dated = false, coarse = false) {
-  const define = (dated ? '#define DATED\n' : '') + (coarse ? '#define COARSE\n' : '');
+export function gardenShader(coarse: boolean) {
+  const flags = '#define DETAIL\n#define GARDEN\n' + (coarse ? '#define COARSE\n' : '');
+  return {
+    vertex: flags + header + attributes + instance + outputs + gardenVertex,
+    fragment: flags + header + fragment + gardenFragment,
+  };
+}
+export function shader(
+  pass: Pass | 'mirror',
+  softwareSampling: boolean,
+  dated = false,
+  coarse = false,
+  detail = false,
+  park = false
+) {
+  const define =
+    (detail ? '#define DETAIL\n' : '') +
+    (park ? '#define GARDEN\n' : '') +
+    (dated ? '#define DATED\n' : '') +
+    (coarse ? '#define COARSE\n' : '');
   if (pass === 'mirror') return { ...mirror, vertex: define + mirror.vertex };
   const main = {
     masonry: stone,

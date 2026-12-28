@@ -34,6 +34,16 @@
     ></canvas>
     <div class="shade" aria-hidden="true"></div>
     <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="layers" viewBox="0 0 24 24">
+        <path d="M2 7.5 12 2l10 5.5L12 13zM2 12.1l10 5.5 10-5.5M2 16.7l10 5.5 10-5.5"/>
+      </symbol>
+      <symbol id="speaker" viewBox="0 0 24 24">
+        <path d="M3 9h4l5-4v14l-5-4H3zM15 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13"/>
+      </symbol>
+      <symbol id="play" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.5"/>
+        <path d="m10 8.4 5.6 3.6-5.6 3.6z" fill="currentColor" stroke="none"/>
+      </symbol>
       <symbol id="pin" viewBox="0 0 24 24">
         <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/>
         <circle cx="12" cy="10" r="2.7"/>
@@ -105,6 +115,18 @@
             <use href="#fold"/>
           </svg>
           Карта квартала
+        </button>
+      </div>
+      <div id="experience" role="group" aria-label="Графика, звук и маршрут">
+        <button type="button" id="quality" aria-pressed="false" aria-keyshortcuts="U"
+          title="Улучшенная графика (U)">
+          <svg aria-hidden="true"><use href="#layers"/></svg>Ультра<span class="switch" aria-hidden="true"></span>
+        </button>
+        <button type="button" id="sound" aria-pressed="false" aria-keyshortcuts="V" title="Звуки прогулки (V)">
+          <svg aria-hidden="true"><use href="#speaker"/></svg>Звук<span class="switch" aria-hidden="true"></span>
+        </button>
+        <button type="button" id="tour" title="Пройти от липы к портику за 32 секунды" hidden>
+          <svg aria-hidden="true"><use href="#play"/></svg>К лицею
         </button>
       </div>
       <div id="loading" role="status">
@@ -300,8 +322,20 @@
           На сенсорном экране потяните джойстик слева и одновременно ведите вторым пальцем справа, чтобы
           смотреть по сторонам. Отпустите джойстик для остановки.
         </p>
+        <p>
+          <b>Ультра</b> (<b>U</b>) включает детальные материалы и мягкие тени. В 1911 году у лицея
+          появятся липы с объёмными ветвями, травинки и фонарь. Тропинка и мелкие детали сада условны.
+          В остальных датах сохраняется облик квартала своего времени.
+          <b>Звук</b> (<b>V</b>) включает шелест листьев, птиц и шаги.
+        </p>
+        <p>
+          В 1911 году нажмите <b>К лицею</b>, чтобы пройти от липы к колоннам за 32 секунды.
+          Для перехода к свободной прогулке начните идти или поверните взгляд.
+        </p>
         <h3>Источники</h3>
         <p class="links">
+          <a href="https://commons.wikimedia.org/wiki/File:Demidov_Juridical_Lyceum_01.jpg"
+            target="_blank" rel="noopener noreferrer">Лицей на снимке С. М. Прокудина-Горского</a>&nbsp;·
           <a href="/yaroslavl" target="_blank" rel="noopener noreferrer"
             >Атлас Ярославля</a
           >&nbsp;· <a

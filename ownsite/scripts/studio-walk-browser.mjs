@@ -749,3 +749,125 @@ test(
     }
   }
 );
+
+test(
+  'the optional garden survives a failed download, supports free movement and mutes on demand',
+  { skip: live, timeout: 145000 },
+  async (t) => {
+    const { browser, origin } = await setup(t);
+    const page = await browser.newPage({ viewport: { width: 850, height: 550 }, reducedMotion: 'reduce' });
+    await page.addInitScript(watchCamera);
+    const errors = [],
+      resources = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('request', (req) => {
+      const file = new URL(req.url()).pathname.split('/').pop();
+      if (file.startsWith('ultra-') || file === 'garden.mp3') resources.push(file);
+    });
+    await page.route(
+      '**/ultra-light.webp*',
+      (route) => route.fulfill({ contentType: 'image/webp', body: 'broken' }),
+      { times: 1 }
+    );
+    await page.goto(origin + '/yaroslavl-walk');
+    await ready(page);
+    assert.deepEqual(resources, []);
+    const button = page.locator('#quality');
+    assert.equal(await button.getAttribute('aria-pressed'), 'false');
+    await button.click();
+    await page.waitForFunction(() =>
+      document.querySelector('#message').textContent.includes('Обычная графика')
+    );
+    assert.equal(await button.getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('body').getAttribute('data-mode'), 'ready');
+    await page.keyboard.press('u');
+    await page.waitForSelector('#quality[aria-pressed="true"][aria-busy="false"]', { timeout: 55000 });
+    assert.ok(resources.includes('ultra-garden.bin.gz'));
+    assert.ok(!resources.includes('garden.mp3'));
+    await page.locator('#sound').click();
+    await page.waitForSelector('#sound[aria-pressed="true"]');
+    assert.equal(resources.filter((file) => file === 'garden.mp3').length, 1);
+    await page.locator('#tour').click();
+    await page.waitForFunction(() => window.walkTest.distance > 0.18);
+    await page.keyboard.down('s');
+    await page.waitForFunction(() => document.querySelector('#hint').hidden);
+    await page.keyboard.up('s');
+    await page.keyboard.press('v');
+    await page.keyboard.press('p');
+    await page.waitForSelector('body[data-mode="paused"] #sound[aria-pressed="false"]');
+    await button.click();
+    assert.equal(await button.getAttribute('aria-pressed'), 'false');
+    await button.click();
+    assert.equal(await button.getAttribute('aria-pressed'), 'true');
+    // Simulate a device that cannot allocate a larger post-processing surface.
+    await page.evaluate(() => {
+      const proto = WebGL2RenderingContext.prototype;
+      const original = proto.checkFramebufferStatus;
+      proto.checkFramebufferStatus = function () {
+        proto.checkFramebufferStatus = original;
+        return this.FRAMEBUFFER_INCOMPLETE_ATTACHMENT;
+      };
+    });
+    await page.setViewportSize({ width: 940, height: 600 });
+    await page.waitForSelector('body[data-mode="paused"] #quality[aria-pressed="false"]');
+    assert.match(await page.locator('#message').textContent(), /обычной графикой/);
+    await page.locator('#begin').click();
+    await page.waitForSelector('body[data-mode="walking"]');
+    assert.deepEqual(await page.evaluate(() => window.walkTest.violations), []);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+);
+
+test(
+  'the Lyceum Ultra link opens 1911 on a phone without prematurely replacing a saved visit',
+  { timeout: 180000 },
+  async (t) => {
+    const { browser, origin } = await setup(t);
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+      locale: 'ru-RU',
+      reducedMotion: 'reduce',
+    });
+    await page.addInitScript(watchCamera);
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('yaroslavl-walk:strelka')));
+    await page.goto(origin + '/yaroslavl-walk');
+    await ready(page);
+    await page.locator('#yearMenu').tap();
+    await page.locator('[data-year="1962"]').tap();
+    await page.waitForSelector('#eras', { state: 'hidden', timeout: 55000 });
+    await ready(page, 1962);
+    assert.equal((await saved()).year, 1962);
+    const link = origin + '/yaroslavl-walk?quality=ultra#lyceum-1911';
+    await page.goto(link);
+    await ready(page);
+    const loaded = '#quality[aria-pressed="true"][aria-busy="false"]';
+    await page.waitForSelector(loaded, { timeout: 55000 });
+    assert.equal((await saved()).year, 1962);
+    for (const id of ['#quality', '#sound', '#tour', '#begin']) {
+      const box = await page.locator(id).boundingBox();
+      assert.ok(box && box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844, id);
+    }
+    await capture(page, 'ultra-portrait');
+    await page.locator('#begin').tap();
+    await page.waitForSelector('body[data-mode="walking"]');
+    const start = await saved();
+    assert.deepEqual([start.year, start.x, start.z], [1911, 775, 379]);
+    assert.equal(new URL(page.url()).hash, '');
+    await page.locator('#pause').tap();
+    await page.waitForSelector('body[data-mode="paused"]');
+    await page.locator('#yearMenu').tap();
+    await page.locator('[data-year="2026"]').tap();
+    await page.waitForSelector('#eras', { state: 'hidden', timeout: 55000 });
+    await page.waitForSelector(loaded, { timeout: 55000 });
+    assert.equal((await saved()).year, 2026);
+    assert.ok(await page.locator('#tour').isHidden());
+    assert.deepEqual(await page.evaluate(() => window.walkTest.violations), []);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+);

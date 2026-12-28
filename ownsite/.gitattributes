@@ -5,3 +5,5 @@ public/yaroslavl/index.html text eol=lf
 public/yaroslavl/style.css text eol=lf
 yaroslavl-walk/** text eol=lf
 yaroslavl-walk/*.webp binary
+
+yaroslavl-walk/ultra/** binary

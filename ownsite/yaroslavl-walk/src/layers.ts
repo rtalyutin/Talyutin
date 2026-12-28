@@ -261,7 +261,16 @@ export function assemble(year: Year, item: CalendarEntry, site: Layout, tiles: T
     draws.push(...base.map(shifted));
     for (const [key, parts] of prototypes) {
       requireData(!templates.has(key), 'дублирующаяся модель');
-      templates.set(key, parts.map(shifted));
+      const soot =
+        key === 'demidov-fire' ? 1 : key === 'demidov-works' ? 0.72 : key === 'demidov-remains' ? 0.51 : 0;
+      templates.set(
+        key,
+        parts.map((part) => {
+          const draw = shifted(part);
+          if (soot && draw.pass === 'masonry') draw.soot = soot;
+          return draw;
+        })
+      );
     }
     point += src.xyz.length / 3;
     index += src.indices.length;

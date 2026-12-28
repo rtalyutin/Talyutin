@@ -19,7 +19,7 @@ import { renderStudio, servicePaths } from './studio.mjs';
 const matrixPortrait = catPoster();
 
 const root = resolve(import.meta.dirname, 'public');
-const mime = { '.pdf': 'application/pdf', '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.txt': 'text/plain', '.vtt': 'text/vtt', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.json': 'application/json' };
+const mime = { '.pdf': 'application/pdf', '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.txt': 'text/plain', '.vtt': 'text/vtt', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.json': 'application/json' };
 const staticFiles = new Set([
   '/research/Lora-OFL.txt',
   '/research/Lora_400Regular.ttf',
