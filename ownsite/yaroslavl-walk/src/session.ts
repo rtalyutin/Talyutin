@@ -1,16 +1,15 @@
 import { asFailure } from './launch.ts';
-import type { Renderer } from './camera.ts';
 import { type Checkpoint, restorable } from './checkpoint.ts';
 import { initialYear, type Manifest, type Scene, type Year } from './contract.ts';
 import { relocation } from './history.ts';
 import { keepPlan, LayerCache, loadEpoch } from './load.ts';
 import type { Prepared } from './passage.ts';
-import { openContext, software, type TextureBank, webgl } from './webgl.ts';
+import { openContext, software, type TextureBank, type WalkRenderer, webgl } from './webgl.ts';
 import { arrive, initialView, type Viewpoint, World } from './world.ts';
 
 export interface Session {
   world: World;
-  draw: Renderer;
+  draw: WalkRenderer;
   scene: Scene;
   cover: ImageBitmap;
   slow: boolean;
@@ -50,7 +49,7 @@ export function sessions(view: HTMLCanvasElement, manifest: Manifest) {
       signal.throwIfAborted();
       const { world, message } = place(data.scene);
       progress(87);
-      let draw: Renderer;
+      let draw: WalkRenderer;
       try {
         draw = webgl(view, data, bank);
       } catch (error) {

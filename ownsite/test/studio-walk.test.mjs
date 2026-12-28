@@ -139,6 +139,7 @@ test('the walk serves only one checked release, preserving gzip and conditional 
     json: 'application/json',
     gz: 'application/gzip',
     webp: 'image/webp',
+    mp3: 'audio/mpeg',
     jpg: 'image/jpeg',
     ttf: 'font/ttf',
     txt: 'text/plain',

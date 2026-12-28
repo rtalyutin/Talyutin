@@ -9,7 +9,7 @@ export interface Pose {
 }
 export const fieldOfView = 60;
 export const radians = Math.PI / 180;
-const near = 0.115,
+export const near = 0.115,
   far = 1500,
   half = Math.tan((fieldOfView * radians) / 2);
 export interface View {
@@ -42,7 +42,7 @@ export function camera(pose: Pose, aspect: number): View {
   return { eye: [x, y, z], right, up, forward, clip };
 }
 
-function visible(box: Box, view: View) {
+export function visible(box: Box, view: View) {
   const m = view.clip,
     eye = view.eye;
   for (let i = 0; i < 3; i++) {

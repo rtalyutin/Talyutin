@@ -61,7 +61,7 @@ try {
         window.violations.push(event.violatedDirective);
       });
     });
-    await page.goto(server.origin + '/yaroslavl-walk');
+    await page.goto(server.origin + '/yaroslavl-walk?quality=ultra#lyceum-1911');
     await page.waitForSelector('body[data-mode="ready"]', { timeout: 60000 });
     for (const [index, year] of Object.keys(manifest.editions).entries()) {
       if (index) {
@@ -70,6 +70,7 @@ try {
         await page.locator('#eras').waitFor({ state: 'hidden', timeout: 60000 });
       }
       assert.equal((await page.locator('.date span').textContent()).trim(), year + ' год');
+      await page.waitForSelector('#quality[aria-busy="false"][aria-pressed="true"]', { timeout: 60000 });
       // The site's CSP rejects injected screenshot styles. Hide the menu and
       // its scrim with the same attribute used by the running application.
       const overlays = page.locator('.shade, #top, #menu, #commands, .compass');

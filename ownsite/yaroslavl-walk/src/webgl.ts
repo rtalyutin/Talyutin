@@ -1,3 +1,6 @@
+import { finishPass } from './finish.ts';
+import { bindDetails, firstDetailUnit, gardenRenderer } from './garden.ts';
+import type { UltraAssets } from './ultra.ts';
 import { walkTextureLimit, LaunchError } from './launch.ts';
 import { camera, frame, mirrorSize, type Pose, type Renderer } from './camera.ts';
 import {
@@ -27,12 +30,12 @@ export const contextOptions: WebGLContextAttributes = {
 };
 
 export function openContext(canvas: HTMLCanvasElement) {
-  const gl = canvas.getContext(
-    'webgl2',
-    matchMedia('(pointer:coarse)').matches
-      ? { ...contextOptions, powerPreference: 'low-power' }
-      : contextOptions
-  );
+  const options = { ...contextOptions };
+  if (matchMedia('(pointer:coarse)').matches) options.powerPreference = 'low-power';
+  // WebKit can present the previous swap buffer on a stationary canvas, or
+  // black after a resize. Menus, pause and reduced-motion views draw once.
+  if (navigator.vendor?.startsWith('Apple')) options.preserveDrawingBuffer = true;
+  const gl = canvas.getContext('webgl2', options);
   if (!gl) throw new LaunchError('WEBGL2', 'capabilities');
   if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < walkTextureLimit)
     throw new LaunchError(
@@ -58,7 +61,18 @@ export function projectCover(cover: WorldData['scene']['cover']): [number, numbe
 
 /** Owned by one release and one context. A cancelled preparation may never dispose the front frame. */
 export type TextureBank = Map<MapName, { texture: WebGLTexture; users: number }>;
-export function webgl(canvas: HTMLCanvasElement, world: EpochData, bank: TextureBank = new Map()): Renderer {
+export interface WalkRenderer extends Renderer {
+  install(assets: UltraAssets): void;
+  detailed(): boolean;
+  discardDetail(): void;
+  setQuality(enabled: boolean): void;
+}
+export function webgl(
+  canvas: HTMLCanvasElement,
+  world: EpochData,
+  bank: TextureBank = new Map(),
+  initial?: UltraAssets
+): WalkRenderer {
   const gl = openContext(canvas);
   const { mesh, images, scene } = world;
   const dated = !!scene.probe;
@@ -220,31 +234,98 @@ export function webgl(canvas: HTMLCanvasElement, world: EpochData, bank: Texture
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
       throw new Error('Не удалось подготовить отражения на воде.');
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    const steps = (['mirror', ...passes] as const).map((pass) => {
-      const program = allocate(pipeline(gl, pass, shader(pass, softwareSampling, dated, coarse)), (p) =>
-        gl.deleteProgram(p)
-      );
-      const locate = (key: string) => gl.getUniformLocation(program, key);
-      gl.useProgram(program);
-      maps.forEach((key, i) => {
-        gl.uniform1i(locate(`${key}Tex`), i);
+    const programs = (detail = false, park = false) =>
+      (['mirror', ...passes] as const).map((pass) => {
+        const program = allocate(
+          pipeline(gl, pass, shader(pass, softwareSampling, dated, coarse, detail, park)),
+          (p) => gl.deleteProgram(p)
+        );
+        const locate = (key: string) => gl.getUniformLocation(program, key);
+        gl.useProgram(program);
+        maps.forEach((key, i) => {
+          gl.uniform1i(locate(`${key}Tex`), i);
+        });
+        gl.uniform1i(locate('mirrorTex'), maps.length);
+        if (detail) bindDetails(gl, program);
+        gl.uniform3fv(locate('sun'), scene.sun);
+        gl.uniform4fv(locate('lightRect'), scene.lightRect);
+        gl.uniform4fv(locate('covering'), projectCover(scene.cover));
+        return {
+          pass,
+          program,
+          hasMirror: locate('hasMirror'),
+          clip: locate('clip'),
+          eye: locate('eye'),
+          forward: locate('forwardAxis'),
+          up: locate('upAxis'),
+          right: locate('rightAxis'),
+          time: locate('time'),
+          soot: locate('soot'),
+          regions: locate('visitorTile[0]'),
+          silhouettes: locate('silhouettes'),
+        };
       });
-      gl.uniform1i(locate('mirrorTex'), maps.length);
-      gl.uniform3fv(locate('sun'), scene.sun);
-      gl.uniform4fv(locate('lightRect'), scene.lightRect);
-      gl.uniform4fv(locate('covering'), projectCover(scene.cover));
+    const base = programs();
+    const baseResources = release.length;
+    let enhanced: ReturnType<typeof makeDetail> | undefined;
+    let enabled = false;
+    function makeDetail(assets: UltraAssets) {
+      const textures = assets.maps.map((bitmap, i) => {
+        const sky = i === assets.maps.length - 1;
+        const unit = sky ? maps.indexOf('clouds') : firstDetailUnit + i;
+        const tex = allocate(gl.createTexture(), (value) => gl.deleteTexture(value));
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        const t = gl.TEXTURE_2D;
+        gl.bindTexture(t, tex);
+        gl.texImage2D(t, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+        gl.texParameteri(t, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(t, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(t, gl.TEXTURE_WRAP_S, sky ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+        gl.texParameteri(t, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.generateMipmap(t);
+        if (aniso && i < 2)
+          gl.texParameterf(
+            t,
+            aniso.TEXTURE_MAX_ANISOTROPY_EXT,
+            Math.min(4, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT))
+          );
+        return { unit, texture: tex };
+      });
+      const garden = assets.garden;
+      const drawGarden = garden && gardenRenderer(gl, scene, garden, allocate, coarse);
+      const skip = garden?.skip;
+      const draws = skip
+        ? scene.draws.filter((d) => !skip.has(d.offset) || (d.pass !== 'masonry' && d.pass !== 'grove'))
+        : scene.draws;
       return {
-        pass,
-        program,
-        hasMirror: locate('hasMirror'),
-        clip: locate('clip'),
-        eye: locate('eye'),
-        forward: locate('forwardAxis'),
-        up: locate('upAxis'),
-        right: locate('rightAxis'),
-        time: locate('time'),
+        textures,
+        draws,
+        drawGarden,
+        post: finishPass(gl, allocate, coarse),
+        steps: programs(true, !!garden),
       };
-    });
+    }
+    function discardDetail() {
+      enabled = false;
+      enhanced = undefined;
+      // A failed resize can leave the post-process target bound and OUT_OF_MEMORY
+      // pending. Release optional resources before repainting the regular scene.
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      for (const free of release.splice(baseResources).reverse()) free();
+      gl.getError();
+    }
+    function install(assets: UltraAssets) {
+      if (enhanced) return;
+      try {
+        const layer = makeDetail(assets);
+        finish();
+        enhanced = layer;
+        enabled = true;
+      } catch (error) {
+        discardDetail();
+        throw error;
+      }
+    }
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.disable(gl.CULL_FACE);
@@ -261,7 +342,10 @@ export function webgl(canvas: HTMLCanvasElement, world: EpochData, bank: Texture
     const panels = scene.barriers.flatMap((shape) => ('points' in shape && shape.opaque ? shape.opaque : []));
     function render(pose: Pose, time: number) {
       const view = camera(pose, canvas.width / canvas.height);
-      const batches = frame(scene.draws, view, panels);
+      const layer = enabled ? enhanced : undefined;
+      const steps = layer?.steps ?? base;
+      const target = layer?.post.prepare() ?? null;
+      const batches = frame(layer?.draws ?? scene.draws, view, panels);
       const reflect = batches.mirror.length > 0;
       // Preparation and rollback can change context-wide state while the original scene survives.
       gl.disable(gl.CULL_FACE);
@@ -272,10 +356,14 @@ export function webgl(canvas: HTMLCanvasElement, world: EpochData, bank: Texture
       }
       gl.activeTexture(gl.TEXTURE0 + maps.length);
       gl.bindTexture(gl.TEXTURE_2D, surface);
+      layer?.textures.forEach(({ texture, unit }) => {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+      });
+      let calls = layer?.drawGarden?.shadows(view, time) ?? 0;
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, instances);
       offset = -1;
-      let calls = 0;
       for (const p of steps) {
         // The reflection pass writes an offscreen image. Only the river
         // samples it, so the land and its depth buffer always mask the result.
@@ -285,13 +373,14 @@ export function webgl(canvas: HTMLCanvasElement, world: EpochData, bank: Texture
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         }
         if (p.pass === passes[0]) {
-          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, target);
           gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         }
         const list = batches[p.pass];
         if (!list.length) continue;
         gl.useProgram(p.program);
+        if (p.pass === 'land') layer?.drawGarden?.land(p.regions, p.silhouettes);
         if (p.hasMirror) gl.uniform1i(p.hasMirror, Number(reflect));
         gl.uniform3fv(p.eye, view.eye);
         gl.uniformMatrix4fv(p.clip, false, view.clip);
@@ -299,8 +388,13 @@ export function webgl(canvas: HTMLCanvasElement, world: EpochData, bank: Texture
         gl.uniform3fv(p.up, view.up);
         gl.uniform3fv(p.right, view.right);
         gl.uniform1f(p.time, time);
+        let previousSoot = -1;
         for (let i = 0; i < list.length;) {
           const draw = list[i];
+          if (p.soot && previousSoot !== (draw.soot ?? 0)) {
+            previousSoot = draw.soot ?? 0;
+            gl.uniform1f(p.soot, previousSoot);
+          }
           const exterior = draw.cull === 'back';
           if (culling !== exterior) {
             if (exterior) gl.enable(gl.CULL_FACE);
@@ -311,10 +405,27 @@ export function webgl(canvas: HTMLCanvasElement, world: EpochData, bank: Texture
           calls++;
         }
       }
+      if (layer?.drawGarden) calls += layer.drawGarden.render(view, time);
+      if (layer) {
+        layer.post.draw(view, scene.sun);
+        calls++;
+      }
       gate.mark();
       return calls;
     }
-    return { render, dispose, finish, available: gate.available };
+    if (initial) install(initial);
+    return {
+      render,
+      dispose,
+      finish,
+      available: gate.available,
+      install,
+      detailed: () => !!enhanced,
+      discardDetail,
+      setQuality(value) {
+        enabled = value && !!enhanced;
+      },
+    };
   } catch (error) {
     dispose();
     throw error;

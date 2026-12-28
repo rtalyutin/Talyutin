@@ -7,18 +7,23 @@ import { nextFrame, Passage } from './passage.ts';
 import { dismissOutside, find, picker } from './picker.ts';
 import { drawPlan, gardenVisit, stopsFor, showStops } from './plan.ts';
 import { atPosition, release, type Session, sessions } from './session.ts';
+import { MotionResolution } from './pacing.ts';
+import { qualityControl } from './quality.ts';
+import { soundControl } from './sound.ts';
+import { Tour, tourPose } from './tour.ts';
 import { openContext } from './webgl.ts';
 import { initialView } from './world.ts';
 
 type Mode = 'loading' | 'ready' | 'walking' | 'paused' | 'error';
 const timeout = 45_000;
+const lyceumHash = '#lyceum-1911';
 const storageWarning = 'Сохранение недоступно. Прогулка продолжится до закрытия страницы.';
 
 function toggleMessage(target: HTMLElement, message: string) {
   if (target.textContent !== message) target.textContent = message;
   target.hidden = message.length === 0;
 }
-function viewport(canvas: HTMLCanvasElement, moving: boolean, slow: boolean) {
+function viewport(canvas: HTMLCanvasElement, moving: boolean, slow: boolean, factor: number) {
   // Supersample the stationary scene. On systems without a GPU, constrain
   // only the moving picture, then return to full detail after the last input.
   const width = canvas.clientWidth || 1,
@@ -38,8 +43,8 @@ function viewport(canvas: HTMLCanvasElement, moving: boolean, slow: boolean) {
     Math.sqrt(target / (width * height)),
     Math.max(1, devicePixelRatio) * (moving ? 1 : 1.55)
   );
-  const w = Math.max(1, Math.round(width * scale));
-  const h = Math.max(1, Math.round(height * scale));
+  const w = Math.max(1, Math.round(width * scale * factor));
+  const h = Math.max(1, Math.round(height * scale * factor));
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
 }
@@ -83,6 +88,24 @@ export function startApp() {
   let request: AbortController | null = null;
   let destination = '';
   let lost = false;
+  const resolution = new MotionResolution();
+  const touch = matchMedia('(pointer:coarse)');
+  let lastFrame = 0;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const automatic = find<HTMLButtonElement>('#tour');
+  let tour: Tour | undefined;
+  const sound = soundControl(find<HTMLButtonElement>('#sound'), tell);
+  const quality = qualityControl(find<HTMLButtonElement>('#quality'), {
+    current: () => passage?.current,
+    paint: (session) => paint(session, moving && mode === 'walking'),
+    failed: fail,
+    report: tell,
+  });
+  function enterYear(year: Year) {
+    automatic.hidden = year !== 1911;
+    tour = undefined;
+    quality.enter();
+  }
 
   function active() {
     return mode === 'walking' && !modal.open && !dates.dialog.open && passage ? passage.current.world : null;
@@ -103,6 +126,7 @@ export function startApp() {
     if (message && !year) feedbackTimer = window.setTimeout(() => tell(''), 7600);
   }
   function freeze() {
+    sound.play(false);
     input.clear();
     cancelAnimationFrame(frame);
     frame = 0;
@@ -117,8 +141,11 @@ export function startApp() {
       dates.menu.focus({ preventScroll: true });
       return;
     }
+    sound.play(true);
     view.focus({ preventScroll: true });
     previous = performance.now();
+    resolution.reset();
+    lastFrame = 0;
     lastInput = -10000;
     dirty = moving;
     unpaintedMotion = false;
@@ -163,6 +190,7 @@ export function startApp() {
     find('#about').hidden = next === 'loading' || next === 'error';
     view.tabIndex = walking ? 0 : -1;
     if (!walking) {
+      sound.play(false);
       input.clear();
       toggleMessage(notice, '');
       toggleMessage(hint, '');
@@ -172,13 +200,21 @@ export function startApp() {
   }
 
   function paint(current: Session, low: boolean) {
-    viewport(view, low, current.slow);
+    viewport(view, low, current.slow, low && quality.active() && !current.slow ? resolution.factor : 1);
     const pose = current.world.pose;
-    current.draw.render(pose, sceneTime);
+    try {
+      current.draw.render(pose, sceneTime);
+    } catch (error) {
+      if (lost || !quality.recover(current)) throw error;
+      current.draw.render(pose, sceneTime);
+      current.draw.finish();
+    }
     needle.style.transform = `rotate(${-pose.yaw}rad)`;
     if (mode === 'walking') toggleMessage(notice, current.world.notice);
   }
   function fail(error: unknown) {
+    quality.reset(lost);
+    tour = undefined;
     request?.abort();
     request = null;
     passage?.dispose();
@@ -200,7 +236,22 @@ export function startApp() {
     try {
       const dt = Math.max(0, (now - previous) / 1000);
       previous = now;
-      const changed = input.advance(session.world, dt);
+      const before = session.world.pose;
+      let changed = input.advance(session.world, dt);
+      if (tour) {
+        if (changed) {
+          tour = undefined;
+          toggleMessage(hint, '');
+        } else {
+          if (!tour.advance(session.world, dt)) {
+            tour = undefined;
+            showHint('Теперь можно идти в любую сторону');
+          }
+          changed = true;
+        }
+      }
+      const after = session.world.pose;
+      sound.walk(session, Math.hypot(after.x - before.x, after.z - before.z), quality.active());
       if (changed) {
         if (!feedback.hidden && !repeatYear) tell('');
         lastInput = now;
@@ -211,12 +262,18 @@ export function startApp() {
       // A GPU fence can outlast the idle threshold. Show the pending turn at
       // motion quality first, then restore detail once that frame is visible.
       const low = unpaintedMotion || now - lastInput < (session.slow ? 620 : 190);
-      const animateWater = !session.slow && session.world.pose.x > 780;
+      const animate =
+        !session.slow && !reducedMotion.matches && (session.world.pose.x > 780 || quality.active());
+      if (!reducedMotion.matches && (!session.slow || low)) sceneTime += Math.min(0.24, dt);
       if (hintExpiry < now && !hint.hidden) toggleMessage(hint, '');
-      dirty ||= changed || low !== moving || animateWater;
-      if (dirty && session.draw.available()) {
-        sceneTime += Math.min(0.1, dt);
-        paint(session, low || animateWater);
+      dirty ||= changed || low !== moving || animate;
+      const adaptive = quality.active() && !session.slow;
+      const hz = touch.matches || !low ? 30 : 60;
+      const due = !adaptive || !animate || (low && !moving) || now - lastFrame >= 1000 / hz - 1.6;
+      if (dirty && due && session.draw.available()) {
+        if (adaptive && (low || animate)) resolution.frame(now, hz);
+        lastFrame = now;
+        paint(session, low || animate);
         unpaintedMotion = false;
         moving = low;
         dirty = false;
@@ -238,7 +295,7 @@ export function startApp() {
     }
     transition('walking');
     resume();
-    if (first)
+    if (first && !tour)
       showHint(
         matchMedia('(pointer:coarse)').matches
           ? 'Слева ходьба, справа обзор'
@@ -279,6 +336,7 @@ export function startApp() {
             toggleMessage(warning, 'Не удалось показать это место. Вы остались в прежней точке.');
             return;
           }
+          tour = undefined;
           modal.close();
           walkIn();
           tell(visit.message);
@@ -316,11 +374,13 @@ export function startApp() {
       journal = new Journal(manifest);
       const state = journal.read();
       toggleMessage(find('#storage'), state.kind === 'unavailable' ? storageWarning : '');
-      const saved = state.kind === 'candidate' ? state.data : undefined;
+      // A shared view ignores the saved position until the visitor starts walking.
+      const lyceum = location.hash === lyceumHash;
+      const saved = !lyceum && state.kind === 'candidate' ? state.data : undefined;
       const group = sessions(view, manifest);
       progress.value = 7;
       const visit = gardenVisit(manifest, location.hash);
-      destination = visit ? location.hash : '';
+      destination = visit || lyceum ? location.hash : '';
       const report = (n: number) => {
         if (request === task) progress.value = n;
       };
@@ -366,6 +426,7 @@ export function startApp() {
           moving = false;
           startup.ready(visit.world.year);
           dates.update(visit.world.year);
+          enterYear(visit.world.year);
           save();
           dates.close();
           tell(message);
@@ -385,6 +446,7 @@ export function startApp() {
       else tell(result.message);
       progress.value = 100;
       transition('ready');
+      enterYear(passage.current.world.year);
     } catch (error) {
       if (next) release(next);
       if (request === task) fail(task.signal.aborted ? asFailure(error, 'TIMEOUT', phase) : error);
@@ -394,6 +456,46 @@ export function startApp() {
     }
   }
 
+  automatic.addEventListener('click', () => {
+    if (!passage || passage.current.world.year !== 1911 || dates.dialog.open || modal.open) return;
+    try {
+      const { world } = atPosition(passage.current.scene, tourPose(0));
+      const previousTime = sceneTime;
+      sceneTime = 0;
+      if (!passage.reposition(world)) {
+        sceneTime = previousTime;
+        tell('Не удалось начать маршрут. Вы остались в прежней точке.');
+        return;
+      }
+      tour = new Tour();
+      tell('');
+      walkIn();
+      showHint('Начните идти или осмотритесь, чтобы взять управление');
+    } catch (error) {
+      fail(error);
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if (
+      !passage ||
+      modal.open ||
+      dates.dialog.open ||
+      event.repeat ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.metaKey ||
+      event.shiftKey
+    )
+      return;
+    if (event.code === 'KeyU') {
+      event.preventDefault();
+      quality.toggle();
+    }
+    if (event.code === 'KeyV') {
+      event.preventDefault();
+      void sound.toggle();
+    }
+  });
   begin.addEventListener('click', walkIn);
   retry.addEventListener('click', () => (reload ? location.reload() : void prepare()));
   find('#pause').addEventListener('click', pause);
@@ -449,6 +551,13 @@ export function startApp() {
           fail(error);
         }
     });
+  });
+  // Following the link again after walking can change only the fragment.
+  // Re-enter through the same validated startup path as a fresh tab.
+  window.addEventListener('hashchange', () => {
+    if (location.hash !== lyceumHash) return;
+    if (mode === 'walking') save();
+    location.reload();
   });
   void prepare();
   return () => passage?.current.world;

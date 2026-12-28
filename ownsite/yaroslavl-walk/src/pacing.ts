@@ -24,3 +24,43 @@ export function frameGate(gl: WebGL2RenderingContext) {
   }
   return { mark, clear, available };
 }
+
+/** Change the drawing buffer in discrete steps only after sustained pressure.
+ * Samples are completed submissions, never raw requestAnimationFrame callbacks.
+ */
+export class MotionResolution {
+  #scale = 0;
+  #samples = 0;
+  #elapsed = 0;
+  #last = 0;
+  #target = 0;
+  #headroom = 0;
+  get factor() {
+    return [1, 0.875, 0.75, 0.65625, 0.5625][this.#scale];
+  }
+  reset() {
+    this.#last = this.#samples = this.#elapsed = this.#headroom = 0;
+  }
+  frame(now: number, hz: 30 | 60) {
+    const target = 1000 / hz;
+    const gap = now - this.#last;
+    if (target !== this.#target || gap <= 0 || gap > 500) this.reset();
+    this.#target = target;
+    if (this.#last) {
+      // A single orientation change or a shader compilation should not
+      // lower the long-term resolution.
+      this.#elapsed += Math.min(gap, 4 * target);
+      if (++this.#samples >= Math.ceil(hz * 0.65)) {
+        const ratio = this.#elapsed / this.#samples / target;
+        if (ratio > 1.31) this.#scale = Math.min(4, this.#scale + 1);
+        this.#headroom = ratio < 1.09 ? this.#headroom + 1 : 0;
+        if (this.#headroom >= 6) {
+          this.#scale = Math.max(0, this.#scale - 1);
+          this.#headroom = 0;
+        }
+        this.#samples = this.#elapsed = 0;
+      }
+    }
+    this.#last = now;
+  }
+}

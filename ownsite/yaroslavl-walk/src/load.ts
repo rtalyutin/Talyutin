@@ -1,3 +1,4 @@
+import type { UltraFile } from './ultra.ts';
 import { LaunchError, checkResponse, asFailure, capabilities } from './launch.ts';
 import { bounded, checked, expand, json, localDigestAvailable } from './binary.ts';
 import {
@@ -27,8 +28,8 @@ import { assemble, layout, type Tile, tile } from './layers.ts';
 
 declare const __MANIFEST_SHA__: string;
 declare const __WEB_RELEASE__: boolean;
-async function source(
-  key: PublicFile | LayerFile | 'manifest.json',
+export async function source(
+  key: PublicFile | LayerFile | UltraFile | 'manifest.json',
   digest: string,
   limit: number,
   signal: AbortSignal

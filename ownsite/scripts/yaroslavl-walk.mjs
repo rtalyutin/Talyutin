@@ -20,6 +20,7 @@ import {
   years,
 } from '../yaroslavl-walk/src/contract.ts';
 import { layout, tile } from '../yaroslavl-walk/src/layers.ts';
+import { ultraFiles, readGarden } from '../yaroslavl-walk/src/ultra.ts';
 import { Ground } from '../yaroslavl-walk/src/ground.ts';
 import { stopsFor } from '../yaroslavl-walk/src/plan.ts';
 import { yearOption } from '../yaroslavl-walk/src/history.ts';
@@ -175,6 +176,26 @@ async function sceneData() {
 
 async function prepareWalk() {
   const { bytes, manifest, cards } = await sceneData();
+  const ultra = {};
+  for (const name of ultraFiles) {
+    const data = await readData(resolve(source, 'ultra'), name);
+    if (name.endsWith('.gz')) {
+      const unpacked = gunzipSync(data, { maxOutputLength: 12 * 1024 * 1024 });
+      const garden = readGarden(
+        unpacked.buffer.slice(unpacked.byteOffset, unpacked.byteOffset + unpacked.byteLength)
+      );
+      assert.equal(
+        garden.selection,
+        manifest.calendar[1911].selection,
+        'Rebuild the garden for this edition.'
+      );
+    } else if (name.endsWith('.mp3')) {
+      assert.equal(data.subarray(0, 3).toString(), 'ID3', name);
+    } else assert.equal(data.subarray(8, 12).toString(), 'WEBP', name);
+    put(output, name, data);
+    bytes.set(name, data);
+    ultra[name] = { bytes: data.length, sha256: sha(data) };
+  }
   const bundle = await build({
     absWorkingDir: site,
     entryPoints: ['yaroslavl-walk/src/main.ts'],
@@ -189,10 +210,15 @@ async function prepareWalk() {
     define: {
       __MANIFEST_SHA__: JSON.stringify(sha(bytes.get('walk.json'))),
       __WEB_RELEASE__: 'true',
+      __ULTRA_FILES__: JSON.stringify(ultra),
       httpHash: 'undefined',
     },
   });
-  assert.ok(Object.keys(bundle.metafile.inputs).every((path) => path.startsWith('yaroslavl-walk/src/')));
+  assert.ok(
+    Object.keys(bundle.metafile.inputs).every(
+      (path) => path === '<define:__ULTRA_FILES__>' || path.startsWith('yaroslavl-walk/src/')
+    )
+  );
   const code = bundle.outputFiles[0].contents;
   let css = (await readText(source, 'style.css')) + sectionStyles;
   for (const font of ['Prata-Regular.ttf', 'GolosText.ttf']) {

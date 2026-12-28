@@ -30,6 +30,8 @@ export interface Draw {
   pass: Pass;
   cull?: 'back';
   omitFromProbe?: true;
+  /** Set by the dated assembler solely for the three fire-damaged lyceum models. */
+  soot?: number;
   start: number;
   length: number;
   offset: number;
@@ -399,6 +401,7 @@ export function validBarrier(shape: unknown): shape is Barrier {
 export function validDraw(draw: unknown): draw is Draw {
   if (
     !object(draw) ||
+    ('soot' in draw && (!finite(draw.soot) || draw.soot < 0 || draw.soot > 1)) ||
     ('omitFromProbe' in draw && draw.omitFromProbe !== true) ||
     !passes.some((p) => draw.pass === p) ||
     !natural(draw.start, 0) ||
