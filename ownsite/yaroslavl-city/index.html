@@ -13,6 +13,11 @@
   <link rel="stylesheet" href="/yaroslavl/style.css?v={{CSS}}">
 </head>
 <body>
+    <div id="launch-help" data-route="yaroslavl" data-build="{{CLIENT}}">
+      <span>Долго загружается?</span> <a data-check href="/yaroslavl-check#yaroslavl">Проверить запуск</a>
+      <button type="button" hidden>Обновить страницу</button>
+    </div>
+    <script src="/yaroslavl-check/start.js?v={{START}}"></script>
 <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
   <symbol id="i-left" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
@@ -98,7 +103,7 @@
       </div>
     </div>
     <div id="city-stick" aria-hidden="true" hidden><span></span></div>
-    <div id="city-status" role="status" hidden><span id="city-message"></span><button type="button" id="city-retry" hidden>Повторить</button></div>
+    <div id="city-status" role="status" hidden><span id="city-message"></span><button type="button" id="city-retry" hidden>Повторить</button><a data-check id="city-check" hidden href="/yaroslavl-check#yaroslavl">Проверить запуск</a></div>
     <div id="city-legend"><span id="city-metre"></span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></div>
     <div class="city-time" role="group" aria-label="Время на карте">
       <div id="city-years">
@@ -123,7 +128,7 @@
     <div><p class="overline">Ярославль · 1010–2026</p><h2 id="city-help-title">Как исследовать город</h2></div>
     <button type="button" class="round close" aria-label="Закрыть подсказку"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
   </div>
-  <div class="dialog-body">
+  <div class="dialog-body"><a data-check href="/yaroslavl-check#yaroslavl">Проверить запуск</a>
     <h3>С высоты</h3>
     <p>Потяните карту или используйте стрелки. Колесо и щипок меняют масштаб. Поворот и наклон работают правой кнопкой мыши, с Shift или двумя пальцами. На клавиатуре используйте Q, E и R, F. Клавиша T даёт вид сверху, N направляет взгляд на север, 0 возвращает к Стрелке.</p>
     <h3>На улице и в полёте</h3>

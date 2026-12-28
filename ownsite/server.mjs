@@ -352,7 +352,7 @@ async function sendAtlas(req, res, city, url, webvisor) {
   if (!Object.hasOwn(atlasFiles, name)) return send(res, 404, 'text/plain', 'Not found');
   const type = name.endsWith('.bin') || name.endsWith('.gz') ? 'application/gzip' : mime[extname(name)];
   const walk = city === 'yaroslavl-walk';
-  const versioned = (city === 'yaroslavl' || walk) && type !== 'text/html' && url.searchParams.has('v');
+  const versioned = (city === 'yaroslavl' || walk || city === 'yaroslavl-check') && type !== 'text/html' && url.searchParams.has('v');
   // An older open tab must never pick a new building from yesterday's pixel indices.
   if (versioned && url.searchParams.get('v') !== atlasFiles[name].slice(0, 16)) {
     return send(res, 410, 'text/plain', 'Atlas updated. Reload the page.', { 'Cache-Control': 'no-store' });
@@ -440,7 +440,7 @@ const publicAssets = ['/studio/', '/ai-code/', '/ai-code-matrix/', '/php2shell/'
   ...atlasRoutes.map(city => '/' + city + '/')];
 
 // Redirect only known document aliases. Asset paths remain case-sensitive.
-const pageAliases = new Map([['/index.html', '/']]);
+const pageAliases = new Map([['/index.html', '/'], ['/yaroslavl-check/', '/yaroslavl-check'], ['/yaroslavl-check/index.html', '/yaroslavl-check']]);
 for (const path of atlasDocuments.keys()) pageAliases.set(path + '.html', path);
 for (const path of publicPages) {
   pageAliases.set(path + '/', path);
@@ -574,6 +574,10 @@ async function handle(req, res, database, { studioHome, indexable, studioIndexin
       return sendLanding(req, res, mime[extname(path)], readFileSync(resolve(root, '.' + path)));
     }
     catch { return send(res, 404, 'text/plain', 'Not found'); }
+  }
+  if (url.pathname === '/yaroslavl-check' || url.pathname.startsWith('/yaroslavl-check/')) {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    return sendAtlas(req, res, 'yaroslavl-check', url, false);
   }
   for (const city of atlasRoutes) {
     if (url.pathname === '/' + city || url.pathname.startsWith('/' + city + '/')) {

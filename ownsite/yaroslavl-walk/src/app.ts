@@ -1,5 +1,6 @@
+import { launch, LaunchError, asFailure } from './launch.ts';
 import { Journal } from './checkpoint.ts';
-import type { Manifest, Year } from './contract.ts';
+import { initialYear, type Manifest, type Year } from './contract.ts';
 import { bindInput } from './input.ts';
 import { openRelease } from './load.ts';
 import { nextFrame, Passage } from './passage.ts';
@@ -43,6 +44,9 @@ function viewport(canvas: HTMLCanvasElement, moving: boolean, slow: boolean) {
   if (canvas.height !== h) canvas.height = h;
 }
 export function startApp() {
+  const startup = launch('yaroslavl-walk');
+  let reload = false;
+  let phase: Parameters<typeof startup.stage>[0] = 'capabilities';
   const view = find<HTMLCanvasElement>('#view');
   const modal = find<HTMLDialogElement>('#details');
   const progress = find<HTMLProgressElement>('#progress');
@@ -93,6 +97,7 @@ export function startApp() {
     clearTimeout(feedbackTimer);
     repeatYear = year;
     again.hidden = !year;
+    find('#feedback-check').hidden = !year;
     feedback.hidden = !message;
     find('#message').textContent = message;
     if (message && !year) feedbackTimer = window.setTimeout(() => tell(''), 7600);
@@ -182,10 +187,10 @@ export function startApp() {
     tell('');
     if (modal.open) modal.close();
     transition('error');
-    const cause = error instanceof Error ? error.message : '';
-    find('#reason').textContent = /[А-Яа-яЁё]/.test(cause)
-      ? cause
-      : 'Не удалось открыть данные квартала. Проверьте комплект прогулки.';
+    const failure = asFailure(error, phase === 'fetch' || phase === 'manifest' ? 'DATA' : 'RENDER', phase);
+    reload = failure.code === 'HTTP_410';
+    retry.textContent = reload ? 'Обновить страницу' : 'Повторить';
+    find('#reason').textContent = startup.fail(failure);
     retry.focus({ preventScroll: true });
   }
   function tick(now: number) {
@@ -292,14 +297,18 @@ export function startApp() {
         'Графический контекст ещё восстанавливается. Повторите запуск через несколько секунд.';
       return;
     }
+    startup.begin();
+    phase = 'capabilities';
     const task = new AbortController();
     request = task;
     transition('loading');
     progress.value = 0;
-    const timer = window.setTimeout(() => task.abort(), timeout);
+    const timer = window.setTimeout(() => task.abort(new DOMException('timeout', 'TimeoutError')), timeout);
     let next: Session | null = null;
     try {
       const gl = openContext(view);
+      phase = 'manifest';
+      startup.stage(phase);
       const manifest = await openRelease(task.signal);
       task.signal.throwIfAborted();
       edition = manifest;
@@ -315,6 +324,8 @@ export function startApp() {
       const report = (n: number) => {
         if (request === task) progress.value = n;
       };
+      phase = 'fetch';
+      startup.scene(visit?.year ?? saved?.year ?? initialYear, !visit && !!saved);
       const result = visit
         ? await group.change(visit.year, visit.view, task.signal, report)
         : await group.initial(saved, task.signal, report);
@@ -322,6 +333,8 @@ export function startApp() {
       task.signal.throwIfAborted();
       restored = !visit && !!saved && (!result.message || saved.world !== manifest.world);
       composeStart = !visit && !restored;
+      phase = 'firstFrame';
+      startup.stage(phase);
       paint(next, false);
       next.draw.finish();
       progress.value = 96;
@@ -331,8 +344,12 @@ export function startApp() {
         task.signal.throwIfAborted();
       } while (!next.draw.available());
       if (gl.isContextLost()) throw new Error('Сбой графики. Повторите запуск квартала.');
+      startup.scene(next.world.year, restored);
+      startup.ready(next.world.year);
+      phase = 'ready';
       passage = new Passage(next, {
         prepare(year, from, signal) {
+          if (!AbortSignal.timeout) throw new LaunchError('ABORT_TIMEOUT', 'capabilities');
           const bounded = AbortSignal.any([signal, AbortSignal.timeout(timeout)]);
           return group.change(year, from, bounded, (n) => {
             if (!bounded.aborted) dates.progress(year, n);
@@ -347,6 +364,7 @@ export function startApp() {
         commit(visit, message) {
           composeStart = false;
           moving = false;
+          startup.ready(visit.world.year);
           dates.update(visit.world.year);
           save();
           dates.close();
@@ -354,16 +372,10 @@ export function startApp() {
         },
         failed(year, reason) {
           dates.close();
-          const detail = reason instanceof Error ? reason.message : '';
-          const cause =
-            detail.startsWith('Прогулка обновилась') || detail.startsWith('На участке нет')
-              ? detail
-              : detail.includes('Повреждены данные')
-                ? 'Файл не прошёл проверку.'
-                : detail.includes('Связь')
-                  ? 'Проверьте подключение.'
-                  : 'Прежняя эпоха остаётся доступной.';
-          tell(`Не удалось открыть ${year} год. ${cause}`, year);
+          const failure = asFailure(reason, 'DATA', 'fetch');
+          reload = failure.code === 'HTTP_410';
+          again.textContent = reload ? 'Обновить страницу' : 'Повторить';
+          tell(`Не удалось открыть ${year} год. ${startup.fail(failure, year)}`, year);
         },
       });
       dates.update(next.world.year);
@@ -375,8 +387,7 @@ export function startApp() {
       transition('ready');
     } catch (error) {
       if (next) release(next);
-      if (request === task)
-        fail(task.signal.aborted ? new Error('Время загрузки вышло. Проверьте локальный сервер.') : error);
+      if (request === task) fail(task.signal.aborted ? asFailure(error, 'TIMEOUT', phase) : error);
     } finally {
       clearTimeout(timer);
       if (request === task) request = null;
@@ -384,7 +395,7 @@ export function startApp() {
   }
 
   begin.addEventListener('click', walkIn);
-  retry.addEventListener('click', prepare);
+  retry.addEventListener('click', () => (reload ? location.reload() : void prepare()));
   find('#pause').addEventListener('click', pause);
   find('#map').addEventListener('click', () => details(true));
   find('#quickMap').addEventListener('click', () => details(true));
@@ -393,7 +404,8 @@ export function startApp() {
   dismissOutside(modal, () => modal.close());
   find('#dismiss').addEventListener('click', () => tell(''));
   again.addEventListener('click', () => {
-    if (repeatYear) dates.select(repeatYear);
+    if (reload) location.reload();
+    else if (repeatYear) dates.select(repeatYear);
   });
   screen.hidden = !document.fullscreenEnabled;
   screen.addEventListener('click', async () => {
@@ -414,7 +426,7 @@ export function startApp() {
   view.addEventListener('webglcontextlost', (event) => {
     event.preventDefault();
     lost = true;
-    fail(new Error('Браузер потерял графический контекст. Дождитесь восстановления и повторите запуск.'));
+    fail(new LaunchError('CONTEXT_LOST', 'gpu'));
   });
   view.addEventListener('webglcontextrestored', () => {
     lost = false;

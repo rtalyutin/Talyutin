@@ -8,6 +8,9 @@ import { renderUpdates } from './studio-updates.mjs';
 import { renderOrders } from './studio-orders.mjs';
 import {
   byYear,
+  maps,
+  textureName,
+  initialYear,
   publicFiles,
   layerName,
   resources,
@@ -21,12 +24,21 @@ import { Ground } from '../yaroslavl-walk/src/ground.ts';
 import { stopsFor } from '../yaroslavl-walk/src/plan.ts';
 import { yearOption } from '../yaroslavl-walk/src/history.ts';
 
+import { walkTextureLimit, failureCodes } from '../yaroslavl-walk/src/launch.ts';
 const site = resolve(import.meta.dirname, '..');
 const source = resolve(site, 'yaroslavl-walk');
 const output = resolve(site, 'public/yaroslavl-walk');
 const atlas = resolve(site, 'public/yaroslavl');
 const brand = (await readFile(resolve(source, 'brand.html'), 'utf8')).trimEnd();
-const sectionStyles = await readFile(resolve(source, 'atlas-sections.css'), 'utf8');
+const checks = resolve(site, 'yaroslavl-check');
+const startScript = await readFile(resolve(checks, 'start.js'));
+const sectionStyles =
+  (await readFile(resolve(source, 'atlas-sections.css'), 'utf8')) +
+  '\n' +
+  (await readFile(resolve(checks, 'start.css'), 'utf8'));
+function launchPage(html, code) {
+  return replaceOnce(replaceOnce(html, '{{START}}', version(startScript)), '{{CLIENT}}', version(code));
+}
 const contact = 'https://t.me/evieer';
 const sections = (attrs = '') =>
   `<a${attrs} href="/yaroslavl/updates">Что нового</a><a${attrs} href="/yaroslavl/orders">Стол заказов</a>`;
@@ -192,6 +204,7 @@ async function prepareWalk() {
     .replace(/\r\n/g, '\n')
     .replace(/[ \t]+$/gm, '');
   let page = await readText(source, 'index.html');
+  page = launchPage(page, code);
   page = replaceOnce(page, '{{BRAND}}', brand);
   page = replaceOnce(page, '{{SECTIONS}}', navigation);
   page = replaceOnce(page, '{{STYLE}}', `/yaroslavl-walk/style.css?v=${version(css)}`);
@@ -331,6 +344,7 @@ async function linkAtlas({ files, walk }) {
   orders = replaceOnce(orders, '{{QUEUE}}', queue);
   orders = replaceOnce(orders, '{{PUBLISHED}}', published);
   let html = await readText(city, 'index.html');
+  html = launchPage(html, code);
   html = replaceOnce(html, '{{SECTIONS}}', navigation);
   html = replaceOnce(html, '{{CONTACT}}', contact);
   html = replaceOnce(html, '{{ROADMAP}}', roadmap);
@@ -352,11 +366,77 @@ async function linkAtlas({ files, walk }) {
     manifest.files[name] = sha(bytes);
   }
   put(atlas, 'manifest.json', serialize(manifest));
+  return { files: manifest.files, city: edition.city };
+}
+
+async function prepareChecks(map, release) {
+  const outputChecks = resolve(site, 'public/yaroslavl-check');
+  if (update) await mkdir(outputChecks, { recursive: true });
+  const city = map.city;
+  const pins = {},
+    volumes = {};
+  const edition = release.walk.editions[initialYear];
+  async function select(key, dir, files, names) {
+    const list = {};
+    let size = 0;
+    for (const name of ['index.html', ...names]) {
+      const data = generated.get(resolve(dir, name)) ?? (await readData(dir, name));
+      assert.equal(sha(data), files[name], name);
+      size += data.length;
+      if (name !== 'index.html') list[name] = files[name];
+    }
+    pins[key] = list;
+    volumes[key] = size;
+  }
+  await select('yaroslavl', atlas, map.files, [
+    'atlas.js',
+    'style.css',
+    'profiles.bin',
+    'city3d-forms.bin',
+    'city3d-layout.bin',
+    `city3d-land-${city.eras.at(-1)}.bin`,
+    'city3d-december.bin',
+    `city3d-cover-${city.seasons.at(-1)}.webp`,
+  ]);
+  await select('yaroslavl-walk', output, release.files, [
+    'walk.js',
+    'style.css',
+    'walk.json',
+    'GolosText.ttf',
+    'Prata-Regular.ttf',
+    edition.scene,
+    edition.geometry,
+    ...maps.map((key) => textureName(initialYear, key)),
+  ]);
+  const config = {
+    pins,
+    volumes,
+    paint: city.paint,
+    texture: walkTextureLimit,
+    assets: { yaroslavl: Object.keys(map.files), 'yaroslavl-walk': Object.keys(release.files) },
+    versions: [...failureCodes, 'SCRIPT_ERROR', 'SCRIPT_WAIT'],
+  };
+  const css = await readText(checks, 'style.css');
+  const js = 'const release = ' + JSON.stringify(config) + ';\n' + (await readText(checks, 'check.js'));
+  const template = await readText(checks, 'index.html');
+  const html = replaceOnce(replaceOnce(template, '{{JS}}', version(js)), '{{CSS}}', version(css));
+  const files = {};
+  for (const [name, data] of Object.entries({
+    'start.js': startScript,
+    'index.html': html,
+    'style.css': css,
+    'check.js': js,
+  })) {
+    put(outputChecks, name, data);
+    files[name] = sha(data);
+  }
+  put(outputChecks, 'manifest.json', serialize({ source: sha(JSON.stringify(config)), files }));
 }
 
 if (action && !update) throw new Error('Use --write, --import DIR, --edition DIR or no arguments to check');
 const release = await prepareWalk();
-await linkAtlas(release);
+const map = await linkAtlas(release);
+await prepareChecks(map, release);
 if (update) await mkdir(output, { recursive: true });
 if (paired) {
   for (const name of ['preview.webp', 'share.jpg']) put(output, name, await readData(output, name));

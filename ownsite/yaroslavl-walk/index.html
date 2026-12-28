@@ -22,6 +22,11 @@
     <link rel="stylesheet" href="{{STYLE}}">
   </head>
   <body id="app" data-mode="loading">
+    <div id="launch-help" data-route="yaroslavl-walk" data-build="{{CLIENT}}">
+      <span>Долго загружается?</span> <a data-check href="/yaroslavl-check#yaroslavl-walk">Проверить запуск</a>
+      <button type="button" hidden>Обновить страницу</button>
+    </div>
+    <script src="/yaroslavl-check/start.js?v={{START}}"></script>
     <canvas
       id="view"
       tabindex="-1"
@@ -108,7 +113,7 @@
       </div>
       <div id="failure" hidden>
         <p id="reason" role="alert"></p>
-        <button type="button" id="retry" class="primary">Повторить</button>
+        <button type="button" id="retry" class="primary">Повторить</button><a data-check href="/yaroslavl-check#yaroslavl-walk">Проверить запуск</a>
       </div>
       <noscript>Для прогулки включите JavaScript и откройте страницу заново.</noscript>
     </main>
@@ -206,7 +211,7 @@
     </div>
     <div id="storage" role="status" hidden></div>
     <div id="feedback" hidden>
-      <span id="message" role="status"></span>
+      <span><span id="message" role="status"></span> <a data-check hidden id="feedback-check" href="/yaroslavl-check#yaroslavl-walk">Проверить запуск</a></span>
       <button type="button" id="again" hidden>Повторить</button>
       <button type="button" id="dismiss" aria-label="Скрыть сообщение">
         <svg>
@@ -270,7 +275,7 @@
         </svg>
       </button>
       <div id="detailsYear" class="kicker">Ярославль · 1911 год</div>
-      <h2 id="dialogTitle">О реконструкции</h2>
+      <h2 id="dialogTitle">О реконструкции</h2><a data-check href="/yaroslavl-check#yaroslavl-walk">Проверить запуск</a>
       <section id="history">
         <p id="chapter"></p>
         <p>

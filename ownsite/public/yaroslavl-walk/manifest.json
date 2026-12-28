@@ -170,7 +170,7 @@
     "grass.webp": "e852d0b3f7dfbcc7a80615161dc4acb89b290c3110109c362c7e2b3c4691768b",
     "grove.webp": "c61cf7dd7fe8893e1636bafc2301eefa3fafdc7b4d33f048556b5f5568459297",
     "herbs.webp": "29c5e9d5ae8253ecc0328a86eb53cef465cb0546f2b1c4d92868493ee5b47041",
-    "index.html": "2e9e77952dd9e0ab190a4eae1206fbdfcd7147d58cb834b0f75bd10dafdd97f0",
+    "index.html": "6e89649961a8ecc60a030e8af1b2be09929375e9c5b3b90fca0068d339fc645b",
     "landlight.webp": "b338bdcc373352ac10db06da82907281f67ccc6ed58da5a34bbb527ecba4026b",
     "mesh.bin.gz": "15791ad6b62d3e5253c280616155be5fed50ddb3d448a11e8771baa47a59ab2f",
     "mineral.webp": "574d332c3eead0bcbbef97d6a9052c886df23c4506ba1fe0a16cf9b1f87c65d1",
@@ -180,8 +180,8 @@
     "scene.json": "7ed247ac0e48db6d394f06b8484cf6968ea70f9ac5b1de2206fcb09acb10e694",
     "share.jpg": "53e7e74a9d2f37e04a0b36069e56c81edbfd32afdf3c0a1535fa70e3a17ff142",
     "soil.webp": "d182782830c882a5da43b1c34509cfe14d341f226109fd7cb707a7df1f62d17e",
-    "style.css": "b285d3c0b00edcbf99f0e3e105ba75fa56f2a054c1cbd2f349d6b04afb6eaea4",
-    "walk.js": "8611a576b694448a70607bb9684ea58071ad166a64b2c4cc13be613fc852d293",
+    "style.css": "d441f2252bea23b49e732c95eb626c1b8e685da61d89fa6cdc8c8584a10e2e85",
+    "walk.js": "8253d28832c5f5e3797c0667c70c5cc01ccff3c6cc686df091095fd7c26697ca",
     "walk.json": "840603ed6618cfd27eacc43aeac181982fe7952728feb3829330f6580067182d",
     "walls.webp": "33dc9728212d74773700f63bdf1b9fbc37273a7fd5a94d7974f1a9e89b7449d6"
   }

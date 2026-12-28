@@ -582,3 +582,170 @@ test(
     assert.deepEqual(errors, []);
   }
 );
+
+test(
+  'launch failures survive navigation to the independent checker',
+  { skip: live, timeout: 90000 },
+  async (t) => {
+    const { origin, browser } = await setup(t);
+    for (const [route, client, asset, reason] of [
+      ['yaroslavl', 'atlas.js', 'city3d-forms.bin', '#city-message'],
+      ['yaroslavl-walk', 'walk.js', 'walk.json', '#reason'],
+    ]) {
+      const url = origin + '/' + route;
+      // Isolate each injected response from in-flight requests and routing
+      // teardown on the previous document, including its WebGL context.
+      const open = () => browser.newPage({ viewport: { width: 360, height: 740 } });
+      for (const status of [404, 410]) {
+        const page = await open();
+        await page.route('**/' + client + '?*', (r) => r.fulfill({ status, body: 'Unavailable' }));
+        await page.goto(url, { waitUntil: 'domcontentloaded' });
+        await page.locator('#launch-help[data-problem="SCRIPT_ERROR"] a').click();
+        assert.match(await page.locator('#incident').innerText(), /SCRIPT_ERROR/);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        await page.close();
+      }
+      for (const [status, code] of [
+        [404, 'HTTP_404'],
+        [410, 'HTTP_410'],
+        [503, 'HTTP_OTHER'],
+        [200, 'MIME'],
+      ]) {
+        const page = await open();
+        const help = page.locator('#launch-help a');
+        await page.route('**/' + asset + '?*', (r) =>
+          r.fulfill({ status, contentType: 'text/html', body: '<p>Wrong file</p>' })
+        );
+        await page.goto(url, { waitUntil: 'domcontentloaded' });
+        await page.waitForFunction(
+          ([selector, code]) => document.querySelector(selector).textContent.includes(code),
+          [reason, code],
+          { timeout: 8000 }
+        );
+        const incident = JSON.parse(decodeURIComponent((await help.getAttribute('href')).split('#')[1]));
+        assert.equal(incident.asset, asset);
+        assert.equal(incident.status, status);
+        if (status === 410)
+          assert.equal(
+            await page.locator(route === 'yaroslavl' ? '#city-retry' : '#retry').textContent(),
+            'Обновить страницу'
+          );
+        await page.close();
+      }
+      const page = await open();
+      const help = page.locator('#launch-help a');
+      await page.route(
+        '**/' + asset + '?*',
+        async (r) => {
+          const original = await r.fetch();
+          const bytes = await original.body();
+          bytes[0] ^= 1;
+          await r.fulfill({ response: original, body: bytes });
+        },
+        { times: 1 }
+      );
+      await page.goto(url, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(
+        (selector) => document.querySelector(selector).textContent.includes('HASH'),
+        reason,
+        { timeout: 10000 }
+      );
+      await help.click();
+      await page.click('#go');
+      await page.waitForSelector('#export');
+      assert.match(await page.inputValue('#out'), /"code":"HASH"/);
+      await page.close();
+    }
+  }
+);
+
+test(
+  'checker is opt-in and checks the generated pair, with cancellation',
+  { skip: live, timeout: 60000 },
+  async (t) => {
+    const { origin, browser } = await setup(t);
+    const page = await browser.newPage({ viewport: { width: 375, height: 720 } });
+    const calls = [];
+    page.on('request', (req) => calls.push(req));
+    await page.goto(origin + '/yaroslavl-check');
+    await page.click('#go');
+    await page.waitForSelector('#export');
+    assert.ok(calls.every((r) => r.url().startsWith(origin + '/yaroslavl-check')));
+    assert.match(await page.inputValue('#out'), /OK .*SHA256/);
+    await page.click('#net');
+    await page.waitForSelector('#export');
+    assert.match(await page.inputValue('#out'), /OK .*PAIR/);
+    assert.ok(calls.every((r) => r.method() === 'GET' && r.url().startsWith(origin + '/yaroslavl')));
+    await page.route('**/yaroslavl', () => {}, { times: 1 });
+    await page.click('#net');
+    await page.click('#cancel');
+    await page.waitForSelector('#export', { timeout: 5000 });
+    assert.match(await page.inputValue('#out'), /CANCEL/);
+    await page.close();
+  }
+);
+
+test(
+  'capability failures identify the missing feature before downloading scene data',
+  { skip: live, timeout: 60000 },
+  async (t) => {
+    const { origin, browser } = await setup(t);
+    for (const [code, override] of [
+      [
+        'WEBGL2',
+        () => {
+          HTMLCanvasElement.prototype.getContext = () => null;
+        },
+      ],
+      [
+        'TEXTURE_LIMIT',
+        () => {
+          WebGL2RenderingContext.prototype.getParameter = () => 2048;
+        },
+      ],
+      [
+        'CRYPTO',
+        () => {
+          Object.defineProperty(crypto, 'subtle', { value: undefined });
+        },
+      ],
+      [
+        'GZIP_API',
+        () => {
+          window.DecompressionStream = undefined;
+        },
+      ],
+      [
+        'IMAGE_API',
+        () => {
+          window.createImageBitmap = undefined;
+        },
+      ],
+      [
+        'ABORT_ANY',
+        () => {
+          AbortSignal.any = undefined;
+        },
+      ],
+    ]) {
+      const page = await browser.newPage();
+      const assets = [];
+      page.on('request', (req) => {
+        if (/walk\.json|\.bin\?/.test(req.url())) assets.push(req.url());
+      });
+      await page.addInitScript(override);
+      for (const path of code === 'ABORT_ANY' ? ['/yaroslavl-walk'] : ['/yaroslavl', '/yaroslavl-walk']) {
+        await page.goto(origin + path);
+        const selector = path === '/yaroslavl' ? '#city-message' : '#reason';
+        await page.waitForFunction(
+          ([selector, code]) => document.querySelector(selector).textContent.includes(code),
+          [selector, code],
+          { timeout: 5000 }
+        );
+        assert.ok(await page.locator('#launch-help a').isVisible());
+      }
+      assert.deepEqual(assets, []);
+      await page.close();
+    }
+  }
+);

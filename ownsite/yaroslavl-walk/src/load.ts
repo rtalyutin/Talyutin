@@ -1,3 +1,4 @@
+import { LaunchError, checkResponse, asFailure, capabilities } from './launch.ts';
 import { bounded, checked, expand, json, localDigestAvailable } from './binary.ts';
 import {
   type EpochData,
@@ -43,6 +44,8 @@ async function source(
   }
   if (location.protocol === 'file:')
     throw new Error('Запустите start.py из папки приложения или откройте автономный файл прогулки.');
+  const asset = key === 'manifest.json' ? 'walk.json' : key;
+  const meta = { asset, expectedVersion: digest.slice(0, 16) };
   let response: Response;
   try {
     const path = __WEB_RELEASE__
@@ -54,18 +57,14 @@ async function source(
       redirect: 'error',
       cache: __WEB_RELEASE__ ? 'default' : 'no-cache',
     });
-  } catch {
+    const stream = checkResponse(response, asset, digest);
+    return await bounded(stream, limit);
+  } catch (error) {
+    if (signal.aborted && signal.reason?.name === 'TimeoutError')
+      throw new LaunchError('TIMEOUT', 'fetch', meta);
     signal.throwIfAborted();
-    throw new Error(
-      __WEB_RELEASE__
-        ? 'Связь прервалась. Проверьте подключение и повторите загрузку.'
-        : `Не удалось получить ${key}. Проверьте локальный сервер.`
-    );
+    throw asFailure(error, 'FETCH', 'fetch', meta);
   }
-  if (response.status === 410)
-    throw new Error('Прогулка обновилась. Перезагрузите страницу, чтобы открыть новую версию.');
-  if (!response.ok || !response.body) throw new Error(`Файл ${key} недоступен. Повторите загрузку.`);
-  return bounded(response.body, limit);
 }
 
 async function limited<T>(list: readonly T[], signal: AbortSignal, run: (value: T) => Promise<void>) {
@@ -86,19 +85,12 @@ export function keepPlan(images: EpochData['images']): ImageBitmap {
 }
 
 export async function openRelease(signal: AbortSignal): Promise<Manifest> {
-  if (
-    (!globalThis.crypto?.subtle && (__WEB_RELEASE__ || !localDigestAvailable())) ||
-    !globalThis.DecompressionStream ||
-    !globalThis.createImageBitmap
-  )
-    throw new Error(
-      __WEB_RELEASE__
-        ? 'Для прогулки нужен современный браузер с WebGL 2 и подключение по HTTPS.'
-        : 'Откройте прогулку в современном браузере с поддержкой WebGL 2 и распаковки gzip.'
-    );
+  if (__WEB_RELEASE__) capabilities(true);
+  else if (!localDigestAvailable() || !globalThis.DecompressionStream || !globalThis.createImageBitmap)
+    throw new Error('Откройте прогулку в современном браузере с поддержкой WebGL 2 и распаковки gzip.');
   const bytes = await source('manifest.json', __MANIFEST_SHA__, 512 * 1024, signal);
   return readManifest(
-    json(await checked(bytes, { sha256: __MANIFEST_SHA__, bytes: bytes.byteLength }, 'манифест')),
+    json(await checked(bytes, { sha256: __MANIFEST_SHA__, bytes: bytes.byteLength }, 'walk.json')),
     __WEB_RELEASE__ ? 'web' : 'local'
   );
 }
@@ -134,14 +126,18 @@ export class LayerCache {
   }
 }
 
-async function unpack(data: ArrayBuffer, maximum: number) {
-  // ISIZE is only a hint for allocation. The stream counter still enforces the hard limit.
-  requireData(data.byteLength >= 18, 'gzip');
-  const size = new DataView(data).getUint32(data.byteLength - 4, true);
-  requireData(size > 0 && size <= maximum, 'размер слоя');
-  const result = await expand(data, size);
-  requireData(result.byteLength === size, 'распаковка');
-  return result;
+async function unpack(data: ArrayBuffer, maximum: number, asset: string) {
+  try {
+    // ISIZE is only a hint for allocation. The stream counter still enforces the hard limit.
+    requireData(data.byteLength >= 18, 'gzip');
+    const size = new DataView(data).getUint32(data.byteLength - 4, true);
+    requireData(size > 0 && size <= maximum, 'размер слоя');
+    const result = await expand(data, size);
+    requireData(result.byteLength === size, 'распаковка');
+    return result;
+  } catch (error) {
+    throw asFailure(error, 'GZIP_STREAM', 'unpack', { asset, bytes: data.byteLength });
+  }
 }
 
 /** Only an existing texture on this context can satisfy a shared resource. */
@@ -177,6 +173,14 @@ export async function loadEpoch(
       colorSpaceConversion: 'none',
       premultiplyAlpha: 'none',
       imageOrientation: 'none',
+    }).catch(() => {
+      throw new LaunchError(
+        'WEBP_DECODE',
+        'image',
+        typeof input === 'string'
+          ? { asset: input, expectedVersion: manifest.files[input].sha256.slice(0, 16) }
+          : {}
+      );
     });
     if (signal.aborted) {
       bitmap.close();
@@ -214,7 +218,10 @@ export async function loadEpoch(
       const needed = maps.filter((key) => isDatedMap(key) || common.includes(key));
       await process(['geometry', ...needed] as const, async (key) => {
         if (key === 'geometry')
-          mesh = readMesh(await unpack(await get(edition.geometry), scene.byteLength), scene);
+          mesh = readMesh(
+            await unpack(await get(edition.geometry), scene.byteLength, edition.geometry),
+            scene
+          );
         else images[key] = await image(textureName(year, key));
       });
       requireData(mesh && needed.every((key) => images[key]), 'комплект');
@@ -225,7 +232,7 @@ export async function loadEpoch(
       return { scene, mesh, images: images as EpochData['images'] };
     }
     const plan = await layout(
-      json(await unpack(await get(entry.plan), 4 * 1024 * 1024)),
+      json(await unpack(await get(entry.plan), 4 * 1024 * 1024, entry.plan)),
       year,
       entry,
       manifest.zone.bounds
@@ -246,7 +253,7 @@ export async function loadEpoch(
     const geometry: LayerFile[] = [entry.ground, foliage, ...entry.layers];
     for (const key of geometry)
       jobs.push(async () => {
-        const raw = await unpack(await get(key), 8 * 1024 * 1024);
+        const raw = await unpack(await get(key), 8 * 1024 * 1024, key);
         signal.throwIfAborted();
         layers.set(key, tile(raw));
       });
