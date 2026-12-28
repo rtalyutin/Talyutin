@@ -579,6 +579,16 @@ async function handle(req, res, database, { studioHome, indexable, studioIndexin
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     return sendAtlas(req, res, 'yaroslavl-check', url, false);
   }
+  // Keep the standalone contest document outside the generated 3D asset manifest.
+  if (url.pathname === '/yaroslavl/rgo.pdf') {
+    const pdf = await readFile(join(root, 'yaroslavl-rgo.pdf'));
+    return send(res, 200, mime['.pdf'], pdf, {
+      'Content-Type': mime['.pdf'],
+      'Content-Length': pdf.length,
+      'Content-Disposition': 'inline; filename="rgo.pdf"',
+      'Cache-Control': 'public, no-cache',
+    });
+  }
   for (const city of atlasRoutes) {
     if (url.pathname === '/' + city || url.pathname.startsWith('/' + city + '/')) {
       return sendAtlas(req, res, city, url, webvisor);
