@@ -30,12 +30,12 @@ export const contextOptions: WebGLContextAttributes = {
 };
 
 export function openContext(canvas: HTMLCanvasElement) {
-  const gl = canvas.getContext(
-    'webgl2',
-    matchMedia('(pointer:coarse)').matches
-      ? { ...contextOptions, powerPreference: 'low-power' }
-      : contextOptions
-  );
+  const options = { ...contextOptions };
+  if (matchMedia('(pointer:coarse)').matches) options.powerPreference = 'low-power';
+  // WebKit can present the previous swap buffer on a stationary canvas, or
+  // black after a resize. Menus, pause and reduced-motion views draw once.
+  if (navigator.vendor?.startsWith('Apple')) options.preserveDrawingBuffer = true;
+  const gl = canvas.getContext('webgl2', options);
   if (!gl) throw new LaunchError('WEBGL2', 'capabilities');
   if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < walkTextureLimit)
     throw new LaunchError(

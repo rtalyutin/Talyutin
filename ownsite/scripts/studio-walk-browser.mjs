@@ -757,6 +757,11 @@ test(
     const { browser, origin } = await setup(t);
     const page = await browser.newPage({ viewport: { width: 850, height: 550 }, reducedMotion: 'reduce' });
     await page.addInitScript(watchCamera);
+    // Exercise the WebKit buffer policy on the CI browser as well. A static
+    // menu has no animation loop to replace a discarded frame.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'vendor', { value: 'Apple Computer, Inc.' });
+    });
     const errors = [],
       resources = [];
     page.on('pageerror', (err) => errors.push(err.message));
@@ -783,6 +788,14 @@ test(
     await page.keyboard.press('u');
     await page.waitForSelector('#quality[aria-pressed="true"][aria-busy="false"]', { timeout: 55000 });
     assert.ok(resources.includes('ultra-garden.bin.gz'));
+    const retained = await page.locator('#view').evaluate(async (canvas) => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const gl = canvas.getContext('webgl2');
+      const pixel = new Uint8Array(4);
+      gl.readPixels(canvas.width >> 1, canvas.height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      return pixel[0] + pixel[1] + pixel[2];
+    });
+    assert.ok(retained > 0, 'The paused canvas must still contain the last frame');
     assert.ok(!resources.includes('garden.mp3'));
     await page.locator('#sound').click();
     await page.waitForSelector('#sound[aria-pressed="true"]');
