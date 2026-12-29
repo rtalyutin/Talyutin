@@ -1,5 +1,7 @@
 # Соборная площадь в 1911 году
 
+[Пройти от лицея к собору](https://talyutin.ru/yaroslavl-walk?quality=standard#sobornaya-1911) · [Соборная площадь в атласе](https://talyutin.ru/yaroslavl#year=1911&labels=0&camera=721.78,-345.88,60,0.08,-0.75,1) · [История обновлений](https://talyutin.ru/yaroslavl/updates#release-sobornaya-1911)
+
 [Рабочий план и источники](strelka-1911-plan.md) · [Решение о двух камерах](adr/011-sobornaya.md) · [Улицы](yaroslavl-streets.md) · [Деревья](yaroslavl-trees.md) · [Трава](strelka-grass.md)
 
 Пилот верхней Стрелки занимает 15 704 м² по внешнему контуру, включая здания. Главные ориентиры — западный притвор Успенского собора, отдельно стоящая колокольня и портик Демидовского лицея. Между ними остаётся свободная земля. Кромки сада и двора, бровки над Волгой и Которослью ограничивают переход обратно в существующий город. Посадок на нижней косе этот план не задаёт.
@@ -19,7 +21,7 @@ npm run check
 PORT=4173 PORTFOLIO_DB=:memory: npm start
 ```
 
-Откройте нужный путь на `http://127.0.0.1:4173`. Ссылки на камеры предназначены для сборки данной ветки. Старт атласа и обычная начальная точка отдельной прогулки не изменены.
+Откройте нужный путь на `http://127.0.0.1:4173`. Старт атласа и обычная начальная точка отдельной прогулки не изменены.
 
 | Вид | Путь с камерой |
 | --- | --- |
@@ -92,17 +94,17 @@ npm run strelka:bench -- ../../Talyutin-before/ownsite work/strelka-startup.json
 
 ## Как проверить сохранность других лет
 
-В `ownsite` выполните сверку с исходной версией. Она охватывает рельеф, геометрию, все снимки состояния мира, действующие деревья и реестр публикаций. Из файлов дистрибутива исключены клиентские программы, страницы, их манифесты и две стартовые иллюстрации прогулки 1911 года. Содержимое манифестов и соответствие файлов сборщику проверяет `npm run check`.
+В `ownsite` выполните сверку с исходной версией. Она охватывает рельеф, геометрию, все снимки состояния мира и действующие деревья. Из файлов дистрибутива исключены клиентские программы, стартовые страницы, история обновлений, манифесты и две стартовые иллюстрации прогулки 1911 года. Содержимое манифестов и соответствие страниц [реестру публикаций](../yaroslavl-city/updates.json) проверяет `npm run check`.
 
 ```bash
 git diff --exit-code bd62ead741cb9fbc1e9a1ddc06c96c957aa4bdd3 -- \
   yaroslavl-city/december.js yaroslavl-city/sobinova.js yaroslavl-city/volkov-plaza.js \
   yaroslavl-city/trees.js yaroslavl-city/tree-model.js yaroslavl-city/tree-texture.js \
-  yaroslavl-city/edition.json yaroslavl-city/updates.json yaroslavl-walk/src/garden.ts \
+  yaroslavl-city/edition.json yaroslavl-walk/src/garden.ts \
   public/yaroslavl public/yaroslavl-walk public/yaroslavl-check \
   ':(exclude)public/yaroslavl/atlas.js' ':(exclude)public/yaroslavl-walk/walk.js' \
   ':(exclude)public/yaroslavl-check/check.js' ':(exclude)public/yaroslavl*/index.html' \
-  ':(exclude)public/yaroslavl*/manifest.json' \
+  ':(exclude)public/yaroslavl*/manifest.json' ':(exclude)public/yaroslavl/updates.html' \
   ':(exclude)public/yaroslavl-walk/share.jpg' ':(exclude)public/yaroslavl-walk/preview.webp'
 ```
 
@@ -115,7 +117,3 @@ git diff --exit-code bd62ead741cb9fbc1e9a1ddc06c96c957aa4bdd3 -- \
 После изменения клиента прогулки выполните в `ownsite` команды `npm run walk:build`, `npm run walk:cards` и `npm run check`. Карточки снимаются браузером из реальной стартовой камеры. Проверяйте хеши защищённых данных и снимков других лет до коммита. Отдельно запустить [проверки плана и движения](../yaroslavl-walk/spec/square.ts) можно командой `node --experimental-strip-types --test yaroslavl-walk/spec/square.ts`.
 
 Если пропала точка, проверьте дату, наличие трёх моделей и лицейского сада. Если расходятся подпись, план или версия клиента, восстановите всю тройку `yaroslavl`, `yaroslavl-walk`, `yaroslavl-check` из одной проверенной сборки и повторите проверку на локальном сервере. При ошибке в геометрии верните прежний комплект исходников и производных файлов вместе. Не удаляйте сохранения посетителей.
-
-## Черновик для будущего выпуска
-
-В Ярославле 1911 года у Успенского собора появились следы колёс, вытоптанные подходы и травяные кромки. Путь от лицея ведёт по открытому двору мимо колокольни. По архивным видам восстановлены столбики с цепями, подвесной фонарь и ступени западного входа. Точные места и размеры части деталей остаются предположительными.
