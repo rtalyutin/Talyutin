@@ -73,7 +73,7 @@ async function setup(t) {
 }
 
 test(
-  'wall light packing and occlusion by the intact lyceum preserve every pixel on both sides',
+  'wall light packing and occlusion by the lyceum and cathedral ensemble preserve every pixel on both sides',
   { skip: live, timeout: 100_000 },
   async (t) => {
     const { browser, origin } = await setup(t);
@@ -84,7 +84,7 @@ test(
     const { outputFiles } = await build({
       stdin: {
         contents: `export {load} from './load.ts';
-          export {webgl,openContext} from './webgl.ts';
+          export {webgl,openDevice} from './webgl.ts';
           export {Ground,eyeHeight} from './ground.ts';`,
         resolveDir: process.cwd() + '/yaroslavl-walk/src',
       },
@@ -104,11 +104,19 @@ test(
     await page.goto(origin + '/compare.html');
     await page.addScriptTag({ content: outputFiles[0].text });
     const results = await page.evaluate(async () => {
-      const { load, webgl, openContext, Ground, eyeHeight } = window.comparison;
+      const { load, webgl, openDevice, Ground, eyeHeight } = window.comparison;
       const data = await load(new AbortController().signal, () => {});
       const { scene } = data;
       const ground = new Ground(scene.heights, scene.bounds, scene.barriers);
       const poses = [
+        // The lyceum cannot hide anything in the first two views. Only
+        // verified masonry at the square can reduce the submission count.
+        [721.78, 345.88, -20, 0.75],
+        [721.78, 345.88, -47, 0],
+        [650, 250.5, 115, -3],
+        [695, 287, 180, 4],
+        [728, 251, -160, 4],
+        [749, 275, -105, 4],
         [775, 371, -32, 7],
         [735, 309, 94, 15],
         [716, 361, 45, 2],
@@ -121,7 +129,8 @@ test(
       const canvas = document.createElement('canvas');
       canvas.width = 768;
       canvas.height = 432;
-      const gl = openContext(canvas);
+      const device = openDevice(canvas);
+      const { gl } = device;
       const upload = gl.texImage2D;
       const formats = [];
       gl.texImage2D = function (...args) {
@@ -133,7 +142,7 @@ test(
         return upload.apply(this, args);
       };
       function frames(view) {
-        const gpu = webgl(canvas, { ...data, scene: view });
+        const gpu = webgl(device, { ...data, scene: view });
         try {
           return poses.map((pose) => {
             const calls = gpu.render(pose, 0);
@@ -156,8 +165,15 @@ test(
         saved: calls - clipped[i].calls,
       }));
     });
-    assert.ok(results.every((r) => r.same));
-    assert.ok(results.some((r) => r.saved > 0));
+    assert.ok(
+      results.every((r) => r.same),
+      JSON.stringify(results)
+    );
+    assert.ok(
+      results.slice(0, 2).every((r) => r.saved > 0),
+      JSON.stringify(results)
+    );
+    assert.ok(results.slice(-5).some((r) => r.saved > 0));
     assert.equal(results.at(-1).saved, 0);
   }
 );
@@ -347,7 +363,7 @@ test(
 );
 
 test(
-  'a dated garden links both viewers and waits for entry before saving the eye position',
+  'a dated garden and the square link both viewers and wait for entry before saving the eye position',
   { timeout: 125_000 },
   async (t) => {
     const { browser, origin } = await setup(t);
@@ -402,6 +418,74 @@ test(
     await page.waitForSelector('body[data-mode="walking"]');
     const park = await saved();
     assert.deepEqual([park.year, park.x, park.z], [1962, 745, 317]);
+    assert.deepEqual(await page.evaluate(() => window.walkTest.violations), []);
+    // Keep an explicit reference through the first frame so a GC cannot
+    // hide a late release. Then check for references from renderer callbacks.
+    await page.addInitScript(() => {
+      const gl = WebGL2RenderingContext.prototype,
+        upload = gl.bufferData,
+        parameter = gl.getParameter,
+        extension = gl.getExtension;
+      window.capabilityReads = { limit: 0, driver: 0 };
+      gl.getParameter = function (key) {
+        if (key === this.MAX_TEXTURE_SIZE) window.capabilityReads.limit++;
+        return parameter.call(this, key);
+      };
+      gl.getExtension = function (key) {
+        if (key === 'WEBGL_debug_renderer_info') window.capabilityReads.driver++;
+        return extension.call(this, key);
+      };
+      gl.bufferData = function (target, bytes, ...rest) {
+        if (!window.uploadedMesh && bytes instanceof Uint32Array && target === this.ELEMENT_ARRAY_BUFFER) {
+          const header = new DataView(bytes.buffer);
+          if (header.getUint32(0, false) === 0x59573031) {
+            window.staging = bytes.buffer;
+            window.uploadedMesh = new WeakRef(bytes.buffer);
+          }
+        }
+        return upload.call(this, target, bytes, ...rest);
+      };
+    });
+    const squareLink = origin + '/yaroslavl-walk?quality=standard#sobornaya-1911';
+    await page.goto(squareLink);
+    await ready(page);
+    const remaining = await page.evaluate(() => {
+      const size = window.staging.byteLength;
+      window.staging = undefined;
+      return size;
+    });
+    assert.equal(remaining, 0, 'the uploaded square mesh still owns its CPU allocation');
+    assert.deepEqual(await page.evaluate(() => window.capabilityReads), { limit: 1, driver: 1 });
+    assert.deepEqual(await page.evaluate(() => window.walkTest.first), [721.78, 345.88]);
+    assert.deepEqual(await saved(), park);
+    await page.locator('#begin').tap();
+    await page.waitForSelector('body[data-mode="walking"]');
+    const square = await saved();
+    assert.deepEqual([square.year, square.x, square.z], [1911, 721.78, 345.88]);
+    assert.ok(await page.evaluate(() => window.uploadedMesh instanceof WeakRef), 'missing YW01 upload');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('HeapProfiler.collectGarbage');
+    await cdp.detach();
+    assert.ok(
+      await page.evaluate(() => !window.uploadedMesh.deref()),
+      'the renderer retained the YW01 buffer'
+    );
+    assert.equal(new URL(page.url()).hash, '');
+    // The address bar now differs from the original link only by its
+    // fragment. Follow it after walking elsewhere in this same tab.
+    await page.locator('#quickMap').tap();
+    await page.locator('[data-place="tikhon-house"]').tap();
+    await page.waitForSelector('body[data-mode="walking"]');
+    const house = await saved();
+    assert.deepEqual([house.year, house.x, house.z], [1911, 730, 117]);
+    await Promise.all([page.waitForEvent('domcontentloaded', { timeout: 15_000 }), page.goto(squareLink)]);
+    await ready(page);
+    assert.deepEqual(await page.evaluate(() => window.walkTest.first), [721.78, 345.88]);
+    assert.deepEqual(await saved(), house);
+    await page.locator('#begin').tap();
+    await page.waitForSelector('body[data-mode="walking"]');
+    assert.deepEqual(await saved(), square);
+    assert.equal(new URL(page.url()).hash, '');
     assert.deepEqual(await page.evaluate(() => window.walkTest.violations), []);
     assert.deepEqual(errors, []);
   }
@@ -747,6 +831,402 @@ test(
       assert.deepEqual(assets, []);
       await page.close();
     }
+  }
+);
+
+test(
+  'the first standard 1911 frame waits for the marker before checking for errors',
+  { skip: live, timeout: 85000 },
+  async (t) => {
+    const { browser, origin } = await setup(t);
+    const page = await browser.newPage({ viewport: { width: 640, height: 360 }, reducedMotion: 'reduce' });
+    await page.addInitScript(() => {
+      const api = WebGL2RenderingContext.prototype,
+        mark = api.fenceSync,
+        wait = api.clientWaitSync,
+        check = api.getError;
+      const state = (window.launchFrame = { polls: 0, early: 0, checked: 0, release: false });
+      let first,
+        done = false;
+      api.fenceSync = function (...args) {
+        const sync = mark.apply(this, args);
+        first ??= sync;
+        return sync;
+      };
+      api.clientWaitSync = function (sync, ...args) {
+        if (sync === first && !state.release) {
+          state.polls++;
+          return this.TIMEOUT_EXPIRED;
+        }
+        const status = wait.call(this, sync, ...args);
+        if (sync === first) done = status === this.ALREADY_SIGNALED || status === this.CONDITION_SATISFIED;
+        return status;
+      };
+      api.getError = function () {
+        if (first) {
+          if (done) state.checked++;
+          else state.early++;
+        }
+        return check.call(this);
+      };
+    });
+    await page.goto(origin + '/yaroslavl-walk?quality=standard#sobornaya-1911');
+    await page.waitForFunction(() => window.launchFrame.polls >= 2, undefined, { timeout: 55000 });
+    assert.equal(await page.locator('body').getAttribute('data-mode'), 'loading');
+    assert.equal(
+      await page.evaluate(() => window.launchFrame.early),
+      0,
+      'No blocking read before the first frame'
+    );
+    await page.evaluate(() => {
+      window.launchFrame.release = true;
+    });
+    await ready(page);
+    assert.equal(await page.evaluate(() => window.launchFrame.checked), 1);
+  }
+);
+
+test(
+  'the first 1911 frame overlaps optional downloads, releases a failed visit and accepts cancellation',
+  { skip: live, timeout: 125000 },
+  async (t) => {
+    const { browser, origin } = await setup(t);
+    const page = await browser.newPage({ viewport: { width: 640, height: 360 }, reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.addInitScript(() => {
+      const state = (window.firstFrame = {
+        fence: 'hold',
+        waiting: false,
+        uploaded: 0,
+        frames: 0,
+        requests: [],
+        decoded: 0,
+        closed: 0,
+        aborted: 0,
+      });
+      const gl = WebGL2RenderingContext.prototype,
+        wait = gl.clientWaitSync,
+        mark = gl.fenceSync;
+      gl.fenceSync = function (...args) {
+        state.frames++;
+        return mark.apply(this, args);
+      };
+      gl.clientWaitSync = function (...args) {
+        state.waiting = true;
+        if (state.fence === 'hold') return this.TIMEOUT_EXPIRED;
+        if (state.fence === 'fail') return this.WAIT_FAILED;
+        return wait.apply(this, args);
+      };
+      const fetch = window.fetch;
+      window.fetch = function (url, options) {
+        const name = new URL(url, location.href).pathname.split('/').pop();
+        if (name.startsWith('ultra-')) {
+          state.requests.push(name);
+          if (state.fence === 'retry' && name === 'ultra-light.webp') {
+            const { signal } = options;
+            return new Promise((_, reject) =>
+              signal.addEventListener(
+                'abort',
+                () => {
+                  state.aborted++;
+                  reject(signal.reason);
+                },
+                { once: true }
+              )
+            );
+          }
+        }
+        return fetch.call(this, url, options);
+      };
+      // These are the two fixed atlas dimensions accepted by loadUltra.
+      const detail = ({ width, height }) =>
+        (width === 2048 && height === 2048) || (width === 4096 && height === 1024);
+      const upload = gl.texImage2D;
+      gl.texImage2D = function (...args) {
+        const bitmap = args.at(-1);
+        if (bitmap instanceof ImageBitmap && detail(bitmap)) state.uploaded++;
+        return upload.apply(this, args);
+      };
+      const create = window.createImageBitmap,
+        close = ImageBitmap.prototype.close;
+      window.createImageBitmap = async function (...args) {
+        const image = await create.apply(this, args);
+        if (detail(image)) state.decoded++;
+        return image;
+      };
+      ImageBitmap.prototype.close = function () {
+        if (detail(this)) state.closed++;
+        close.call(this);
+      };
+    });
+    await page.goto(origin + '/yaroslavl-walk?quality=ultra#sobornaya-1911');
+    await page.waitForFunction(() => window.firstFrame.waiting, undefined, { timeout: 55000 });
+    const requests = await page.evaluate(() => window.firstFrame.requests);
+    assert.equal(new Set(requests).size, 6);
+    assert.equal(requests.length, 6);
+    assert.equal(await page.locator('body').getAttribute('data-mode'), 'loading');
+    await page.waitForFunction(() => window.firstFrame.decoded === 5);
+    await page.evaluate(() => {
+      window.firstFrame.fence = 'fail';
+    });
+    await page.waitForSelector('body[data-mode="error"]');
+    await page.waitForFunction(() => window.firstFrame.closed === 5);
+    await page.evaluate(() => {
+      window.firstFrame.fence = 'retry';
+    });
+    await page.locator('#retry').click();
+    await ready(page);
+    const button = page.locator('#quality');
+    assert.equal(await button.getAttribute('aria-busy'), 'true');
+    await page.waitForFunction(() => window.firstFrame.decoded === 9);
+    const retryFrames = await page.evaluate(() => window.firstFrame.frames);
+    await button.click();
+    await page.waitForFunction(() => window.firstFrame.aborted === 1 && window.firstFrame.closed === 9);
+    const state = await page.evaluate(() => window.firstFrame);
+    assert.deepEqual(state.requests, [...requests, ...requests]);
+    assert.equal(await button.getAttribute('aria-busy'), 'false');
+    assert.equal(await button.getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('body').getAttribute('data-mode'), 'ready');
+
+    // With all maps decoded before the entrance is shown, the visitor
+    // must still have a chance to cancel before the first optional upload.
+    await page.reload();
+    await page.waitForFunction(() => window.firstFrame.waiting && window.firstFrame.decoded === 5);
+    await page.evaluate(() => {
+      const observer = new MutationObserver(() => {
+        if (document.body.dataset.mode !== 'ready') return;
+        observer.disconnect();
+        requestAnimationFrame(() => {
+          const choice = document.querySelector('#quality');
+          const before = window.firstFrame.frames;
+          const busy = choice.getAttribute('aria-busy');
+          const uploaded = window.firstFrame.uploaded;
+          choice.click();
+          window.firstChoice = { busy, uploaded, redraws: window.firstFrame.frames - before };
+        });
+      });
+      observer.observe(document.body, { attributes: true, attributeFilter: ['data-mode'] });
+      window.firstFrame.fence = 'ready';
+    });
+    await page.waitForFunction(() => window.firstChoice && window.firstFrame.closed === 5);
+    assert.deepEqual(await page.evaluate(() => window.firstChoice), {
+      busy: 'true',
+      uploaded: 0,
+      redraws: 0,
+    });
+    assert.equal(await page.evaluate(() => window.firstFrame.uploaded), 0);
+    assert.equal(state.frames, retryFrames, 'Cancelling downloads must keep the existing standard frame.');
+    assert.equal(await button.getAttribute('aria-busy'), 'false');
+    assert.equal(await button.getAttribute('aria-pressed'), 'false');
+    await ready(page);
+    assert.deepEqual(errors, []);
+  }
+);
+
+test(
+  'the first Ultra transfer is cancellable and owns its unconfirmed programs and textures',
+  { skip: live, timeout: 115000 },
+  async (t) => {
+    const { browser, origin } = await setup(t);
+    const page = await browser.newPage({ viewport: { width: 640, height: 360 }, reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.addInitScript(() => {
+      const state = (window.transfer = {
+        polls: 0,
+        checks: 0,
+        images: 0,
+        programs: 0,
+        deleted: 0,
+        fail: false,
+      });
+      const gl = WebGL2RenderingContext.prototype;
+      const owned = new Set();
+      let marker;
+      const accepting = () => document.body?.dataset.mode === 'ready' && !marker;
+      for (const [type, field] of [
+        ['Program', 'programs'],
+        ['Texture', 'images'],
+      ]) {
+        const create = gl['create' + type],
+          destroy = gl['delete' + type];
+        gl['create' + type] = function (...args) {
+          const object = create.apply(this, args);
+          if (accepting() && object) {
+            state[field]++;
+            owned.add(object);
+          }
+          return object;
+        };
+        gl['delete' + type] = function (object) {
+          if (owned.delete(object)) state.deleted++;
+          destroy.call(this, object);
+        };
+      }
+      const mark = gl.fenceSync,
+        wait = gl.clientWaitSync,
+        check = gl.getProgramParameter;
+      gl.getProgramParameter = function (...args) {
+        if (owned.has(args[0]) && args[1] === this.LINK_STATUS) state.checks++;
+        return check.apply(this, args);
+      };
+      gl.fenceSync = function (...args) {
+        const value = mark.apply(this, args);
+        if (accepting()) marker = value;
+        return value;
+      };
+      gl.clientWaitSync = function (sync, ...args) {
+        if (marker === sync) {
+          state.polls++;
+          return state.fail ? this.WAIT_FAILED : this.TIMEOUT_EXPIRED;
+        }
+        return wait.call(this, sync, ...args);
+      };
+    });
+    const quality = page.locator('#quality');
+    for (const fail of [false, true]) {
+      if (fail) await page.reload();
+      else await page.goto(origin + '/yaroslavl-walk?quality=ultra#sobornaya-1911');
+      await ready(page);
+      await page.waitForFunction(
+        () =>
+          window.transfer.polls >= 2 ||
+          document.querySelector('#quality').getAttribute('aria-busy') === 'false'
+      );
+      const staged = await page.evaluate(() => window.transfer);
+      assert.ok(staged.polls >= 2);
+      assert.equal(
+        staged.checks,
+        0,
+        'A synchronous shader check would wait for all the pending texture uploads.'
+      );
+      assert.equal(staged.images, 5);
+      assert.ok(staged.programs > 0);
+      assert.equal(staged.deleted, 0);
+      await page.click('#begin');
+      await page.waitForSelector('body[data-mode="walking"]');
+      if (fail)
+        await page.evaluate(() => {
+          window.transfer.fail = true;
+        });
+      else await page.keyboard.press('u');
+      await page.waitForSelector('#quality[aria-busy="false"]', { state: 'attached' });
+      await page.waitForFunction(
+        () => window.transfer.images + window.transfer.programs === window.transfer.deleted
+      );
+      assert.equal(await quality.getAttribute('aria-pressed'), 'false');
+      assert.equal(await page.locator('body').getAttribute('data-mode'), 'walking');
+      assert.equal((await page.locator('#message').textContent()).includes('Не удалось включить'), fail);
+      assert.equal(
+        await page.evaluate(() => document.querySelector('#view').getContext('webgl2').getError()),
+        0
+      );
+    }
+    assert.deepEqual(errors, []);
+  }
+);
+
+test(
+  'the first Ultra frame keeps the 1911 entrance responsive and a newer choice wins',
+  { skip: live, timeout: 125000 },
+  async (t) => {
+    const { browser, origin } = await setup(t);
+    const page = await browser.newPage({ viewport: { width: 640, height: 360 }, reducedMotion: 'reduce' });
+    const errors = [],
+      downloads = [];
+    await page.addInitScript(watchCamera);
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('request', (r) => {
+      if (new URL(r.url()).pathname.includes('/ultra-')) downloads.push(r.url());
+    });
+    await page.addInitScript(() => {
+      const state = (window.enhanced = { waiting: 0, reply: 'hold' });
+      const gl = WebGL2RenderingContext.prototype,
+        mark = gl.fenceSync,
+        wait = gl.clientWaitSync;
+      let first,
+        post = false;
+      // The upload marker has no frame. Hold only the marker after the
+      // full-screen triangle that resolves the first Ultra picture.
+      const draw = gl.drawArrays;
+      gl.drawArrays = function (mode, start, count) {
+        if (mode === this.TRIANGLES && start === 0 && count === 3) post = true;
+        return draw.call(this, mode, start, count);
+      };
+      gl.fenceSync = function (...args) {
+        const sync = mark.apply(this, args);
+        if (
+          post &&
+          document.body.dataset.mode === 'ready' &&
+          document.querySelector('#quality').getAttribute('aria-busy') === 'true'
+        )
+          first ??= sync;
+        post = false;
+        return sync;
+      };
+      gl.clientWaitSync = function (sync, ...args) {
+        if (sync === first && state.reply === 'fail') return this.WAIT_FAILED;
+        if (sync === first && state.reply === 'hold') {
+          state.waiting++;
+          return this.TIMEOUT_EXPIRED;
+        }
+        return wait.call(this, sync, ...args);
+      };
+    });
+    await page.goto(origin + '/yaroslavl-walk?quality=ultra#sobornaya-1911');
+    await ready(page);
+    const quality = page.locator('#quality');
+    await page.waitForFunction(
+      () =>
+        window.enhanced.waiting > 1 ||
+        document.querySelector('#quality').getAttribute('aria-pressed') === 'true',
+      undefined,
+      { timeout: 55000 }
+    );
+    assert.ok(
+      await page.evaluate(() => window.enhanced.waiting > 1),
+      'Do not block the UI while the optional frame is in flight'
+    );
+    assert.equal(await quality.getAttribute('aria-busy'), 'true');
+    await page.click('#begin');
+    await page.waitForSelector('body[data-mode="walking"]');
+    await page.keyboard.press('u');
+    await page.evaluate(async () => {
+      window.enhanced.reply = 'ready';
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    assert.equal(await quality.getAttribute('aria-busy'), 'false');
+    assert.equal(await quality.getAttribute('aria-pressed'), 'false');
+    await page.keyboard.press('u');
+    await page.waitForSelector('#quality[aria-pressed="true"][aria-busy="false"]', { state: 'attached' });
+    assert.equal(downloads.length, 6);
+
+    // Fail the optional frame after the walking loop is live. It must not
+    // consume this marker as a fatal failure of the standard renderer.
+    await page.reload();
+    await ready(page);
+    await page.waitForFunction(() => window.enhanced.waiting > 1);
+    await page.click('#begin');
+    await page.keyboard.down('w');
+    const polls = await page.evaluate(async () => {
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      await frame();
+      const first = window.enhanced.waiting;
+      for (let i = 0; i < 4; i++) await frame();
+      window.enhanced.reply = 'fail';
+      return window.enhanced.waiting - first;
+    });
+    assert.equal(polls, 4, 'The marker must have a single owner');
+    await page.waitForSelector('#quality[aria-busy="false"]', { state: 'attached' });
+    await page.waitForFunction(
+      () => window.walkTest.distance > 0.08 || document.body.dataset.mode === 'error'
+    );
+    await page.keyboard.up('w');
+    assert.equal(await page.locator('body').getAttribute('data-mode'), 'walking');
+    assert.equal(await quality.getAttribute('aria-pressed'), 'false');
+    assert.ok(await page.evaluate(() => window.walkTest.distance > 0.08));
+    assert.deepEqual(errors, []);
   }
 );
 

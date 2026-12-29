@@ -207,7 +207,7 @@ export function randomAt(x, y, n) {
 
 // Terrain emits (west,north), (west,south),
 // (east,north): the shared edge runs southwest to northeast.
-function rootHeight({ grid, origin, cell }, values, x, y) {
+export function rootHeight({ grid, origin, cell }, values, x, y) {
   const u = (x - origin[0]) / cell,
     v = (y - origin[1]) / cell;
   const i = Math.floor(u) + grid[0] * Math.floor(v),
@@ -329,6 +329,31 @@ function silhouette() {
 
 const tileSize = 8;
 
+// On the edge of a cleared square a tile may contain only a thin strip
+// of grass. The card shader fades by distance to the root, not the tile
+// centre. Bound just the sparse prefix once, without retaining its array.
+function cardBounds(roots, count) {
+  let west = Infinity,
+    south = Infinity,
+    east = -Infinity,
+    north = -Infinity;
+  for (let i = 0; i < count * 8; i += 8) {
+    west = Math.min(west, roots[i]);
+    east = Math.max(east, roots[i]);
+    south = Math.min(south, roots[i + 1]);
+    north = Math.max(north, roots[i + 1]);
+  }
+  return [west, south, east, north];
+}
+
+function inRange([west, south, east, north], x, y, far) {
+  // A horizontal lower bound is conservative on slopes. Leave a centimetre
+  // for conversion to the GPU's single-precision coordinates.
+  const dx = Math.max(0, west - x, x - east);
+  const dy = Math.max(0, south - y, y - north);
+  return dx * dx + dy * dy <= (far + 0.01) ** 2;
+}
+
 export class Grass {
   tiles = new Map();
   constructor(gl, program, paint, habitat, meta, surface) {
@@ -387,7 +412,8 @@ export class Grass {
       gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16);
       gl.vertexAttribDivisor(i, 1);
     }
-    const tile = { vao, buffer, middle, count: instances.length / 8, tx, ty };
+    const bounds = middle ? cardBounds(instances, middle) : null;
+    const tile = { vao, buffer, middle, bounds, count: instances.length / 8, tx, ty };
     this.tiles.set(key, tile);
     return tile;
   }
@@ -422,7 +448,7 @@ export class Grass {
           gl.drawArraysInstanced(gl.TRIANGLES, 0, this.mobile ? 108 : 180, t.count);
           visible = true;
         }
-        if (d > near * 0.68 - 6 && t.middle) {
+        if (d > near * 0.68 - 6 && t.bounds && inRange(t.bounds, x, y, far)) {
           gl.uniform1i(p.at('card'), 1);
           gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, t.middle);
         }

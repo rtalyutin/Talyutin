@@ -1,4 +1,6 @@
 import type { UltraFile } from './ultra.ts';
+import { squareFor, type Square } from './square.ts';
+import { activeIn } from './strelka/plan.ts';
 import { LaunchError, checkResponse, asFailure, capabilities } from './launch.ts';
 import { bounded, checked, expand, json, localDigestAvailable } from './binary.ts';
 import {
@@ -79,8 +81,13 @@ async function limited<T>(list: readonly T[], signal: AbortSignal, run: (value: 
   await Promise.all(Array.from({ length: Math.min(4, list.length) }, pull));
 }
 
-/** The GPU owns a copy after upload. The plan is the only remaining CPU consumer. */
-export function keepPlan(images: EpochData['images']): ImageBitmap {
+/** Consume a successfully uploaded epoch. Only the plan still needs a CPU image. */
+export function keepPlan({ images, mesh, square }: EpochData): ImageBitmap {
+  // The square's six YW01 views share one private decompression buffer.
+  // Release its 32 MB before creating the first frame and any Ultra assets.
+  // On older browsers it remains eligible for ordinary garbage collection.
+  const buffer = mesh.xyz.buffer;
+  if (square && 'transfer' in buffer && typeof buffer.transfer === 'function') buffer.transfer(0);
   for (const image of Object.values(images)) if (image !== images.cover) image.close();
   return images.cover;
 }
@@ -217,8 +224,14 @@ export async function loadEpoch(
       progress(14);
       let mesh: WorldData['mesh'] | undefined;
       const needed = maps.filter((key) => isDatedMap(key) || common.includes(key));
-      await process(['geometry', ...needed] as const, async (key) => {
-        if (key === 'geometry')
+      // Start decoding the first textures before computing the local grid.
+      // It occupies one slot while the other workers finish the last maps.
+      let square: Square | undefined;
+      const jobs: ('geometry' | MapName | 'field')[] = ['geometry', ...needed];
+      if (activeIn(year)) jobs.push('field');
+      await process(jobs, async (key) => {
+        if (key === 'field') square = squareFor(scene, manifest);
+        else if (key === 'geometry')
           mesh = readMesh(
             await unpack(await get(edition.geometry), scene.byteLength, edition.geometry),
             scene
@@ -230,7 +243,12 @@ export async function loadEpoch(
         images.cover && images.cover.width === scene.cover[3] && images.cover.height === scene.cover[4],
         'координаты земли'
       );
-      return { scene, mesh, images: images as EpochData['images'] };
+      return {
+        scene: square ? { ...scene, barriers: [...scene.barriers, ...square.barriers] } : scene,
+        mesh,
+        images: images as EpochData['images'],
+        square,
+      };
     }
     const plan = await layout(
       json(await unpack(await get(entry.plan), 4 * 1024 * 1024, entry.plan)),

@@ -75,7 +75,7 @@ export function confirmed(world: World, manifest: Manifest): Checkpoint {
 }
 
 /** Never install persisted coordinates into the camera before rechecking the target terrain and walls. */
-export function restorable(candidate: Checkpoint, world: World) {
+export function restorable(candidate: Checkpoint, world: Pick<World, 'ground' | 'year'>) {
   if (world.year !== candidate.year) return false;
   const foot = world.ground.safe(candidate.x, candidate.z);
   return foot !== null && Math.abs(foot.level - candidate.level) < 1e-5;

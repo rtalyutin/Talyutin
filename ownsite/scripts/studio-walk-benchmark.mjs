@@ -1,12 +1,12 @@
 // Run each version from its own checkout and SQLite in memory. An untrusted
 // checkout must never be passed here: its normal site entry point is executed.
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { cpus } from 'node:os';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
-import { groundLevel } from '../yaroslavl-walk/src/ground.ts';
+import { checkpoint, instrument, sweep, summary } from './studio-walk-probe.mjs';
 
 const [previous, output] = process.argv.slice(2);
 assert.ok(previous && output, 'npm run walk:bench -- /path/to/old/ownsite /path/to/new-results.json');
@@ -19,142 +19,9 @@ const warmup = 20;
 const frames = 200;
 const schedule = ['before', 'after', 'after', 'before', 'before', 'after'];
 
-async function checkpoint(root) {
-  const read = async (name) =>
-    JSON.parse(await readFile(resolve(root, 'public/yaroslavl-walk', name), 'utf8'));
-  const { world, catalogue, calendar, zone, release } = await read('walk.json');
-  const scene = await read('scene.json');
-  assert.equal(scene.year, pose.year);
-  const level = groundLevel(scene.heights, pose.x, pose.z);
-  assert.ok(Number.isFinite(level));
-  const saved = {
-    version: 1,
-    world,
-    catalogue,
-    zone: zone.name,
-    coordinates: 1,
-    axes: zone.axes,
-    ...pose,
-    support: 'terrain/' + calendar[pose.year].terrain,
-    level,
-  };
-  return { saved, release, meshBytes: scene.byteLength };
-}
-
-// Count real submissions. A fence follows the last draw, including all
-// off-screen passes. The software renderer uses a fixed motion pixel budget.
-function instrument(saved) {
-  localStorage.setItem('yaroslavl-walk:strelka', JSON.stringify(saved));
-  const state = (window.frameSample = { capture: false, frames: [], eye: null });
-  const gl = WebGL2RenderingContext.prototype;
-  const eyes = new WeakSet();
-  const lookup = gl.getUniformLocation,
-    write = gl.uniform3fv;
-  gl.getUniformLocation = function (p, k) {
-    const loc = lookup.call(this, p, k);
-    if (k === 'eye' && loc) eyes.add(loc);
-    return loc;
-  };
-  gl.uniform3fv = function (loc, value, ...args) {
-    if (eyes.has(loc)) state.eye = Array.from(value);
-    return write.call(this, loc, value, ...args);
-  };
-  let draws = 0,
-    indices = 0;
-  for (const key of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
-    const op = gl[key];
-    const count = key.startsWith('drawElements') ? 1 : 2;
-    const instanced = key.endsWith('Instanced');
-    gl[key] = function (...args) {
-      draws++;
-      indices += args[count] * (instanced ? args.at(-1) : 1);
-      return op.apply(this, args);
-    };
-  }
-  const extensions = new WeakSet();
-  const extension = gl.getExtension;
-  gl.getExtension = function (name) {
-    const api = extension.call(this, name);
-    if (api && name === 'WEBGL_multi_draw' && !extensions.has(api)) {
-      extensions.add(api);
-      const batch = api.multiDrawElementsInstancedWEBGL;
-      api.multiDrawElementsInstancedWEBGL = function (...args) {
-        draws++;
-        const [, counts, first, , , , copies, start, length] = args;
-        for (let i = 0; i < length; i++) indices += counts[first + i] * copies[start + i];
-        return batch.apply(this, args);
-      };
-    }
-    return api;
-  };
-  const mark = gl.fenceSync;
-  gl.fenceSync = function (...args) {
-    const fence = mark.apply(this, args);
-    if (state.capture)
-      state.frames.push({
-        t: performance.now(),
-        draws,
-        indices,
-        width: this.drawingBufferWidth,
-        height: this.drawingBufferHeight,
-      });
-    draws = indices = 0;
-    return fence;
-  };
-}
-
-async function sweep(count) {
-  const state = window.frameSample;
-  const canvas = document.getElementById('view');
-  const needle = document.getElementById('needle');
-  const samples = [];
-  state.capture = true;
-  for (let i = 0; i < count; i++) {
-    const start = performance.now();
-    const x = 640 + Math.round(Math.sin(((i + 1) * Math.PI) / 50) * 425);
-    // Keep the pointer held at the current target until the frame is
-    // submitted. Identical repeat events have zero angular displacement.
-    do {
-      canvas.dispatchEvent(
-        new PointerEvent('pointermove', {
-          pointerId: 1,
-          pointerType: 'mouse',
-          buttons: 1,
-          clientX: x,
-          clientY: 360,
-          bubbles: true,
-        })
-      );
-      await new Promise(requestAnimationFrame);
-      if (performance.now() - start > 15000) throw new Error('No frame after input ' + i);
-    } while (state.frames.length === i);
-    if (state.frames.length !== i + 1) throw new Error('Unscheduled frame ' + i);
-    samples.push({ ...state.frames[i], heading: needle.style.transform });
-  }
-  state.capture = false;
-  return samples;
-}
-
-function percentile(values, p) {
-  return values.toSorted((a, b) => a - b)[Math.ceil(values.length * p) - 1];
-}
-function summary(samples) {
-  const intervals = samples.slice(1).map((s, i) => s.t - samples[i].t);
-  const mean = (k) => samples.slice(1).reduce((s, f) => s + f[k], 0) / intervals.length;
-  assert.equal(intervals.length, frames);
-  return {
-    p50: percentile(intervals, 0.5),
-    p95: percentile(intervals, 0.95),
-    p99: percentile(intervals, 0.99),
-    fps: (frames * 1000) / (samples.at(-1).t - samples[0].t),
-    draws: mean('draws'),
-    indices: mean('indices'),
-  };
-}
-
 async function run(label) {
   const root = roots[label];
-  const { saved, release, meshBytes } = await checkpoint(root);
+  const { saved, release, meshBytes } = await checkpoint(root, pose);
   const { startLocalStudio } = await import(pathToFileURL(resolve(root, 'scripts/studio-fixture.mjs')));
   const server = await startLocalStudio({});
   let browser;
@@ -171,7 +38,7 @@ async function run(label) {
     page.on('response', (response) => {
       if (response.status() >= 400) errors.push(response.url());
     });
-    await page.addInitScript(instrument, saved);
+    await page.addInitScript(instrument, { saved });
     await page.goto(server.origin + '/yaroslavl-walk');
     await page.waitForSelector('body[data-mode=ready],body[data-mode=error]', { timeout: 65000 });
     assert.equal(await page.getAttribute('body', 'data-mode'), 'ready', await page.textContent('#reason'));
@@ -219,7 +86,7 @@ async function run(label) {
     await cdp.send('HeapProfiler.collectGarbage');
     const retained = await usage();
     const statistics = {
-      ...summary(motion),
+      ...summary(motion, frames),
       meshBytes,
       heapBytes: end.JSHeapUsedSize,
       retainedBytes: retained.JSHeapUsedSize,

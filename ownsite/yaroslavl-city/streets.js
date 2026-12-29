@@ -1,3 +1,5 @@
+import portico from '../yaroslavl-walk/src/strelka/portico.json' with { type: 'json' };
+
 // Local east/north metres, with the same half-open dates as Y3D1.
 // Source keys and the limits of each reconstruction are in docs/yaroslavl-streets.md.
 export const surfaces = {
@@ -102,54 +104,8 @@ export function streetPlan(year, gardens, plan) {
     // [19, Д] The portrait shows a grassy margin at the colonnade,
     // a gap to the entrance, and a post between the right-hand columns.
     // Fit to the existing front, without inventing a detailed facade.
-    route(
-      'portico',
-      'sand',
-      4.6,
-      [
-        [718, -319],
-        [728, -318],
-        [733, -314],
-        [740, -307],
-      ],
-      3
-    );
-    route(
-      'frontage',
-      'sand',
-      4.2,
-      [
-        [730.86, -320.72],
-        [739.9, -306.32],
-        [747.35, -294.47],
-      ],
-      2
-    );
-    route('entrance', 'sand', 2.9, [
-      [739.9, -306.32],
-      [745.4, -309.8],
-    ]);
-    route(
-      'margin',
-      'verge',
-      3.1,
-      [
-        [734.5, -323.01],
-        [742.48, -310.31],
-      ],
-      1.3
-    );
-    route(
-      'margin',
-      'verge',
-      3.1,
-      [
-        [744.6, -306.92],
-        [750.98, -296.77],
-      ],
-      1.3
-    );
-    posts.push([738.12, -317.25, 'lantern']);
+    for (const { id, cover, width, points, taper } of portico.ways) route(id, cover, width, points, taper);
+    posts.push([...portico.lamp, 'lantern']);
   }
   if (year >= 1909 && year < 1918) {
     // Typological placements. A post in a photograph need not be a streetlight.
@@ -277,7 +233,7 @@ function rasterRoutes({ data, pages, segments }) {
 
 // Reserve the low footprint, not the roof overhang. Long enclosing fences
 // need individual spans or the entire garden would disappear from the mask.
-function footprint({ data, bottom }) {
+export function footprint({ data, bottom }) {
   let left = Infinity,
     right = -Infinity,
     south = Infinity,
@@ -404,7 +360,7 @@ function visibility(atlas, lights) {
   }
 }
 
-export function streetField(world, epoch, year, place) {
+export function streetField(world, epoch, year, place, pendant) {
   const { routes, posts } = streetPlan(year, epoch.gardens, world.plan);
   const lights = posts.map(([x, y, type]) => ({
     x,
@@ -412,6 +368,7 @@ export function streetField(world, epoch, year, place) {
     z: epoch.surface.level(x, y) + (type === 'arc' ? 5.15 : 3.45),
     type,
   }));
+  if (pendant) lights.push(pendant);
   const atlas = pagesFor(routes, lights);
   rasterRoutes(atlas);
   maskBuildings(world, epoch, year, place, atlas, lights);
@@ -427,5 +384,5 @@ export function streetField(world, epoch, year, place) {
     if (data[k] > 32 && data[k + 1] > 94) return 'yard';
   }
   const visits = streetViews.filter(([key]) => routes.some((r) => r.key === key));
-  return { data, count, side, lights, habitat, locate, visits };
+  return { data, count, side, lights, habitat, locate, visits, routes };
 }

@@ -6,12 +6,14 @@ import { openRelease } from './load.ts';
 import { nextFrame, Passage } from './passage.ts';
 import { dismissOutside, find, picker } from './picker.ts';
 import { drawPlan, gardenVisit, stopsFor, showStops } from './plan.ts';
+import { squareVisit } from './square.ts';
+import { activeIn } from './strelka/plan.ts';
 import { atPosition, release, type Session, sessions } from './session.ts';
 import { MotionResolution } from './pacing.ts';
 import { qualityControl } from './quality.ts';
 import { soundControl } from './sound.ts';
 import { Tour, tourPose } from './tour.ts';
-import { openContext } from './webgl.ts';
+import { openDevice } from './webgl.ts';
 import { initialView } from './world.ts';
 
 type Mode = 'loading' | 'ready' | 'walking' | 'paused' | 'error';
@@ -270,7 +272,9 @@ export function startApp() {
       const adaptive = quality.active() && !session.slow;
       const hz = touch.matches || !low ? 30 : 60;
       const due = !adaptive || !animate || (low && !moving) || now - lastFrame >= 1000 / hz - 1.6;
-      if (dirty && due && session.draw.available()) {
+      // Only the optional pass may consume its own fence failure and
+      // return to standard. Movement and input still advance above.
+      if (dirty && due && !quality.confirming() && session.draw.available()) {
         if (adaptive && (low || animate)) resolution.frame(now, hz);
         lastFrame = now;
         paint(session, low || animate);
@@ -364,7 +368,7 @@ export function startApp() {
     const timer = window.setTimeout(() => task.abort(new DOMException('timeout', 'TimeoutError')), timeout);
     let next: Session | null = null;
     try {
-      const gl = openContext(view);
+      const device = openDevice(view);
       phase = 'manifest';
       startup.stage(phase);
       const manifest = await openRelease(task.signal);
@@ -377,9 +381,9 @@ export function startApp() {
       // A shared view ignores the saved position until the visitor starts walking.
       const lyceum = location.hash === lyceumHash;
       const saved = !lyceum && state.kind === 'candidate' ? state.data : undefined;
-      const group = sessions(view, manifest);
+      const group = sessions(device, manifest);
       progress.value = 7;
-      const visit = gardenVisit(manifest, location.hash);
+      const visit = squareVisit(location.hash) ?? gardenVisit(manifest, location.hash);
       destination = visit || lyceum ? location.hash : '';
       const report = (n: number) => {
         if (request === task) progress.value = n;
@@ -391,19 +395,24 @@ export function startApp() {
         : await group.initial(saved, task.signal, report);
       next = result.visit;
       task.signal.throwIfAborted();
-      restored = !visit && !!saved && (!result.message || saved.world !== manifest.world);
+      restored = !!result.restored;
       composeStart = !visit && !restored;
       phase = 'firstFrame';
       startup.stage(phase);
       paint(next, false);
-      next.draw.finish();
+      // With the square, a blocking error read here would stall input and
+      // optional downloads. Validate both modes before publishing the frame.
+      const waitForSquare = activeIn(next.world.year);
+      if (waitForSquare) quality.prepare(next);
+      else next.draw.finish();
       progress.value = 96;
       await document.fonts.ready;
       do {
         await nextFrame(task.signal);
         task.signal.throwIfAborted();
       } while (!next.draw.available());
-      if (gl.isContextLost()) throw new Error('Сбой графики. Повторите запуск квартала.');
+      if (waitForSquare) next.draw.finish();
+      if (device.gl.isContextLost()) throw new Error('Сбой графики. Повторите запуск квартала.');
       startup.scene(next.world.year, restored);
       startup.ready(next.world.year);
       phase = 'ready';
@@ -555,7 +564,7 @@ export function startApp() {
   // Following the link again after walking can change only the fragment.
   // Re-enter through the same validated startup path as a fresh tab.
   window.addEventListener('hashchange', () => {
-    if (location.hash !== lyceumHash) return;
+    if (location.hash !== lyceumHash && !squareVisit(location.hash)) return;
     if (mode === 'walking') save();
     location.reload();
   });

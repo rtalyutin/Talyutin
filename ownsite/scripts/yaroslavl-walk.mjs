@@ -6,6 +6,8 @@ import { gunzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 import { renderUpdates } from './studio-updates.mjs';
 import { renderOrders } from './studio-orders.mjs';
+import { additionalSources, reviewSources } from '../yaroslavl-walk/src/strelka/plan.ts';
+import { squareRegister } from './studio-strelka.mjs';
 import {
   byYear,
   maps,
@@ -290,6 +292,14 @@ async function linkAtlas({ files, walk }) {
   const raw = await readData(paired ? input : city, 'edition.json');
   const edition = JSON.parse(raw);
   assert.equal(edition.entry, 'city');
+  // Keep the paired Y3D1 input byte-identical. These references belong to
+  // the local surface reconstruction and are shipped with its renderer.
+  for (const [id, entry] of Object.entries(additionalSources)) {
+    assert.ok(!Object.hasOwn(edition.sources, id), 'Duplicate source ' + id);
+    edition.sources[id] = entry;
+  }
+  for (const id of reviewSources) assert.ok(edition.sources[id], 'Missing source ' + id);
+  put(resolve(site, 'docs'), 'strelka-1911-plan.md', squareRegister(edition.sources));
   assert.equal(edition.city.format, 'Y3D1');
   if (paired) put(city, 'edition.json', raw);
   assert.equal(edition.offline, false);

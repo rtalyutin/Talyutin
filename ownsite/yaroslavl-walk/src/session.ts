@@ -2,9 +2,11 @@ import { asFailure } from './launch.ts';
 import { type Checkpoint, restorable } from './checkpoint.ts';
 import { initialYear, type Manifest, type Scene, type Year } from './contract.ts';
 import { relocation } from './history.ts';
+import { Ground } from './ground.ts';
+import type { Square } from './square.ts';
 import { keepPlan, LayerCache, loadEpoch } from './load.ts';
 import type { Prepared } from './passage.ts';
-import { openContext, software, type TextureBank, type WalkRenderer, webgl } from './webgl.ts';
+import { type TextureBank, type WalkDevice, type WalkRenderer, webgl } from './webgl.ts';
 import { arrive, initialView, type Viewpoint, World } from './world.ts';
 
 export interface Session {
@@ -32,31 +34,66 @@ export function atPosition(scene: Scene, from: Viewpoint) {
 
 type Progress = (percent: number) => void;
 
+// A checkpoint that was valid against the previous survey can now occupy a
+// post or the steps. Verify the old support first. An unrelated invalid save
+// must still fall back to the original starting point.
+export function initialPosition(
+  scene: Scene,
+  square: Square | undefined,
+  saved: Checkpoint | undefined,
+  manifest: Manifest,
+  aspect: number
+) {
+  if (saved && saved.world !== manifest.world) return { ...atPosition(scene, saved), restored: true };
+  const start = atPosition(scene, initialView(aspect)).world;
+  if (saved) {
+    if (restorable(saved, start)) return { world: new World(scene, saved), message: '', restored: true };
+    if (
+      square &&
+      restorable(saved, {
+        year: scene.year,
+        ground: new Ground(scene.heights, scene.bounds, square.surveyed),
+      })
+    )
+      return { ...atPosition(scene, saved), restored: true };
+  }
+  return {
+    world: start,
+    message: saved ? 'Сохранённая позиция недоступна. Вы у начала маршрута.' : '',
+    restored: false,
+  };
+}
+
 /** A single graphics context and shared maps belong to one validated edition of the entire walk. */
-export function sessions(view: HTMLCanvasElement, manifest: Manifest) {
+export function sessions(device: WalkDevice, manifest: Manifest) {
   const bank: TextureBank = new Map();
   const cache = new LayerCache();
-  const slow = software(openContext(view));
+  const { canvas: view, slow } = device;
 
   async function create(
     year: Year,
     signal: AbortSignal,
     progress: Progress,
-    place: (scene: Scene) => { world: World; message: string }
-  ): Promise<Prepared<Session>> {
+    place: (scene: Scene, square: Square | undefined) => { world: World; message: string; restored?: boolean }
+  ): Promise<Prepared<Session> & { restored?: boolean }> {
     const data = await loadEpoch(manifest, year, signal, progress, (key) => bank.has(key), cache);
+    let draw: WalkRenderer | undefined;
     try {
       signal.throwIfAborted();
-      const { world, message } = place(data.scene);
+      const { world, message, restored } = place(data.scene, data.square);
       progress(87);
-      let draw: WalkRenderer;
       try {
-        draw = webgl(view, data, bank);
+        draw = webgl(device, data, bank);
       } catch (error) {
         throw asFailure(error, 'RENDER', 'gpu');
       }
-      return { visit: { world, draw, scene: data.scene, cover: keepPlan(data.images), slow }, message };
+      return {
+        visit: { world, draw, scene: data.scene, cover: keepPlan(data), slow },
+        message,
+        restored,
+      };
     } catch (error) {
+      draw?.dispose();
       for (const image of Object.values(data.images)) image.close();
       throw error;
     }
@@ -64,15 +101,9 @@ export function sessions(view: HTMLCanvasElement, manifest: Manifest) {
 
   return {
     initial(saved: Checkpoint | undefined, signal: AbortSignal, progress: Progress) {
-      return create(saved?.year ?? initialYear, signal, progress, (scene) => {
-        if (saved && saved.world !== manifest.world) return atPosition(scene, saved);
-        const start = atPosition(scene, initialView(view.clientWidth / view.clientHeight)).world;
-        if (saved && restorable(saved, start)) return { world: new World(scene, saved), message: '' };
-        return {
-          world: start,
-          message: saved ? 'Сохранённая позиция недоступна. Вы у начала маршрута.' : '',
-        };
-      });
+      return create(saved?.year ?? initialYear, signal, progress, (scene, square) =>
+        initialPosition(scene, square, saved, manifest, view.clientWidth / view.clientHeight)
+      );
     },
     change(year: Year, from: Viewpoint, signal: AbortSignal, progress: Progress) {
       return create(year, signal, progress, (scene) => atPosition(scene, from));
