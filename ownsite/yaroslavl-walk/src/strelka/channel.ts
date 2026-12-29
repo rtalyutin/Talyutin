@@ -28,6 +28,8 @@ export function withdraw(key: string, x: number, y: number, vessel: boolean) {
 export function bareBank(x: number, y: number, floor: number) {
   return (
     floor <= 0.18 ||
+    // One inherited lime intersects the narrow parapet on Z03-B1.
+    (Math.abs(x - 793) < 0.03 && Math.abs(y + 234) < 0.03) ||
     clearApproaches(x, y) ||
     rebuildStand(x, y) ||
     !!bankTree(x, y) ||
