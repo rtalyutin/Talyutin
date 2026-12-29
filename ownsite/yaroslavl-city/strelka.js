@@ -83,7 +83,7 @@ export function colonnade(original) {
   return { ...original, data: vertices.subarray(0, n) };
 }
 
-export function facade({ data, walls }) {
+export function facade({ data, walls, portraitVertices }) {
   const packed = new Float32Array((data.length / stride) * 4);
   const bytes = new Uint8ClampedArray(packed.buffer);
   let radius = 0,
@@ -104,7 +104,7 @@ export function facade({ data, walls }) {
     bytes[k * 4 + 15] =
       finish === surface.iron ? 9 : finish === surface.wood ? 6 : finish === surface.glass ? 5 : 3;
   }
-  return { data: packed, walls, radius: Math.sqrt(radius), top, bottom, complete: true };
+  return { data: packed, walls, radius: Math.sqrt(radius), top, bottom, complete: true, portraitVertices };
 }
 
 // Only epoch-local positions are mutable. The city catalogue and its

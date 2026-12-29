@@ -3,6 +3,7 @@ import test from 'node:test';
 import { validBarrier } from '../src/contract.ts';
 import { confirmed, Journal, restorable } from '../src/checkpoint.ts';
 import { groundLevel, radius, stature } from '../src/ground.ts';
+import { mapStops } from '../src/plan.ts';
 import { World, arrive } from '../src/world.ts';
 import { activeIn, type Point } from '../src/strelka/plan.ts';
 import { geometry } from '../src/strelka/yar.ts';
@@ -399,4 +400,18 @@ test('T36 · east bank is a distant silhouette and stays beyond the fairway', ()
   assert(intervals.every(([a], i) => i === 0 || a >= intervals[i - 1][1]));
   const fraction = intervals.reduce((n, [a, b]) => n + b - a, 0) / (2 * half);
   close(fraction, size['T36.03'] / 100, 0.01);
+});
+
+test('all twelve inspection points and all three existing gardens are on a dry and accessible surface', () => {
+  const stops = mapStops(manifest, scene);
+  assert.equal(stops.length, 15);
+  assert.equal(stops.filter((s) => s.sight).length, 12);
+  assert.equal(new Set(stops.map((s) => s.key)).size, stops.length);
+  for (const {
+    key,
+    view: { x, z },
+  } of stops) {
+    assert.equal(ground.landing(x, z).kind, 'kept', key);
+    assert(ground.distanceToEdge(x, z) > 0);
+  }
 });

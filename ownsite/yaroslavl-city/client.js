@@ -9,6 +9,9 @@ import { replacements } from '../yaroslavl-walk/src/strelka/models.ts';
 import { geometry, binary } from '../yaroslavl-walk/src/strelka/yar.ts';
 import { district } from '../yaroslavl-walk/src/strelka/district.ts';
 import { activeIn } from '../yaroslavl-walk/src/strelka/plan.ts';
+import { readSight } from '../yaroslavl-walk/src/strelka/visits.ts';
+import { belfryHeight } from '../yaroslavl-walk/src/strelka/alignment.ts';
+import { listSights, openReading, portrait as formPortrait, publicView, sightNote } from './strelka-places.js';
 import { alignAtlas, cityStreets, districtSurface } from './strelka.js';
 import { distance as ringDistance } from '../yaroslavl-walk/src/strelka/field.ts';
 import { channelGLSL } from '../yaroslavl-walk/src/strelka/channel.ts';
@@ -297,8 +300,9 @@ import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.j
     };
   }
   // mesh
-  function unpack(data, angle) {
-    const { count, size, parts } = geometry(data);
+  function unpack(data, angle, rise) {
+    const { count, size: shape, parts } = geometry(data);
+    const size = rise ? [shape[0], shape[1], rise] : shape;
     const max = Math.max(...size);
     const vertices = new Float32Array(7 * (count + 6));
     let write = 0;
@@ -789,7 +793,7 @@ void main(){
       };
       this.show(hasDistrict && this.contextView && !this.container.classList.contains('places'));
       try {
-        const mesh = study ? study(key, row) : await meshFor(key);
+        const mesh = study ? await study(key, row) : await meshFor(key);
         if (this.revision !== revision2) return;
         const engine = this.init();
         engine.upload(mesh);
@@ -829,6 +833,7 @@ void main(){
 
   // history
   var inspecting = 0;
+  var shownSummer = false;
   var storyIndex = -1;
   var storyEpoch = 0;
   var shownId = 0;
@@ -902,6 +907,7 @@ void main(){
       story.classList.add('essay');
       element('order-action').hidden = true;
       button('city-focus').hidden = true;
+      sightNote(element('strelka-reading'));
       element('story-type').textContent = entry.category;
       element('story-title').textContent = edition.models[key].name;
       element('duration').textContent = 'Иллюстрация вне карты';
@@ -931,7 +937,23 @@ void main(){
       else errorNotice(problem);
     }
   }
+  function summerForm(key) {
+    return renderer?.epochs.find(e => activeIn(years[e.index]))?.summer?.get(key);
+  }
+  async function summerPortrait(key) {
+    const angle = edition.models[key]?.view ?? -25;
+    if (key === 'bell-19') return unpack(await inflate('mesh-bell-19.bin'), angle, belfryHeight);
+    const form = summerForm(key);
+    if (!form) throw new Error('Модель 1911 года недоступна.');
+    return formPortrait(form, key === 'tikhon-house' ? -67 : angle);
+  }
   function studyFor(id, index) {
+    if (activeIn(years[index])) {
+      const key = place(id)[0];
+      const form = summerForm(key);
+      if (key === 'bell-19' || form?.complete || (form?.addition && key !== 'demidov-law'))
+        return summerPortrait;
+    }
     if (years[index] >= 2020 && id === plazaRow && place(id)[0] === plazaKey) return plazaPortrait;
     if (years[index] >= 2020 && id === sobinovaRow && place(id)[0] === sobinovaKey) return sobinovaPortrait;
     if (years[index] < 2026 && species.has(place(id)[0])) return treePortrait;
@@ -953,13 +975,32 @@ void main(){
       : item2[6] === 'survey'
         ? 'По контуру карты'
         : (edition.landscape[item2[6]]?.[2] ?? originNotes[item2[6]][0]);
-    element('story-type').textContent = `${category} · № ${id}`;
+    element('story-type').textContent = activeIn(years[index]) ? category : `${category} · № ${id}`;
     element('story-title').textContent = parish ? sobinovaTitle : study === plazaPortrait ? plazaTitle : label(item2);
     links(edition.related[model] ?? []);
     element('fact').textContent = fact;
     element('approximation').textContent = notes;
     element('duration').textContent = `В модели ${yearsOf(item2)}`;
     element('dimensions').textContent = info ? `Габариты модели ${info.size.map(num).join(' × ')} м.` : '';
+    const summer = activeIn(years[index]);
+    const sight = publicView(model, years[index]);
+    sightNote(element('strelka-reading'), sight, onFoot(screen.view) ? screen.view : undefined);
+    if (summer && (study === summerPortrait || replacements.has(model))) {
+      // The catalogue dimensions and floor counts describe a different phase.
+      element('dimensions').textContent = '';
+      if (model === 'bell-19') {
+        element('fact').textContent = 'Отдельную четырёхъярусную колокольню построили в 1833–1836 годах. В 1922 году с неё сбросили колокола, затем башню разобрали.';
+        element('approximation').textContent = 'Для лета 1911 года принята высота около 49 м. В другом описании указано около 55 м. Точки отсчёта неизвестны.';
+      } else if (model === 'chambers') {
+        element('approximation').textContent = 'Выше двух старых этажей видна надстройка 1832 года. Расположение труб и число проёмов со двора условны.';
+      } else if (model === 'pillar-1829') {
+        element('approximation').textContent = 'В описании указана высота ствола колонны в 17 аршин. Высоту пьедестала, сферы и орла оценили по снимкам.';
+      } else if (item2[6] === 'survey') {
+        if (sight?.model === model) element('story-title').textContent = sight.name;
+        element('fact').textContent = 'Застройка показана по планам и фотографиям разных лет.';
+        element('approximation').textContent = 'Размеры и внешний вид со двора приблизительны. Период показа в атласе относится к контуру застройки.';
+      }
+    }
     const target2 = element('references');
     sources(target2, refs);
     if (item2[8]) {
@@ -1011,7 +1052,8 @@ void main(){
     first.onclick = () => void tell(from);
     last.onclick = () => void tell(to);
     shownId = id;
-    void inspector.set(model, studyFor(id, index), id);
+    shownSummer = summer;
+    void inspector.set(model, study, id);
   }
   function scrub(i) {
     slider(historyBar, i);
@@ -1038,7 +1080,7 @@ void main(){
       const target2 = mapIndex(place(id), index);
       element('city-focus-label').textContent =
         target2 === index ? 'Показать на 3D-карте' : `Показать на 3D-карте · ${years[target2]} год`;
-      if (shownId !== id || inspector.study !== studyFor(id, index)) describe(id, index);
+      if (shownId !== id || shownSummer !== activeIn(date) || inspector.study !== studyFor(id, index)) describe(id, index);
       element('order-action').hidden = !relative || !reconstructionKey(edition, indexData, id);
       inspecting = id;
       storyIndex = index;
@@ -2509,6 +2551,14 @@ void main(){
       element('winter-places').hidden = year !== season;
       element('winter-notes').open = false;
       describeWinter(year === season ? winterLocation(screen.view, screen.layout) : undefined);
+      listSights(element('strelka-places'), year, onFoot(screen.view) ? screen.view : undefined, sight => {
+        if (!dialog('city-spots').open || !ready || years[chosen[active]] !== year) return;
+        stop();
+        const [x,y,heading,tilt] = sight.view;
+        dialog('city-spots').close();
+        go({ x,y,distance:60,heading,tilt,mode:'walk' }, true, sightRow(sight));
+        canvas.focus({ preventScroll:true });
+      });
       const places = element('street-places');
       const epoch = renderer?.epochs.find((e) => years[e.index] === year);
       const visits = renderer?.layers.get(epoch)?.street?.visits ?? [];
@@ -5082,6 +5132,7 @@ void main(){
       if (next.focus) focusModel(next.selected);
       else if (!same) streets = void 0;
       let airborne = false;
+      const before = [screen.view.x, screen.view.y];
       if (onFoot(screen.view) && !streets && !land(screen.view.mode)) {
         cancelInput();
         overview(screen.view);
@@ -5099,6 +5150,8 @@ void main(){
       if (!ready) return false;
       if (canvas.dataset.renderer) startup.ready(years[chosen[active]]);
       if (airborne) tip('Берег изменился. Камера поднялась над городом.');
+      else if (onFoot(screen.view) && (screen.view.x !== before[0] || screen.view.y !== before[1]))
+        tip('Участок недоступен. Показано ближайшее свободное место.');
       tick();
       return true;
     } catch {
@@ -5311,10 +5364,18 @@ void main(){
       void show(timed(chosen[active] === latest ? 0 : chosen[active] + 1));
     };
     setupPanel(
-      (view, streetVisit = false) => {
+      (view, streetVisit = false, selected = 0) => {
+        const {x,y} = view;
         screen.view = view;
-        screen.selected = 0;
-        if (streetVisit && !land('walk')) overview(screen.view);
+        screen.selected = selected;
+        if (streetVisit) {
+          if (!land('walk')) {
+            overview(screen.view);
+            tip('Рядом нет свободного места для всех выбранных лет. Показан вид сверху.');
+          } else if (x !== view.x || y !== view.y) {
+            tip('На этой точке нет опоры. Показано ближайшее свободное место.');
+          }
+        }
         move();
       },
       (split2) => {
@@ -5370,6 +5431,11 @@ void main(){
       });
     }
   }
+  function sightRow(sight) {
+    if (!sight.model) return 0;
+    const id = edition.sites[sight.model]?.row ?? world?.summerRows.get(sight.model);
+    return id && place(id)[0] === sight.model && present(id, 1911) ? id : 0;
+  }
   var navigation = 0;
   var closing = Promise.resolve();
   async function navigate(hash) {
@@ -5396,6 +5462,11 @@ void main(){
     const [left, right] = (state.get('compare') ?? '1010,2026').split(',').map(Number);
     restoreComparison(left, right, state.get('active') === 'a' ? 'a' : 'b');
     const garden = state.get('garden');
+    const sight = !garden && !state.has('focus') && !state.has('winter') &&
+      readSight(state,state.has('object')?'object':'strelka');
+    if (sight && !state.has('camera')) {
+      state.set('camera',[sight.x,sight.y,60,sight.heading,sight.tilt,1].join(','));
+    }
     let year = Number(state.get('year'));
     if (!state.has('year') && Object.hasOwn(edition.december, state.get('winter'))) year = season;
     if (garden && Object.hasOwn(edition.landscape, garden)) {
@@ -5421,6 +5492,20 @@ void main(){
       return loading;
     }
     if (!(await loading) || request2 !== navigation) return;
+    if (sight && activeIn(years[chosen[active]])) {
+      const row = sightRow(sight.sight);
+      if (row) return openStory(row,chosen[active]);
+      button('city-places').click();
+      openReading(element('strelka-places'),sight.sight);
+      const spot = bookmark();
+      spot.set('year','1911');
+      spot.set('strelka',sight.sight.key);
+      address(spot);
+      dialog('city-spots').addEventListener('close',()=>{
+        if (request2 === navigation && !dialog('city-spots').open) address();
+      }, { once:true });
+      return;
+    }
     const obj = state.get('object') ?? hash;
     const id = Object.hasOwn(edition.sites, obj) ? edition.sites[obj].row : Number(obj);
     if (Object.hasOwn(edition.essays, obj)) await openEssay(obj);

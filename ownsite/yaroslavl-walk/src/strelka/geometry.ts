@@ -16,6 +16,9 @@ export function shade(c: Vec, t: number): Vec {
 
 export class Mesh {
   private readonly vertices: number[] = [];
+  get count() {
+    return this.vertices.length / stride;
+  }
   get data() {
     return new Float32Array(this.vertices);
   }

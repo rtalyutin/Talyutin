@@ -1,0 +1,54 @@
+[
+  { "key": "sandbank", "model": null, "name": "Нижняя коса", "view": [961, -640, 82, 12] },
+  { "key": "riverside-stair", "model": null, "name": "Спуск к подножию мыса", "view": [873, -404, -42, -7] },
+  {
+    "key": "volga-rail",
+    "model": "volga-rail",
+    "name": "Волжский склон и ограда",
+    "view": [809, -309, 14, 0]
+  },
+  {
+    "key": "rubleny",
+    "model": "rubleny",
+    "name": "Которосль у Николы Рубленого",
+    "view": [459, -293, 71, -9]
+  },
+  {
+    "key": "demidov-law",
+    "model": "demidov-law",
+    "name": "Демидовский лицей со стороны сада",
+    "view": [775, -371, -32, -7]
+  },
+  { "key": "usp-19", "model": "usp-19", "name": "Соборная площадь", "view": [721.78, -345.88, 0.08, -0.75] },
+  {
+    "key": "chambers",
+    "model": "chambers",
+    "name": "Соборный дом и Златоуст",
+    "view": [748, -210, -24, -10]
+  },
+  {
+    "key": "tikhon-house",
+    "model": "tikhon-house",
+    "name": "Дом причта на Волжской набережной",
+    "view": [733, -100, -109.92, -18]
+  },
+  {
+    "key": "volga-stone",
+    "model": "volga-stone",
+    "name": "Под аркой Волжского моста",
+    "view": [667, -27, 64, -5]
+  },
+  {
+    "key": "pillar-1829",
+    "model": "pillar-1829",
+    "name": "Демидовский сад и столп",
+    "view": [510, -93, -38, -7]
+  },
+  {
+    "key": "real-school",
+    "model": "house-r13085409",
+    "name": "Реальное училище за садом",
+    "view": [452.96, -78.1, -127.85, -21]
+  },
+  { "key": "opposite-bank", "model": null, "name": "Волга и Заволжская сторона", "view": [922, -440, 65, 2] }
+]

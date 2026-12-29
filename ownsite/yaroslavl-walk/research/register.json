@@ -4517,6 +4517,7 @@
     "D01": {
       "title": "План Ярославля с нумерацией домов",
       "holder": "commons.wikimedia.org",
+      "author": "А. Я. Разроднов, издатель",
       "url": "https://commons.wikimedia.org/wiki/File:Yaroslavl_(Razdornov)_1911.jpg",
       "date": "1911 · издание А. Я. Разроднова",
       "signature": "Yaroslavl_(Razdornov)_1911.jpg · К-6, И-6, З-5"
@@ -4524,6 +4525,7 @@
     "D02": {
       "title": "Экскурсионный план Ярославля",
       "holder": "commons.wikimedia.org",
+      "author": "Б. К. Гиндце, по карточке листа",
       "url": "https://commons.wikimedia.org/wiki/File:Yaroslavl_1913.jpg",
       "date": "1913 · «Спутник экскурсанта», № 5",
       "signature": "Yaroslavl_1913.jpg"
@@ -4531,6 +4533,7 @@
     "D26@2": {
       "title": "План Ярославля в издании ГАЯО",
       "holder": "imap.corp.yararchive.ru",
+      "author": "не установлен",
       "url": "https://imap.corp.yararchive.ru/elib/%D0%BA%D0%BD%D0%B8%D0%B3%D0%B8/1914-1918.pdf#page=2",
       "date": "1913 · PDF, страница 2",
       "signature": "Картографическая вкладка, PDF 2"
@@ -4538,6 +4541,7 @@
     "RB01p@257": {
       "title": "Ярославль в его прошлом и настоящем : исторический очерк-путеводитель",
       "holder": "Научная библиотека Русского географического общества",
+      "author": "Ярославская экскурсионная комиссия",
       "url": "https://elib.rgo.ru/bitstream/123456789/237249/1/00001501_Yarosl%d0%b0vl%60%20v%20ego%20proshlom%20i%20n%d0%b0stoyashchem%20%5bTekst%5d%20.pdf#page=257",
       "date": "1913",
       "signature": "Печатные с. 109–111, 113, однодневный маршрут на с. 1 приложения. PDF 121–123, 125, 247, 255, 257"
@@ -4545,6 +4549,7 @@
     "P11": {
       "title": "Правый берег Волги и дрова на песке",
       "holder": "PastVu № 213423",
+      "author": "С. М. Прокудин-Горский.",
       "url": "https://pastvu.com/p/213423",
       "date": "1910",
       "signature": "PastVu № 213423"
@@ -4552,6 +4557,7 @@
     "RB13p@92": {
       "title": "Сведения об уровне воды на внутренних водных путях России по набл. на водомерных постах с 1901 по 1910 г. Т. 9 : Бассейн Каспийского моря. Текст и таблицы",
       "holder": "Научная библиотека Русского географического общества",
+      "author": "Министерство путей сообщения, отдел внутренних водных путей",
       "url": "https://elib.rgo.ru/bitstream/123456789/228853/1/11245_Svedeniya%20ob%20urovne%20vody%20na%20vnutrennih%20vodnyh%20puty_1.pdf#page=92",
       "date": "1915",
       "signature": "Том IX. Бассейн Каспийского моря. Текст и таблицы, часть 1. С. XII, XXVII, CVI–CVII, 105–107. PDF 20, 35, 92, 128, 232–234"
@@ -4559,6 +4565,7 @@
     "RB13p@233": {
       "title": "Сведения об уровне воды на внутренних водных путях России по набл. на водомерных постах с 1901 по 1910 г. Т. 9 : Бассейн Каспийского моря. Текст и таблицы",
       "holder": "Научная библиотека Русского географического общества",
+      "author": "Министерство путей сообщения, отдел внутренних водных путей",
       "url": "https://elib.rgo.ru/bitstream/123456789/228853/1/11245_Svedeniya%20ob%20urovne%20vody%20na%20vnutrennih%20vodnyh%20puty_1.pdf#page=233",
       "date": "1915",
       "signature": "Том IX. Бассейн Каспийского моря. Текст и таблицы, часть 1. С. XII, XXVII, CVI–CVII, 105–107. PDF 20, 35, 92, 128, 232–234"
@@ -4566,6 +4573,7 @@
     "D08": {
       "title": "Ярославский ЦГМС. История наблюдений",
       "holder": "www.yacgms.ru",
+      "author": "не установлен",
       "url": "https://www.yacgms.ru/150-let-s-nachala-gidrologicheskih-nabljudenij-v-yaroslavskoj-oblasti/",
       "date": "Пост открыт 4 августа 1876 года",
       "signature": "Пост открыт 4 августа 1876 года"
@@ -4573,6 +4581,7 @@
     "D04@56": {
       "title": "Н. В. Дутов. История и топонимика улиц и площадей",
       "holder": "cito-web.yspu.org",
+      "author": "Н. В. Дутов",
       "url": "https://cito-web.yspu.org/rio/2012/2012-1-10.pdf#page=56",
       "date": "ЯГПУ, 2012 · с. 50–58",
       "signature": "ЯГПУ, 2012 · с. 50–58"
@@ -4580,6 +4589,7 @@
     "M23": {
       "title": "Берег, Стрелка и лицей",
       "holder": "Ярославский музей-заповедник",
+      "author": "А. Н. Никанорова",
       "url": "https://yarkremlin.ru/lp/yaroslavl_100_let_nazad/",
       "date": "Начало XX века",
       "signature": "Файл 23 в D05, инвентарный № неизвестен"
@@ -4587,6 +4597,7 @@
     "E05@10": {
       "title": "Из истории городского управления. XXVI. Вахромеев Иван Александрович",
       "holder": "ГАЯО",
+      "author": "Д. С. Корнева",
       "url": "https://www.yararchive.ru/elib/%D0%BA%D0%BD%D0%B8%D0%B3%D0%B8/%D0%98%D0%B7%20%D0%B8%D1%81%D1%82%D0%BE%D1%80%D0%B8%D0%B8%20%D0%B3%D0%BE%D1%80%D0%BE%D0%B4%D1%81%D0%BA%D0%BE%D0%B3%D0%BE%20%D1%83%D0%BF%D1%80%D0%B0%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D1%8F%20%D0%AF%D1%80%D0%BE%D1%81%D0%BB%D0%B0%D0%B2%D0%BB%D1%8F/26-vakhrameev.pdf#page=10",
       "date": "1882 и 1900, приложения",
       "signature": "С. 9–10. Ф. 509. Оп. 1. Д. 232. Л. 1–2 об., 5, 16–16 об., 19, 21. Ф. 509. Оп. 1а. Д. 4. Л. 5–5 об. С. 29–31. Ф. 137. Оп. 1. Д. 1254. Л. 17–19"
@@ -4594,6 +4605,7 @@
     "P05": {
       "title": "Откос и сад за лицеем",
       "holder": "PastVu № 1581439",
+      "author": "А.Н.Никанорова",
       "url": "https://pastvu.com/p/1581439",
       "date": "1900—1904",
       "signature": "PastVu № 1581439"
@@ -4601,6 +4613,7 @@
     "D03@180": {
       "title": "Н. Н. Воронин. Раскопки в Ярославле",
       "holder": "heritage-institute.ru",
+      "author": "Н. Н. Воронин, рис. 2 по материалам ЯОКМ",
       "url": "https://heritage-institute.ru/wp-content/uploads/library_elibs/08-1853-1.pdf#page=180",
       "date": "С. 178–179, рис. 2 · PDF 179–180",
       "signature": "Рис. 2, печ. с. 179, PDF 180"
@@ -4608,6 +4621,7 @@
     "W09": {
       "title": "Выгрузка дров",
       "holder": "Wikimedia Commons",
+      "author": "С. М. Прокудин-Горский",
       "url": "https://commons.wikimedia.org/wiki/File:JOF009-Volga-Yaroslavl.jpg",
       "date": "1910",
       "signature": "JOF009-Volga-Yaroslavl.jpg"
@@ -4615,6 +4629,7 @@
     "P12": {
       "title": "Выгрузка дров на Волге",
       "holder": "PastVu № 218746",
+      "author": "С.М.Прокудин-Горский",
       "url": "https://pastvu.com/p/218746",
       "date": "1910",
       "signature": "PastVu № 218746"
@@ -4622,6 +4637,7 @@
     "G01": {
       "title": "Рубленый город с Волги",
       "holder": "ГАЯО, публикация D31",
+      "author": "Требует проверки",
       "url": "https://www.yararchive.ru/publications/details/429/",
       "date": "Конец XIX — начало XX века",
       "signature": "АВД П1-1203"
@@ -4629,6 +4645,7 @@
     "RB02p@101": {
       "title": "Ярославль : путеводитель по г. Ярославлю с планом города и родословными таблицами князей ярославских",
       "holder": "Научная библиотека Русского географического общества",
+      "author": "А. А. Титов",
       "url": "https://elib.rgo.ru/bitstream/123456789/213318/1/10000138_Titov%2c%20Andrey%20Aleksandrovich%20%281844-1911%29.%20Yaroslav.pdf#page=101",
       "date": "1883",
       "signature": "Печатная с. 99, PDF 101"
@@ -4636,6 +4653,7 @@
     "D04@8": {
       "title": "Н. В. Дутов. История и топонимика улиц и площадей",
       "holder": "cito-web.yspu.org",
+      "author": "Н. В. Дутов",
       "url": "https://cito-web.yspu.org/rio/2012/2012-1-10.pdf#page=8",
       "date": "ЯГПУ, 2012 · с. 50–58",
       "signature": "ЯГПУ, 2012 · с. 50–58"
@@ -4643,6 +4661,7 @@
     "G02": {
       "title": "Мост и верх башни",
       "holder": "ГАЯО, публикация D11",
+      "author": "Требует проверки",
       "url": "https://www.yararchive.ru/publications/details/506/",
       "date": "Начало XX века",
       "signature": "АВД П3-1243"
@@ -4650,6 +4669,7 @@
     "M22": {
       "title": "Волжская набережная",
       "holder": "Ярославский музей-заповедник",
+      "author": "Уточнить у музея",
       "url": "https://yarkremlin.ru/lp/yaroslavl_100_let_nazad/",
       "date": "Начало XX века",
       "signature": "Файл 22 в D05, инвентарный № неизвестен"
@@ -4657,6 +4677,7 @@
     "RB01p@121": {
       "title": "Ярославль в его прошлом и настоящем : исторический очерк-путеводитель",
       "holder": "Научная библиотека Русского географического общества",
+      "author": "Ярославская экскурсионная комиссия",
       "url": "https://elib.rgo.ru/bitstream/123456789/237249/1/00001501_Yarosl%d0%b0vl%60%20v%20ego%20proshlom%20i%20n%d0%b0stoyashchem%20%5bTekst%5d%20.pdf#page=121",
       "date": "1913",
       "signature": "Печатные с. 109–111, 113, однодневный маршрут на с. 1 приложения. PDF 121–123, 125, 247, 255, 257"
@@ -4664,6 +4685,7 @@
     "P31": {
       "title": "Никола Рубленый с запада, дом причта и дорога",
       "holder": "PastVu",
+      "author": "не установлен",
       "url": "https://pastvu.com/p/214435",
       "date": "1900—1910",
       "signature": "PastVu № 214435"
@@ -4671,6 +4693,7 @@
     "E01@50": {
       "title": "Краткие сведения о монастырях и церквах Ярославской епархии",
       "holder": "ГАЯО",
+      "author": "К. Г. Рыбин по описанию РГБ LT010, личное имя на титуле не напечатано",
       "url": "https://www.yararchive.ru/elib/%D0%BA%D0%BD%D0%B8%D0%B3%D0%B8/churches-1908.pdf#page=50",
       "date": "1908",
       "signature": "Ярославль, Типография Губернской земской управы, печ. с. 19–31, 40–41, PDF 40–52, 61–62"
@@ -4678,6 +4701,7 @@
     "D16g3": {
       "title": "Которосльная набережная. В центре - церковь Николы в рубленом городе. Вид с запада. Фото начала ХХ в.",
       "holder": "yarwiki.ru",
+      "author": "не установлен",
       "url": "https://yarwiki.ru/article/152/cerkov-nikoly-v-rublenom-gorode-yaroslavl",
       "date": "начала ХХ в.",
       "signature": "начала ХХ в."
@@ -4685,6 +4709,7 @@
     "S04": {
       "title": "Никола Рубленый",
       "holder": "Соборы.ру № 570822",
+      "author": "Требует проверки",
       "url": "https://sobory.ru/photo/570822",
       "date": "1909–1910",
       "signature": "Соборы.ру № 570822"
@@ -4692,6 +4717,7 @@
     "A06_5553": {
       "title": "Фото начала ХХ в. Дом Введенских слева внизу и справа с края",
       "holder": "ГАЯО, публикация A06",
+      "author": "не установлен",
       "url": "https://www.yararchive.ru/publications/details/433/",
       "date": "начала ХХ в.",
       "signature": "ГАЯО. Архивохранилище АВД. Н0-1987, Н0-11245"
@@ -4699,6 +4725,7 @@
     "RB01p@247": {
       "title": "Ярославль в его прошлом и настоящем : исторический очерк-путеводитель",
       "holder": "Научная библиотека Русского географического общества",
+      "author": "Ярославская экскурсионная комиссия",
       "url": "https://elib.rgo.ru/bitstream/123456789/237249/1/00001501_Yarosl%d0%b0vl%60%20v%20ego%20proshlom%20i%20n%d0%b0stoyashchem%20%5bTekst%5d%20.pdf#page=247",
       "date": "1913",
       "signature": "Печатные с. 109–111, 113, однодневный маршрут на с. 1 приложения. PDF 121–123, 125, 247, 255, 257"
@@ -4706,6 +4733,7 @@
     "D22": {
       "title": "Соборная площадь. Рабочий план",
       "holder": "github.com",
+      "author": "не установлен",
       "url": "https://github.com/rtalyutin/Talyutin/blob/b16a3189116d6d0beb063e2e75c5b56b5cde762d/ownsite/docs/strelka-1911-plan.md",
       "date": "Проект · версия b16a318",
       "signature": "Проект · версия b16a318"
@@ -4713,6 +4741,7 @@
     "W33": {
       "title": "Которосль с железнодорожного моста",
       "holder": "Wikimedia Commons",
+      "author": "С. М. Прокудин-Горский",
       "url": "https://commons.wikimedia.org/wiki/File:JOF033-Yaroslavl-Korotosl.jpg",
       "date": "1910",
       "signature": "JOF033-Yaroslavl-Korotosl.jpg"
@@ -4720,6 +4749,7 @@
     "SI281868": {
       "title": "Домовая церковь Александра Невского при Демидовском юридическом лицее · Фото из книги Демьянов Г.П. \"Волга и Кама. Путеводитель\" Нижн. Новг.1908",
       "holder": "Соборы.ру",
+      "author": "не установлен",
       "url": "https://sobory.ru/photo/281868",
       "date": "1908",
       "signature": "Соборы.ру № 281868"
@@ -4727,6 +4757,7 @@
     "W00": {
       "title": "Демидовский юридический лицей",
       "holder": "Wikimedia Commons",
+      "author": "С. М. Прокудин-Горский",
       "url": "https://commons.wikimedia.org/wiki/File:Demidov_Juridical_Lyceum_01.jpg",
       "date": "1910",
       "signature": "Demidov_Juridical_Lyceum_01.jpg"
@@ -4734,6 +4765,7 @@
     "P03": {
       "title": "Лицей с другого конца портика",
       "holder": "PastVu № 209403",
+      "author": "А.В.Работнов",
       "url": "https://pastvu.com/p/209403",
       "date": "1900—1910",
       "signature": "PastVu № 209403"
@@ -4741,6 +4773,7 @@
     "D23": {
       "title": "Реестр действующей сцены",
       "holder": "github.com",
+      "author": "не установлен",
       "url": "https://github.com/rtalyutin/Talyutin/blob/b16a3189116d6d0beb063e2e75c5b56b5cde762d/ownsite/yaroslavl-city/edition.json",
       "date": "Проект · версия b16a318",
       "signature": "Проект · версия b16a318"
@@ -4748,6 +4781,7 @@
     "SI251943": {
       "title": "Домовая церковь Александра Невского при Демидовском юридическом лицее · Фото из журнала \"Зодчий\"",
       "holder": "Соборы.ру",
+      "author": "не установлен",
       "url": "https://sobory.ru/photo/251943",
       "date": "1911",
       "signature": "Соборы.ру № 251943"
@@ -4755,6 +4789,7 @@
     "P04": {
       "title": "Лицей от нижнего берега",
       "holder": "PastVu № 556442",
+      "author": "Автор не указан",
       "url": "https://pastvu.com/p/556442",
       "date": "1894—1904",
       "signature": "PastVu № 556442"
@@ -4762,6 +4797,7 @@
     "H008": {
       "title": "Рубленый город. План земли Демидовского училища и окружающих строений",
       "holder": "Wikimedia Commons",
+      "author": "не установлен",
       "url": "https://commons.wikimedia.org/wiki/File:%D0%A0%D1%83%D0%B1%D0%B3%D0%BE%D1%80%D0%BE%D0%B4.jpg",
       "date": "circa 1813 по карточке. На листе 1825 года",
       "signature": "Рубгород.jpg · Т. А. Рутман, Храмы и святыни Ярославля, 2005, с. 40"
@@ -4769,6 +4805,7 @@
     "E01@40": {
       "title": "Краткие сведения о монастырях и церквах Ярославской епархии",
       "holder": "ГАЯО",
+      "author": "К. Г. Рыбин по описанию РГБ LT010, личное имя на титуле не напечатано",
       "url": "https://www.yararchive.ru/elib/%D0%BA%D0%BD%D0%B8%D0%B3%D0%B8/churches-1908.pdf#page=40",
       "date": "1908",
       "signature": "Ярославль, Типография Губернской земской управы, печ. с. 19–31, 40–41, PDF 40–52, 61–62"
@@ -4776,6 +4813,7 @@
     "SJ45186": {
       "title": "Ярославль, Собор Успения Пресвятой Богородицы (старый)",
       "holder": "Соборы.ру",
+      "author": "коллективная карточка",
       "url": "https://sobory.ru/article/?object=45186",
       "date": "",
       "signature": "Соборы.ру, объект 45186"
@@ -4783,6 +4821,7 @@
     "SI531458": {
       "title": "Собор Успения Пресвятой Богородицы (старый) · Вид с востока. Фото 1890-х гг из коллекции ГНИМА",
       "holder": "Соборы.ру",
+      "author": "не установлен",
       "url": "https://sobory.ru/photo/531458",
       "date": "1890-е",
       "signature": "Соборы.ру № 531458"
@@ -4790,6 +4829,7 @@
     "W15": {
       "title": "Собор и колокольня",
       "holder": "Wikimedia Commons",
+      "author": "С. М. Прокудин-Горский",
       "url": "https://commons.wikimedia.org/wiki/File:JOF015-Dormition-Cathedral-Yaroslavl.jpg",
       "date": "1910",
       "signature": "JOF015-Dormition-Cathedral-Yaroslavl.jpg"
@@ -4797,6 +4837,7 @@
     "W16": {
       "title": "Успенский собор",
       "holder": "Wikimedia Commons",
+      "author": "С. М. Прокудин-Горский",
       "url": "https://commons.wikimedia.org/wiki/File:JOF016-Dormition-Cathedral-Yaroslavl.jpg",
       "date": "1910",
       "signature": "JOF016-Dormition-Cathedral-Yaroslavl.jpg"
@@ -4804,6 +4845,7 @@
     "Y01": {
       "title": "Общий вид собора",
       "holder": "Яркипедия · D14",
+      "author": "Требует проверки",
       "url": "https://yarwiki.ru/article/165/sobor-uspenskij-v-yaroslavle",
       "date": "Дату уточнить",
       "signature": "см. карточку"
@@ -4811,6 +4853,7 @@
     "P15": {
       "title": "Демидовский сквер с колокольни",
       "holder": "PastVu № 882741",
+      "author": "Автор не указан в карточке",
       "url": "https://pastvu.com/p/882741",
       "date": "1911",
       "signature": "РЯМЗ КП-42931 · Госкаталог 14687474"
@@ -4818,6 +4861,7 @@
     "S02": {
       "title": "Соборная площадь и Златоуст",
       "holder": "Соборы.ру № 381344",
+      "author": "Требует проверки",
       "url": "https://sobory.ru/photo/381344",
       "date": "Начало XX века",
       "signature": "Соборы.ру № 381344"
@@ -4825,6 +4869,7 @@
     "E01@41": {
       "title": "Краткие сведения о монастырях и церквах Ярославской епархии",
       "holder": "ГАЯО",
+      "author": "К. Г. Рыбин по описанию РГБ LT010, личное имя на титуле не напечатано",
       "url": "https://www.yararchive.ru/elib/%D0%BA%D0%BD%D0%B8%D0%B3%D0%B8/churches-1908.pdf#page=41",
       "date": "1908",
       "signature": "Ярославль, Типография Губернской земской управы, печ. с. 19–31, 40–41, PDF 40–52, 61–62"
@@ -4832,6 +4877,7 @@
     "D31": {
       "title": "ГАЯО. Волжская набережная, 1",
       "holder": "www.yararchive.ru",
+      "author": "не установлен",
       "url": "https://www.yararchive.ru/publications/details/429/",
       "date": "Соборный дом · П1-1203",
       "signature": "Соборный дом · П1-1203"
@@ -4839,6 +4885,7 @@
     "D12": {
       "title": "Митрополичьи палаты в Ярославле",
       "holder": "yarwiki.ru",
+      "author": "не установлен",
       "url": "https://yarwiki.ru/article/2076/mitropolichi-palaty-v-yaroslavle",
       "date": "Перестройка 1831 года, опись 1870 года",
       "signature": "Перестройка 1831 года, опись 1870 года"
@@ -4846,6 +4893,7 @@
     "S01": {
       "title": "Златоуст и Ильинско-Тихоновская церковь",
       "holder": "Соборы.ру № 381343",
+      "author": "Требует проверки",
       "url": "https://sobory.ru/photo/381343",
       "date": "Начало XX века",
       "signature": "Соборы.ру № 381343"
@@ -4853,6 +4901,7 @@
     "S03": {
       "title": "Златоуст в Рубленом городе",
       "holder": "Соборы.ру № 247594",
+      "author": "Требует проверки",
       "url": "https://sobory.ru/photo/247594",
       "date": "Начало XX века",
       "signature": "Соборы.ру № 247594"
@@ -4860,6 +4909,7 @@
     "SS003": {
       "title": "Златоуст с площади, каменные опоры с решётками и проход",
       "holder": "Соборы.ру",
+      "author": "С. М. Прокудин-Горский по карточке",
       "url": "https://sobory.ru/photo/247595",
       "date": "1 июля 1910",
       "signature": "Соборы.ру № 247595"
@@ -4867,6 +4917,7 @@
     "E01@45": {
       "title": "Краткие сведения о монастырях и церквах Ярославской епархии",
       "holder": "ГАЯО",
+      "author": "К. Г. Рыбин по описанию РГБ LT010, личное имя на титуле не напечатано",
       "url": "https://www.yararchive.ru/elib/%D0%BA%D0%BD%D0%B8%D0%B3%D0%B8/churches-1908.pdf#page=45",
       "date": "1908",
       "signature": "Ярославль, Типография Губернской земской управы, печ. с. 19–31, 40–41, PDF 40–52, 61–62"
@@ -4874,6 +4925,7 @@
     "SS001": {
       "title": "Иоанн Златоуст в Рубленом городе. Описание и история",
       "holder": "Соборы.ру",
+      "author": "коллективная карточка",
       "url": "https://sobory.ru/article/?object=35020",
       "date": "1781, печать 1874",
       "signature": "объект 35020, публикация текста В. Лествицына, ЯЕВ № 38 от 18.09.1874, неоф. ч."
@@ -4881,6 +4933,7 @@
     "G03": {
       "title": "Проект дома причта",
       "holder": "ГАЯО, публикация D06",
+      "author": "А. А. Никифоров",
       "url": "https://www.yararchive.ru/publications/details/430/",
       "date": "1902",
       "signature": "Ф. 509. Оп. 1. Д. 3383. Л. 4"
@@ -4888,6 +4941,7 @@
     "D06": {
       "title": "ГАЯО. Волжская набережная, 3",
       "holder": "www.yararchive.ru",
+      "author": "не установлен",
       "url": "https://www.yararchive.ru/publications/details/430/",
       "date": "1902 · ф. 509, оп. 1, д. 3383",
       "signature": "1902 · ф. 509, оп. 1, д. 3383"
@@ -4895,6 +4949,7 @@
     "E01@46": {
       "title": "Краткие сведения о монастырях и церквах Ярославской епархии",
       "holder": "ГАЯО",
+      "author": "К. Г. Рыбин по описанию РГБ LT010, личное имя на титуле не напечатано",
       "url": "https://www.yararchive.ru/elib/%D0%BA%D0%BD%D0%B8%D0%B3%D0%B8/churches-1908.pdf#page=46",
       "date": "1908",
       "signature": "Ярославль, Типография Губернской земской управы, печ. с. 19–31, 40–41, PDF 40–52, 61–62"
@@ -4902,6 +4957,7 @@
     "P07": {
       "title": "У портика Ильинско-Тихоновской церкви",
       "holder": "PastVu № 970850",
+      "author": "Автор не указан",
       "url": "https://pastvu.com/p/970850",
       "date": "1909—1910",
       "signature": "ГНИМА ОФ-5101/145 · Госкаталог 9325148"
@@ -4909,6 +4965,7 @@
     "D17g2": {
       "title": "Ильинско-Тихоновская церковь в Ярославле. Фото С.М.Прокудина-Горского",
       "holder": "yarwiki.ru",
+      "author": "С. М. Прокудин-Горский, атрибуция издания",
       "url": "https://yarwiki.ru/article/144/cerkov-ilinsko-tihonovskaya-v-yaroslavle",
       "date": "без уверенной даты",
       "signature": "см. подпись"
@@ -4916,6 +4973,7 @@
     "E01@47": {
       "title": "Краткие сведения о монастырях и церквах Ярославской епархии",
       "holder": "ГАЯО",
+      "author": "К. Г. Рыбин по описанию РГБ LT010, личное имя на титуле не напечатано",
       "url": "https://www.yararchive.ru/elib/%D0%BA%D0%BD%D0%B8%D0%B3%D0%B8/churches-1908.pdf#page=47",
       "date": "1908",
       "signature": "Ярославль, Типография Губернской земской управы, печ. с. 19–31, 40–41, PDF 40–52, 61–62"
@@ -4923,6 +4981,7 @@
     "G04": {
       "title": "Фасад и план моста и башни",
       "holder": "ГАЯО, публикация D11",
+      "author": "Требует проверки",
       "url": "https://www.yararchive.ru/publications/details/506/",
       "date": "1842",
       "signature": "АВД П1-14358"
@@ -4930,6 +4989,7 @@
     "H038t": {
       "title": "Арсенальная башня у спуска, три оси и суда",
       "holder": "Wikimedia Commons",
+      "author": "не установлен",
       "url": "https://commons.wikimedia.org/wiki/File:Yaroslavl-Arsenalnaya_bashnya.jpg",
       "date": "before 1917",
       "signature": "Yaroslavl-Arsenalnaya_bashnya.jpg"
@@ -4937,6 +4997,7 @@
     "RB01p@122": {
       "title": "Ярославль в его прошлом и настоящем : исторический очерк-путеводитель",
       "holder": "Научная библиотека Русского географического общества",
+      "author": "Ярославская экскурсионная комиссия",
       "url": "https://elib.rgo.ru/bitstream/123456789/237249/1/00001501_Yarosl%d0%b0vl%60%20v%20ego%20proshlom%20i%20n%d0%b0stoyashchem%20%5bTekst%5d%20.pdf#page=122",
       "date": "1913",
       "signature": "Печатные с. 109–111, 113, однодневный маршрут на с. 1 приложения. PDF 121–123, 125, 247, 255, 257"
@@ -4944,6 +5005,7 @@
     "RB01p@123": {
       "title": "Ярославль в его прошлом и настоящем : исторический очерк-путеводитель",
       "holder": "Научная библиотека Русского географического общества",
+      "author": "Ярославская экскурсионная комиссия",
       "url": "https://elib.rgo.ru/bitstream/123456789/237249/1/00001501_Yarosl%d0%b0vl%60%20v%20ego%20proshlom%20i%20n%d0%b0stoyashchem%20%5bTekst%5d%20.pdf#page=123",
       "date": "1913",
       "signature": "Печатные с. 109–111, 113, однодневный маршрут на с. 1 приложения. PDF 121–123, 125, 247, 255, 257"
@@ -4951,6 +5013,7 @@
     "RB03p@88": {
       "title": "Ярославль, Романов-Борисоглебск, Углич",
       "holder": "Научная библиотека Русского географического общества",
+      "author": "Ю. И. Шамурин",
       "url": "https://elib.rgo.ru/bitstream/123456789/217217/1/RuPRLIB12084176.PDF#page=88",
       "date": "1912",
       "signature": "А28 1/2/Ш 19-093794185, с. 52–53, PDF 88–89"
@@ -4958,6 +5021,7 @@
     "D11": {
       "title": "ГАЯО. Волжская набережная, 2а",
       "holder": "www.yararchive.ru",
+      "author": "не установлен",
       "url": "https://www.yararchive.ru/publications/details/506/",
       "date": "Арсенальная башня и Волжский мост",
       "signature": "Арсенальная башня и Волжский мост"
@@ -4965,6 +5029,7 @@
     "G05": {
       "title": "Мост, чертёж обмеров I",
       "holder": "ГАЯО, публикация D11",
+      "author": "Требует проверки",
       "url": "https://www.yararchive.ru/publications/details/506/",
       "date": "1961",
       "signature": "Р-863. Оп. 1. Д. 358. Л. 3, проверить порядок листов"
@@ -4972,6 +5037,7 @@
     "G06": {
       "title": "Мост, чертёж обмеров II",
       "holder": "ГАЯО, публикация D11",
+      "author": "Требует проверки",
       "url": "https://www.yararchive.ru/publications/details/506/",
       "date": "1961",
       "signature": "Р-863. Оп. 1. Д. 358. Л. 3–5, комплект"
@@ -4979,6 +5045,7 @@
     "P16": {
       "title": "Реальное училище и бульвар",
       "holder": "PastVu № 211994",
+      "author": "Никанорова",
       "url": "https://pastvu.com/p/211994",
       "date": "1911",
       "signature": "PastVu № 211994"
@@ -4986,6 +5053,7 @@
     "W35": {
       "title": "Вид с соборной колокольни",
       "holder": "Wikimedia Commons",
+      "author": "Автор не указан",
       "url": "https://commons.wikimedia.org/wiki/File:1900_Плацпарадная_площадь,_Ярославль.jpg",
       "date": "Около 1900",
       "signature": "1900_Плацпарадная_площадь,_Ярославль.jpg"
@@ -4993,6 +5061,7 @@
     "RB01p@125": {
       "title": "Ярославль в его прошлом и настоящем : исторический очерк-путеводитель",
       "holder": "Научная библиотека Русского географического общества",
+      "author": "Ярославская экскурсионная комиссия",
       "url": "https://elib.rgo.ru/bitstream/123456789/237249/1/00001501_Yarosl%d0%b0vl%60%20v%20ego%20proshlom%20i%20n%d0%b0stoyashchem%20%5bTekst%5d%20.pdf#page=125",
       "date": "1913",
       "signature": "Печатные с. 109–111, 113, однодневный маршрут на с. 1 приложения. PDF 121–123, 125, 247, 255, 257"
@@ -5000,6 +5069,7 @@
     "P29": {
       "title": "Городской Ильинский сад, памятник П.Г.Демидову",
       "holder": "PastVu № 214074",
+      "author": "А.Н.Никанорова",
       "url": "https://pastvu.com/p/214074",
       "date": "1900—1903",
       "signature": "PastVu № 214074"
@@ -5007,6 +5077,7 @@
     "P14": {
       "title": "Ильинский сад от фонтана",
       "holder": "PastVu № 555971",
+      "author": "А.Н. Никанорова",
       "url": "https://pastvu.com/p/555971",
       "date": "1900—1903",
       "signature": "PastVu № 555971"
@@ -5014,6 +5085,7 @@
     "A05_5545": {
       "title": "Соборная площадь. Фото нач. ХХ в. Дом соборных сторожей и звонарей виден справа от колокольни",
       "holder": "ГАЯО, публикация A05",
+      "author": "не установлен",
       "url": "https://www.yararchive.ru/publications/details/432/",
       "date": "нач. ХХ в.",
       "signature": "ГАЯО. Архивохранилище АВД. Оп. П1. Ед. хр. 1190."
@@ -5021,6 +5093,7 @@
     "E04@12": {
       "title": "Из истории городского управления. XXIX. Чистяков Дмитрий Иванович",
       "holder": "ГАЯО",
+      "author": "ГАЯО",
       "url": "https://www.yararchive.ru/elib/%D0%BA%D0%BD%D0%B8%D0%B3%D0%B8/%D0%98%D0%B7%20%D0%B8%D1%81%D1%82%D0%BE%D1%80%D0%B8%D0%B8%20%D0%B3%D0%BE%D1%80%D0%BE%D0%B4%D1%81%D0%BA%D0%BE%D0%B3%D0%BE%20%D1%83%D0%BF%D1%80%D0%B0%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D1%8F%20%D0%AF%D1%80%D0%BE%D1%81%D0%BB%D0%B0%D0%B2%D0%BB%D1%8F/29-chistyakovdi.pdf#page=12",
       "date": "1906–1908",
       "signature": "С. 12. Ф. 509. Оп. 1. Д. 1179. Л. 18–19. Договор до 01.01.1913"
@@ -5028,6 +5101,7 @@
     "E05@30": {
       "title": "Из истории городского управления. XXVI. Вахромеев Иван Александрович",
       "holder": "ГАЯО",
+      "author": "Д. С. Корнева",
       "url": "https://www.yararchive.ru/elib/%D0%BA%D0%BD%D0%B8%D0%B3%D0%B8/%D0%98%D0%B7%20%D0%B8%D1%81%D1%82%D0%BE%D1%80%D0%B8%D0%B8%20%D0%B3%D0%BE%D1%80%D0%BE%D0%B4%D1%81%D0%BA%D0%BE%D0%B3%D0%BE%20%D1%83%D0%BF%D1%80%D0%B0%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D1%8F%20%D0%AF%D1%80%D0%BE%D1%81%D0%BB%D0%B0%D0%B2%D0%BB%D1%8F/26-vakhrameev.pdf#page=30",
       "date": "1882 и 1900, приложения",
       "signature": "С. 9–10. Ф. 509. Оп. 1. Д. 232. Л. 1–2 об., 5, 16–16 об., 19, 21. Ф. 509. Оп. 1а. Д. 4. Л. 5–5 об. С. 29–31. Ф. 137. Оп. 1. Д. 1254. Л. 17–19"
@@ -5035,6 +5109,7 @@
     "E05@31": {
       "title": "Из истории городского управления. XXVI. Вахромеев Иван Александрович",
       "holder": "ГАЯО",
+      "author": "Д. С. Корнева",
       "url": "https://www.yararchive.ru/elib/%D0%BA%D0%BD%D0%B8%D0%B3%D0%B8/%D0%98%D0%B7%20%D0%B8%D1%81%D1%82%D0%BE%D1%80%D0%B8%D0%B8%20%D0%B3%D0%BE%D1%80%D0%BE%D0%B4%D1%81%D0%BA%D0%BE%D0%B3%D0%BE%20%D1%83%D0%BF%D1%80%D0%B0%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D1%8F%20%D0%AF%D1%80%D0%BE%D1%81%D0%BB%D0%B0%D0%B2%D0%BB%D1%8F/26-vakhrameev.pdf#page=31",
       "date": "1882 и 1900, приложения",
       "signature": "С. 9–10. Ф. 509. Оп. 1. Д. 232. Л. 1–2 об., 5, 16–16 об., 19, 21. Ф. 509. Оп. 1а. Д. 4. Л. 5–5 об. С. 29–31. Ф. 137. Оп. 1. Д. 1254. Л. 17–19"
@@ -5042,6 +5117,7 @@
     "H089t": {
       "title": "Парад 11-го гренадерского Фанагорийского полка, фасад за строем",
       "holder": "Wikimedia Commons",
+      "author": "не установлен",
       "url": "https://commons.wikimedia.org/wiki/File:Yar_parade.jpg",
       "date": "circa 1914",
       "signature": "Yar_parade.jpg"
@@ -5049,6 +5125,7 @@
     "D07_5583": {
       "title": "Проект перестройки дома Тихомировых. 1889 год",
       "holder": "ГАЯО, публикация D07",
+      "author": "не установлен",
       "url": "https://www.yararchive.ru/publications/details/436/",
       "date": "1889 год",
       "signature": "ГАЯО. Ф. 346. Оп. 5. Д. 2965. Л. 144"
@@ -5056,6 +5133,7 @@
     "D07_5589": {
       "title": "Планы этажей бывшего дома Тихомировых. Начало 1920-х гг.",
       "holder": "ГАЯО, публикация D07",
+      "author": "не установлен",
       "url": "https://www.yararchive.ru/publications/details/436/",
       "date": "1920-х гг.",
       "signature": "ГАЯО. Ф. 509. Оп. 2. Д. 1980. Л. 559а, 562, 567, 569"
@@ -5063,6 +5141,7 @@
     "A08": {
       "title": "Энциклопедия гражданской застройки Ярославля до 1917 года. Улица Революционная, дом 9",
       "holder": "www.yararchive.ru",
+      "author": "Д. Н. Чекмасов",
       "url": "https://www.yararchive.ru/publications/details/448/",
       "date": "",
       "signature": "см. карточку"
@@ -5070,6 +5149,7 @@
     "A09": {
       "title": "Энциклопедия гражданской застройки Ярославля до 1917 года. Улица Революционная, дом 9а",
       "holder": "www.yararchive.ru",
+      "author": "Д. Н. Чекмасов",
       "url": "https://www.yararchive.ru/publications/details/492/",
       "date": "",
       "signature": "см. карточку"
@@ -5077,6 +5157,7 @@
     "D19": {
       "title": "ГАЯО. Площадь Челюскинцев, 11",
       "holder": "www.yararchive.ru",
+      "author": "не установлен",
       "url": "https://www.yararchive.ru/publications/details/454/",
       "date": "Реальное училище · примечания 144–146",
       "signature": "Реальное училище · примечания 144–146"
@@ -5084,6 +5165,7 @@
     "G07": {
       "title": "Расширение училища I",
       "holder": "ГАЯО, публикация D19",
+      "author": "Г. В. Саренко",
       "url": "https://www.yararchive.ru/publications/details/454/",
       "date": "1909",
       "signature": "Ф. 80. Оп. 2. Д. 123. Л. 2–4, комплект"
@@ -5091,6 +5173,7 @@
     "M63": {
       "title": "Столп и две церкви",
       "holder": "Ярославский музей-заповедник",
+      "author": "Уточнить у музея",
       "url": "https://yarkremlin.ru/lp/yaroslavl_100_let_nazad/",
       "date": "1900-е",
       "signature": "Файл 63 в D05, инвентарный № неизвестен"
@@ -5098,6 +5181,7 @@
     "W14": {
       "title": "Илья Пророк",
       "holder": "Wikimedia Commons",
+      "author": "С. М. Прокудин-Горский",
       "url": "https://commons.wikimedia.org/wiki/File:JOF014-Elijah-Church-Yaroslavl.jpg",
       "date": "1910",
       "signature": "JOF014-Elijah-Church-Yaroslavl.jpg"
@@ -5105,6 +5189,7 @@
     "E01@43": {
       "title": "Краткие сведения о монастырях и церквах Ярославской епархии",
       "holder": "ГАЯО",
+      "author": "К. Г. Рыбин по описанию РГБ LT010, личное имя на титуле не напечатано",
       "url": "https://www.yararchive.ru/elib/%D0%BA%D0%BD%D0%B8%D0%B3%D0%B8/churches-1908.pdf#page=43",
       "date": "1908",
       "signature": "Ярославль, Типография Губернской земской управы, печ. с. 19–31, 40–41, PDF 40–52, 61–62"
@@ -5112,6 +5197,7 @@
     "W02": {
       "title": "Из Твериц через Волгу",
       "holder": "Wikimedia Commons",
+      "author": "С. М. Прокудин-Горский",
       "url": "https://commons.wikimedia.org/wiki/File:JOF002-Volga-Yaroslavl.jpg",
       "date": "1910",
       "signature": "JOF002-Volga-Yaroslavl.jpg"
@@ -5119,6 +5205,7 @@
     "W08": {
       "title": "Заволжская сторона",
       "holder": "Wikimedia Commons",
+      "author": "С. М. Прокудин-Горский",
       "url": "https://commons.wikimedia.org/wiki/File:JOF008-Volga-Yaroslavl.jpg",
       "date": "1910",
       "signature": "JOF008-Volga-Yaroslavl.jpg"
@@ -5126,6 +5213,7 @@
     "RB05p@4": {
       "title": "Река Волга от Рыбинска до Казани",
       "holder": "Научная библиотека Русского географического общества",
+      "author": "Департамент шоссейных и водяных сообщений",
       "url": "https://elib.rgo.ru/bitstream/123456789/234248/1/%d0%9a29_k_001736_007061.pdf#page=4",
       "date": "1880",
       "signature": "РГО К-29. Условные знаки и объяснение PDF 4. Ярославль, лист 9, PDF 13"
@@ -5133,6 +5221,7 @@
     "RB05p@13": {
       "title": "Река Волга от Рыбинска до Казани",
       "holder": "Научная библиотека Русского географического общества",
+      "author": "Департамент шоссейных и водяных сообщений",
       "url": "https://elib.rgo.ru/bitstream/123456789/234248/1/%d0%9a29_k_001736_007061.pdf#page=13",
       "date": "1880",
       "signature": "РГО К-29. Условные знаки и объяснение PDF 4. Ярославль, лист 9, PDF 13"
@@ -5140,6 +5229,7 @@
     "A01": {
       "title": "Из истории Ярославского предпринимательства. Братья Кашины – владельцы городского перевоза через реку Волгу в Ярославле",
       "holder": "www.yararchive.ru",
+      "author": "не установлен",
       "url": "https://www.yararchive.ru/publications/details/1255/",
       "date": "",
       "signature": "см. карточку"
@@ -5147,6 +5237,7 @@
     "D32_39": {
       "title": "Волга и Которосль в разлив",
       "holder": "ГАЯО, публикация D32",
+      "author": "не установлен",
       "url": "https://www.yararchive.ru/exhibitions/exhibition-self-rule/part2.html",
       "date": "начало ХХ в.",
       "signature": "Фонды ГКУ ЯО ГАЯО. Выставка «Городское самоуправление», ч. 2, файл 39. Индивидуальный шифр не указан."

@@ -11,6 +11,8 @@ export interface Registration {
   triangles: number;
 }
 export interface Structure extends Registration {
+  /** Optional prefix for the object viewer, without adjoining street works. */
+  portraitVertices?: number;
   centre: Point;
   angle: number;
   floor: number;

@@ -2,9 +2,13 @@ import { type Pose, radians } from './camera.ts';
 import { featured, isYear, type Manifest, type Scene, type Year } from './contract.ts';
 import { groundLevel, shoreGuard } from './ground.ts';
 import { caption, chapters } from './history.ts';
+import { activeIn, interval } from './strelka/plan.ts';
+import { atlasLink, sights, readSight, type Sight } from './strelka/visits.ts';
+import { districtIndex } from './strelka/paving.ts';
 import type { Viewpoint } from './world.ts';
 
 interface Stop {
+  sight?: Sight;
   key: string;
   name: string;
   view: Viewpoint;
@@ -32,9 +36,43 @@ export function stopsFor(manifest: Manifest, year: Year): Stop[] {
   for (const [key, spot] of Object.entries(manifest.gardens ?? {})) {
     if (year < spot.start || year >= spot.end) continue;
     const [x, z, yaw, pitch] = spot.view;
-    stops.push({ key, name: spot.name, view: { x, z, yaw: yaw * radians, pitch: pitch * radians } });
+    // The historic return of the garden fence passes the old viewpoint.
+    const east = activeIn(year) && key === 'green-lyceum' ? x - 0.5 : x;
+    stops.push({ key, name: spot.name, view: { x: east, z, yaw: yaw * radians, pitch: pitch * radians } });
   }
   return stops;
+}
+
+function look(x: number, north: number, heading: number, tilt: number): Viewpoint {
+  return { x, z: -north, yaw: heading * radians, pitch: -tilt * radians };
+}
+export function strelkaVisit(hash: string) {
+  const query = new URLSearchParams(hash.replace(/^#/, ''));
+  if ([...query.keys()].some((k) => !['strelka', 'year', 'look'].includes(k))) return;
+  const point = readSight(query);
+  if (!point) return;
+  return {
+    year: interval.from,
+    key: point.sight.key,
+    name: point.sight.name,
+    view: look(point.x, point.y, point.heading, point.tilt),
+  };
+}
+
+// Match the three pre-existing sites by key. Unidentified land and water get
+// viewpoints, never an invented historical building or a selectable parcel.
+export function mapStops(manifest: Manifest, scene: Scene) {
+  const stops = stopsFor(manifest, scene.year);
+  if (!scene.heights.district || !activeIn(scene.year)) return stops;
+  const points = sights.map((sight): Stop => {
+    const {
+      key,
+      name,
+      view: [x, y, h, t],
+    } = sight;
+    return { key, name, view: look(x, y, h, t), sight };
+  });
+  return [...points, ...stops.filter((stop) => !points.some((s) => s.key === stop.key))];
 }
 
 /** A shared link can select an existing stop, never an arbitrary position or file. */
@@ -57,14 +95,25 @@ export function gardenVisit(manifest: Manifest, hash: string) {
   if (stop) return { year, ...stop };
 }
 
-export function showStops(root: HTMLElement, stops: Stop[], year: Year, visit: (view: Viewpoint) => void) {
+export function showStops(
+  root: HTMLElement,
+  stops: Stop[],
+  year: Year,
+  pose: Pose,
+  visit: (view: Viewpoint) => void
+) {
   root.replaceChildren();
   root.hidden = !stops.length;
   if (!stops.length) return;
   const title = document.createElement('h3');
-  title.textContent = 'Перейти к объекту';
+  title.textContent = stops[0].sight ? 'Стрелка летом 1911 года' : 'Перейти к объекту';
   root.append(title);
-  for (const [index, { key, name, view }] of stops.entries()) {
+  for (const [index, { key, name, view, sight }] of stops.entries()) {
+    if (!sight && stops[index - 1]?.sight) {
+      const heading = document.createElement('h3');
+      heading.textContent = 'Сады и бульвар';
+      root.append(heading);
+    }
     const item = document.createElement('div');
     const button = document.createElement('button');
     button.type = 'button';
@@ -75,15 +124,38 @@ export function showStops(root: HTMLElement, stops: Stop[], year: Year, visit: (
     button.append(marker, name);
     button.addEventListener('click', () => visit(view));
     const source = document.createElement('a');
-    source.textContent = 'Источники';
-    source.setAttribute('aria-label', `Источники · ${name}, ${year} год`);
+    source.textContent = sight ? 'В атлас' : 'Источники';
+    source.setAttribute('aria-label', source.textContent + ' · ' + name + ', ' + year + ' год');
     const topic = key.startsWith('green-') ? 'garden' : 'object';
-    source.href = `/yaroslavl#${topic}=${key}&year=${year}`;
+    source.href = sight
+      ? atlasLink(sight, { x: pose.x, y: -pose.z, heading: pose.yaw / radians, tilt: -pose.pitch / radians })
+      : `/yaroslavl#${topic}=${key}&year=${year}`;
     source.target = '_blank';
     source.rel = 'noopener noreferrer';
     item.append(button, source);
     root.append(item);
   }
+}
+
+// Labels for the enlarged district need leader lines. Nearest available
+// screen position is a display choice and never changes the arrival point.
+export function spreadPins(seeds: number[][], player: number[], width: number, height: number) {
+  const taken = [player];
+  return seeds.map(([x, y]) => {
+    for (let d = 0; d < Math.max(width, height); d += 14) {
+      const samples = 1 + Math.ceil(d / 4);
+      for (let j = 0; j < samples; j++) {
+        const angle = (Math.PI * 2 * j) / samples;
+        const u = x + d * Math.cos(angle),
+          v = y + d * Math.sin(angle);
+        if (u < 29 || u > width - 29 || v < 29 || v > height - 29) continue;
+        if (taken.some(([a, b]) => (a - u) ** 2 + (b - v) ** 2 < 63 ** 2)) continue;
+        taken.push([u, v]);
+        return [u, v];
+      }
+    }
+    return [x, y];
+  });
 }
 
 /** A north-up plan drawn from the actual ground, collision outlines and confirmed pose. */
@@ -105,25 +177,36 @@ export function drawPlan(
     padZ = (h - size * (d - b)) / 2;
   const x = (u: number) => (u - a) * size + padX;
   const y = (v: number) => (v - b) * size + padZ;
-  g.drawImage(
-    cover,
-    (a - x0) / scale + 0.5,
-    (b - z0) / scale + 0.5,
-    (c - a) / scale,
-    (d - b) / scale,
-    padX,
-    padZ,
-    x(c) - padX,
-    y(d) - padZ
-  );
+  g.clearRect(0, 0, w, h);
+  const district = scene.heights.district;
+  if (!district)
+    g.drawImage(
+      cover,
+      (a - x0) / scale + 0.5,
+      (b - z0) / scale + 0.5,
+      (c - a) / scale,
+      (d - b) / scale,
+      padX,
+      padZ,
+      x(c) - padX,
+      y(d) - padZ
+    );
   const surface = g.getImageData(0, 0, w, h);
   const pixels = surface.data;
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
       const n = (j * w + i) * 4;
       const outside = i < padX || w - i < padX || j < padZ || h - j < padZ;
-      const altitude = groundLevel(scene.heights, a + (i - padX) / size, b + (j - padZ) / size);
-      const green = Math.max(0, Math.min(1, (pixels[n + 1] - pixels[n] + 5) / 33));
+      const east = a + (i - padX) / size,
+        south = b + (j - padZ) / size;
+      const altitude = groundLevel(scene.heights, east, south);
+      let green = Math.max(0, Math.min(1, (pixels[n + 1] - pixels[n] + 5) / 33));
+      if (district && scene.paving) {
+        const k = 4 * districtIndex(east, -south);
+        const base = altitude !== null && altitude > 0.85 ? 0.68 : 0;
+        const alpha = k < 0 ? 0 : Math.min(1, scene.paving[k + 3] / 128);
+        green = alpha ? base * (1 - alpha) + (alpha * scene.paving[k]) / 240 : base;
+      }
       const contour = altitude !== null && altitude > 3.1 && altitude < 19.7 && altitude % 3 < 0.135;
       const tint = contour ? 21 : 0;
       const water = altitude !== null && altitude <= shoreGuard;
@@ -142,7 +225,7 @@ export function drawPlan(
     g.beginPath();
     if ('circle' in barrier) {
       const [u, v, r] = barrier.circle;
-      g.arc(x(u), y(v), 7 + 9 * r, 0, 2 * Math.PI);
+      g.arc(x(u), y(v), district ? Math.min(5, 2 + 3 * r) : 7 + 9 * r, 0, 2 * Math.PI);
       g.fillStyle = '#74895c87';
     } else {
       for (const [u, v] of barrier.points) g.lineTo(x(u), y(v));
@@ -169,7 +252,10 @@ export function drawPlan(
     g.fillText(title, x(u), y(v));
   };
   const features = scene.place;
-  if (features) {
+  if (district) {
+    label('Которосль', 512, 404, 'center');
+    label('Волга', 953, 212, 'center');
+  } else if (features) {
     const main = features.landmark;
     if (main) label(caption(features), main.x + 30, main.z - 13);
     else if (features.chambers)
@@ -177,7 +263,7 @@ export function drawPlan(
     if (features.belfry) label('Колокольня', features.belfry.x - 9, features.belfry.z + 16, 'right');
     if (features.chambers) label('Палаты', 740, 220, 'center');
   }
-  label('Волга', 940, 219, 'right');
+  if (!district) label('Волга', 940, 219, 'right');
   g.fillStyle = '#453d2f';
   g.beginPath();
   g.moveTo(65, 49);
@@ -189,11 +275,30 @@ export function drawPlan(
   label('С', a + (65 - padX) / size, b + (128 - padZ) / size, 'center');
   g.fillRect(x(a + 12), y(d - 12), size * 50, 4);
   label('50 м', a + 37, d - 16, 'center');
+  const origin = stops.map(({ view }) => [x(view.x), y(view.z)]);
+  const pins = district ? spreadPins(origin, [x(pose.x), y(pose.z)], w, h) : undefined;
+  if (pins)
+    for (const [i, [u, v]] of pins.entries()) {
+      const [a, b] = origin[i];
+      if (a === u && b === v) continue;
+      g.beginPath();
+      g.moveTo(a, b);
+      g.lineTo(u, v);
+      g.strokeStyle = '#fff6e2';
+      g.lineWidth = 7;
+      g.stroke();
+      g.strokeStyle = '#215650';
+      g.lineWidth = 3.5;
+      g.stroke();
+      g.beginPath();
+      g.arc(a, b, 5, 0, Math.PI * 2);
+      g.fillStyle = '#215650';
+      g.fill();
+    }
   for (const [index, { view }] of stops.entries()) {
-    let marker = x(view.x);
-    const row = y(view.z);
+    let [marker, row] = pins?.[index] ?? [x(view.x), y(view.z)];
     // Keep the number readable when the visitor is on the viewpoint.
-    if (Math.hypot(marker - x(pose.x), row - y(pose.z)) < 60) {
+    if (!pins && Math.hypot(marker - x(pose.x), row - y(pose.z)) < 60) {
       const shift = marker > x(pose.x) ? 63 : -63;
       g.beginPath();
       g.moveTo(marker, row);
@@ -204,7 +309,7 @@ export function drawPlan(
       g.stroke();
     }
     g.beginPath();
-    g.arc(marker, row, 23, 0, Math.PI * 2);
+    g.arc(marker, row, pins ? 27 : 23, 0, Math.PI * 2);
     g.lineWidth = 5;
     g.strokeStyle = '#fff6e2';
     g.fillStyle = '#215650';

@@ -35,9 +35,18 @@ export class Face {
       u = w / 2,
       v = h / 2,
       m = this.mesh;
-    this.panel(x, d, z, w, h, c);
-    m.quad(p(x - u, d, z + v), p(x + u, d, z + v), p(x + u, 0, z + v), p(x - u, 0, z + v), shade(c, 1.04));
-    m.quad(p(x - u, 0, z - v), p(x + u, 0, z - v), p(x + u, d, z - v), p(x - u, d, z - v), shade(c, 0.74));
+    // A long thin cornice seen edge-on can collapse to a fraction of a
+    // pixel. On SwiftShader a single 37 m sliver at the council house
+    // wrote a depth in front of the lyceum, 100 m nearer the camera.
+    // Split in the facade frame, sharing edges without internal end caps.
+    const n = Math.ceil(w / 4);
+    for (let i = 0; i < n; i++) {
+      const a = x - u + (w * i) / n,
+        b = x - u + (w * (i + 1)) / n;
+      m.quad(p(a, d, z - v), p(b, d, z - v), p(b, d, z + v), p(a, d, z + v), c);
+      m.quad(p(a, d, z + v), p(b, d, z + v), p(b, 0, z + v), p(a, 0, z + v), shade(c, 1.04));
+      m.quad(p(a, 0, z - v), p(b, 0, z - v), p(b, d, z - v), p(a, d, z - v), shade(c, 0.74));
+    }
     for (const s of [-1, 1]) {
       const a = x + s * u;
       m.quad(p(a, d, z - v * s), p(a, 0, z - v * s), p(a, 0, z + v * s), p(a, d, z + v * s), shade(c, 0.9));

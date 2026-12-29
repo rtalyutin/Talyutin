@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkedUrl, dimensions, register, validateResearch } from '../scripts/studio-strelka-research.mjs';
+import places from '../yaroslavl-walk/research/places.json' with { type: 'json' };
+import {
+  checkedUrl,
+  dimensions,
+  register,
+  validateResearch,
+  visitorGuide,
+} from '../scripts/studio-strelka-research.mjs';
 
 const data = await register();
 
@@ -57,4 +64,38 @@ test('source links use reviewed public holders and cannot inject a different hos
   }
   assert.match(checkedUrl(data.references.G03.url), /^https:\/\/www\.yararchive\.ru\/publications\//);
   assert.match(data.references.G03.signature, /509/);
+});
+
+test('the public guide cites only the selected evidence in the corresponding zone', () => {
+  const { notes, cameras } = visitorGuide(data, places);
+  assert.equal(cameras.length, 12);
+  assert.equal(new Set(cameras.map((s) => s.key)).size, 12);
+  const home = notes['tikhon-house'];
+  assert.equal(home.citations[0].href, data.references.G03.url);
+  assert.match(home.citations[0].credit, /А\. А\. Никифоров.*Ф\. 509\. Оп\. 1\. Д\. 3383\. Л\. 4/);
+  assert.match(home.fact, /14,6–15,1/);
+  for (const note of Object.values(notes)) {
+    for (const { href, title, credit } of note.citations) {
+      assert(title && credit);
+      assert.equal(checkedUrl(href), href);
+      assert(
+        !/\.(?:png|jpe?g|tif|pdf|zip)(?:#|$)/i.test(href) ||
+          href.startsWith('https://commons.wikimedia.org/wiki/File:')
+      );
+    }
+  }
+  for (const change of [
+    (p) => delete p.Z06,
+    (p) => (p.Z05.key = p.Z03.key),
+    (p) => (p.Z08.model = 'toString'),
+    (p) => p.Z07.sources.push('G03'),
+    (p) => (p.Z01.sources = []),
+    (p) => p.Z01.sources.push(p.Z01.sources[0]),
+    (p) => (p.Z05.view[1] = Infinity),
+    (p) => (p.Z07.fact = '<i>'),
+  ]) {
+    const copy = structuredClone(places);
+    change(copy);
+    assert.throws(() => visitorGuide(data, copy), Error, change.toString());
+  }
 });

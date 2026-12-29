@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { format } from 'prettier';
 
 const directory = resolve(import.meta.dirname, '../yaroslavl-walk');
-const checked = '30a2ebf93feba5483b8a9a09de66dda3b7bd749deb4e0d308bd004e6bfc7c8ad';
+const checked = 'e2c870727e1223ccea88d46ba6835ff428488e5d62efb12eda57f25e0f647f4f';
 const allowed = new Set([
   'commons.wikimedia.org',
   'imap.corp.yararchive.ru',
@@ -146,6 +146,59 @@ export function dimensions(source) {
   );
 }
 
+// Public descriptions are edited separately from the technical log. Only
+// referenced catalogue cards and signatures reach the city client. The
+// standalone walk needs the twelve approved cameras, not the catalogue.
+export function visitorGuide(data, places) {
+  checkSequence(places, codes('Z', 12));
+  const cameras = [];
+  const notes = {};
+  const models = new Set();
+  for (const [zone, place] of Object.entries(places)) {
+    const { key, model, name, view, fact, choice, limit, sources } = place;
+    assert.match(key, /^[a-z][a-z0-9-]*$/);
+    assert(!Object.hasOwn(notes, key));
+    if (model !== null) {
+      assert(!models.has(model));
+      assert(Object.hasOwn(data.anchors, model) || model === 'house-r13085409');
+      models.add(model);
+    }
+    assert(Array.isArray(view) && view.length === 4 && view.every(Number.isFinite));
+    const [east, north, yaw, tilt] = view;
+    coordinate([east, north]);
+    assert(Math.abs(yaw) <= 180 && Math.abs(tilt) <= 70 && east > 0 && north < 0);
+    for (const text of [name, fact, choice, limit]) {
+      assert.equal(typeof text, 'string');
+      assert(text.trim() && text.length <= 240 && !/[<>]/u.test(text), zone);
+    }
+    const available = new Set(
+      Object.values(data.tasks)
+        .filter((item) => item.zone === zone)
+        .flatMap((item) => item.refs)
+    );
+    assert(Array.isArray(sources) && sources.length && new Set(sources).size === sources.length);
+    const citations = sources.map((id) => {
+      assert(available.has(id), zone + '/' + id);
+      const { title, date, holder, signature, author, url } = data.references[id];
+      const href = checkedUrl(url);
+      assert(!href.includes('github.com') && !id.includes('@'));
+      const by = /^(Требует проверки|не установлен|Автор не указан)/iu.test(author)
+        ? ''
+        : author.replace(/\.$/u, '').replace(/([А-ЯЁ]\.)(?=[А-ЯЁ])/gu, '$1 ');
+      const origin = holder.replace(/, публикация D[0-9]+$/u, '');
+      const shelf =
+        /^(ГАЯО|ГНИМА|РЯМЗ)/u.test(origin + ' ' + signature) || /^(ГНИМА|РЯМЗ)/u.test(signature)
+          ? signature.replace(/, комплект$/u, '')
+          : '';
+      const credit = [...new Set([by, origin, shelf].filter(Boolean))].join(' · ');
+      return { title: title + ' · ' + date, credit, href };
+    });
+    notes[key] = { fact, choice, limit, citations };
+    cameras.push({ key, model, name, view });
+  }
+  return { cameras, notes };
+}
+
 if (process.argv[1] === import.meta.filename) {
   const data = await register();
   // Only release the contours used for physical placement and clearance.
@@ -180,7 +233,11 @@ if (process.argv[1] === import.meta.filename) {
       return [id, data.contours[id]];
     })
   );
-  for (const [file, source] of Object.entries({ dimensions: dimensions(data), lines, traces })) {
+  const guide = visitorGuide(
+    data,
+    JSON.parse(await readFile(resolve(directory, 'research/places.json'), 'utf8'))
+  );
+  for (const [file, source] of Object.entries({ dimensions: dimensions(data), lines, traces, ...guide })) {
     const destination = resolve(directory, 'src/strelka/' + file + '.json');
     const bytes = await format(JSON.stringify(source), { parser: 'json', printWidth: 110 });
     if (process.argv[2] === '--write') await writeFile(destination, bytes);

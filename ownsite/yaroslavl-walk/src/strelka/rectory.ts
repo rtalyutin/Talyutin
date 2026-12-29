@@ -225,7 +225,8 @@ export function rectory(level: Support) {
   for (const x of [-4.117, 3.796]) house.chimney(x, 0.746, crest + 0.297);
   facing(house.m);
   service(house);
+  const portraitVertices = house.m.count;
   fences(house, level);
   for (const path of [cityPavement, riverPavement]) gutter(house, level, path);
-  return house.finish();
+  return { ...house.finish(), portraitVertices };
 }

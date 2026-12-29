@@ -49,7 +49,9 @@ function watchCamera() {
   const eyes = new WeakSet();
   proto.getUniformLocation = function (program, name) {
     const value = get.call(this, program, name);
-    if (value && name === 'eye') eyes.add(value);
+    // The daylight cubemap has an offscreen probe with its own eye.
+    // Only the visitor's perspective shader has a clip matrix as well.
+    if (value && name === 'eye' && get.call(this, program, 'clip')) eyes.add(value);
     return value;
   };
   proto.uniform3fv = function (loc, value, ...args) {
@@ -73,7 +75,7 @@ async function setup(t) {
 }
 
 test(
-  'wall light packing and occlusion by the lyceum and cathedral ensemble preserve every pixel on both sides',
+  'historic wall light packing and the relit 1911 occlusion preserve every pixel on both sides',
   { skip: live, timeout: 100_000 },
   async (t) => {
     const { browser, origin } = await setup(t);
@@ -83,7 +85,7 @@ test(
     // bundle and the public site have no camera or visibility test hooks.
     const { outputFiles } = await build({
       stdin: {
-        contents: `export {load} from './load.ts';
+        contents: `export {load,loadEpoch,openRelease} from './load.ts';
           export {webgl,openDevice} from './webgl.ts';
           export {Ground,eyeHeight} from './ground.ts';`,
         resolveDir: process.cwd() + '/yaroslavl-walk/src',
@@ -98,14 +100,26 @@ test(
         httpHash: 'undefined',
       },
     });
+    const html = await readFile('public/yaroslavl-walk/index.html', 'utf8');
+    const descriptor = html.match(/<meta name="strelka-1911" content="[a-f0-9]{64}\.\d+"\s*\/>/)?.[0];
+    assert(descriptor);
     await page.route('**/compare.html', (route) =>
-      route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Visibility</title>' })
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<!doctype html><title>Visibility</title>' + descriptor,
+      })
     );
     await page.goto(origin + '/compare.html');
     await page.addScriptTag({ content: outputFiles[0].text });
     const results = await page.evaluate(async () => {
-      const { load, webgl, openDevice, Ground, eyeHeight } = window.comparison;
-      const data = await load(new AbortController().signal, () => {});
+      const { load, loadEpoch, openRelease, webgl, openDevice, Ground, eyeHeight } = window.comparison;
+      const signal = new AbortController().signal;
+      const data = await load(signal, () => {});
+      if (!data.scene.probe || data.images.walls || data.images.reflection)
+        throw new Error('Stale lighting in 1911');
+      // Keep the two-channel substrate test on a still baked edition.
+      const legacy = await loadEpoch(await openRelease(signal), 1962, signal, () => {});
+      if (!legacy.images.walls || !legacy.images.reflection) throw new Error('Missing 1962 lighting');
       const { scene } = data;
       const ground = new Ground(scene.heights, scene.bounds, scene.barriers);
       const poses = [
@@ -134,15 +148,15 @@ test(
       const upload = gl.texImage2D;
       const formats = [];
       gl.texImage2D = function (...args) {
-        if (args.at(-1) === data.images.walls) {
+        if (args.at(-1) === legacy.images.walls) {
           formats.push(args[2]);
           // The control keeps all four channels and submits hidden draws.
           if (formats.length === 1) args[2] = args[3] = this.RGBA;
         }
         return upload.apply(this, args);
       };
-      function frames(view) {
-        const gpu = webgl(device, { ...data, scene: view });
+      function frames(view, source = data) {
+        const gpu = webgl(device, { ...source, scene: view });
         try {
           return poses.map((pose) => {
             const calls = gpu.render(pose, 0);
@@ -159,7 +173,14 @@ test(
       }
       const full = frames({ ...scene, barriers: [] });
       const clipped = frames(scene);
+      if (formats.length) throw new Error('Unexpected façade upload');
+      const reference = frames(legacy.scene, legacy);
+      const packed = frames(legacy.scene, legacy);
       if (formats.length !== 2 || formats[1] !== gl.RG8) throw new Error('Expected two lighting channels');
+      for (const [i, row] of packed.entries()) {
+        if (!row.bytes.every((v, k) => reference[i].bytes[k] === v))
+          throw new Error('Lossy wall packing ' + i);
+      }
       return full.map(({ calls, bytes }, i) => ({
         same: bytes.every((v, k) => clipped[i].bytes[k] === v),
         saved: calls - clipped[i].calls,
@@ -333,7 +354,7 @@ test('one tap opens the map after a fast touch pan', { timeout: 100_000 }, async
   await page.locator('[data-place="tikhon-house"]').tap();
   await page.waitForSelector('body[data-mode="walking"]');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('yaroslavl-walk:strelka')));
-  assert.deepEqual([saved.year, saved.x, saved.z], [1911, 730, 117]);
+  assert.deepEqual([saved.year, saved.x, saved.z], [1911, 733, 100]);
   await capture(page, 'mobile-house');
   const finger = (type, y) =>
     session.send('Input.dispatchTouchEvent', {
@@ -346,7 +367,7 @@ test('one tap opens the map after a fast touch pan', { timeout: 100_000 }, async
     await page.waitForFunction(
       () => {
         const { x, z } = JSON.parse(localStorage.getItem('yaroslavl-walk:strelka'));
-        return Math.hypot(x - 730, z - 117) > 0.1;
+        return Math.hypot(x - 733, z - 100) > 0.1;
       },
       undefined,
       { timeout: 15000 }
@@ -389,7 +410,20 @@ test(
       page
         .locator('#stops button:not([data-place^="green-"])')
         .evaluateAll((nodes) => nodes.map((n) => n.dataset.place));
-    assert.deepEqual(await stops(), ['demidov-law', 'tikhon-house', 'volga-rail']);
+    assert.deepEqual(await stops(), [
+      'sandbank',
+      'riverside-stair',
+      'volga-rail',
+      'rubleny',
+      'demidov-law',
+      'usp-19',
+      'chambers',
+      'tikhon-house',
+      'volga-stone',
+      'pillar-1829',
+      'real-school',
+      'opposite-bank',
+    ]);
     assert.ok(await page.locator('[data-place="green-lyceum"]').isVisible());
     assert.ok(await page.locator('[data-place="green-lookout"]').isHidden());
     const rail = page.locator('#stops a[href="/yaroslavl#object=volga-rail&year=1911"]');
@@ -502,12 +536,20 @@ test(
         return extension.call(this, key);
       };
       gl.bufferData = function (target, bytes, ...rest) {
-        if (!window.uploadedMesh && bytes instanceof Uint32Array && target === this.ELEMENT_ARRAY_BUFFER) {
-          const header = new DataView(bytes.buffer);
-          if (header.getUint32(0, false) === 0x59573031) {
-            window.staging = bytes.buffer;
-            window.uploadedMesh = new WeakRef(bytes.buffer);
-          }
+        // The aligned district privately replaces the six YW01 arrays. Track
+        // all uploads, including indices and instances, not just the first one.
+        if (
+          !window.staging &&
+          bytes instanceof Uint32Array &&
+          target === this.ELEMENT_ARRAY_BUFFER &&
+          bytes.byteLength > 8 * 1024 * 1024
+        ) {
+          window.staging = [];
+          window.uploadedMesh = [];
+        }
+        if (window.staging?.length < 6 && ArrayBuffer.isView(bytes)) {
+          window.staging.push(bytes.buffer);
+          window.uploadedMesh.push(new WeakRef(bytes.buffer));
         }
         return upload.call(this, target, bytes, ...rest);
       };
@@ -516,11 +558,11 @@ test(
     await page.goto(squareLink);
     await ready(page);
     const remaining = await page.evaluate(() => {
-      const size = window.staging.byteLength;
+      const size = window.staging.map((buffer) => buffer.byteLength);
       window.staging = undefined;
       return size;
     });
-    assert.equal(remaining, 0, 'the uploaded square mesh still owns its CPU allocation');
+    assert.deepEqual(remaining, Array(6).fill(0), 'the uploaded square mesh still owns its CPU allocation');
     assert.deepEqual(await page.evaluate(() => window.capabilityReads), { limit: 1, driver: 1 });
     assert.deepEqual(await page.evaluate(() => window.walkTest.first), [721.78, 345.88]);
     assert.deepEqual(await saved(), park);
@@ -528,12 +570,15 @@ test(
     await page.waitForSelector('body[data-mode="walking"]');
     const square = await saved();
     assert.deepEqual([square.year, square.x, square.z], [1911, 721.78, 345.88]);
-    assert.ok(await page.evaluate(() => window.uploadedMesh instanceof WeakRef), 'missing YW01 upload');
+    assert.ok(
+      await page.evaluate(() => window.uploadedMesh.every((ref) => ref instanceof WeakRef)),
+      'missing YW01 upload'
+    );
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('HeapProfiler.collectGarbage');
     await cdp.detach();
     assert.ok(
-      await page.evaluate(() => !window.uploadedMesh.deref()),
+      await page.evaluate(() => window.uploadedMesh.every((ref) => !ref.deref())),
       'the renderer retained the YW01 buffer'
     );
     assert.equal(new URL(page.url()).hash, '');
@@ -543,7 +588,7 @@ test(
     await page.locator('[data-place="tikhon-house"]').tap();
     await page.waitForSelector('body[data-mode="walking"]');
     const house = await saved();
-    assert.deepEqual([house.year, house.x, house.z], [1911, 730, 117]);
+    assert.deepEqual([house.year, house.x, house.z], [1911, 733, 100]);
     await Promise.all([page.waitForEvent('domcontentloaded', { timeout: 15_000 }), page.goto(squareLink)]);
     await ready(page);
     assert.deepEqual(await page.evaluate(() => window.walkTest.first), [721.78, 345.88]);
@@ -554,6 +599,119 @@ test(
     assert.equal(new URL(page.url()).hash, '');
     assert.deepEqual(await page.evaluate(() => window.walkTest.violations), []);
     assert.deepEqual(errors, []);
+  }
+);
+
+test(
+  '1911 stops preserve direction, attribution and one confirmed visit through both links, refresh and Back',
+  { skip: live, timeout: 175_000 },
+  async (t) => {
+    const { browser, origin } = await setup(t);
+    const sites = JSON.parse(await readFile('yaroslavl-city/edition.json', 'utf8')).sites;
+    for (const phone of [false, true]) {
+      const context = await browser.newContext({
+        viewport: phone ? { width: 390, height: 844 } : { width: 1216, height: 716 },
+        hasTouch: phone,
+        isMobile: phone,
+        locale: 'ru-RU',
+        reducedMotion: 'reduce',
+      });
+      const errors = [];
+      context.on('page', (p) => p.on('pageerror', (e) => errors.push(e.message)));
+      await context.addInitScript(watchCamera);
+      await context.addInitScript(() => {
+        window.visitWrites = [];
+        const write = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+          if (key === 'yaroslavl-walk:strelka') window.visitWrites.push(value);
+          return write.call(this, key, value);
+        };
+      });
+      const page = await context.newPage();
+      const [key, x, y, heading, tilt, ref] = phone
+        ? [
+            'sandbank',
+            961,
+            -640,
+            79.8,
+            11.02,
+            'https://commons.wikimedia.org/wiki/File:Yaroslavl_(Razdornov)_1911.jpg',
+          ]
+        : ['tikhon-house', 733, -100, -105.41, -16, 'https://www.yararchive.ru/publications/details/430/'];
+      const suffix = key + '&year=1911&look=' + heading + ',' + tilt;
+      const target = '/yaroslavl-walk#strelka=' + suffix;
+      const pick = async (locator) => {
+        if (phone) await locator.tap();
+        else {
+          await locator.focus();
+          await locator.press('Enter');
+        }
+      };
+      const saved = () => page.evaluate(() => localStorage.getItem('yaroslavl-walk:strelka'));
+      await page.goto(origin + target.replace('#', '?quality=standard#'));
+      await ready(page);
+      assert.equal(await saved(), null);
+      await pick(page.locator('#begin'));
+      await page.waitForSelector('body[data-mode="walking"]');
+      if (phone) await page.tap('#quickMap');
+      else await page.keyboard.press('m');
+      await page.waitForSelector('#details[open] #district');
+      const entry = await saved(),
+        first = JSON.parse(entry);
+      assert.deepEqual([first.year, first.x, first.z], [1911, x, -y]);
+      assert.deepEqual(await page.evaluate(() => window.visitWrites), [entry]);
+      const toCity = page.locator('#stops [data-place="' + key + '"] + a');
+      assert.equal(
+        await toCity.getAttribute('href'),
+        '/yaroslavl#' + (phone ? 'strelka' : 'object') + '=' + suffix
+      );
+      const opened = page.waitForEvent('popup');
+      await pick(toCity);
+      const atlas = await opened;
+      const root = phone
+        ? '#city-spots[open] [data-strelka="sandbank"] details[open]'
+        : '#story[open] #strelka-reading';
+      async function checkReading() {
+        await atlas.waitForSelector('#city-map[data-dates="1911"]', { timeout: 45_000 });
+        await atlas.waitForSelector(root);
+        assert.equal(
+          await atlas.getAttribute('#city-map', 'data-view'),
+          [x, y, 60, heading, tilt, 1].join(',')
+        );
+        assert.equal(
+          await atlas.getAttribute('#city-map', 'data-selected'),
+          String(phone ? 0 : sites[key].row)
+        );
+        if (!phone) await atlas.waitForSelector('#model[data-key="tikhon-house"]');
+        const read = atlas.locator(root);
+        const url = read.locator('a[href="' + ref + '"]');
+        assert.equal(await url.count(), 1);
+        assert.match(await url.textContent(), phone ? /Разроднов/ : /Ф\. 509\. Оп\. 1\. Д\. 3383/);
+        assert.equal(await url.getAttribute('rel'), 'noopener noreferrer');
+        assert.equal(await read.locator('.summer-return').getAttribute('href'), target);
+        assert.equal(await read.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), true);
+        assert.equal(await saved(), entry);
+      }
+      await checkReading();
+      await atlas.reload();
+      await checkReading();
+      await pick(atlas.locator(root + ' .summer-return'));
+      await ready(atlas);
+      assert.deepEqual(await atlas.evaluate(() => window.walkTest.first), [x, -y]);
+      assert.deepEqual(await atlas.evaluate(() => window.visitWrites), []);
+      assert.equal(await saved(), entry);
+      await atlas.goBack();
+      await checkReading();
+      await pick(atlas.locator(root + ' .summer-return'));
+      await ready(atlas);
+      await pick(atlas.locator('#begin'));
+      await atlas.waitForSelector('body[data-mode="walking"]');
+      assert.equal(await saved(), entry);
+      assert.deepEqual(await atlas.evaluate(() => window.visitWrites), []);
+      assert.deepEqual(await atlas.evaluate(() => window.walkTest.violations), []);
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
   }
 );
 

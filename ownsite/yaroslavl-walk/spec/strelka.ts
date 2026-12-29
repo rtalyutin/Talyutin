@@ -16,7 +16,9 @@ import {
 import { eyeHeight, Ground } from '../src/ground.ts';
 import { layout } from '../src/layers.ts';
 import { Passage } from '../src/passage.ts';
-import { gardenVisit, stopsFor } from '../src/plan.ts';
+import { atlasLink, walkLink, readSight, sights } from '../src/strelka/visits.ts';
+import { squareVisit } from '../src/square.ts';
+import { gardenVisit, stopsFor, strelkaVisit, spreadPins } from '../src/plan.ts';
 import { atPosition } from '../src/session.ts';
 import { arrive, World } from '../src/world.ts';
 
@@ -340,4 +342,56 @@ test('a failed local paint and a superseded date must not change the confirmed c
   assert.equal(passage.current.world.year, 2026);
   assert.deepEqual(commits, [2026]);
   assert.deepEqual(releases, [1911, 1962]);
+});
+
+test('twelve registered viewpoints exchange orientation, never arbitrary coordinates or a year', () => {
+  const query = (url: string) => new URL(url, 'https://example.org').hash;
+  assert.equal(sights.length, 12);
+  for (const sight of sights) {
+    const [x, y, heading, tilt] = sight.view;
+    for (const camera of [
+      { x, y, heading, tilt },
+      { x, y, heading: 175.85, tilt: -27.01 },
+    ]) {
+      const hash = query(walkLink(sight, camera));
+      const visit = strelkaVisit(hash) ?? squareVisit(hash);
+      assert(visit);
+      assert.equal(visit.year, 1911);
+      assert.deepEqual([visit.view.x, visit.view.z], [x, -y]);
+      assert(Math.abs(visit.view.yaw - (camera.heading * Math.PI) / 180) < 1e-10);
+      assert(Math.abs(visit.view.pitch + (camera.tilt * Math.PI) / 180) < 1e-10);
+      const params = new URLSearchParams(query(atlasLink(sight, camera)).slice(1));
+      const result = readSight(params, params.has('object') ? 'object' : 'strelka');
+      assert.deepEqual(result, { sight, ...camera });
+    }
+    assert.equal(walkLink(sight, { x: x + 1, y, heading: 99, tilt: 70 }), walkLink(sight));
+  }
+  for (const invalid of [
+    'constructor&year=1911',
+    'tikhon-house&year=1912',
+    'sandbank&year=1911&year=1911',
+    'real-school&year=1911&strelka=rubleny',
+    'sandbank&year=1911&camera=1,2',
+    ...['NaN,5', '25,89', '3,8.0.', '1,0&look=0,0', '1e2,50', '360,0', ''].map(
+      (s) => 'sandbank&year=1911&look=' + s
+    ),
+  ])
+    assert.equal(strelkaVisit('#strelka=' + invalid), undefined, invalid);
+});
+test('nearby numbered pins leave both the eye and the edge readable', () => {
+  const seeds = [
+    [775, 370],
+    [775, 370],
+    [775, 358],
+    [799, 378],
+    [844, 368],
+    [30, 30],
+  ];
+  const player = [775, 370];
+  const pins = spreadPins(seeds, player, 850, 1140);
+  assert.equal(pins.length, seeds.length);
+  for (const [i, [x, y]] of pins.entries()) {
+    assert(x >= 29 && x <= 821 && y >= 29 && y <= 1111);
+    for (const [a, b] of [player, ...pins.slice(0, i)]) assert(Math.hypot(x - a, y - b) > 62.99);
+  }
 });

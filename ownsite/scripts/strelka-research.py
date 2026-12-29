@@ -206,6 +206,7 @@ def research(read):
         fields = {
             "title": row["title"],
             "holder": source["holder"],
+            "author": source["author"],
             "url": url,
             "date": row["dating"],
             "signature": source["signature"],

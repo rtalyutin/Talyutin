@@ -601,6 +601,16 @@ h3 {
 #stops h3 {
   margin: 0 0 12px;
 }
+#stops div + h3 {
+  margin-top: 22px;
+}
+@media (min-width: 671px) and (min-height: 530px) {
+  #district > div:first-child {
+    position: sticky;
+    top: 24px;
+    align-self: start;
+  }
+}
 #stops div {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

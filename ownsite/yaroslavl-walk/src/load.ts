@@ -85,11 +85,13 @@ async function limited<T>(list: readonly T[], signal: AbortSignal, run: (value: 
 
 /** Consume a successfully uploaded epoch. Only the plan still needs a CPU image. */
 export function keepPlan({ images, mesh, square }: EpochData): ImageBitmap {
-  // The square's six YW01 views share one private decompression buffer.
-  // Release its 32 MB before creating the first frame and any Ultra assets.
-  // On older browsers it remains eligible for ordinary garbage collection.
-  const buffer = mesh.xyz.buffer;
-  if (square && 'transfer' in buffer && typeof buffer.transfer === 'function') buffer.transfer(0);
+  // YW01 originally had one private buffer. The expanded district can
+  // replace all six arrays. No CPU geometry is needed after GPU upload.
+  if (square) {
+    const buffers = new Set(Object.values(mesh).map((view) => view.buffer as ArrayBufferLike));
+    for (const buffer of buffers)
+      if ('transfer' in buffer && typeof buffer.transfer === 'function') buffer.transfer(0);
+  }
   for (const image of Object.values(images)) if (image !== images.cover) image.close();
   return images.cover;
 }

@@ -5,7 +5,7 @@ import { bindInput } from './input.ts';
 import { openRelease } from './load.ts';
 import { nextFrame, Passage } from './passage.ts';
 import { dismissOutside, find, picker } from './picker.ts';
-import { drawPlan, gardenVisit, stopsFor, showStops } from './plan.ts';
+import { drawPlan, gardenVisit, mapStops, showStops, strelkaVisit } from './plan.ts';
 import { squareVisit } from './square.ts';
 import { activeIn } from './strelka/plan.ts';
 import { atPosition, release, type Session, sessions } from './session.ts';
@@ -329,11 +329,13 @@ export function startApp() {
     find('#district').hidden = !map;
     find('#dialogTitle').textContent = map ? 'Карта квартала' : 'О реконструкции';
     if (map) {
-      const stops = stopsFor(edition, session.world.year);
+      const stops = mapStops(edition, session.scene);
+      const [west, north, east, south] = session.scene.bounds;
+      find('#mapSize').textContent = east - west + ' × ' + (south - north) + ' м';
       const warning = find('#mapStatus');
       toggleMessage(warning, '');
       drawPlan(find<HTMLCanvasElement>('#plan'), session.scene, session.cover, session.world.pose, stops);
-      showStops(find('#stops'), stops, session.world.year, (target) => {
+      showStops(find('#stops'), stops, session.world.year, session.world.pose, (target) => {
         if (!modal.open || !passage || passage.current !== session) return;
         try {
           const visit = atPosition(session.scene, target);
@@ -384,7 +386,8 @@ export function startApp() {
       const saved = !lyceum && state.kind === 'candidate' ? state.data : undefined;
       const group = sessions(device, manifest);
       progress.value = 7;
-      const visit = squareVisit(location.hash) ?? gardenVisit(manifest, location.hash);
+      const visit =
+        squareVisit(location.hash) ?? strelkaVisit(location.hash) ?? gardenVisit(manifest, location.hash);
       destination = visit || lyceum ? location.hash : '';
       const report = (n: number) => {
         if (request === task) progress.value = n;
@@ -565,7 +568,13 @@ export function startApp() {
   // Following the link again after walking can change only the fragment.
   // Re-enter through the same validated startup path as a fresh tab.
   window.addEventListener('hashchange', () => {
-    if (location.hash !== lyceumHash && !squareVisit(location.hash)) return;
+    if (
+      location.hash !== lyceumHash &&
+      !squareVisit(location.hash) &&
+      !strelkaVisit(location.hash) &&
+      !(edition && gardenVisit(edition, location.hash))
+    )
+      return;
     if (mode === 'walking') save();
     location.reload();
   });
