@@ -99,7 +99,6 @@ export function stoneBridge(): Structure {
   return {
     key: 'volga-stone',
     source: [663.8, 19.1],
-    extent: [20.55, 26.9],
     triangles: 2512,
     centre: crossing,
     angle: bearing,
@@ -263,7 +262,6 @@ export function powderTower(): Structure {
   return {
     key: 'volga',
     source: [698, 2.8],
-    extent: [13.88, 13.46],
     triangles: 2716,
     centre,
     angle: bearing,

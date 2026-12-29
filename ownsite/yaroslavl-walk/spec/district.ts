@@ -5,6 +5,8 @@ import { confirmed, Journal, restorable } from '../src/checkpoint.ts';
 import { groundLevel, radius, stature } from '../src/ground.ts';
 import { World, arrive } from '../src/world.ts';
 import { activeIn, type Point } from '../src/strelka/plan.ts';
+import { geometry } from '../src/strelka/yar.ts';
+import { supplement, tent } from '../src/strelka/supplements.ts';
 import { readDistrict } from '../src/strelka/district.ts';
 import { paving, pavingBytes } from '../src/strelka/paving.ts';
 import { length } from '../src/strelka/outdoors.ts';
@@ -287,4 +289,70 @@ test('T09, T28–30 · four stands, open gate, breaks in rail and nine connected
   }
   assert.deepEqual(routes.R01[0], gardenGate);
   assert.deepEqual(routes.R08[0], gardenGate);
+});
+
+test('T33 · three distinct skyline groups measured in the loaded walk', () => {
+  for (const [x, y, h, r] of [
+    [369, -13, size['T33.01'], 18.1],
+    [337.8, 6.2, size['T33.02'], 20.3],
+    [264.2, 198.8, size['T33.03'], 32],
+  ]) {
+    const selected = scene.draws.filter(
+      (d) =>
+        d.pass === 'masonry' &&
+        !d.offset &&
+        Math.abs((d.box[0] + d.box[3]) * 0.5 - x) < r * 0.5 &&
+        Math.abs((d.box[2] + d.box[5]) * 0.5 + y) < r * 0.5
+    );
+    assert(selected.length);
+    const tall = selected.reduce((a, b) => (a.box[4] > b.box[4] ? a : b));
+    const bottom = tall.box[1];
+    close(tall.box[4] - bottom, h, 0.025);
+    close(level(x, y) - bottom, 0.19, 0.025);
+    assert(!ground.safe(x, -y));
+  }
+});
+
+// Slice the actual triangulation through all five onion domes. Counting
+// crosses would miss a historical LOD which left the gold tips suspended.
+test('T33.04 · five closed dome sections and a separate north-west tent', () => {
+  const group = district.skyline.find((c) => c.key === 'resurrection')!;
+  const { size, parts } = geometry(group.data);
+  const level = (20.25 * 65535) / size[2];
+  const edges = new Map<string, Set<string>>();
+  for (const { points: p } of parts)
+    for (let k = 0; k < p.length; k += 9) {
+      const cut: string[] = [];
+      for (let i = 0; i < 3; i++) {
+        const a = k + 3 * i,
+          b = k + 3 * ((i + 1) % 3);
+        if (p[a + 2] > level === p[b + 2] > level) continue;
+        cut.push([String(p.subarray(a, a + 3)), String(p.subarray(b, b + 3))].sort().join('/'));
+      }
+      if (!cut.length) continue;
+      assert.equal(cut.length, 2);
+      for (const [a, b] of [cut, cut.toReversed()]) edges.set(a, (edges.get(a) ?? new Set()).add(b));
+    }
+  const left = new Set(edges.keys());
+  let components = 0;
+  for (const start of left) {
+    components++;
+    const pending = [start];
+    let n = 0;
+    while (pending.length) {
+      const key = pending.pop()!;
+      if (!left.delete(key)) continue;
+      const near = edges.get(key)!;
+      assert.equal(near.size, 2);
+      pending.push(...near);
+      n++;
+    }
+    assert(n > 6);
+  }
+  assert.equal(components, 5);
+  assert(tent[0] < -9 && tent[1] > 3);
+  const apex = supplement('resurrection')!;
+  assert(!apex.walls.length);
+  const tip = apex.data.filter((_, i) => i % 10 === 2);
+  assert(Math.min(...tip) > 9 && Math.max(...tip) < size[2] && Math.max(...tip) > 26);
 });

@@ -2,6 +2,7 @@ import { requireData, validBarrier, type Barrier } from '../contract.ts';
 import { json, checked, bounded, expand } from '../binary.ts';
 import { asFailure, checkResponse, LaunchError } from '../launch.ts';
 import { pavingBytes } from './paving.ts';
+import { readSkyline, type Landmark } from './skyline.ts';
 import { readRelief, reliefCount } from './relief.ts';
 
 export type Binding = readonly [id: number, start: number, end: number];
@@ -10,6 +11,7 @@ export interface District {
   paving: Uint8Array<ArrayBuffer>;
   members: Map<string, Binding>;
   retired: Binding[];
+  skyline: Landmark[];
   linden: number[];
   barriers: Barrier[];
 }
@@ -18,12 +20,18 @@ export function readDistrict(raw: ArrayBuffer): District {
   const end = reliefCount * 2;
   requireData(raw.byteLength > end + pavingBytes, 'покрытия Стрелки');
   const paving = new Uint8Array(raw, end, pavingBytes);
-  const meta = json(raw.slice(end + pavingBytes));
+  const cursor = end + pavingBytes;
+  requireData(raw.byteLength > cursor + 4, 'длина описания Стрелки');
+  const length = new DataView(raw).getUint32(cursor, true),
+    models = cursor + 4 + length;
+  requireData(length > 0 && length < 1024 * 1024 && models < raw.byteLength, 'описание Стрелки');
+  const meta = json(raw.slice(cursor + 4, models));
   requireData(
     meta &&
       typeof meta === 'object' &&
       'version' in meta &&
-      meta.version === 4 &&
+      meta.version === 6 &&
+      'skyline' in meta &&
       'linden' in meta &&
       'members' in meta &&
       'retired' in meta &&
@@ -76,7 +84,15 @@ export function readDistrict(raw: ArrayBuffer): District {
     Array.isArray(barriers) && barriers.length < 8192 && barriers.every(validBarrier),
     'границы Стрелки'
   );
-  return { values: readRelief(raw.slice(0, end)), paving, members, retired, barriers, linden };
+  return {
+    values: readRelief(raw.slice(0, end)),
+    paving,
+    members,
+    retired,
+    barriers,
+    linden,
+    skyline: readSkyline(meta.skyline, raw, models),
+  };
 }
 
 const asset = 'district.bin.gz';
@@ -105,7 +121,7 @@ export async function district(signal: AbortSignal) {
   const bytes = await checked(compressed, info, asset);
   signal.throwIfAborted();
   try {
-    const raw = await expand(bytes, reliefCount * 2 + pavingBytes + 1024 * 1024);
+    const raw = await expand(bytes, reliefCount * 2 + pavingBytes + 3 * 1024 * 1024);
     return readDistrict(raw);
   } catch (error) {
     throw asFailure(error, 'GZIP_STREAM', 'unpack', meta);

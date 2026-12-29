@@ -225,7 +225,6 @@ export function monument(level: Support): Structure {
     centre,
     angle: 0,
     floor,
-    extent: [3.4, 3.4],
     walls: [rectangle(centre, gardenAngle, 4.78, 4.78), ...work.walls],
     data,
   };
@@ -306,7 +305,6 @@ export function basin(level: Support): Structure {
     key: 'garden-basin',
     source: [463, -37],
     triangles: 904,
-    extent: [2, 2],
     centre,
     floor,
     angle: gardenAngle,

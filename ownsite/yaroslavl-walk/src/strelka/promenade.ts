@@ -185,7 +185,6 @@ export function riverRail(level: Support): Structure {
     key: 'volga-rail',
     source: centre,
     triangles: 60364,
-    extent: [108, 196],
     angle: 0,
     centre,
     floor: 0,

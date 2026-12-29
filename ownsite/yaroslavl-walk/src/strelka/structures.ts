@@ -8,7 +8,6 @@ import size from './dimensions.json' with { type: 'json' };
 export interface Registration {
   key: string;
   source: Point;
-  extent: Point;
   triangles: number;
 }
 export interface Structure extends Registration {
@@ -68,7 +67,6 @@ export function hip(mesh: Mesh, [u, v, z]: Vec, width: number, depth: number, ri
 export const ringers: Registration = {
   key: 'house-w1185575013',
   source: [683.515, -327.275],
-  extent: [4.8, 4.42],
   triangles: 84,
 };
 

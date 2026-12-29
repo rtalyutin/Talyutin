@@ -7,6 +7,7 @@ import { limes, bankTree } from '../yaroslavl-walk/src/strelka/planting.ts';
 import { species } from './tree-model.js';
 import { activeIn, stop } from '../yaroslavl-walk/src/strelka/plan.ts';
 import { lyceumColumns } from '../yaroslavl-walk/src/strelka/lyceum.ts';
+import { supplement } from '../yaroslavl-walk/src/strelka/supplements.ts';
 import { replacements } from '../yaroslavl-walk/src/strelka/models.ts';
 import { stride, surface } from '../yaroslavl-walk/src/strelka/geometry.ts';
 import { belfry, belfryHeight, belfrySource, support } from '../yaroslavl-walk/src/strelka/alignment.ts';
@@ -159,6 +160,27 @@ export function alignAtlas(world, year, positions, surface, sites, place) {
   const key = 'demidov-law';
   const k = sites[key]?.row * 16;
   const forms = new Map();
+  for (const [name, model] of surface.churches ?? []) {
+    const row = sites[name]?.row;
+    if (
+      row &&
+      place(row)[0] === name &&
+      positions[row * 16 + 11] <= year &&
+      year < positions[row * 16 + 15]
+    ) {
+      const extra = supplement(name);
+      if (!extra) forms.set(name, model);
+      else {
+        const addition = facade(extra);
+        forms.set(name, {
+          ...model,
+          addition,
+          radius: Math.max(model.radius, addition.radius),
+          top: Math.max(model.top, addition.top),
+        });
+      }
+    }
+  }
   if (positions[k + 11] <= year && year < positions[k + 15] && world.forms.has(key))
     forms.set(key, colonnade(world.forms.get(key)));
   for (const [name, assemble] of replacements) {

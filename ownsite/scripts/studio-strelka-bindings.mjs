@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { resources, validBarrier } from '../yaroslavl-walk/src/contract.ts';
 import { bareBank, withdraw } from '../yaroslavl-walk/src/strelka/channel.ts';
+import { MeshoptSimplifier as simplifier } from 'meshoptimizer';
+import { geometry } from '../yaroslavl-walk/src/strelka/yar.ts';
+import { skyline } from '../yaroslavl-walk/src/strelka/skyline.ts';
+import { gunzipSync } from 'node:zlib';
 import { area, elevation } from '../yaroslavl-walk/src/strelka/relief.ts';
 
 const round = (x) => Math.round(x * 1000) / 1000;
@@ -70,6 +74,9 @@ function footprint(mesh, groups, { id, key, transform }) {
       if (xyz[indices[i] * 3 + 1] - transform[1] < 1.86) pts.push(vertex(i));
     }
   }
+  return hull(id, pts, key);
+}
+function hull(id, pts, key) {
   pts.sort(([a, b], [x, y]) => a - x || b - y);
   function side(list) {
     const chain = [];
@@ -171,5 +178,95 @@ export function bindDistrict({ summer, mesh, draws, entry, tiles }, research, va
   assert.equal(cursor, walls.length);
   assert.equal(navigation, 11, 'Changed moorings near the spit');
   assert.equal(linden?.length, 2);
-  return { version: 4, members, retired, barriers, linden };
+  return { version: 6, members, retired, barriers, linden };
+}
+
+// The reduced 1911 shell lost whole drums and domes. Collapse edges of
+// each material separately, in metres. Keep tiny gilded crosses and the
+// full box. Empty and one-sided disconnected parts must not be pruned.
+function reduceMesh(key, source) {
+  const buffer = source.buffer.slice(source.byteOffset, source.byteOffset + source.byteLength);
+  const { origin, size, parts } = geometry(buffer);
+  const height = skyline[key] ?? size[2];
+  assert(Math.abs(size[2] - height) < 0.01 && Math.abs(origin[2]) < 0.001, key);
+  const blocks = [source.subarray(0, 32)];
+  const tolerance = { elijah: 0.14, spas: 0.14, 'tikhon-19': 0.072, rubleny: 0.075 }[key] ?? 0.097;
+  let top = 0;
+  for (const { points, rgbm } of parts) {
+    const coords = Float32Array.from(points, (v, i) => (v * size[i % 3]) / 65535);
+    const input = simplifier.generatePositionRemap(coords, 3);
+    const gold = rgbm >>> 24 > 160;
+    const [indices] = simplifier.simplify(
+      input,
+      coords,
+      3,
+      Math.max(3, Math.floor((points.length / 9) * (gold ? 0.45 : 0.14)) * 3),
+      gold ? 0.018 : tolerance,
+      ['Sparse', 'ErrorAbsolute', 'RegularizeLight']
+    );
+    assert(indices.length > 0 && indices.length % 3 === 0, key);
+    const raw = Buffer.alloc(8 + 6 * indices.length);
+    raw.writeUInt32LE(indices.length);
+    raw.writeUInt32LE(rgbm, 4);
+    for (let i = 0; i < indices.length; i++) {
+      for (let j = 0; j < 3; j++) {
+        const v = points[indices[i] * 3 + j];
+        raw.writeUInt16LE(v, 8 + 6 * i + j * 2);
+        if (j === 2) top = Math.max(top, v);
+      }
+    }
+    blocks.push(raw);
+  }
+  assert.equal(top, 65535, key + ' lost its finial');
+  return Buffer.concat(blocks);
+}
+
+// Look up both names and dates. Bind to the verified edition with its own
+// row translation rather than importing another catalogue or calendar.
+export async function upperChurches(read, edition, layout, district, anchors) {
+  const json = async (name) =>
+    JSON.parse(gunzipSync(await read(name), { maxOutputLength: 32 * 1024 * 1024 }));
+  await simplifier.ready;
+  const { objects, redirects } = await json('profiles.bin');
+  const offset = 4 + layout.readUInt32LE(0);
+  const field = (i, j) => layout.readFloatLE(offset + 4 * (edition.city.count * j + i - 1));
+  district.skyline = [];
+  const selected = [];
+  for (const key of Object.keys(skyline)) {
+    const { row } = edition.sites[key],
+      [name, start, end] = objects[row];
+    assert.equal(name, key);
+    assert(start <= 1911 && end > 1911 && !redirects[row]);
+    const { after, count } = edition.survey;
+    assert(row <= after || row > after + count);
+    const id = row > after ? row - count : row;
+    const centre = [field(row, 0), field(row, 1)],
+      angle = field(row, 2);
+    assert(Math.hypot(...centre.map((v, i) => v - anchors[key][i])) < 0.01);
+    for (const j of [3, 4, 5]) assert.equal(field(row, j), 1);
+    const source = gunzipSync(await read('mesh-' + key + '.bin'), { maxOutputLength: 3 * 1024 * 1024 });
+    const body = reduceMesh(key, source);
+    const { origin, size, parts } = geometry(
+      body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength)
+    );
+    if (key === 'elijah') {
+      assert(!district.members[key] && !district.barriers.some((b) => b.id === id));
+      const pts = [];
+      for (const { points } of parts)
+        for (let i = 0; i < points.length; i += 3) {
+          if ((points[i + 2] * size[2]) / 65535 > 1.86) continue;
+          const a = origin[0] + (size[0] * points[i]) / 65535,
+            b = origin[1] + (size[1] * points[i + 1]) / 65535;
+          pts.push([
+            round(centre[0] + a * Math.cos(angle) - b * Math.sin(angle)),
+            round(-centre[1] - a * Math.sin(angle) - b * Math.cos(angle)),
+          ]);
+        }
+      district.barriers.push(hull(id, pts, key));
+    } else assert.equal(district.members[key]?.[0], id);
+    const floor = field(row, 13 + edition.city.eras.indexOf(1873));
+    district.skyline.push({ key, id, centre, angle, floor, length: body.length });
+    selected.push(body);
+  }
+  return selected;
 }

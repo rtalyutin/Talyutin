@@ -1,5 +1,6 @@
 import type { Draw, Mesh, Scene } from './contract.ts';
-import { attach, structurePatch, type Patch } from './mesh-patch.ts';
+import { attach, structurePatch, skylinePatch, type Patch } from './mesh-patch.ts';
+import { supplement } from './strelka/supplements.ts';
 import { replacements } from './strelka/models.ts';
 import type { Binding, District } from './strelka/district.ts';
 import { plant } from './limes.ts';
@@ -26,7 +27,7 @@ export function shell(draws: Draw[], [x, y]: Point, dx: number, dy: number, tria
   return selected;
 }
 
-function remove(scene: Scene, [id, from, to]: Binding) {
+function remove(scene: Scene, [id, from, to]: Binding, keepFootprint = false) {
   let length = 0;
   scene.draws = scene.draws.filter((d) => {
     if (d.start < from || d.start >= to || d.pass !== 'masonry' || d.offset !== 0) return true;
@@ -34,7 +35,7 @@ function remove(scene: Scene, [id, from, to]: Binding) {
     return false;
   });
   if (length !== to - from) throw new Error('Выпуски замены и геометрии не совпадают.');
-  scene.barriers = scene.barriers.filter((b) => b.id !== id);
+  if (!keepFootprint) scene.barriers = scene.barriers.filter((b) => b.id !== id);
 }
 
 // The loader owns these arrays exclusively. A decoded mesh is never reused
@@ -57,6 +58,20 @@ export function alignWalk(scene: Scene, mesh: Mesh, district?: District) {
     scene.paving = district.paving;
     scene.barriers = [...scene.barriers, ...district.barriers];
     for (const binding of district.retired) remove(scene, binding);
+    for (const church of district.skyline) {
+      const original = district.members.get(church.key);
+      if (original) {
+        if (original[0] !== church.id) throw new Error('В выпуске изменились церкви за садом.');
+        remove(scene, original, true);
+      }
+      patches.push(skylinePatch(church));
+      const extra = supplement(church.key);
+      if (extra) {
+        patches.push(structurePatch({ ...church, data: extra.data }));
+        for (const ring of extra.walls)
+          scene.barriers.push({ id: church.id, points: ring.toReversed().map(([a, b]) => [a, -b]) });
+      }
+    }
   }
   const [x, north] = belfry;
   const [east, y] = belfrySource;

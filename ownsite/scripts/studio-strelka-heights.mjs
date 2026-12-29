@@ -15,7 +15,7 @@ import {
 } from '../yaroslavl-walk/src/strelka/relief.ts';
 import { gate, ledge } from '../yaroslavl-walk/src/strelka/trails.ts';
 import { paving } from '../yaroslavl-walk/src/strelka/paving.ts';
-import { bindDistrict } from './studio-strelka-bindings.mjs';
+import { bindDistrict, upperChurches } from './studio-strelka-bindings.mjs';
 import { bridgeCoordinates, invert, span, arsenal } from '../yaroslavl-walk/src/strelka/crossing.ts';
 import size from '../yaroslavl-walk/src/strelka/dimensions.json' with { type: 'json' };
 
@@ -265,7 +265,14 @@ export async function districtRelief(edition, read, research, binding) {
   }
   assert.equal(cursor, raw.length);
   const values = readRelief(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
-  const header = Buffer.from(JSON.stringify(bindDistrict(binding, research, values)));
+  const district = bindDistrict(binding, research, values);
+  const churches = await upperChurches(read, edition, bytes, district, research.anchors);
+  const header = Buffer.from(JSON.stringify(district));
+  assert(header.byteLength <= 1024 * 1024);
   const cover = paving((x, y) => elevation(values, x, y));
-  return gzipSync(Buffer.concat([raw, cover, header]), { level: 9 });
+  const prefix = Buffer.alloc(4);
+  prefix.writeUInt32LE(header.length);
+  const result = gzipSync(Buffer.concat([raw, cover, prefix, header, ...churches]), { level: 9 });
+  assert(result.length < 1024 * 1024, '1911 district over 1 MiB');
+  return result;
 }

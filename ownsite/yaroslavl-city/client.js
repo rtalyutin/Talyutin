@@ -6,6 +6,7 @@ import { treePortrait } from './tree-portrait.js';
 import { lightGLSL, streetPrograms } from './street-light.js';
 import { bearingSurface, span } from '../yaroslavl-walk/src/strelka/crossing.ts';
 import { replacements } from '../yaroslavl-walk/src/strelka/models.ts';
+import { geometry, binary } from '../yaroslavl-walk/src/strelka/yar.ts';
 import { district } from '../yaroslavl-walk/src/strelka/district.ts';
 import { activeIn } from '../yaroslavl-walk/src/strelka/plan.ts';
 import { alignAtlas, cityStreets, districtSurface } from './strelka.js';
@@ -116,12 +117,6 @@ import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.j
     return `${edition.path + name}?v=${edition.assets[name].slice(0, 16)}`;
   }
   var portrait = (id) => asset(`model-${id}.webp`);
-  function binary(base64) {
-    const str = atob(base64);
-    const buf = new Uint8Array(str.length);
-    for (let i = 0; i < str.length; i++) buf[i] = str.charCodeAt(i);
-    return buf.buffer;
-  }
   var MiB = 1024 * 1024;
   function requireAsset(ok) {
     if (!ok) throw new Error('Damaged or missing asset');
@@ -301,31 +296,6 @@ import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.j
       houses: { ...indexData.houses, ...houses },
     };
   }
-  // geometry
-  function geometry(data) {
-    const view = new DataView(data);
-    if (view.byteLength < 32 || view.getUint32(0, true) !== 827474265) throw new Error('Model header');
-    const groups = view.getUint32(4, true);
-    const origin = [8, 12, 16].map((n) => view.getFloat32(n, true));
-    const size = [20, 24, 28].map((n) => view.getFloat32(n, true));
-    if (![...origin, ...size].every(Number.isFinite) || Math.min(...size) <= 0)
-      throw new Error('Model dimensions');
-    const count = (data.byteLength - 32 - 8 * groups) / 6;
-    if (count <= 0 || count > 12e5 || count % 3 !== 0 || groups < 1 || groups > 256)
-      throw new Error('Model size');
-    const parts = [];
-    let offset = 32;
-    for (let i = 0; i < groups; i++) {
-      const n = view.getUint32(offset, true);
-      if (n === 0 || n % 3 !== 0 || offset + 8 + n * 6 > data.byteLength) throw new Error('Material size');
-      const rgbm = view.getUint32(offset + 4, true);
-      parts.push({ rgbm, points: new Uint16Array(data, offset + 8, n * 3) });
-      offset += 8 + n * 6;
-    }
-    if (offset !== data.byteLength) throw new Error('Model length');
-    return { count, origin, size, parts };
-  }
-
   // mesh
   function unpack(data, angle) {
     const { count, size, parts } = geometry(data);
@@ -2106,7 +2076,10 @@ void main(){
           index,
           Promise.all([field, winter, activeIn(years[index]) ? district(signal) : undefined]).then(([grid, december, samples]) => {
             signal.throwIfAborted();
-            return this.epoch(index, samples ? districtSurface(this.meta,grid,samples.values,samples.paving) : grid, december);
+            if (!samples) return this.epoch(index, grid, december);
+            const surface = districtSurface(this.meta, grid, samples.values, samples.paving);
+            surface.churches = new Map(samples.skyline.map(({key, data}) => [key, form(data, this.palette)]));
+            return this.epoch(index, surface, december);
           })
         );
       }
@@ -3451,6 +3424,13 @@ void main(){
           ids.set(high, n);
           n += high.length;
         }
+        // Reuse the instance interval on both sides of the detail swap.
+        if (local?.addition && n > first) {
+          const ornament = key + '/1911';
+          if (!this.facades.has(ornament))
+            this.facades.set(ornament, new Batch(this.gl, local.addition.data, this.instances));
+          objects.push({ batch: this.facades.get(ornament), first, count: n - first });
+        }
       }
       return { objects, ids: ids.subarray(0, n) };
     }
@@ -4533,6 +4513,7 @@ void main(){
   function inside(form2, p, o, dx, dy, height) {
     // Includes non-solid architecture (steps on the bank, windows and
     // overhangs). Its silhouette in plan is not a collision volume.
+    if (form2.addition?.walls.some(ring=>ringDistance(ring,dx+p[o],dy+p[o+1],true)>-clearance)) return true;
     if (form2.walls) {
       const x=dx+p[o],y=dy+p[o+1];
       return form2.walls.some(ring=>ringDistance(ring,x,y,true)>-clearance);

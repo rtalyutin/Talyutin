@@ -167,12 +167,12 @@
     "cal-town-9-11.bin.gz": "4c218c5e9474f234a9feecc0dd7c83bfa4131acc789e56170324ba99faad7f7b",
     "clouds.webp": "17fcdd7b0e3d84f4d785f53bbf8a5d73a36627fe9ae1b7462508d5400bbdea2e",
     "cover.webp": "ad343dda4e7f1b98e01866bcdb8ad12603e05ed19bbb162a5a2f7885f7aea851",
-    "district.bin.gz": "3e119af4027d6b6d4f4c7370735f69bcd40bd39f756b8331ab4d22d7814a5bec",
+    "district.bin.gz": "0400d1a8fbd4835a5eb67eff2872dc8fc822e952991c8b5249bf7dbcd90fca3e",
     "garden.mp3": "aa8e0a75e8ac276a70f0dbf9f9adfa49b4b219e0f7520978b59fe5ae2a38b3b6",
     "grass.webp": "e852d0b3f7dfbcc7a80615161dc4acb89b290c3110109c362c7e2b3c4691768b",
     "grove.webp": "c61cf7dd7fe8893e1636bafc2301eefa3fafdc7b4d33f048556b5f5568459297",
     "herbs.webp": "29c5e9d5ae8253ecc0328a86eb53cef465cb0546f2b1c4d92868493ee5b47041",
-    "index.html": "8589439004db289a226570013a884cf5a86aaaeb00ede6a67e52416ce2e93d84",
+    "index.html": "e54e5cca3ff01ebb112791bc1f48ce7a79584f6a7ae1040440910f43784840e1",
     "landlight.webp": "b338bdcc373352ac10db06da82907281f67ccc6ed58da5a34bbb527ecba4026b",
     "mesh.bin.gz": "15791ad6b62d3e5253c280616155be5fed50ddb3d448a11e8771baa47a59ab2f",
     "mineral.webp": "574d332c3eead0bcbbef97d6a9052c886df23c4506ba1fe0a16cf9b1f87c65d1",
@@ -189,7 +189,7 @@
     "ultra-nrm.webp": "2fff41568e3024b76e0ae1cafbf010a760ab042b128aa15315a697ba43fc730b",
     "ultra-sky.webp": "1a4a6394903b736ec2ba3fd20f53ae9eb5ee2e9ee0fb793395e88752f57cfc97",
     "ultra-surface.webp": "75b1e76063816531a434e4c1ca20bfe6c094c740a67afafde760b88147201580",
-    "walk.js": "125ee844791e4c21ab552d668c8ae63159108416c13b8f241f13e3d2baea6064",
+    "walk.js": "3f516202c4659e4a7e7d250af76819d9330c8e656760e5de3468614b0eede9ec",
     "walk.json": "840603ed6618cfd27eacc43aeac181982fe7952728feb3829330f6580067182d",
     "walls.webp": "33dc9728212d74773700f63bdf1b9fbc37273a7fd5a94d7974f1a9e89b7449d6"
   }

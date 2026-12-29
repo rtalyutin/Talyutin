@@ -2,6 +2,9 @@ import type { Box, Draw, Mesh, Scene } from './contract.ts';
 import { stride, surface } from './strelka/geometry.ts';
 import { project, type Structure } from './strelka/structures.ts';
 
+import { skyline, type Landmark } from './strelka/skyline.ts';
+import { geometry } from './strelka/yar.ts';
+
 // Capacity and address calculations are confined to the YW01 adapter. Do
 // not reallocate the city buffers for each object or copy them once per tile.
 export interface Patch {
@@ -33,7 +36,12 @@ export function attach(scene: Scene, mesh: Mesh, patches: Patch[]) {
   }
 }
 
-export function structurePatch({ centre, angle, floor, data }: Structure): Patch {
+export function structurePatch({
+  centre,
+  angle,
+  floor,
+  data,
+}: Pick<Structure, 'centre' | 'angle' | 'floor' | 'data'>): Patch {
   const count = data.length / stride;
   return {
     vertices: count,
@@ -63,6 +71,63 @@ export function structurePatch({ centre, angle, floor, data }: Structure): Patch
         }
         paint[v * 4 + 3] = 151;
         indices[first + i] = v;
+      }
+      return [{ pass: 'masonry', start: first, length: count, box, offset: 0, count: 1 }];
+    },
+  };
+}
+
+// Convert YAR1 directly to the shared YW01 buffer, including face normals.
+// Avoid staging a second 10-float array for each of the six detailed groups.
+export function skylinePatch({ centre, angle, floor, key, data }: Landmark): Patch {
+  const { origin, size, parts, count } = geometry(data);
+  const c = Math.cos(angle),
+    s = Math.sin(angle);
+  const kx = size[0] / 65535,
+    ky = size[1] / 65535,
+    kz = (skyline[key] ?? size[2]) / 65535;
+  return {
+    vertices: count,
+    indices: count,
+    write({ xyz, normals, paint, indices }, start, first) {
+      const box: Box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+      let v = start;
+      for (const { points, rgbm } of parts) {
+        for (let i = 0; i < points.length; i += 9) {
+          const j = v * 3;
+          for (let d = i; d < i + 9; d += 3) {
+            const a = origin[0] + points[d] * kx,
+              b = origin[1] + points[d + 1] * ky;
+            const k = v * 3;
+            xyz[k] = centre[0] + a * c - b * s;
+            xyz[k + 1] = floor + points[d + 2] * kz;
+            xyz[k + 2] = -centre[1] - a * s - b * c;
+            for (let axis = 0; axis < 3; axis++) {
+              paint[v * 4 + axis] = (rgbm >>> (axis * 8)) & 255;
+              box[axis] = Math.min(box[axis], xyz[k + axis]);
+              box[axis + 3] = Math.max(box[axis + 3], xyz[k + axis]);
+            }
+            paint[v * 4 + 3] = 159;
+            indices[first + v - start] = v;
+            v++;
+          }
+          const x = xyz[j + 3] - xyz[j],
+            y = xyz[j + 4] - xyz[j + 1],
+            z = xyz[j + 5] - xyz[j + 2],
+            a = xyz[j + 6] - xyz[j],
+            b = xyz[j + 7] - xyz[j + 1],
+            h = xyz[j + 8] - xyz[j + 2];
+          const nx = y * h - z * b,
+            ny = z * a - x * h,
+            nz = x * b - y * a;
+          const gain = 127 / (Math.hypot(nx, ny, nz) || 1);
+          for (let i = v - 3; i < v; i++) {
+            normals[i * 4] = Math.round(nx * gain);
+            normals[i * 4 + 1] = Math.round(ny * gain);
+            normals[i * 4 + 2] = Math.round(nz * gain);
+            normals[i * 4 + 3] = rgbm >>> 24 > 0 ? 4 : 1;
+          }
+        }
       }
       return [{ pass: 'masonry', start: first, length: count, box, offset: 0, count: 1 }];
     },
