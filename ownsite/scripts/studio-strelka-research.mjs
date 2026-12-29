@@ -7,6 +7,7 @@ import { format } from 'prettier';
 
 const directory = resolve(import.meta.dirname, '../yaroslavl-walk');
 const checked = 'e2c870727e1223ccea88d46ba6835ff428488e5d62efb12eda57f25e0f647f4f';
+const controls = 'a623610b784774b7b347bfb96bca24579c7bf8f45e9882ce4710125a7d421a0f';
 const allowed = new Set([
   'commons.wikimedia.org',
   'imap.corp.yararchive.ru',
@@ -133,6 +134,8 @@ export function validateResearch({
 }
 
 export async function register() {
+  const readings = await readFile(resolve(directory, 'research/readings.json'));
+  assert.equal(createHash('sha256').update(readings).digest('hex'), controls, 'Unreviewed source readings');
   const raw = await readFile(resolve(directory, 'research/register.json'));
   const data = JSON.parse(raw);
   validateResearch(data);

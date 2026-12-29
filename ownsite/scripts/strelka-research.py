@@ -287,24 +287,86 @@ def research(read):
     }
 
 
+def control_readings(read):
+    """Keep the original readings for independent tests outside the client."""
+    measurements = read("measurements")
+    photographs = read("photo_estimates", "sample")
+    d03 = read("matrices", "map")["D03"]
+    ruler = {}
+
+    def line(text):
+        points = [pair(*p.split(",")) for p in text.split()]
+        require(len(points) == 2, text)
+        return points
+
+    for key in ("M069", "M070", "M071"):
+        row = measurements[key]
+        ruler[key] = [
+            line(row["endpoints_px"]),
+            line(row["bar_endpoints_px"]),
+            finite(row["bar_m_or_id"]),
+        ]
+    for key in ("F05a", "F05b", "F25c", "F25d", "F25e"):
+        row = photographs[key]
+        require(finite(row["correction"]) == finite(row["transfer_mid"]) == 1, key)
+        ruler[key] = [
+            line(row["target_px"]),
+            line(row["reference_px"]),
+            finite(row["ref_m"]),
+        ]
+    banks = {
+        prefix + str(i): []
+        for i in range(1, 5)
+        for prefix in ("Z01-V", "Z01-K", "Z04-K")
+    }
+    banks["Z02-W1"] = []
+    for row in read("vertices", None).values():
+        if row["object"] in banks:
+            banks[row["object"]].append(pair(row["E_m"], row["N_m"]))
+    trials = read("shore_trials", "shore")
+    fleet = read("fleet")["F07"]
+    require(fleet["ship"] == "№ 5002" and fleet["inspection"] == "1912", "F07")
+    early = read("observations")
+    marks = {}
+    for key in ("O304", "O305"):
+        span = re.search(r"u (\d+)–(\d+)", early[key]["region"])
+        require(span and early[key]["period"] == "1875–1877", key)
+        marks[key] = [int(span[1]), int(span[2])]
+    return {
+        "banks": banks,
+        "gaps": {key: finite(row["to_search_m"]) for key, row in trials.items()},
+        "project": [finite(d03[k]) for k in "abde"],
+        "vectors": {
+            key: line(measurements[key]["endpoints_px"])
+            for key in ("M019", "M020", "M021", "M037")
+        },
+        "ruler": ruler,
+        "marks": marks,
+        "ferry": [finite(fleet["length_m"]), finite(fleet["width_m"])],
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    result = research(read_inputs(args.directory.resolve()))
-    target = (
-        Path(__file__).resolve().parents[1] / "yaroslavl-walk/research/register.json"
-    )
-    payload = (
-        json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
-    ).encode()
-    if args.check:
-        require(payload == target.read_bytes(), "Stale research register")
-    else:
-        target.parent.mkdir(exist_ok=True)
-        target.write_bytes(payload)
-    print(f"{target.name}: {len(payload)} bytes, SHA-256 {sha256(payload).hexdigest()}")
+    read = read_inputs(args.directory.resolve())
+    items = {"register": research(read), "readings": control_readings(read)}
+    root = Path(__file__).resolve().parents[1] / "yaroslavl-walk/research"
+    for key, result in items.items():
+        target = root / (key + ".json")
+        payload = (
+            json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+        ).encode()
+        if args.check:
+            require(payload == target.read_bytes(), "Stale " + target.name)
+        else:
+            target.parent.mkdir(exist_ok=True)
+            target.write_bytes(payload)
+        print(
+            f"{target.name}: {len(payload)} bytes, SHA-256 {sha256(payload).hexdigest()}"
+        )
 
 
 if __name__ == "__main__":
