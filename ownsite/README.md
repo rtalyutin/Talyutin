@@ -14,6 +14,7 @@
 - [Историческая 3D-карта Ярославля на /yaroslavl](docs/yaroslavl.md)
 - [Прогулка по Стрелке на /yaroslavl-walk](docs/yaroslavl-walk.md)
 - [Соборная площадь 1911 года, план и приёмка участка](docs/strelka-1911.md)
+- [Исследование Стрелки, проверка и обновление данных](docs/strelka-data.md)
 
 ## Портфолио
 
