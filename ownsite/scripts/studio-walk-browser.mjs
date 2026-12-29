@@ -226,6 +226,72 @@ test(
   }
 );
 
+test(
+  'running by tap or Shift preserves the view and clears held keys on pause',
+  { timeout: 100_000 },
+  async (t) => {
+    const { browser, origin } = await setup(t);
+    const page = await browser.newPage({
+      viewport: { width: 320, height: 640 },
+      isMobile: true,
+      hasTouch: true,
+      reducedMotion: 'reduce',
+    });
+    await page.goto(origin + '/yaroslavl-walk');
+    await ready(page);
+    // Advance one fixed frame per sample. Pause commits the actual camera even on slow GPUs.
+    const time = new Date('2026-03-22T00:00:00Z');
+    await page.clock.install({ time });
+    await page.clock.pauseAt(new Date(time.getTime() + 1000));
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('yaroslavl-walk:strelka')));
+    const begin = page.locator('#begin');
+    await begin.tap();
+    const run = page.getByRole('button', { name: 'Бег', exact: true });
+    assert.ok(await run.isVisible());
+    for (const id of ['#badge', '#run', '#quickMap', '#pause']) {
+      const box = await page.locator(id).boundingBox();
+      assert.ok(box && box.x >= 0 && box.x + box.width <= 320 && box.width >= 44 && box.height >= 44, id);
+    }
+    const step = async (speed) => {
+      const before = await saved();
+      await page.clock.fastForward(200);
+      await page.keyboard.press('p');
+      const after = await saved();
+      assert.ok(Math.abs(Math.hypot(after.x - before.x, after.z - before.z) - speed * 0.2) < 1e-6);
+      assert.deepEqual([after.yaw, after.pitch], [before.yaw, before.pitch]);
+      await begin.tap();
+    };
+    await page.keyboard.down('ShiftLeft');
+    await page.keyboard.down('ShiftRight');
+    await page.keyboard.up('ShiftLeft');
+    assert.equal(await run.getAttribute('aria-pressed'), 'true');
+    await page.keyboard.down('w');
+    await step(5);
+    assert.equal(await run.getAttribute('aria-pressed'), 'false');
+    await step(0);
+    await page.keyboard.up('ShiftRight');
+    await page.keyboard.up('w');
+    await run.tap();
+    const pad = await page.locator('#joystick').boundingBox();
+    assert.ok(pad);
+    const session = await page.context().newCDPSession(page);
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: pad.x + pad.width / 2, y: pad.y + 10 }],
+    });
+    await step(5);
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    assert.equal(await run.getAttribute('aria-pressed'), 'true');
+    await run.tap();
+    await page.keyboard.down('w');
+    await page.keyboard.down('ShiftLeft');
+    await page.keyboard.up('ShiftLeft');
+    assert.equal(await run.getAttribute('aria-pressed'), 'false');
+    await step(2.16);
+    await page.keyboard.up('w');
+  }
+);
+
 test('one tap opens the map after a fast touch pan', { timeout: 100_000 }, async (t) => {
   const { browser, origin } = await setup(t);
   const page = await browser.newPage({

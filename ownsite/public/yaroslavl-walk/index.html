@@ -19,10 +19,10 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%231a2828'/%3E%3Cpath d='M32 6v14m-5-9h10M17 51V36Q12 28 32 17Q52 28 47 36V51M10 51h44M24 50V38q8-11 16 0v12' stroke='%23f8dda3' stroke-width='3' fill='none'/%3E%3C/svg%3E"
     >
-    <link rel="stylesheet" href="/yaroslavl-walk/style.css?v=2959d0e3a2407124">
+    <link rel="stylesheet" href="/yaroslavl-walk/style.css?v=5fba76ee5832ab91">
   </head>
   <body id="app" data-mode="loading">
-    <div id="launch-help" data-route="yaroslavl-walk" data-build="76d9e8df8dfbbe7e">
+    <div id="launch-help" data-route="yaroslavl-walk" data-build="47ada935834ca697">
       <span>Долго загружается?</span> <a data-check href="/yaroslavl-check#yaroslavl-walk">Проверить запуск</a>
       <button type="button" hidden>Обновить страницу</button>
     </div>
@@ -66,6 +66,10 @@
       </symbol>
       <symbol id="pause-icon" viewBox="0 0 24 24">
         <path d="M8.5 5.5v13m7-13v13" stroke-width="2.7"/>
+      </symbol>
+      <symbol id="run-icon" viewBox="0 0 24 24">
+        <circle cx="16" cy="3.5" r="1.8"/>
+        <path d="m5 10 4-4 5 2-4 6 6 2 2 6M14 8l3 4 5-2M10 14l-3 5-5-2"/>
       </symbol>
       <symbol id="arrow" viewBox="0 0 28 22">
         <path d="M2 11h23m-8-8 8 8-8 8"/>
@@ -177,6 +181,9 @@
         Ходьба
       </div>
       <div>
+        <kbd lang="en">Shift</kbd>Бег
+      </div>
+      <div class="look-key">
         <svg class="mouse" viewBox="0 0 18 26">
           <rect x="1" y="1" width="16" height="24" rx="8"/>
           <path d="M9 6v4"/>
@@ -189,7 +196,7 @@
       <div class="time-key">
         <kbd lang="en">T</kbd>Сменить год
       </div>
-      <p class="touch-help">Ведите пальцем слева, чтобы идти. Справа можно осмотреться.</p>
+      <p class="touch-help">Слева — джойстик, справа — обзор. Для ускорения нажмите «Бег».</p>
     </footer>
     <div id="walk" hidden>
       <button
@@ -209,6 +216,9 @@
         </svg>
       </button>
       <div class="navigation">
+        <button type="button" id="run" class="plain" aria-pressed="false" title="Переключить бег. Для временного ускорения удерживайте Shift">
+          <svg aria-hidden="true"><use href="#run-icon"/></svg>Бег
+        </button>
         <button
           type="button"
           id="quickMap"
@@ -354,14 +364,16 @@
           Если под ногами окажется вода или здание, вы переместитесь на ближайший свободный участок.
         </p>
         <p>
-          <b>WASD</b>&nbsp;или стрелки — ходьба. Для обзора щёлкните по сцене и двигайте мышью. Можно также
+          Двигайтесь с помощью <b>WASD</b> или стрелок. Удерживайте <b>Shift</b>, чтобы бежать.
+          Для обзора щёлкните по сцене и двигайте мышью. Можно также
           вести мышь с нажатой кнопкой или использовать <b>I J K L</b>. <b>M</b>&nbsp;открывает карту, <b
             >Esc</b
           >&nbsp;ставит прогулку на паузу.
         </p>
         <p>
           На сенсорном экране потяните джойстик слева и одновременно ведите вторым пальцем справа, чтобы
-          смотреть по сторонам. Отпустите джойстик для остановки.
+          смотреть по сторонам. Отпустите джойстик для остановки. Кнопка <b>Бег</b> переключает темп
+          и для джойстика, и для клавиатуры. Нажмите её ещё раз, чтобы вернуться к шагу.
         </p>
         <p>
           <b>Ультра</b> (<b>U</b>) включает детальные материалы и мягкие тени. В 1911 году у лицея
@@ -614,6 +626,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         </div>
       </section>
     </dialog>
-    <script type="module" src="/yaroslavl-walk/walk.js?v=76d9e8df8dfbbe7e"></script>
+    <script type="module" src="/yaroslavl-walk/walk.js?v=47ada935834ca697"></script>
   </body>
 </html>

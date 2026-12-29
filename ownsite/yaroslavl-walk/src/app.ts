@@ -171,7 +171,7 @@ export function startApp() {
     toggleMessage(hint, text);
     hintExpiry = performance.now() + 4900;
   }
-  const input = bindInput(view, find('#joystick'), {
+  const input = bindInput(view, find('#joystick'), find<HTMLButtonElement>('#run'), {
     active,
     pause,
     map: () => details(true),
@@ -239,7 +239,8 @@ export function startApp() {
       const dt = Math.max(0, (now - previous) / 1000);
       previous = now;
       const before = session.world.pose;
-      let changed = input.advance(session.world, dt);
+      const motion = input.advance(session.world, dt);
+      let changed = motion.moving;
       if (tour) {
         if (changed) {
           tour = undefined;
@@ -253,7 +254,7 @@ export function startApp() {
         }
       }
       const after = session.world.pose;
-      sound.walk(session, Math.hypot(after.x - before.x, after.z - before.z), quality.active());
+      sound.walk(session, Math.hypot(after.x - before.x, after.z - before.z), motion.gait, quality.active());
       if (changed) {
         if (!feedback.hidden && !repeatYear) tell('');
         lastInput = now;
@@ -302,7 +303,7 @@ export function startApp() {
     if (first && !tour)
       showHint(
         matchMedia('(pointer:coarse)').matches
-          ? 'Слева ходьба, справа обзор'
+          ? 'Слева — движение, справа — обзор'
           : 'Щёлкните по сцене для обзора мышью'
       );
   }

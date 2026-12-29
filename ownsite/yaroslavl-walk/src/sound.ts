@@ -1,9 +1,10 @@
 import { type Session } from './session.ts';
 import { onTrail } from './tour.ts';
 import { ambientFile, fetchDetail } from './ultra.ts';
+import type { Gait } from './world.ts';
 
 const ambienceSeconds = 32;
-export const stride = 0.755;
+const stride = { walk: 0.755, run: 1.45 };
 
 /** Ambient stereo and mono Foley share a single verified bank. No music or speech. */
 export function gardenMix(context: BaseAudioContext, bank: AudioBuffer) {
@@ -59,7 +60,7 @@ export function soundControl(button: HTMLButtonElement, report: (message: string
   let sample: CanvasRenderingContext2D | null = null;
   let live = false,
     enabled = false,
-    distance = 0;
+    stepProgress = 0;
   function show() {
     button.setAttribute('aria-pressed', String(enabled));
     button.setAttribute('aria-busy', String(!!request));
@@ -111,14 +112,15 @@ export function soundControl(button: HTMLButtonElement, report: (message: string
     toggle,
     play(value: boolean) {
       live = value;
-      distance = 0;
+      stepProgress = 0;
       mix?.active(live && enabled);
     },
-    walk(session: Session, travel: number, detailed: boolean) {
-      if (!enabled || !live || !mix || travel <= 0 || travel > 1) return;
-      distance += travel;
-      if (distance < stride) return;
-      distance %= stride;
+    walk(session: Session, travel: number, gait: Gait, detailed: boolean) {
+      // Even at maxDelta a frame covers less than one stride. Ignore jumps between viewpoints.
+      if (!enabled || !live || !mix || travel <= 0 || travel > stride[gait]) return;
+      stepProgress += travel / stride[gait];
+      if (stepProgress < 1) return;
+      stepProgress -= 1;
       mix.footstep(!!sample && onGrass(sample, session, detailed));
     },
   };

@@ -1,5 +1,5 @@
 import { touchControls } from './touch.ts';
-import type { World } from './world.ts';
+import type { Gait, World } from './world.ts';
 import { keyboard, sensitivity } from './world.ts';
 
 const motion = new Set([
@@ -21,6 +21,7 @@ const motion = new Set([
 export function bindInput(
   canvas: HTMLCanvasElement,
   pad: HTMLElement,
+  run: HTMLButtonElement,
   actions: {
     active: () => World | null;
     pause: () => void;
@@ -29,6 +30,18 @@ export function bindInput(
   }
 ) {
   const keys = new Set<string>();
+  // A modifier alone must not interrupt the guided tour or mark the camera as moving.
+  const shifts = new Set<string>();
+  let runSelected = false;
+  const running = () => runSelected || shifts.size > 0;
+  function showPace() {
+    run.setAttribute('aria-pressed', String(running()));
+  }
+  run.addEventListener('click', () => {
+    if (!actions.active()) return;
+    runSelected = !runSelected;
+    showPace();
+  });
   let dragging: { id: number; x: number; y: number; moved: boolean } | null = null;
   let changed = false;
   let locked = false;
@@ -42,6 +55,8 @@ export function bindInput(
   });
   const clear = () => {
     keys.clear();
+    shifts.clear();
+    showPace();
     touch.clear();
     if (dragging && canvas.hasPointerCapture(dragging.id)) canvas.releasePointerCapture(dragging.id);
     dragging = null;
@@ -62,12 +77,19 @@ export function bindInput(
       actions.map();
       return;
     }
-    if (motion.has(event.code)) {
+    if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
+      if (event.repeat) return;
+      shifts.add(event.code);
+      showPace();
+    } else if (motion.has(event.code)) {
       event.preventDefault();
       if (!event.repeat) keys.add(event.code);
     }
   });
-  document.addEventListener('keyup', (event) => keys.delete(event.code));
+  document.addEventListener('keyup', (event) => {
+    keys.delete(event.code);
+    if (shifts.delete(event.code)) showPace();
+  });
   window.addEventListener('blur', actions.pause);
   // Mobile browser chrome can change height on its own. Only an orientation
   // change resets both hands. The rendering surface also tracks resize events.
@@ -189,10 +211,11 @@ export function bindInput(
     const { side, straight } = touch.axes();
     axis.side += side;
     axis.straight += straight;
-    world.step(axis, seconds);
+    const gait: Gait = (axis.side || axis.straight) && running() ? 'run' : 'walk';
+    world.step(axis, seconds, gait);
     const moving = changed || keys.size > 0 || side !== 0 || straight !== 0;
     changed = false;
-    return moving;
+    return { moving, gait };
   }
   return { advance, clear };
 }

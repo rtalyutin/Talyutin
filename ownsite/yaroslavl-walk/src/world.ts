@@ -11,6 +11,8 @@ export function initialView(aspect: number): Viewpoint {
   return { ...start, yaw: start.yaw + narrow * 18 * radians, pitch: start.pitch - narrow * 4 * radians };
 }
 export const pace = 2.16;
+const runPace = 5;
+export type Gait = 'walk' | 'run';
 export const maxDelta = 0.24;
 export const sensitivity = 0.0021;
 export const pitchLimit = 83 * radians;
@@ -88,13 +90,13 @@ export class World {
     this.#yaw = Math.atan2(Math.sin(angle), Math.cos(angle));
     this.#pitch = boundedPitch(this.#pitch + pitch);
   }
-  step(input: Axes, seconds: number) {
+  step(input: Axes, seconds: number, gait: Gait = 'walk') {
     if (!Number.isFinite(seconds) || seconds <= 0) return;
     const { side, straight, turn, tilt } = input;
     const dt = Math.min(seconds, maxDelta);
     if (turn || tilt) this.look(turn * dt * 1.52, tilt * dt * 1.28);
     if (!side && !straight) return;
-    const speed = (dt * pace) / Math.max(1, Math.hypot(side, straight));
+    const speed = (dt * (gait === 'run' ? runPace : pace)) / Math.max(1, Math.hypot(side, straight));
     const s = Math.sin(this.#yaw),
       c = Math.cos(this.#yaw);
     const moved = this.ground.move(
