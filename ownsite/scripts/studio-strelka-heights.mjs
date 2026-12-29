@@ -2,6 +2,7 @@
 // D01 contributes horizontal boundaries, never absolute levels or depths.
 import assert from 'node:assert/strict';
 import { gzipSync, gunzipSync } from 'node:zlib';
+import { lowBankGrade } from '../yaroslavl-walk/src/strelka/channel.ts';
 import { distance } from '../yaroslavl-walk/src/strelka/field.ts';
 import {
   region,
@@ -246,7 +247,7 @@ export function coastline({ contours, routes }) {
       const i = distance(island, x, y, true);
       if (k > 0 || e > 0) {
         const edge = Math.max(k, e);
-        h = mix(Math.min(2.2, edge * 0.14), Math.max(1.42, old), smooth(12, 56, edge));
+        h = mix(Math.min(2.2, edge * lowBankGrade), Math.max(1.42, old), smooth(12, 56, edge));
       } else if (i > 0) {
         const wood = smooth(-12, 10, distance(greenery, x, y, true));
         h = Math.min(0.025 * i, 1.14) + wood * 0.63 * smooth(0, 10, i);
@@ -254,7 +255,7 @@ export function coastline({ contours, routes }) {
         // A negative clipping skirt only. Values below zero are not soundings.
         const clip = land * mix(0.147, 0.248, smooth(749, 775, x) * smooth(18, 8, y) * smooth(-37, -24, y));
         const bed = t > 0 ? mix(clip, spit(x, y, land), t) : clip;
-        h = Math.max(-5.5, bed, k * 0.14, i * 0.025, e * 0.14);
+        h = Math.max(-5.5, bed, k * lowBankGrade, i * 0.025, e * lowBankGrade);
       }
     }
     return mix(old, h + shoreDatum, blend);

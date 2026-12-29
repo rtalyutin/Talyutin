@@ -9,12 +9,15 @@ import { activeIn, type Point } from '../src/strelka/plan.ts';
 import { geometry } from '../src/strelka/yar.ts';
 import { supplement, tent } from '../src/strelka/supplements.ts';
 import { readDistrict } from '../src/strelka/district.ts';
-import { paving, pavingBytes } from '../src/strelka/paving.ts';
+import { scatter, tileSize } from '../src/strelka/scatter.ts';
+import { groundGLSL } from '../src/strelka/material.ts';
+import { distance } from '../src/strelka/field.ts';
+import { paving, pavingBytes, districtIndex } from '../src/strelka/paving.ts';
 import { length } from '../src/strelka/outdoors.ts';
 import { shoreSections, slopeSections, station, reliefCount } from '../src/strelka/relief.ts';
 import { passages, riverTurn, ledge, gate, descent } from '../src/strelka/trails.ts';
 import { distantBank, contrast } from '../src/strelka/horizon.ts';
-import { openRiver } from '../src/strelka/channel.ts';
+import { openRiver, floodplain } from '../src/strelka/channel.ts';
 import { belfry } from '../src/strelka/alignment.ts';
 import {
   gardenAt,
@@ -46,7 +49,7 @@ import { assembled, district, level, manifest, raw, original } from './kit/distr
 import { alignWalk } from '../src/summer.ts';
 import { squareFor } from '../src/square.ts';
 
-const { scene, ground } = assembled();
+const { scene, ground, square } = assembled();
 const routes = passages(level);
 function close(actual: number, expected: number, precision: number) {
   assert(Math.abs(actual - expected) < precision, actual + ' vs ' + expected + ' ± ' + precision);
@@ -457,4 +460,56 @@ test('a missing deck model cannot leave an invisible floor, a marker or a floati
     false
   );
   assert(squareFor(scene, manifest));
+});
+
+test('T12 · sparse low grass lies inside Z04-20 above the broken strip of bare ground', () => {
+  const tiles = (compact: boolean) => {
+    const field = [];
+    for (let x = 68; x < 78; x++)
+      for (let y = -82; y < -63; y++) field.push(...scatter(square.terrain, square.field, x, y, compact));
+    return field;
+  };
+  const full = tiles(false);
+  assert(full.length > 420 && full.length < 0.25 * tileSize ** 2 * 190, String(full.length));
+  assert.deepEqual(full, tiles(true));
+  for (const {
+    kind,
+    point: [x, y, z],
+    size: [, , h],
+  } of full) {
+    assert.equal(kind, 'grass');
+    assert(distance(floodplain, x, y, true) > 0 && z > size['T12.02'] * 0.14);
+    close(level(x, y), z, 1e-6);
+    assert(h > 0.15 && h < 0.9);
+  }
+  close(full.reduce((total, t) => total + t.size[2] * 1.04, 0) / full.length, size['T12.03'], 0.012);
+  for (const [x, y] of [
+    [632, -449],
+    [655, -490],
+    [789, -606],
+    [927, -845],
+  ]) {
+    assert.equal(
+      scatter(square.terrain, square.field, Math.floor(x / tileSize), Math.floor(y / tileSize), false).length,
+      0
+    );
+  }
+});
+
+test('T30 · both lateral roads carry two wheel tracks of the reviewed width and gauge', () => {
+  const parameter = (name: string) => Number(new RegExp(name + '=([.0-9]+);').exec(groundGLSL)?.[1]);
+  const gauge = parameter('axleTrack');
+  close(gauge, size['T30.03'], 0.001);
+  close(parameter('rutWidth'), size['T30.04'], 0.001);
+  for (const sign of [-1, 1])
+    for (const dir of [-1, 1]) {
+      const offsets = [];
+      for (let d = 55; d < 94; d++) {
+        const [x, y] = gardenAt(sign * 32.1 + (dir * gauge) / 2, d);
+        const k = districtIndex(x, y) * 4;
+        assert(district.paving[k + 3] > 120);
+        offsets.push(district.paving[k + 2] / 102);
+      }
+      close(offsets.reduce((sum, m) => sum + m, 0) / offsets.length, gauge / 2, 0.055);
+    }
 });

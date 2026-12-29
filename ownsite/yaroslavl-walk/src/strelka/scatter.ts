@@ -1,4 +1,6 @@
-import { sampleIndex, sealed, type Field, type Terrain } from './field.ts';
+import { floodplain, meadowExtent, openRim } from './channel.ts';
+import size from './dimensions.json' with { type: 'json' };
+import { distance, sampleIndex, sealed, type Field, type Terrain } from './field.ts';
 import { instance, type Placement } from './furniture.ts';
 import { interval } from './plan.ts';
 
@@ -22,6 +24,30 @@ function roll(x: number, y: number, n: number) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+// W33 does not place a tree line on this bank. Use a single sparse
+// population in both profiles so its silhouette is stable across the water.
+export const meadowLimit = 126;
+function floodGrass(site: Terrain, left: number, bottom: number) {
+  const items: Detail[] = [];
+  for (let a = left; a < left + tileSize; a += 2)
+    for (let b = bottom; b < bottom + tileSize; b += 2) {
+      const x = a + 2 * roll(a, b, 1),
+        y = b + 2 * roll(a, b, 2);
+      const chance =
+        0.48 + 0.22 * Math.cos(0.26 * x + Math.sin(0.24 * y)) + 0.173 * Math.sin(0.53 * y + 0.071 * x);
+      if (roll(a, b, 3) > chance || distance(floodplain, x, y, true) < 0.47) continue;
+      const z = site.level(x, y);
+      if (z === null || z <= openRim) continue;
+      const h = (size['T12.03'] * (0.66 + 0.68 * roll(a, b, 4))) / 1.04;
+      items.push({
+        ...instance([x, y, z], roll(a, b, 5) * 2 * Math.PI, [0.72, 0.47, h], 0.98 + 0.37 * roll(a, b, 6)),
+        kind: 'grass',
+        range: meadowLimit,
+      });
+    }
+  return items;
+}
+
 export function scatter(
   site: Terrain,
   field: Field,
@@ -33,6 +59,7 @@ export function scatter(
   const list: Detail[] = [];
   const left = tx * tileSize,
     bottom = ty * tileSize;
+  if (bottom < meadowExtent[1] + meadowExtent[3]) return floodGrass(site, left, bottom);
   const far = compact ? scatterLimit.compact : scatterLimit.desktop;
   const { data, shelter, blocked } = field;
   const count = floor === 21 ? 3 : floor === 14 || compact ? 10 : 21;

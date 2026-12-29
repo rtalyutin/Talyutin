@@ -1,3 +1,4 @@
+import size from './dimensions.json' with { type: 'json' };
 import { apron, pitch, height } from './paving.ts';
 import { columns, rows, extent, type Field } from './field.ts';
 
@@ -56,18 +57,21 @@ void squareFinish(vec2 p,vec4 field,vec3 bands,float pixelSize,inout vec3 base,i
  coat*=1.+variation*.29+bands.z*fine*.12;
  float axle=field.b*2.5;
  if(axle<2.1){
+  const float axleTrack=${size['T30.03'].toFixed(3)};
+  const float rutWidth=${size['T30.04'].toFixed(3)};
   float drift=.093*bands.x+(.044*bands.y+.021*bands.z)*fine;
-  float groove=abs(axle-.705+drift);
+  float groove=abs(axle-.5*axleTrack+drift);
   float aa=min(.24,.56*pixelSize);
-  float rut=1.-smoothstep(.035,.144+aa,groove);
-  float ridge=1.-smoothstep(.032,.15+aa,abs(groove-.172));
+  float spread=.32*rutWidth+.5*aa;
+  float rut=1.-smoothstep(.5*rutWidth-spread,.5*rutWidth+spread,groove);
+  float ridge=1.-smoothstep(.032,.15+aa,abs(groove-1.075*rutWidth));
   float continuity=.18+.82*smoothstep(-.36,.16,bands.x+fine*(.72*bands.y+.46*bands.z));
   coat*=1.+continuity*((.105*ridge-.228*rut)*(.63+.37*fine)-.061*(1.-smoothstep(.65,1.52,axle)));
   if(fine>0. && groove<.36){
    vec2 slope=vec2(squareSample(p+vec2(.21,0.)).b-squareSample(p-vec2(.21,0.)).b,
                    squareSample(p+vec2(0.,.21)).b-squareSample(p-vec2(0.,.21)).b);
    float lift=ridge-1.6*rut;
-   n=normalize(n+vec3(slope,0.)*sign(axle-.705)*lift*1.29*fine*continuity*blend);
+   n=normalize(n+vec3(slope,0.)*sign(axle-.5*axleTrack)*lift*1.29*fine*continuity*blend);
   }
  }
  // A sparse layer of embedded aggregate, 12–55 mm across. Restrict

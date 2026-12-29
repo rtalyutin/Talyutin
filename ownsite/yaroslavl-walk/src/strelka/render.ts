@@ -5,7 +5,8 @@ import { chainLink, cable, bollard, hangingLight, westPortal, porticoLight } fro
 import { bunch, fallenLeaf, gravel, root, rosette, twig } from './flora.ts';
 import { type Furniture, type Placement } from './furniture.ts';
 import { type Mesh, type Vec, stride, surface } from './geometry.ts';
-import { scatter, scatterLimit, tileSize, type Detail, type DetailFloor } from './scatter.ts';
+import { meadowExtent } from './channel.ts';
+import { meadowLimit, scatter, scatterLimit, tileSize, type Detail, type DetailFloor } from './scatter.ts';
 
 const models = {
   canopy,
@@ -95,6 +96,7 @@ vec3 substance(){
 }
 `;
 
+type DetailTile = { u: number; v: number; floor: DetailFloor; items: Detail[] };
 const floats = 11;
 // One reusable stream per visible model, irrespective of how many tiles or
 // spans cross the frustum. Both input arrays and GPU buffers grow geometrically.
@@ -190,7 +192,8 @@ export class GroundModels {
   private readonly compact: boolean;
   private readonly horizon: Band[];
   private readonly streams = new Map<Model, Stream>();
-  private readonly tiles = new Map<number, { u: number; v: number; floor: DetailFloor; items: Detail[] }>();
+  private readonly tiles = new Map<number, DetailTile>();
+  private readonly meadow = new Map<number, DetailTile>();
   private readonly near = new WeakSet<object>();
   constructor(
     gl: WebGL2RenderingContext,
@@ -220,12 +223,17 @@ export class GroundModels {
     else this.near.delete(key);
     return close;
   }
-  private ground(view: Frustum) {
+  private ground(view: Frustum, meadow: boolean) {
     const [x, y, z] = view.eye;
-    const far = this.compact ? scatterLimit.compact : scatterLimit.desktop;
-    const [a, b, w, h] = extent;
-    for (const [key, tile] of this.tiles) {
-      if ((tile.u - x) ** 2 + (tile.v - y) ** 2 > (far + 16) ** 2 || z > far + 30) this.tiles.delete(key);
+    const far = meadow
+      ? Math.min(meadowLimit, view.pixelsPerMetreAtOne * 0.24)
+      : this.compact
+        ? scatterLimit.compact
+        : scatterLimit.desktop;
+    const [a, b, w, h] = meadow ? meadowExtent : extent;
+    const tiles = meadow ? this.meadow : this.tiles;
+    for (const [key, tile] of tiles) {
+      if ((tile.u - x) ** 2 + (tile.v - y) ** 2 > (far + 16) ** 2 || z > far + 30) tiles.delete(key);
     }
     if (x < a - far || y < b - far || x > a + w + far || y > b + h + far || z > far + 24) return;
     const r = tileSize * 0.71;
@@ -247,11 +255,11 @@ export class GroundModels {
         // Use the nearest possible point of the tile. Retain the denser
         // set for one extra tile on departure to avoid boundary churn.
         const distance = Math.hypot(u - x, v - y) - r;
-        const floor = distance >= 21 ? 21 : distance >= 14 ? 14 : 0;
-        let tile = this.tiles.get(key);
+        const floor = meadow ? 0 : distance >= 21 ? 21 : distance >= 14 ? 14 : 0;
+        let tile = tiles.get(key);
         if (!tile || tile.floor > floor || (tile.floor < floor && distance > floor + tileSize)) {
           tile = { u, v, floor, items: scatter(this.site, this.field, i, j, this.compact, floor) };
-          this.tiles.set(key, tile);
+          tiles.set(key, tile);
         }
         for (let k = 0; k < tile.items.length; k++) {
           const p = tile.items[k],
@@ -266,7 +274,7 @@ export class GroundModels {
           const grass = p.kind === 'grass' || p.kind === 'head';
           const d = Math.sqrt(d2);
           const pixels = (view.pixelsPerMetreAtOne * (grass ? p.size[2] : p.size[0])) / d;
-          const fade = Math.min(1, (1 - d / p.range) * 4.5, (pixels - 2.25) * 0.5);
+          const fade = Math.min(1, (1 - d / p.range) * 4.5, meadow ? pixels - 0.7 : (pixels - 2.25) * 0.5);
           if (fade < 0.02 || pixels * fade < 0.66) continue;
           // A whole 8 m tile often straddles the camera. Clip individual
           // clumps too, allowing room for seed heads and lateral root spurs.
@@ -332,7 +340,8 @@ export class GroundModels {
         kind === 'canopy' && Math.hypot(view.eye[0] - a, view.eye[1] - b) > view.pixelsPerMetreAtOne * 1.12;
       this.push(far ? 'distantCanopy' : kind, placement);
     }
-    if (this.fixtures) this.ground(view);
+    if (this.fixtures) this.ground(view, false);
+    this.ground(view, true);
     return this.flush();
   }
   private flush() {
@@ -345,5 +354,6 @@ export class GroundModels {
     for (const stream of this.streams.values()) stream.dispose();
     this.streams.clear();
     this.tiles.clear();
+    this.meadow.clear();
   }
 }

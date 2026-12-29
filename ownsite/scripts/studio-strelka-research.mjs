@@ -110,6 +110,11 @@ export function validateResearch({
     assert(ids.length, key);
     assert.deepEqual(ids, codes(key + '.', ids.length));
   }
+  // Three independent descriptions of the same wet strip. A new
+  // width or a dated vessel needs a reviewed change in both renderers.
+  for (const key of ['T01.04', 'T03.05'])
+    assert.equal(parameters[key].nominal, parameters['T36.01'].nominal, key);
+  assert.equal(parameters['T35.01'].nominal, 0);
   const metrics = Object.values(parameters);
   assert.equal(metrics.length, 253);
   count(metrics, 'role', { Основа: 195, Контроль: 29, Сценарий: 28, Альтернатива: 1 });

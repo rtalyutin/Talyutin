@@ -6,8 +6,13 @@ import lines from './lines.json' with { type: 'json' };
 import size from './dimensions.json' with { type: 'json' };
 
 export const floodplain = lines['Z04-20'].map(([x, y]): Point => [x, y]);
-export const clearMeadow = (x: number, y: number) =>
-  x > 448 && x < 810 && y < -470 && y > -947 && distance(floodplain, x, y, true) > -18;
+export const lowBankGrade = 0.14;
+export const openRim = lowBankGrade * size['T12.02'];
+export const meadowExtent = [448, -947, 362, 477] as const;
+export function clearMeadow(x: number, y: number) {
+  const [a, b, w, h] = meadowExtent;
+  return x > a && x < a + w && y > b && y < b + h && distance(floodplain, x, y, true) > -18;
+}
 // Bound the decision to navigation *positions* in Z12. The commissioned
 // edition has other sailboats upstream and in the Kotorosl outside it.
 export function openRiver(x: number, y: number) {
@@ -51,6 +56,7 @@ float lowMeadow(vec2 p){
     *smoothstep(454.,520.,-p.y)*(1.-smoothstep(863.,968.,-p.y));
 }
 vec3 exposedBank(vec3 soil,vec2 p,float h,float slope,vec3 band){
+  if(h>=2.4)return soil;
   float spit=tongue(p);
   float lower=lowMeadow(p);
   float border=smoothstep(328.,468.,p.x)*(1.-smoothstep(998.,1120.,p.x))
@@ -62,7 +68,9 @@ vec3 exposedBank(vec3 soil,vec2 p,float h,float slope,vec3 band){
   vec3 damp=vec3(.449,.383,.271)*(1.+band.z*.055+band.x*.09);
   float edge=smoothstep(1.7,2.4,h);
   vec3 bottom=mix(sand,damp,water);
-  float grass=smoothstep(.22,.91,h+band.x*.32+band.y*.22);
+  // The Kotorosl uses a different, broken upper margin above the wet strip.
+  float rim=${openRim.toFixed(3)};
+  float grass=smoothstep(rim-.21,rim+.21,h+band.x*.32+band.y*.22);
   vec3 flood=mix(sand,vec3(.542,.608,.353)*grains,grass);
   soil=mix(soil,flood,lower*smoothstep(.13,.74,h));
   float seam=max(spit,max(lower,border)*.79*(1.-smoothstep(width,width*2.7,h)));
