@@ -14,6 +14,8 @@ import {
   slopeSections,
 } from '../yaroslavl-walk/src/strelka/relief.ts';
 import { gate, ledge } from '../yaroslavl-walk/src/strelka/trails.ts';
+import { byTikhon } from '../yaroslavl-walk/src/strelka/tikhon.ts';
+import { parcel } from '../yaroslavl-walk/src/strelka/rectory.ts';
 import { byNicholas, lodging } from '../yaroslavl-walk/src/strelka/kotorosl.ts';
 import { paving, bankDrive } from '../yaroslavl-walk/src/strelka/paving.ts';
 import { bindDistrict, upperChurches } from './studio-strelka-bindings.mjs';
@@ -222,6 +224,15 @@ export function coastline({ contours, routes }) {
       // An unmatched clipping skirt moves the apparent coast by a metre.
       const toe = mix(land * 0.147, plate, smooth(3.54, 8.5, land));
       h = kotorosl(x, y, road(x, y, mix(toe, sand, t)));
+      if (x > 663 && x < 753 && y > -145 && y < -68) {
+        // Fit the surveyed plinth before the terrace falls to the east.
+        const [u, v] = byTikhon(x, y);
+        const outside = Math.max(
+          Math.abs(u - parcel.u) - parcel.d / 2,
+          Math.abs(v - parcel.v) - parcel.w / 2
+        );
+        h = mix(h, parcel.grade, smooth(11.9, 3.22, outside));
+      }
       if (x > 749 && y > -37 && y < 18) {
         // Narrow last approach. Do not equate the east end of R06 to the
         // waterline. The last walkable metre still has a dry support ring.

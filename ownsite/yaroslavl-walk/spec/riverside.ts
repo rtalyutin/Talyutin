@@ -6,9 +6,19 @@ import { stride, type Vec } from '../src/strelka/geometry.ts';
 import { councilHouse, palaceWindows, storeys } from '../src/strelka/chambers.ts';
 import { atJohn, entrance, gateAxis } from '../src/strelka/chrysostom.ts';
 import { supplement } from '../src/strelka/supplements.ts';
-import { atTikhon } from '../src/strelka/tikhon.ts';
+import { atTikhon, byTikhon, portico } from '../src/strelka/tikhon.ts';
+import {
+  parcel,
+  axes,
+  rectory,
+  cityPavement,
+  riverPavement,
+  boundaryU,
+  rearDepth,
+} from '../src/strelka/rectory.ts';
+import { roads } from '../src/strelka/paving.ts';
 import { radius } from '../src/ground.ts';
-import { length } from '../src/strelka/outdoors.ts';
+import { length, add, side, along } from '../src/strelka/outdoors.ts';
 import { belfry } from '../src/strelka/alignment.ts';
 import type { Point } from '../src/strelka/plan.ts';
 import size from '../src/strelka/dimensions.json' with { type: 'json' };
@@ -173,4 +183,73 @@ test('T23 · measure the clear flight between plaster walls and count six shafts
     .map((q) => q[1])
     .sort((a, b) => a - b);
   assert.equal(centres.filter((y, i) => i === 0 || y - centres[i - 1] > 0.8).length, size['T23.04']);
+});
+
+test('T22 · project width, extension and five bays face the river', () => {
+  const { walls, data, floor } = rectory(level);
+  const [a, b, c] = walls[0];
+  const d = length(a, b) - 0.222,
+    w = length(b, c) - 0.222;
+  close(w, size['T22.01']);
+  close(d, size['T22.02']);
+  const [west, east, rear] = walls[1];
+  close(length(west, east) - 0.222, rearDepth);
+  close(length(rear, east) - 0.222, size['T22.09']);
+  close(d + rearDepth, size['T22.03']);
+  close(rearDepth, 3.277);
+  for (const [name, value] of [
+    ['T22.10', w],
+    ['T22.11', d + rearDepth],
+    ['T22.12', size['T24.01']],
+  ] as const) {
+    const p = survey.parameters[name];
+    assert.equal(p.role, 'Контроль');
+    assert(value >= p.minimum && value <= p.maximum);
+    assert(!Object.hasOwn(size, name));
+  }
+  assert.equal(axes.length, 5);
+  close(axes[1] - axes[0], size['T22.07']);
+  close(axes[2] - axes[1], size['T22.08']);
+  assert.deepEqual(
+    axes,
+    axes.toReversed().map((x) => (x === 0 ? 0 : -x))
+  );
+  for (const q of walls[0]) close(level(...q), floor, 0.025);
+  const caps = new Set<number>();
+  let ridge = -Infinity;
+  for (let i = 0; i < data.length; i += stride) {
+    if (Math.abs(data[i + 1]) < 0.1) ridge = Math.max(ridge, data[i + 2]);
+    if (data[i + 2] > size['T22.04'] + 0.858) caps.add(Math.sign(data[i]));
+  }
+  close(ridge, size['T22.04']);
+  assert.equal(caps.size, 2);
+  close(portico.south - (byTikhon(...c)[1] - 0.111), size['T24.01']);
+});
+test('T24 · walk beside both elevations without entering the yard', () => {
+  const pavements = roads(level).filter((r) => r.name === 'pavement');
+  assert.equal(pavements.length, 2);
+  for (const { points, width, drain } of pavements) {
+    close(width, size['T24.03']);
+    close(drain!, size['T24.05']);
+    assert(points === cityPavement || points === riverPavement);
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1],
+        b = points[i];
+      for (const margin of [-1, 0, 1]) {
+        const correction = side(a, b, margin * (width / 2 - radius));
+        const count = Math.ceil(length(a, b) / 0.1);
+        for (let j = 0; j <= count; j++) assert(open(add(along(a, b, j / count), correction)));
+      }
+    }
+  }
+  for (let y = -7.6; y > -36.75; y -= 0.09) assert(!open(atTikhon(boundaryU, y)));
+  for (let u = boundaryU; u < parcel.u - parcel.d * 0.5; u += 0.09)
+    assert(!open(atTikhon(u, parcel.north - 0.252)));
+  const [x, y] = atTikhon(boundaryU - 1.583, -18.502);
+  const foot = ground.safe(x, -y)!;
+  const [a, b] = atTikhon(boundaryU + 2.35, -18.502);
+  const stop = ground.move(ground.move(foot, (a - x) / 2, (y - b) / 2), (a - x) / 2, (y - b) / 2);
+  assert.equal(stop.limit, 'wall');
+  assert(byTikhon(stop.x, -stop.z)[0] < boundaryU);
+  assert(!Object.hasOwn(size, 'T24.04'));
 });

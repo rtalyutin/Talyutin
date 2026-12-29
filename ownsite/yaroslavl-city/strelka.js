@@ -97,7 +97,7 @@ export function facade({ data, walls }) {
     for (let j = 0; j < 3; j++) bytes[k * 4 + 12 + j] = data[i + 6 + j] * 255;
     const finish = data[i + 9];
     bytes[k * 4 + 15] =
-      finish === surface.iron ? 2 : finish === surface.wood ? 6 : finish === surface.glass ? 5 : 3;
+      finish === surface.iron ? 9 : finish === surface.wood ? 6 : finish === surface.glass ? 5 : 3;
   }
   return { data: packed, walls, radius: Math.sqrt(radius), top, bottom, complete: true };
 }

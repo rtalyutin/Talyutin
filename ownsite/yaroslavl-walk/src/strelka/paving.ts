@@ -2,6 +2,8 @@ import type { Point } from './plan.ts';
 import { distance, rows } from './field.ts';
 import type { Support } from './alignment.ts';
 import { atLyceum } from './alignment.ts';
+import { atTikhon } from './tikhon.ts';
+import { cityPavement, riverPavement } from './rectory.ts';
 import { avenues, boundary, flankRoads, gardenAt, gardenWidth, crossWidth } from './parade.ts';
 import { gate, line, passages, promenade, ravine } from './trails.ts';
 import size from './dimensions.json' with { type: 'json' };
@@ -71,6 +73,20 @@ export function roads(level: Support): Way[] {
     drain?: number,
     taper?: number
   ) => ways.push({ name, points, width, kind, drain, taper });
+  put(
+    'west-portico',
+    [
+      atTikhon(-24.084, 15.21),
+      atTikhon(-26.369, 5.331),
+      atTikhon(-26.421, -5.063),
+      atTikhon(-22.957, -13.328),
+      atTikhon(-22.706, -32.761),
+    ],
+    4.49,
+    'track'
+  );
+  for (const points of [cityPavement, riverPavement])
+    put('pavement', points, size['T24.03'], 'sand', size['T24.05']);
   put('promenade', promenade, size['T08.03'], 'sand');
   put('bank-stairs', [[805.3, -322.5], [811.4, -322.6], gate], size['T05.01']);
   put('terrace', bankDrive, size['T11.01'], 'track', size['T11.04']);
