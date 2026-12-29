@@ -2,8 +2,9 @@ import { finishPass } from './finish.ts';
 import { bindDetails, firstDetailUnit, gardenRenderer } from './garden.ts';
 import type { UltraAssets } from './ultra.ts';
 import { walkTextureLimit, LaunchError } from './launch.ts';
-import { camera, frame, mirrorSize, type Pose, type Renderer } from './camera.ts';
+import { camera, frame, half, mirrorSize, visible, type View, type Pose, type Renderer } from './camera.ts';
 import {
+  type Box,
   type Draw,
   type EpochData,
   isDatedMap,
@@ -12,10 +13,13 @@ import {
   passes,
   type WorldData,
 } from './contract.ts';
-import { daylight } from './daylight.ts';
+import { daylight, fixtureShadows } from './daylight.ts';
 import { frameGate } from './pacing.ts';
-import { pipeline } from './pipeline.ts';
-import { shader, textureRules } from './shaders.ts';
+import { pipeline, submitPipeline, type ShaderSource } from './pipeline.ts';
+import { shader, squareShader, textureRules } from './shaders.ts';
+import { facingWalls, squareWalls } from './square-walls.ts';
+import { GroundModels } from './strelka/render.ts';
+import { surfaceTexture } from './strelka/material.ts';
 
 // Adapted from the atlas WebGL2 painter. Use metric geometry and a perspective
 // transform here. A card's unit-box fit and synthetic shadow plane do not apply.
@@ -29,7 +33,9 @@ export const contextOptions: WebGLContextAttributes = {
   premultipliedAlpha: false,
 };
 
-export function openContext(canvas: HTMLCanvasElement) {
+// Extensions belong to one live context. Query them before uploads so
+// changing dates never has to drain the GPU queue for the same answers.
+export function openDevice(canvas: HTMLCanvasElement) {
   const options = { ...contextOptions };
   if (matchMedia('(pointer:coarse)').matches) options.powerPreference = 'low-power';
   // WebKit can present the previous swap buffer on a stationary canvas, or
@@ -44,15 +50,20 @@ export function openContext(canvas: HTMLCanvasElement) {
       {},
       `Для прогулки нужны текстуры ${walkTextureLimit} × ${walkTextureLimit}. Попробуйте другое устройство.`
     );
-  return gl;
-}
-
-export function software(gl: WebGL2RenderingContext) {
   const info = gl.getExtension('WEBGL_debug_renderer_info');
-  return Boolean(
+  const slow = Boolean(
     info && /swiftshader|llvmpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
   );
+  const multi = gl.getExtension('WEBGL_multi_draw');
+  const filter = slow ? null : gl.getExtension('EXT_texture_filter_anisotropic');
+  const aniso = filter && {
+    name: filter.TEXTURE_MAX_ANISOTROPY_EXT,
+    value: Math.min(4, gl.getParameter(filter.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),
+  };
+  return { canvas, gl, slow, multi, aniso };
 }
+
+export type WalkDevice = ReturnType<typeof openDevice>;
 
 export function projectCover(cover: WorldData['scene']['cover']): [number, number, number, number] {
   const [x, z, step, w, h] = cover;
@@ -62,19 +73,22 @@ export function projectCover(cover: WorldData['scene']['cover']): [number, numbe
 /** Owned by one release and one context. A cancelled preparation may never dispose the front frame. */
 export type TextureBank = Map<MapName, { texture: WebGLTexture; users: number }>;
 export interface WalkRenderer extends Renderer {
-  install(assets: UltraAssets): void;
+  waitForFrame(signal: AbortSignal): Promise<void>;
+  install(assets: UltraAssets, signal?: AbortSignal): Promise<void>;
   detailed(): boolean;
   discardDetail(): void;
   setQuality(enabled: boolean): void;
 }
 export function webgl(
-  canvas: HTMLCanvasElement,
+  device: WalkDevice,
   world: EpochData,
   bank: TextureBank = new Map(),
   initial?: UltraAssets
 ): WalkRenderer {
-  const gl = openContext(canvas);
-  const { mesh, images, scene } = world;
+  const { gl, canvas, slow: softwareSampling, multi, aniso } = device;
+  // Capture the small survey separately. Referring to world inside the
+  // texture setup callback pins the complete YW01 buffer after upload.
+  const { mesh, images, scene, square } = world;
   const dated = !!scene.probe;
   const coarse = matchMedia('(pointer:coarse)').matches;
   const release: Array<() => void> = [];
@@ -83,9 +97,9 @@ export function webgl(
   function dispose() {
     for (const action of release.splice(0).reverse()) action();
   }
-  function allocate<T>(object: T | null, free: (value: T) => void): T {
+  function allocate<T>(object: T | null, free: (value: T) => void, owner = release): T {
     if (!object) throw new Error('Не хватило графической памяти для квартала.');
-    release.push(() => free(object));
+    owner.push(() => free(object));
     return object;
   }
   function upload(target: number, bytes: ArrayBufferView<ArrayBufferLike>) {
@@ -134,10 +148,8 @@ export function webgl(
     }
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    const softwareSampling = software(gl);
     // Group consecutive ranges only when they use the same instance base and
     // winding state. Visibility, near-to-far order and index ranges stay unchanged.
-    const multi = gl.getExtension('WEBGL_multi_draw');
     const counts = new Int32Array(scene.draws.length);
     const starts = new Int32Array(scene.draws.length);
     const repetitions = new Int32Array(scene.draws.length);
@@ -171,7 +183,6 @@ export function webgl(
       submit(first);
       return end;
     }
-    const aniso = softwareSampling ? null : gl.getExtension('EXT_texture_filter_anisotropic');
     const bindings = maps.map((key, unit) => {
       const rule = textureRules[key];
       const shared = !isDatedMap(key);
@@ -206,13 +217,8 @@ export function webgl(
         rule.repeat || key === 'clouds' || key === 'reflection' ? gl.REPEAT : gl.CLAMP_TO_EDGE
       );
       gl.texParameteri(target, gl.TEXTURE_WRAP_T, rule.repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
-      if (rule.mips) gl.generateMipmap(target);
-      if (aniso && (key === 'soil' || key === 'grass'))
-        gl.texParameterf(
-          target,
-          aniso.TEXTURE_MAX_ANISOTROPY_EXT,
-          Math.min(4, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT))
-        );
+      if (rule.mips && !(square && key === 'landlight')) gl.generateMipmap(target);
+      if (aniso && (key === 'soil' || key === 'grass')) gl.texParameterf(target, aniso.name, aniso.value);
       return tex;
     });
     const mirror = allocate(gl.createFramebuffer(), (f) => gl.deleteFramebuffer(f));
@@ -234,46 +240,103 @@ export function webgl(
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
       throw new Error('Не удалось подготовить отражения на воде.');
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    const programs = (detail = false, park = false) =>
-      (['mirror', ...passes] as const).map((pass) => {
-        const program = allocate(
-          pipeline(gl, pass, shader(pass, softwareSampling, dated, coarse, detail, park)),
-          (p) => gl.deleteProgram(p)
-        );
-        const locate = (key: string) => gl.getUniformLocation(program, key);
+    // The survey is part of the confirmed epoch. Both quality settings
+    // retain it, including rollback after a failed Ultra installation.
+    const field = square && allocate(surfaceTexture(gl, square.field), (t) => gl.deleteTexture(t));
+    const dressing =
+      square &&
+      allocate(new GroundModels(gl, square.terrain, square.field, square.fixtures, coarse), (layer) =>
+        layer.dispose()
+      );
+    function squarePass(program: WebGLProgram) {
+      if (!dressing) return;
+      const loc = (name: string) => gl.getUniformLocation(program, name);
+      gl.useProgram(program);
+      gl.uniform3fv(loc('sun'), scene.sun);
+      gl.uniform4fv(loc('lightRect'), scene.lightRect);
+      gl.uniform1i(loc('landlightTex'), maps.indexOf('landlight'));
+      const eye = loc('eye'),
+        clip = loc('clip');
+      // Frustum rejection runs for every near clump, thousands per frame.
+      // The camera test consumes this box synchronously.
+      const box: Box = [0, 0, 0, 0, 0, 0];
+      return (view: View) => {
         gl.useProgram(program);
-        maps.forEach((key, i) => {
-          gl.uniform1i(locate(`${key}Tex`), i);
+        gl.disable(gl.CULL_FACE);
+        gl.uniform3fv(eye, view.eye);
+        gl.uniformMatrix4fv(clip, false, view.clip);
+        return dressing.draw({
+          eye: [view.eye[0], -view.eye[2], view.eye[1]],
+          pixelsPerMetreAtOne: gl.drawingBufferHeight / (2 * half),
+          visible(x, y, h, r) {
+            box[0] = x - r;
+            box[1] = h - r;
+            box[2] = -y - r;
+            box[3] = x + r;
+            box[4] = h + r;
+            box[5] = -y + r;
+            return visible(box, view);
+          },
         });
-        gl.uniform1i(locate('mirrorTex'), maps.length);
-        if (detail) bindDetails(gl, program);
-        gl.uniform3fv(locate('sun'), scene.sun);
-        gl.uniform4fv(locate('lightRect'), scene.lightRect);
-        gl.uniform4fv(locate('covering'), projectCover(scene.cover));
-        return {
-          pass,
-          program,
-          hasMirror: locate('hasMirror'),
-          clip: locate('clip'),
-          eye: locate('eye'),
-          forward: locate('forwardAxis'),
-          up: locate('upAxis'),
-          right: locate('rightAxis'),
-          time: locate('time'),
-          soot: locate('soot'),
-          regions: locate('visitorTile[0]'),
-          silhouettes: locate('silhouettes'),
-        };
-      });
-    const base = programs();
+      };
+    }
+    function preparePrograms(detail: boolean, park: boolean, pending?: Array<() => void>) {
+      const destroy = (p: WebGLProgram) => gl.deleteProgram(p);
+      const prepare = (pass: string, source: ShaderSource) => {
+        if (!pending) return () => allocate(pipeline(gl, pass, source), destroy);
+        const program = allocate(gl.createProgram(), destroy, pending);
+        return submitPipeline(gl, program, pass, source);
+      };
+      const stages = (['mirror', ...passes] as const).map((pass) => ({
+        pass,
+        ready: prepare(pass, shader(pass, softwareSampling, dated, coarse, detail, park, !!field)),
+      }));
+      const ground = dressing && prepare('square', squareShader(detail));
+      return () => {
+        const steps = stages.map(({ pass, ready }) => {
+          const program = ready();
+          const locate = (key: string) => gl.getUniformLocation(program, key);
+          gl.useProgram(program);
+          maps.forEach((key, i) => {
+            gl.uniform1i(locate(`${key}Tex`), i);
+          });
+          gl.uniform1i(locate('mirrorTex'), maps.length);
+          if (field) gl.uniform1i(locate('squareMap'), maps.length);
+          if (detail) bindDetails(gl, program);
+          gl.uniform3fv(locate('sun'), scene.sun);
+          gl.uniform4fv(locate('lightRect'), scene.lightRect);
+          gl.uniform4fv(locate('covering'), projectCover(scene.cover));
+          return {
+            pass,
+            program,
+            hasMirror: locate('hasMirror'),
+            clip: locate('clip'),
+            eye: locate('eye'),
+            forward: locate('forwardAxis'),
+            up: locate('upAxis'),
+            right: locate('rightAxis'),
+            time: locate('time'),
+            soot: locate('soot'),
+            regions: locate('visitorTile[0]'),
+            silhouettes: locate('silhouettes'),
+          };
+        });
+        return { steps, drawSquare: ground && squarePass(ground()) };
+      };
+    }
+    const { steps: base, drawSquare } = preparePrograms(false, false)();
+    // Link the base programs before queuing the one-time shadow draw.
+    // A synchronous link check would otherwise have to wait for its mipmaps.
+    if (dressing) fixtureShadows(gl, scene, bindings[maps.indexOf('landlight')], images.landlight, dressing);
     const baseResources = release.length;
-    let enhanced: ReturnType<typeof makeDetail> | undefined;
+    type BindDetail = ReturnType<typeof prepareDetail>;
+    let enhanced: ReturnType<BindDetail> | undefined;
     let enabled = false;
-    function makeDetail(assets: UltraAssets) {
+    function prepareDetail(assets: UltraAssets, pending?: Array<() => void>) {
       const textures = assets.maps.map((bitmap, i) => {
         const sky = i === assets.maps.length - 1;
         const unit = sky ? maps.indexOf('clouds') : firstDetailUnit + i;
-        const tex = allocate(gl.createTexture(), (value) => gl.deleteTexture(value));
+        const tex = allocate(gl.createTexture(), (value) => gl.deleteTexture(value), pending);
         gl.activeTexture(gl.TEXTURE0 + unit);
         const t = gl.TEXTURE_2D;
         gl.bindTexture(t, tex);
@@ -283,26 +346,24 @@ export function webgl(
         gl.texParameteri(t, gl.TEXTURE_WRAP_S, sky ? gl.REPEAT : gl.CLAMP_TO_EDGE);
         gl.texParameteri(t, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         gl.generateMipmap(t);
-        if (aniso && i < 2)
-          gl.texParameterf(
-            t,
-            aniso.TEXTURE_MAX_ANISOTROPY_EXT,
-            Math.min(4, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT))
-          );
+        if (aniso && i < 2) gl.texParameterf(t, aniso.name, aniso.value);
         return { unit, texture: tex };
       });
       const garden = assets.garden;
-      const drawGarden = garden && gardenRenderer(gl, scene, garden, allocate, coarse);
-      const skip = garden?.skip;
-      const draws = skip
-        ? scene.draws.filter((d) => !skip.has(d.offset) || (d.pass !== 'masonry' && d.pass !== 'grove'))
-        : scene.draws;
-      return {
-        textures,
-        draws,
-        drawGarden,
-        post: finishPass(gl, allocate, coarse),
-        steps: programs(true, !!garden),
+      const bind = preparePrograms(true, !!garden, pending);
+      return () => {
+        const drawGarden = garden && gardenRenderer(gl, scene, garden, allocate, coarse);
+        const skip = garden?.skip;
+        const draws = skip
+          ? scene.draws.filter((d) => !skip.has(d.offset) || (d.pass !== 'masonry' && d.pass !== 'grove'))
+          : scene.draws;
+        return {
+          textures,
+          draws,
+          drawGarden,
+          post: finishPass(gl, allocate, coarse),
+          ...bind(),
+        };
       };
     }
     function discardDetail() {
@@ -314,16 +375,38 @@ export function webgl(
       for (const free of release.splice(baseResources).reverse()) free();
       gl.getError();
     }
-    function install(assets: UltraAssets) {
+    function activate(complete: BindDetail) {
+      const layer = complete();
+      finish();
+      enhanced = layer;
+      enabled = true;
+    }
+    async function install(assets: UltraAssets, signal?: AbortSignal) {
       if (enhanced) return;
+      // The visitor may keep walking or switch dates during this upload.
+      // Neither the marker nor the cleanup list belongs to the live frame.
+      const pending: Array<() => void> = [];
       try {
-        const layer = makeDetail(assets);
-        finish();
-        enhanced = layer;
-        enabled = true;
+        const complete = prepareDetail(assets, signal ? pending : undefined);
+        if (signal) {
+          const transfer = frameGate(gl);
+          try {
+            transfer.mark();
+            await transfer.waitForFrame(signal);
+            signal.throwIfAborted();
+          } finally {
+            transfer.clear();
+          }
+          // Transfer ownership only after the staging marker succeeds.
+          release.push(...pending);
+          pending.length = 0;
+        }
+        activate(complete);
       } catch (error) {
-        discardDetail();
+        if (!signal?.aborted) discardDetail();
         throw error;
+      } finally {
+        for (const free of pending.reverse()) free();
       }
     }
     gl.enable(gl.DEPTH_TEST);
@@ -340,12 +423,13 @@ export function webgl(
       if (error !== gl.NO_ERROR) throw new Error(`Сбой графики WebGL 2. Код ${error}.`);
     }
     const panels = scene.barriers.flatMap((shape) => ('points' in shape && shape.opaque ? shape.opaque : []));
+    const walls = square ? squareWalls(scene, mesh) : [];
     function render(pose: Pose, time: number) {
       const view = camera(pose, canvas.width / canvas.height);
       const layer = enabled ? enhanced : undefined;
       const steps = layer?.steps ?? base;
       const target = layer?.post.prepare() ?? null;
-      const batches = frame(layer?.draws ?? scene.draws, view, panels);
+      const batches = frame(layer?.draws ?? scene.draws, view, facingWalls(view.eye, panels, walls));
       const reflect = batches.mirror.length > 0;
       // Preparation and rollback can change context-wide state while the original scene survives.
       gl.disable(gl.CULL_FACE);
@@ -379,6 +463,12 @@ export function webgl(
         }
         const list = batches[p.pass];
         if (!list.length) continue;
+        // Land and meadow never sample the mirror. Restore that unit for
+        // the water pass without claiming a seventeenth texture on mobile.
+        if (field && (p.pass === 'land' || p.pass === 'meadow' || p.pass === 'water')) {
+          gl.activeTexture(gl.TEXTURE0 + maps.length);
+          gl.bindTexture(gl.TEXTURE_2D, p.pass === 'water' ? surface : field);
+        }
         gl.useProgram(p.program);
         if (p.pass === 'land') layer?.drawGarden?.land(p.regions, p.silhouettes);
         if (p.hasMirror) gl.uniform1i(p.hasMirror, Number(reflect));
@@ -406,6 +496,7 @@ export function webgl(
         }
       }
       if (layer?.drawGarden) calls += layer.drawGarden.render(view, time);
+      calls += (layer?.drawSquare ?? drawSquare)?.(view) ?? 0;
       if (layer) {
         layer.post.draw(view, scene.sun);
         calls++;
@@ -413,12 +504,13 @@ export function webgl(
       gate.mark();
       return calls;
     }
-    if (initial) install(initial);
+    if (initial) activate(prepareDetail(initial));
     return {
       render,
       dispose,
       finish,
       available: gate.available,
+      waitForFrame: gate.waitForFrame,
       install,
       detailed: () => !!enhanced,
       discardDetail,

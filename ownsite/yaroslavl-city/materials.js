@@ -147,9 +147,8 @@ export async function bake(size, signal) {
   return new Uint8Array(pixels.buffer);
 }
 
-function materialTexture(gl, compact, pixels) {
+function uploadMaterials(gl, image, compact, pixels) {
   const size = compact ? 128 : 256;
-  const image = gl.createTexture();
   const target = gl.TEXTURE_2D_ARRAY;
   gl.activeTexture(gl.TEXTURE7);
   gl.bindTexture(target, image);
@@ -164,7 +163,6 @@ function materialTexture(gl, compact, pixels) {
       ext.TEXTURE_MAX_ANISOTROPY_EXT,
       Math.min(4, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT))
     );
-  return image;
 }
 
 // Preserve the legacy palette and vertex layout. Only the historical vertex
@@ -230,30 +228,41 @@ float sheen(vec3 n,vec3 v,float rough){
 }
 `;
 
-export function detailedPipelines(gl, Pipeline, sources, palette, compact, pixels) {
+// Link while terrain and cover data are in flight. The caller owns the batch
+// until finish() transfers it to the renderer or cancellation disposes it.
+export function detailedPipelines(gl, Pipeline, sources, palette, compact) {
   const { objectVertex, objectFragment, landVertex, landFragment } = sources;
   const prefix = (src) => src.replace('#version 300 es\n', '#version 300 es\n#define HISTORICAL_FINISH\n');
   const vertex = prefix(objectVertex).replace('// HISTORICAL_CLASSIFIER', classify(palette));
-  const programs = {};
-  for (const [name, vs, fs] of [
-    ['objects', vertex, objectFragment],
-    ['land', landVertex, landFragment],
-  ]) {
-    programs[name] = new Pipeline(gl, vs, prefix(fs));
+  const pending = [];
+  let objects, land, map;
+  function dispose() {
+    if (map) gl.deleteTexture(map);
+    for (const program of pending) gl.deleteProgram(program.program);
   }
-  const map = materialTexture(gl, compact, pixels);
+  try {
+    objects = new Pipeline(gl, vertex, prefix(objectFragment), pending);
+    land = new Pipeline(gl, landVertex, prefix(landFragment), pending);
+    gl.flush();
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+  function bind(program, moving) {
+    gl.uniform1i(program.at('moving'), Number(moving));
+    gl.activeTexture(gl.TEXTURE7);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, map);
+    gl.uniform1i(program.at('finishes'), 7);
+    gl.uniform1f(program.at('detailRange'), compact ? 45 : 100);
+  }
   return {
-    ...programs,
-    bind(program, moving) {
-      gl.uniform1i(program.at('moving'), Number(moving));
-      gl.activeTexture(gl.TEXTURE7);
-      gl.bindTexture(gl.TEXTURE_2D_ARRAY, map);
-      gl.uniform1i(program.at('finishes'), 7);
-      gl.uniform1f(program.at('detailRange'), compact ? 45 : 100);
+    finish(pixels) {
+      for (const program of pending) program.verify();
+      map = gl.createTexture();
+      if (!map) throw new Error('Material texture unavailable');
+      uploadMaterials(gl, map, compact, pixels);
+      return { objects, land, bind, dispose };
     },
-    dispose() {
-      gl.deleteTexture(map);
-      for (const program of Object.values(programs)) gl.deleteProgram(program.program);
-    },
+    dispose,
   };
 }

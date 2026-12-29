@@ -1,5 +1,6 @@
+import { nextFrame } from './passage.ts';
 import type { Session } from './session.ts';
-import { loadUltra, type UltraAssets } from './ultra.ts';
+import { loadUltra } from './ultra.ts';
 
 const setting = 'yaroslavl-walk.graphics.v1';
 function preference() {
@@ -14,6 +15,14 @@ function preference() {
   return false;
 }
 
+interface DetailRequest {
+  controller: AbortController;
+  // Resolve on both success and cancellation. The abort signal decides
+  // whether the decoded images may be used or must only be released.
+  frameSettled?: () => void;
+  confirming?: boolean;
+}
+
 interface QualityActions {
   current(): Session | undefined;
   paint(session: Session): void;
@@ -26,7 +35,7 @@ interface QualityActions {
 export function qualityControl(button: HTMLButtonElement, actions: QualityActions) {
   let wanted = preference(),
     active = false;
-  let request: AbortController | null = null;
+  let request: DetailRequest | null = null;
   function show() {
     button.setAttribute('aria-pressed', String(active));
     button.setAttribute('aria-busy', String(!!request));
@@ -37,50 +46,74 @@ export function qualityControl(button: HTMLButtonElement, actions: QualityAction
         : 'Включить улучшенную графику (U)';
   }
   function cancel() {
-    request?.abort();
+    request?.controller.abort();
+    request?.frameSettled?.();
     request = null;
     show();
   }
   function repaint(session: Session, enabled: boolean) {
     session.draw.setQuality(enabled);
     actions.paint(session);
-    session.draw.finish();
-    active = enabled;
   }
   function fallback(session: Session) {
     active = wanted = false;
     try {
       if (session.draw.detailed()) session.draw.discardDetail();
       repaint(session, false);
+      session.draw.finish();
       actions.report('Не удалось включить «Ультра». Обычная графика доступна.');
     } catch (error) {
       actions.failed(error);
     }
     show();
   }
-  async function update() {
+  async function update(session = actions.current(), firstFrame = false) {
     cancel();
-    const session = actions.current();
-    if (!session) return;
-    const job = new AbortController();
-    let assets: UltraAssets | undefined;
+    // Cancelling while maps are still pending leaves the standard image
+    // intact. Repainting it here would block the very input we just accepted.
+    if (!session || (!wanted && !session.draw.detailed())) return;
+    const job: DetailRequest = { controller: new AbortController() };
     try {
       if (wanted && !session.draw.detailed()) {
         request = job;
         show();
-        const signal = AbortSignal.any([job.signal, AbortSignal.timeout(45000)]);
-        assets = await loadUltra(session.world.year, signal);
-        signal.throwIfAborted();
-        if (actions.current()?.draw !== session.draw) return;
-        session.draw.install(assets);
+        const signal = AbortSignal.any([job.controller.signal, AbortSignal.timeout(45000)]);
+        // Decode during the first draw. Neither uploads nor failure messages
+        // can belong to a visit until its standard frame is accepted.
+        const ready = firstFrame
+          ? new Promise<void>((resolve) => {
+              job.frameSettled = resolve;
+            })
+          : undefined;
+        const assets = await loadUltra(session.world.year, signal).finally(() => ready);
+        try {
+          // Let the browser present the entrance and handle a cancellation
+          // even if all five textures arrived before the standard frame.
+          if (firstFrame) await nextFrame(signal);
+          signal.throwIfAborted();
+          if (actions.current()?.draw !== session.draw) return;
+          await session.draw.install(assets, firstFrame ? signal : undefined);
+        } finally {
+          assets.maps.forEach((image) => image.close());
+        }
       }
       const current = actions.current();
-      if (current && current.draw === session.draw) repaint(current, wanted);
+      if (job.controller.signal.aborted || !current || current.draw !== session.draw) return;
+      const enabled = wanted;
+      repaint(current, enabled);
+      // The visitor may enter, switch dates or press U during this frame.
+      // Keep input live and confirm only the choice that is still current.
+      if (firstFrame) {
+        job.confirming = true;
+        await current.draw.waitForFrame(job.controller.signal);
+      }
+      if (job.controller.signal.aborted || actions.current()?.draw !== session.draw) return;
+      current.draw.finish();
+      active = enabled;
     } catch {
       const current = actions.current();
-      if (!job.signal.aborted && current && current.draw === session.draw) fallback(current);
+      if (!job.controller.signal.aborted && current && current.draw === session.draw) fallback(current);
     } finally {
-      assets?.maps.forEach((image) => image.close());
       if (request === job) request = null;
       show();
     }
@@ -99,8 +132,15 @@ export function qualityControl(button: HTMLButtonElement, actions: QualityAction
   return {
     toggle,
     active: () => active,
+    confirming: () => !!request?.confirming,
     recover(session: Session) {
-      if (!active || !session.draw.detailed() || actions.current()?.draw !== session.draw) return false;
+      if (
+        (!active && !request?.confirming) ||
+        !session.draw.detailed() ||
+        actions.current()?.draw !== session.draw
+      )
+        return false;
+      cancel();
       active = wanted = false;
       session.draw.discardDetail();
       show();
@@ -113,7 +153,15 @@ export function qualityControl(button: HTMLButtonElement, actions: QualityAction
       active = false;
       show();
     },
+    prepare(session: Session) {
+      if (wanted) void update(session, true);
+    },
     enter() {
+      if (request?.frameSettled) {
+        request.frameSettled();
+        request.frameSettled = undefined;
+        return;
+      }
       cancel();
       active = false;
       show();

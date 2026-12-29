@@ -2,6 +2,61 @@ import { distanceSquared } from './camera.ts';
 import { type Draw, maps, type Scene, type Vec3 } from './contract.ts';
 import { pipeline } from './pipeline.ts';
 import { captureShader } from './shaders.ts';
+import { placementGLSL, type GroundModels } from './strelka/render.ts';
+
+// Each highlighted year owns its light map. Project the fixture silhouettes
+// once into the unused alpha of that map, leaving the baked RGB intact.
+// The receiver is locally tangent to each base on the flat upper square.
+export function fixtureShadows(
+  gl: WebGL2RenderingContext,
+  scene: Scene,
+  light: WebGLTexture,
+  size: { width: number; height: number },
+  models: GroundModels
+) {
+  const caster = pipeline(gl, 'тени на площади', {
+    vertex:
+      'precision highp float;\n' +
+      placementGLSL +
+      `
+    uniform vec3 sun;
+    uniform vec4 lightRect;
+    void main(){
+      vec3 p=mounted();
+      float rise=max(0.,p.z-anchor.z);
+      vec2 at=vec2(p.x,-p.y)-sun.xz*rise/max(.1,sun.y);
+      gl_Position=vec4((at-lightRect.xy)*2./lightRect.zw-1.,0.,1.);
+    }`,
+    fragment: `precision highp float;
+     out vec4 colour;
+     void main(){colour=vec4(0.,0.,0.,.16);}`,
+  });
+  const target = gl.createFramebuffer();
+  try {
+    if (!target) throw new Error('Не хватило памяти для освещения.');
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, light, 0);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+      throw new Error('Не удалось подготовить тени на площади.');
+    gl.viewport(0, 0, size.width, size.height);
+    gl.disable(gl.CULL_FACE);
+    gl.disable(gl.BLEND);
+    gl.colorMask(false, false, false, true);
+    gl.useProgram(caster);
+    gl.uniform3fv(gl.getUniformLocation(caster, 'sun'), scene.sun);
+    gl.uniform4fv(gl.getUniformLocation(caster, 'lightRect'), scene.lightRect);
+    models.cast(false);
+  } finally {
+    gl.colorMask(true, true, true, true);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(target);
+    gl.useProgram(null);
+    gl.deleteProgram(caster);
+  }
+  gl.activeTexture(gl.TEXTURE0 + maps.indexOf('landlight'));
+  gl.bindTexture(gl.TEXTURE_2D, light);
+  gl.generateMipmap(gl.TEXTURE_2D);
+}
 
 // A box outside the pyramid of a cube face cannot contribute to that face.
 function inFace(draw: Draw, point: Vec3, face: number) {

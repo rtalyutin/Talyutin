@@ -1,4 +1,6 @@
 import { gardenFragment, gardenLight, gardenVertex } from './garden-light.ts';
+import { groundGLSL, surveyGLSL } from './strelka/material.ts';
+import { placementGLSL, finishGLSL, finishInputs } from './strelka/render.ts';
 import type { MapName, Pass } from './contract.ts';
 
 export const textureRules: Record<MapName, { repeat: boolean; mips: boolean }> = {
@@ -257,13 +259,17 @@ float movingShadow(vec2 xz){
 #endif
 vec3 landLight(vec2 xz){
   vec2 v=(xz-lightRect.xy)/lightRect.zw;
-  vec3 sampleLight=texture(landlightTex,v).rgb;
+  vec4 light=texture(landlightTex,v);
+  vec3 sampleLight=light.rgb;
 #ifdef DATED
   sampleLight.r=visibility(local,normalize(n));
 #endif
 #ifdef GARDEN
   sampleLight.rg=mix(sampleLight.rg,texture(gardenMap,parkUV(xz)).rg,parkWeight(xz));
   sampleLight.r*=movingShadow(xz);
+#endif
+#ifdef SOBORNAYA
+  sampleLight.r*=light.a;
 #endif
   vec2 margin=min(v,vec2(1.)-v)*lightRect.zw;
   return mix(vec3(1.,.865,.0),sampleLight,smoothstep(.0,10.,min(margin.x,margin.y)));
@@ -505,6 +511,13 @@ void main(){
   leaf=mix(leaf,vec3(.384,.451,.247),.66*smoothstep(29.,90.,d));
   leaf*=mix(vec3(.692,.74,.72),vec3(1.284,1.235,1.18),sat(.40+broad.r+drift.x*.9+.67*mid.r));
   leaf*=1.+.104*grit.r+.125*mid.b+.118*grit.b+.107*bump.z;
+#ifdef SOBORNAYA
+  vec2 en=vec2(p.x,-p.y);
+  vec4 square=squareSample(en);
+  float weight=shore<.01?squareWeight(square):0.;
+  float footprint=max(length(dFdx(p)),length(dFdy(p)));
+  float turf=smoothstep(.04,.93,square.r+.36*grit.b+.16*mid.r);
+#endif
 #ifdef DETAIL
   // Real-world scale. The broad phase drift is shared by the albedo and tangent-space normals.
   vec2 metric=p+drift*.64;
@@ -528,14 +541,30 @@ void main(){
   float small=sat(.49+2.35*grit.b-.66*mid.g+drift.x*.67);
   wildGrass*=mix(vec3(.852,.888,.931),vec3(1.20,1.13,1.043),small);
   leaf=mix(leaf,wildGrass,close*.79);
-  vec2 bumpDetail=mix(gravel.slope*1.52*road,lawn.slope*.92,meadow);
+  float grassFraction=meadow;
+#ifdef SOBORNAYA
+  grassFraction=mix(grassFraction,turf,weight);
+  road=mix(road,1.,weight);
+#endif
+  vec2 bumpDetail=mix(gravel.slope*1.52*road,lawn.slope*.92,grassFraction);
   norm=normalize(norm+vec3(bumpDetail.x,0.,-bumpDetail.y)*bank*close);
-  float roughness=mix(gravel.roughness,lawn.roughness,meadow);
+  float roughness=mix(gravel.roughness,lawn.roughness,grassFraction);
 #endif
   vec3 pigment=mix(soil,leaf,meadow*(1.-shore));
   float sand=(1.-meadow)*(1.-smoothstep(2.6,4.7,local.y))*(1.-smoothstep(.16,.42,flux.b));
   pigment=mix(pigment,vec3(.835,.751,.589)*(1.+.13*broad.r+.11*mid.g+.07*grit.b),sand*.78);
   pigment=mix(pigment,source,smoothstep(23.,165.,d)*.84);
+#ifdef SOBORNAYA
+  if(weight>0.){
+    vec3 surfaceNormal=vec3(norm.x,-norm.z,norm.y);
+    squareFinish(en,square,vec3(broad.r,mid.g,grit.b)*1.95,footprint,pigment,surfaceNormal);
+    norm=vec3(surfaceNormal.x,surfaceNormal.z,-surfaceNormal.y);
+    // Keep the walk's soil, leaf and Ultra normal maps underneath the wear.
+    vec3 textureTone=mix(soil/vec3(.682,.592,.456),leaf/vec3(.384,.451,.247),turf);
+    pigment*=mix(vec3(1.),clamp(textureTone,vec3(.58),vec3(1.48)),.78*weight);
+    meadow=mix(meadow,turf,weight);
+  }
+#endif
   pigment*=.73+.27*dry;
   vec3 result=sq(pigment)*naturalLight(norm,flux.xy);
   result*=1.-.21*meadow*smoothstep(36.,280.,d);
@@ -551,6 +580,9 @@ void main(){
 
 const cutout = `
 void main(){
+#ifdef SOBORNAYA
+  if(kind==12 && squareSample(vec2(local.x,-local.z)).a>.25)discard;
+#endif
 #ifdef GARDEN
   if(kind==12&&parkWeight(local.xz)>.51&&local.z>312.&&local.z<392.) discard;
 #endif
@@ -658,15 +690,46 @@ export function gardenShader(coarse: boolean) {
     fragment: flags + header + fragment + gardenFragment,
   };
 }
+export function squareShader(detail: boolean) {
+  const flags = detail ? '#define DETAIL\n' : '';
+  return {
+    vertex:
+      header +
+      placementGLSL +
+      finishGLSL +
+      `
+    void main(){
+      prepareDetail();
+      vec3 p=vec3(localPosition.x,localPosition.z,-localPosition.y);
+      gl_Position=clip*vec4(p-eye,1.);
+    }`,
+    fragment:
+      flags +
+      header +
+      fragment +
+      finishInputs +
+      `
+    void main(){
+      vec3 p=vec3(localPosition.x,localPosition.z,-localPosition.y);
+      vec3 normal=normalize(vec3(localNormal.x,localNormal.z,-localNormal.y));
+      vec3 delta=p-eye;
+      vec3 rgb=sq(substance())*naturalLight(normal,landLight(p.xz).rg);
+      finalColour=vec4(finishColour(air(rgb,normalize(delta),length(delta))),1.);
+    }`,
+  };
+}
 export function shader(
   pass: Pass | 'mirror',
   softwareSampling: boolean,
   dated = false,
   coarse = false,
   detail = false,
-  park = false
+  park = false,
+  square = false
 ) {
+  const survey = square && (pass === 'land' || pass === 'meadow');
   const define =
+    (survey ? '#define SOBORNAYA\n' : '') +
     (detail ? '#define DETAIL\n' : '') +
     (park ? '#define GARDEN\n' : '') +
     (dated ? '#define DATED\n' : '') +
@@ -686,6 +749,7 @@ export function shader(
       define +
       header +
       fragment +
+      (survey ? (pass === 'land' ? groundGLSL : surveyGLSL) : '') +
       (softwareSampling && pass === 'land' ? '\n#define SHARED_MIP\n' : '') +
       main[pass],
   };

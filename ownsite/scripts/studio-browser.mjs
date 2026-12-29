@@ -6,20 +6,46 @@ import axe from 'axe-core';
 import { briefs } from '../public/studio/model.js';
 import { startLocalStudio } from './studio-fixture.mjs';
 
-let browser, server, origin;
+let browser, atlasBrowser, server, origin;
 before(async () => {
   server = await startLocalStudio({ AI_CODE_METRIKA_ID: '12345' });
   origin = server.origin;
   browser = await chromium.launch();
 });
 after(async () => {
+  if (atlasBrowser && atlasBrowser !== browser) await atlasBrowser.close();
   await browser?.close();
   await server?.close();
 });
 
+// The full-resolution atlas suite can exceed the CI job window with
+// SwiftShader alone. Prefer offscreen Mesa for this suite on Linux. Probe
+// the driver before the tests, never retry a failed application assertion.
+async function citySession(t, options) {
+  if (!atlasBrowser && process.platform === 'linux') {
+    let mesa;
+    try {
+      mesa = await chromium.launch({
+        args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist'],
+        env: { ...process.env, EGL_PLATFORM: 'surfaceless', LIBGL_ALWAYS_SOFTWARE: '1' },
+      });
+      const probe = await mesa.newPage();
+      const supported = await probe.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
+      await probe.close();
+      if (supported) atlasBrowser = mesa;
+    } catch (error) {
+      t.diagnostic('Offscreen WebGL probe failed, using default Chromium. ' + error.message);
+    } finally {
+      if (!atlasBrowser) await mesa?.close();
+    }
+  }
+  atlasBrowser ??= browser;
+  return session(t, options, atlasBrowser);
+}
+
 // Intercept all external destinations. No test can submit to Telegram or hit a production counter.
-async function session(t, { block = [], base = origin, counterScript, ...options } = {}) {
-  const context = await browser.newContext({
+async function session(t, { block = [], base = origin, counterScript, ...options } = {}, engine = browser) {
+  const context = await engine.newContext({
     viewport: { width: 1440, height: 900 },
     locale: 'ru-RU',
     reducedMotion: 'reduce',
@@ -202,7 +228,7 @@ test('Yaroslavl orders fit a narrow touch screen, expose both sections and link 
 });
 
 test('Yaroslavl has a direct Telegram link inside a surveyed building on mobile', async (t) => {
-  const { page, requests } = await session(t, {
+  const { page, requests } = await citySession(t, {
     isMobile: true,
     hasTouch: true,
     viewport: { width: 320, height: 720 },
@@ -224,7 +250,7 @@ test('Yaroslavl has a direct Telegram link inside a surveyed building on mobile'
 });
 
 test('Yaroslavl 3D shares dates and landmark IDs with the atlas under the site CSP', async (t) => {
-  const { page, requests } = await session(t, { viewport: { width: 900, height: 660 } });
+  const { page, requests } = await citySession(t, { viewport: { width: 900, height: 660 } });
   page.setDefaultTimeout(40000);
   await page.goto(origin + '/yaroslavl#mode=3d&compare=1911,2026&view=curtain&split=33');
   await page.waitForSelector('#city-map[data-dates="1911,2026"]');
@@ -274,8 +300,275 @@ async function cityCamera(page) {
   return (await page.getAttribute('#city-map', 'data-view')).split(',').map(Number);
 }
 
+test('Yaroslavl releases a failed shader batch or shadow target and retries the same camera', async (t) => {
+  const { page } = await citySession(t, { viewport: { width: 720, height: 540 } });
+  page.setDefaultTimeout(45000);
+  // An unrelated facade download can install another pair of buffers
+  // between the two inventory reads. Keep those responses in flight
+  // through the rollback, then let the same page use them on retry.
+  const upgrades = Promise.withResolvers();
+  t.after(() => upgrades.resolve());
+  await page.route(/\/yaroslavl\/(mesh-|city3d-tile-).*\.bin/, async (route) => {
+    await upgrades.promise;
+    await route.fallback();
+  });
+  async function choose(year) {
+    await page.click('#city-dates');
+    await page.fill('#jump', String(year));
+    await page.locator('#jump').press('Enter');
+  }
+  await page.addInitScript(() => {
+    const api = WebGL2RenderingContext.prototype;
+    const { shaderSource, checkFramebufferStatus } = api;
+    const live = { Program: 0, Texture: 0, Framebuffer: 0, Buffer: 0 };
+    window.linkTest = { live, failed: false, failShadow: false };
+    for (const kind of Object.keys(live)) {
+      const allocated = new WeakSet();
+      const create = api['create' + kind],
+        drop = api['delete' + kind];
+      api['create' + kind] = function () {
+        const resource = create.call(this);
+        if (resource && this.canvas.id === 'city-map') {
+          live[kind]++;
+          allocated.add(resource);
+        }
+        return resource;
+      };
+      api['delete' + kind] = function (resource) {
+        if (allocated.delete(resource)) live[kind]--;
+        return drop.call(this, resource);
+      };
+    }
+    api.checkFramebufferStatus = function (target) {
+      const status = checkFramebufferStatus.call(this, target);
+      if (this.canvas.id !== 'city-map' || !window.linkTest.failShadow) return status;
+      window.linkTest.failShadow = false;
+      return this.FRAMEBUFFER_INCOMPLETE_ATTACHMENT;
+    };
+    api.shaderSource = function (shader, source) {
+      if (this.canvas.id === 'city-map' && !window.linkTest.failed) {
+        window.linkTest.failed = true;
+        source += '\n#error Simulated compilation failure';
+      }
+      return shaderSource.call(this, shader, source);
+    };
+  });
+  const start = [721.78, -345.88, 60, 0.08, -0.75, 1];
+  await page.goto(origin + '/yaroslavl#year=1911&labels=0&camera=' + start.join(','));
+  await page.waitForSelector('#city-retry:visible');
+  assert.deepEqual(await page.evaluate(() => [window.linkTest.failed, window.linkTest.live.Program]), [
+    true,
+    0,
+  ]);
+  // The local grass mask is read only after the terrain has been drawn.
+  // A readback failure must not strand the program intended for that mask.
+  await page.evaluate(() => {
+    const api = WebGL2RenderingContext.prototype,
+      draw = api.drawArrays;
+    api.drawArrays = function (mode, first, count) {
+      draw.call(this, mode, first, count);
+      if (this.canvas.id !== 'city-map' || mode !== this.TRIANGLE_STRIP) return;
+      api.drawArrays = draw;
+      const sheet = CanvasRenderingContext2D.prototype,
+        read = sheet.getImageData;
+      sheet.getImageData = function () {
+        sheet.getImageData = read;
+        window.grassFault = true;
+        throw new DOMException('Simulated grass mask readback failure', 'InvalidStateError');
+      };
+    };
+  });
+  await page.click('#city-retry');
+  await page.waitForFunction(() => window.grassFault);
+  await page.waitForSelector('#city-retry:visible');
+  assert.equal(await page.evaluate(() => window.linkTest.live.Program), 0, 'Grass mask rollback');
+  // The program already exists when WebGL receives the grass silhouette.
+  await page.evaluate(() => {
+    const api = WebGL2RenderingContext.prototype,
+      draw = api.drawArrays,
+      upload = api.texImage2D;
+    api.drawArrays = function (mode, first, count) {
+      draw.call(this, mode, first, count);
+      if (this.canvas.id !== 'city-map' || mode !== this.TRIANGLE_STRIP) return;
+      api.drawArrays = draw;
+      api.texImage2D = function (...args) {
+        const image = args.at(-1);
+        if (!(image instanceof HTMLCanvasElement) || image.width !== 64 || image.height !== 64)
+          return upload.apply(this, args);
+        api.texImage2D = upload;
+        window.cardFault = true;
+        throw new DOMException('Simulated grass upload failure', 'InvalidStateError');
+      };
+    };
+  });
+  await page.click('#city-retry');
+  await page.waitForFunction(() => window.cardFault);
+  await page.waitForSelector('#city-retry:visible');
+  const rolledBack = await page.evaluate(() => window.linkTest.live);
+  assert.deepEqual([rolledBack.Program, rolledBack.Texture], [0, 0], 'Grass upload rollback');
+  await page.click('#city-retry');
+  await page.waitForSelector('#city[aria-busy="false"] #city-map[data-dates="1911"]');
+  assert.deepEqual(await cityCamera(page), start);
+  // Populate the shared lantern and arc meshes before counting resources
+  // owned by a single date. The city keeps those two until the last epoch.
+  await choose(1918);
+  await page.waitForSelector('#city[aria-busy="false"] #city-map[data-dates="1918"]');
+  assert.deepEqual(await cityCamera(page), start);
+  const live = await page.evaluate(() => {
+    window.linkTest.failShadow = true;
+    return window.linkTest.live;
+  });
+  assert.ok(live.Program > 0);
+  // The new epoch owns its own street buffers, shaders and pose map by
+  // the time its shadow target fails. The previous view stays interactive.
+  await choose(1911);
+  await page.waitForSelector('#city-status button');
+  assert.equal(await page.getAttribute('#city-map', 'data-dates'), '1918');
+  assert.deepEqual(await page.evaluate(() => window.linkTest), { live, failed: true, failShadow: false });
+  upgrades.resolve();
+  await page.click('#city-status button');
+  await page.waitForSelector('#city[aria-busy="false"] #city-map[data-dates="1911"]');
+  assert.deepEqual(await cityCamera(page), start);
+
+  // Hold a decoded WebP across a newer selection. Two links have been
+  // submitted but neither they nor the old bitmap may become visible.
+  await choose(2026);
+  const modern = '#city[aria-busy="false"] #city-map[data-dates="2026"]';
+  await page.waitForSelector(modern);
+  const count = await page.evaluate(() => {
+    const decode = window.createImageBitmap;
+    window.createImageBitmap = async (...args) => {
+      const bitmap = await decode(...args);
+      if (args[0]?.type === 'image/webp') {
+        window.createImageBitmap = decode;
+        await new Promise((resolve) => {
+          window.releaseCover = resolve;
+        });
+      }
+      return bitmap;
+    };
+    return window.linkTest.live.Program;
+  });
+  await choose(1911);
+  await page.waitForFunction(() => !!window.releaseCover);
+  assert.equal(await page.evaluate(() => window.linkTest.live.Program), count + 2);
+  await choose(2026);
+  await page.waitForSelector(modern);
+  await page.evaluate(() => window.releaseCover());
+  await page.waitForFunction((n) => window.linkTest.live.Program === n, count);
+  assert.ok(await page.isVisible(modern));
+  assert.deepEqual(await cityCamera(page), start);
+});
+
+test('Yaroslavl blocks the road at the chain in 1911 and opens it after a date change', async (t) => {
+  const { page } = await citySession(t, { viewport: { width: 800, height: 600 } });
+  page.setDefaultTimeout(45000);
+  // Four metres south of the central post on the road. Sixty short taps
+  // cover almost seven metres of open ground even with a slow renderer.
+  const start = [658.75, -276.26, 60, 0, -8, 1];
+  await page.goto(origin + '/yaroslavl#year=1911&labels=0&camera=' + start.join(','));
+  await page.waitForSelector('#city[aria-busy="false"] #city-map[data-dates="1911"]');
+  assert.deepEqual(await cityCamera(page), start);
+  async function jump(year) {
+    // Replacing location.hash opens a new map. Use the calendar to
+    // exercise stale hit areas and camera continuity in the same scene.
+    const before = await cityCamera(page);
+    await page.click('#city-dates');
+    await page.fill('#jump', String(year));
+    await page.locator('#jump').press('Enter');
+    await page.waitForSelector(`#city[aria-busy="false"] #city-map[data-dates="${year}"]`);
+    assert.deepEqual(await cityCamera(page), before);
+  }
+  async function step(code, delayFrame = false) {
+    const [, before] = await cityCamera(page);
+    await page.evaluate(
+      ({ code, delayFrame }) => {
+        if (delayFrame) {
+          // Keep the previous frame busy until the idle timer publishes the
+          // new address. The first draw must still use the movement budget.
+          const gl = document.querySelector('#city-map').getContext('webgl2');
+          const { clientWaitSync, fenceSync, getError } = gl;
+          const hash = location.hash;
+          const area = () => gl.drawingBufferWidth * gl.drawingBufferHeight;
+          const gate = (window.delayedStep = {
+            initial: area(),
+            draws: [],
+            waits: 0,
+            polls: 0,
+            signalled: false,
+            checks: [],
+          });
+          let still;
+          gl.clientWaitSync = function (fence, ...args) {
+            if (!gate.draws.length && location.hash === hash) {
+              gate.waits++;
+              return this.TIMEOUT_EXPIRED;
+            }
+            // Hold the first still frame too. Reading getError during
+            // these polls would synchronously drain the graphics queue.
+            if (still && fence === still && ++gate.polls < 3) return this.TIMEOUT_EXPIRED;
+            const result = clientWaitSync.call(this, fence, ...args);
+            if (
+              still &&
+              fence === still &&
+              (result === this.ALREADY_SIGNALED || result === this.CONDITION_SATISFIED)
+            )
+              gate.signalled = true;
+            return result;
+          };
+          gl.fenceSync = function (...args) {
+            const fence = fenceSync.apply(this, args);
+            gate.draws.push(area());
+            if (area() === gate.initial) {
+              still = fence;
+              this.fenceSync = fenceSync;
+            }
+            return fence;
+          };
+          gl.getError = function () {
+            if (gate.draws.length) {
+              gate.checks.push(gate.signalled);
+              Object.assign(this, { clientWaitSync, getError });
+            }
+            return getError.call(this);
+          };
+        }
+        for (let i = 0; i < 60; i++) {
+          for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code }));
+          window.dispatchEvent(new Event('blur'));
+        }
+      },
+      { code, delayFrame }
+    );
+    await page.waitForFunction(
+      (y) => Number(document.querySelector('#city-map').dataset.view.split(',')[1]) !== y,
+      before
+    );
+    return (await cityCamera(page))[1];
+  }
+  const north = await step('KeyW', true);
+  assert.ok(north > -273 && north < -272.8);
+  await page.waitForFunction(() => window.delayedStep.draws.includes(window.delayedStep.initial));
+  await page.waitForFunction(() => window.delayedStep.checks.length > 0);
+  const gate = await page.evaluate(() => window.delayedStep);
+  assert.ok(gate.waits > 0 && gate.draws[0] < gate.initial);
+  assert.deepEqual(gate.checks, [true]);
+  assert.ok(gate.polls >= 3);
+  await jump(1918);
+  assert.ok((await step('KeyW')) > -266.2);
+  await jump(1925);
+  await jump(2026);
+  await jump(1911);
+  // Approaching from the opposite side must stop against the same chain.
+  const south = await step('KeyS');
+  assert.ok(south > -271.8 && south < -271.5);
+  await page.click('#city-places');
+  await page.click('[data-street="sobornaya"]');
+  await page.waitForSelector('#city-map[data-view="721.78,-345.88,60,0.08,-0.75,1"]');
+});
+
 test('Yaroslavl 3D switches pace in place and preserves flight in a camera link', async (t) => {
-  const { page } = await session(t, { viewport: { width: 800, height: 600 } });
+  const { page } = await citySession(t, { viewport: { width: 800, height: 600 } });
   page.setDefaultTimeout(40000);
   await page.goto(origin + strelkaWalk);
   await page.waitForSelector('#city-walk[aria-pressed="true"]');
@@ -329,7 +622,7 @@ test('Yaroslavl 3D switches pace in place and preserves flight in a camera link'
 });
 
 test('Yaroslavl 3D has touch controls for running, flying and changing altitude', async (t) => {
-  const { page } = await session(t, {
+  const { page } = await citySession(t, {
     viewport: { width: 320, height: 640 },
     isMobile: true,
     hasTouch: true,
@@ -373,7 +666,7 @@ test('Yaroslavl 3D has touch controls for running, flying and changing altitude'
 
 for (const mobile of [false, true]) {
   test('Yaroslavl opens directly in 3D and zooms the camera, mobile=' + mobile, async (t) => {
-    const { page, requests } = await session(
+    const { page, requests } = await citySession(
       t,
       mobile ? { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } : {}
     );
@@ -402,6 +695,25 @@ for (const mobile of [false, true]) {
     assert.deepEqual(await cityCamera(page), day);
     await page.click('#city-places');
     assert.ok(await page.isVisible('[data-street="portico"]'));
+    assert.ok(await page.isVisible('[data-street="sobornaya"]'));
+    assert.equal(await page.locator('#sobornaya-notes').getAttribute('hidden'), null);
+    const sources = await page
+      .locator('#sobornaya-sources a')
+      .evaluateAll((links) => links.map((a) => a.href));
+    const catalogue = JSON.parse(await page.locator('#edition').textContent()).sources;
+    const citations = [
+      'plan11',
+      'archivePlan1913',
+      'sobor67',
+      'sobor68',
+      'yw165',
+      'prokudin',
+      'pv209403',
+      'pv663881',
+    ];
+    assert.deepEqual(sources.toSorted(), citations.map((id) => new URL(catalogue[id][1]).href).sort());
+    assert.ok(sources.some((link) => link.startsWith('https://yarwiki.ru/article/165/')));
+    assert.equal(await page.locator('#sobornaya-notes a[href="/yaroslavl-walk#sobornaya-1911"]').count(), 1);
     assert.ok(await page.isVisible('[data-street="vlas"]'));
     assert.equal(await page.locator('[data-street="green-ruins"]').count(), 0);
     await page.click('[data-garden="green-lyceum"]');
@@ -410,6 +722,10 @@ for (const mobile of [false, true]) {
     );
     await page.click('#city-next');
     await page.waitForSelector('#city-map[data-dates="1915"]');
+    await page.click('#city-places');
+    assert.equal(await page.locator('[data-street="sobornaya"]').count(), 0);
+    assert.equal(await page.locator('#sobornaya-notes').getAttribute('hidden'), '');
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#city-exit,#picture-a,#picture-b,#timelapse').count(), 0);
     assert.ok(!requests.some(({ url }) => /\/yaroslavl\/(?:\d{4}\.webp|detail-|pick-)/.test(url)));
@@ -455,7 +771,7 @@ for (const mobile of [false, true]) {
 }
 
 test('Yaroslavl keeps shared camera comparison and model links in 3D', async (t) => {
-  const { page, requests } = await session(t);
+  const { page, requests } = await citySession(t);
   page.setDefaultTimeout(40000);
   await page.goto(origin + '/yaroslavl#compare=1911,1962&view=curtain');
   const scene = page.locator('#city-map');
@@ -2436,7 +2752,7 @@ test('production records one view and each brief action once without draft conte
 });
 
 test('Yaroslavl keeps the winter stops and lights local to December 2026', async (t) => {
-  const { page, requests } = await session(t, { viewport: { width: 860, height: 620 } });
+  const { page, requests } = await citySession(t, { viewport: { width: 860, height: 620 } });
   page.setDefaultTimeout(40000);
   const winterFile = '/yaroslavl/city3d-december.bin';
   await page.goto(origin + '/yaroslavl#year=2025&camera=227,166,139,54.2,31,0');

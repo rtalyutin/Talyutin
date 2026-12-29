@@ -1,3 +1,5 @@
+import { nextFrame } from './passage.ts';
+
 /** Prevent a burst of queued frames from making input lag behind a slow device. */
 export function frameGate(gl: WebGL2RenderingContext) {
   let pending: WebGLSync | null = null;
@@ -22,7 +24,16 @@ export function frameGate(gl: WebGL2RenderingContext) {
       throw new Error('Видеоустройство не завершило отрисовку кадра. Повторите запуск.');
     return true;
   }
-  return { mark, clear, available };
+  // A walk can begin while the optional frame is in flight. A later
+  // submission replaces its marker, so never follow a moving target.
+  async function waitForFrame(signal: AbortSignal) {
+    const target = pending;
+    while (pending === target && !available()) {
+      await nextFrame(signal);
+      signal.throwIfAborted();
+    }
+  }
+  return { mark, clear, available, waitForFrame };
 }
 
 /** Change the drawing buffer in discrete steps only after sustained pressure.

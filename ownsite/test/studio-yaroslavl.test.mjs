@@ -3,9 +3,63 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
+import { Grass } from '../yaroslavl-city/grass.js';
 
 const dir = new URL('../public/yaroslavl/', import.meta.url);
 const read = (file) => readFile(new URL(file, dir));
+
+test('the west approach culls distant grass roots without clipping the first visible card', () => {
+  // Only the north edge of this eight-metre cell is grass. Its centre
+  // enters the broad pass while all of the roots are still beyond 42 m.
+  const cards = [];
+  const gl = {
+    createVertexArray: () => ({}),
+    createBuffer: () => ({}),
+    deleteBuffer() {},
+    deleteVertexArray() {},
+    bindVertexArray() {},
+    bindBuffer() {},
+    bufferData() {},
+    enableVertexAttribArray() {},
+    vertexAttribPointer() {},
+    vertexAttribDivisor() {},
+    uniform1f() {},
+    uniform2fv() {},
+    uniform1i() {},
+    drawArraysInstanced(mode, start, vertices, count) {
+      cards.push([vertices, count]);
+    },
+  };
+  const grass = Object.assign(Object.create(Grass.prototype), {
+    gl,
+    program: { use() {}, sampler() {}, at() {} },
+    habitat(x, y) {
+      if (x >= 696 && x < 704 && y >= -229.7 && y < -224)
+        return { type: 'meadow', density: 1, low: 0.2, high: 0.7, patch: 1, wet: 0, disturbed: 0 };
+    },
+    meta: { grid: [2, 2], origin: [696, -232], cell: 8 },
+    surface: { values: [21, 21, 21, 21] },
+    tiles: new Map(),
+    ranges: [12, 42],
+  });
+  const layer = { street: { bind() {} }, shadows: {} };
+  function draw(x, y) {
+    const frame = {
+      eye: [x, y, 23.13],
+      right: [-0.423, -0.906, 0],
+      forward: [0.905, -0.422, -0.052],
+      horizontal: 1.014,
+    };
+    grass.draw(frame, layer);
+  }
+  draw(660.93, -255.6);
+  draw(662.2, -256.19);
+  assert.deepEqual(cards, []);
+  draw(660, -235);
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0][0], 6);
+  assert.ok(cards[0][1] > 0);
+});
 
 // Decode the city directory separately from atlas.js. A valid hash on a stale
 // tile alone cannot guarantee that the houses belong to this edition.
@@ -115,7 +169,13 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
   assert.deepEqual(data.survey, { after: 42591, count: 1247 });
   assert.equal(data.sites['demidov-law'].row, 43840);
   assert.equal(data.timeline.length, 120);
-  assert.equal(Object.keys(data.sources).length, 201);
+  assert.equal(Object.keys(data.sources).length, 204);
+  assert.match(data.sources.sobor67[1], /^https:\/\/yarkremlin\.ru\/upload\/landing\/.+\/67_1x_1x\.jpg$/);
+  assert.match(data.sources.sobor68[1], /^https:\/\/yarkremlin\.ru\/upload\/landing\/.+\/68_1x_1x\.jpg$/);
+  assert.equal(
+    data.sources.archivePlan1913[1],
+    'https://imap.corp.yararchive.ru/elib/книги/1914-1918.pdf#page=2'
+  );
   assert.equal(Object.keys(data.pastvu).length, 31);
   assert.deepEqual(data.pastvu.pv936065.years, [1948, 1948]);
   for (const [key, photo] of Object.entries(data.pastvu)) {

@@ -1,4 +1,3 @@
-import { streetField } from './streets.js';
 import { stoneMap } from './street-materials.js';
 
 const limit = 6;
@@ -219,6 +218,13 @@ export function streetPrograms(
   }
   return {
     compact,
+    detailProgram(vertex, fragment) {
+      return new Pipeline(
+        gl,
+        header + lens + vertex,
+        fragment ? header + lens + shadowLight + lightGLSL + fragment : depthFragment
+      );
+    },
     mesh,
     paving,
     depth,
@@ -266,14 +272,15 @@ function batch(gl, mesh, values) {
 // A layer belongs to exactly one epoch. It never supplies a texture, a
 // uniform or an instance to the winter scene or to a picking pass.
 export class StreetLayer {
-  constructor(gl, programs, world, epoch, year, place) {
+  constructor(gl, programs, epoch, field, square) {
     this.gl = gl;
     this.programs = programs;
-    const { data, count, side, lights, habitat, visits } = streetField(world, epoch, year, place);
+    this.square = square;
+    const { data, count, side, lights, habitat, visits } = field;
     this.visits = visits;
     this.habitat = habitat;
     this.lights = lights;
-    this.barriers = lights.filter((l) => !l.id).map(({ x, y }) => [x, y, x, y, 0.15]);
+    this.barriers = lights.filter((l) => !l.id && l.type !== 'pendant').map(({ x, y }) => [x, y, x, y, 0.15]);
     this.field = gl.createTexture();
     const target = gl.TEXTURE_2D_ARRAY;
     gl.bindTexture(target, this.field);
@@ -326,9 +333,14 @@ export class StreetLayer {
     gl.activeTexture(gl.TEXTURE8);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.field);
     gl.uniform1i(program.at('blocks'), 8);
-    if (terrain) program.sampler('roundStone', 9, this.programs.paving);
+    if (terrain) {
+      program.sampler('roundStone', 9, this.programs.paving);
+      gl.uniform1i(program.at('sobornaya'), Number(!!this.square));
+      program.sampler('squareMap', 10, this.square?.texture ?? this.programs.paving);
+    }
   }
   draw(frame, layer, shadow = false) {
+    this.square?.draw(frame, layer, shadow);
     if (!this.lights.length) return;
     const gl = this.gl;
     const program = shadow ? this.programs.depth : this.programs.posts;
@@ -355,6 +367,7 @@ export class StreetLayer {
     gl.depthMask(true);
   }
   dispose() {
+    this.square?.dispose();
     this.gl.deleteTexture(this.field);
     this.halo?.dispose();
     for (const b of this.groups.values()) b.dispose();

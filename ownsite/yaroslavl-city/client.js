@@ -3,8 +3,11 @@ import { bake, detailedPipelines, materialGLSL } from './materials.js';
 import { Trees, treeStand } from './trees.js';
 import { species } from './tree-model.js';
 import { treePortrait } from './tree-portrait.js';
-import { lightGLSL, StreetLayer, streetPrograms } from './street-light.js';
+import { lightGLSL, streetPrograms } from './street-light.js';
+import { cityStreets } from './strelka.js';
+import { groundGLSL } from '../yaroslavl-walk/src/strelka/material.ts';
 import { streetGLSL } from './street-materials.js';
+import { reviewSources } from '../yaroslavl-walk/src/strelka/plan.ts';
 import { reconstructionKey } from './reconstruction.js';
 import { launch, LaunchError, checkResponse, capabilities, asFailure } from '../yaroslavl-walk/src/launch.ts';
 import { watchTransfer } from './download.js';
@@ -2499,6 +2502,7 @@ void main(){
       element('winter-stops').append(section);
     }
     sources(element('winter-sources'), chapter(season)[3]);
+    sources(element('sobornaya-sources'), reviewSources);
     for (const [name, x, y, distance, heading, tilt] of stops) {
       const btn = make('button', name);
       btn.prepend(icon('place'));
@@ -2517,6 +2521,7 @@ void main(){
       const places = element('street-places');
       const epoch = renderer?.epochs.find((e) => years[e.index] === year);
       const visits = renderer?.layers.get(epoch)?.street?.visits ?? [];
+      element('sobornaya-notes').hidden = !visits.some(([key]) => key === 'sobornaya');
       places.hidden = !visits.length;
       places.querySelector('details').open = false;
       element('street-heading').textContent = 'Улицы на уровне глаз · ' + year;
@@ -2792,31 +2797,47 @@ void main(){
 
   // city-gpu
   var Pipeline = class {
-    constructor(gl, vertex, fragment) {
+    constructor(gl, vertex, fragment, pending) {
       this.gl = gl;
       const program = gl.createProgram();
       requireData(program);
       this.program = program;
-      for (const [type, body] of [
-        [gl.VERTEX_SHADER, vertex],
-        [gl.FRAGMENT_SHADER, fragment],
-      ]) {
-        const shader = gl.createShader(type);
-        requireData(shader);
-        gl.shaderSource(shader, body);
-        gl.compileShader(shader);
-        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
-          throw new Error(gl.getShaderInfoLog(shader) ?? 'Shader');
-        gl.attachShader(program, shader);
-        gl.deleteShader(shader);
+      try {
+        for (const [type, body] of [
+          [gl.VERTEX_SHADER, vertex],
+          [gl.FRAGMENT_SHADER, fragment],
+        ]) {
+          const shader = gl.createShader(type);
+          requireData(shader);
+          try {
+            gl.shaderSource(shader, body);
+            gl.compileShader(shader);
+            gl.attachShader(program, shader);
+          } finally {
+            gl.deleteShader(shader);
+          }
+        }
+        gl.linkProgram(program);
+        if (pending) pending.push(this);
+        else this.verify();
+      } catch (error) {
+        gl.deleteProgram(program);
+        throw error;
       }
-      gl.linkProgram(program);
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS))
-        throw new Error(gl.getProgramInfoLog(program) ?? 'Pipeline');
     }
     gl;
     locations = /* @__PURE__ */ new Map();
     program;
+    verify() {
+      // Link success implies both stages compiled. Only diagnostics need
+      // synchronous reads for the individual shaders.
+      const { gl, program } = this;
+      if (gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+      const errors = (gl.getAttachedShaders(program) ?? [])
+        .filter((shader) => !gl.getShaderParameter(shader, gl.COMPILE_STATUS))
+        .map((shader) => gl.getShaderInfoLog(shader));
+      throw new Error(errors.join('\n') || gl.getProgramInfoLog(program) || 'Pipeline');
+    }
     at(name) {
       if (!this.locations.has(name)) this.locations.set(name, this.gl.getUniformLocation(this.program, name));
       return this.locations.get(name) ?? null;
@@ -2896,10 +2917,15 @@ void main(){
   }
   function paint2(gl, bitmap) {
     const t = texture(gl, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    return t;
+    try {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      return t;
+    } catch (error) {
+      gl.deleteTexture(t);
+      throw error;
+    }
   }
   var Target = class {
     constructor(gl, size, shadow) {
@@ -2908,7 +2934,17 @@ void main(){
       const buffer = gl.createFramebuffer();
       requireData(buffer);
       this.buffer = buffer;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+      try {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+        this.attach(gl, size, shadow);
+      } catch (error) {
+        this.dispose();
+        throw error;
+      } finally {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+    }
+    attach(gl, size, shadow) {
       this.depth = texture(gl, shadow);
       gl.texImage2D(
         gl.TEXTURE_2D,
@@ -2932,7 +2968,6 @@ void main(){
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.color, 0);
       }
       requireData(gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
     gl;
     size;
@@ -2940,7 +2975,7 @@ void main(){
     depth;
     color;
     dispose() {
-      this.gl.deleteTexture(this.depth);
+      if (this.depth) this.gl.deleteTexture(this.depth);
       if (this.color) this.gl.deleteTexture(this.color);
       this.gl.deleteFramebuffer(this.buffer);
     }
@@ -3541,8 +3576,9 @@ void main(){
 `;
   var landFragment = `${header + lens + air + lighting + winterLighting}
 #ifdef HISTORICAL_FINISH
-${materialGLSL + lightGLSL + streetGLSL}
+${materialGLSL + lightGLSL + streetGLSL + groundGLSL}
 uniform vec3 pavingRGB;
+uniform bool sobornaya;
 #endif
 uniform sampler2D firstCover,secondCover,elevation,gardenCover;
 uniform vec4 gardenBounds;
@@ -3569,7 +3605,8 @@ void main(){
     float road=0.;
     vec4 section=vec4(0.);
     vec3 natural=n;
-    float footprint=max(length(dFdx(world.xy)),length(dFdy(world.xy)));
+    vec2 groundDx=dFdx(world.xy),groundDy=dFdy(world.xy);
+    float footprint=max(length(groundDx),length(groundDy));
     if(z>.13 && dist<420. && n.z>.89){
       section=streetSection(world.xy);
       if(section.w>.5){
@@ -3578,6 +3615,22 @@ void main(){
         float edge=section.x+margin*(1.36*(noiseAt(world.xy*1.35)-.5)+.73*(noiseAt(world.xy*4.5)-.5));
         road=section.y*smoothstep(-aa,aa,edge)*smoothstep(.13,.68,z);
         road*=smoothstep(.89,.975,n.z)*(1.-smoothstep(205.,420.,dist));
+      }
+    }
+    if(sobornaya && z>.13 && road<.999){
+      vec4 field=squareSample(world.xy);
+      if(field.a>0.){
+        vec2 p=world.xy;
+        float detail=1.-smoothstep(.06,.32,footprint);
+        vec3 bands=vec3(noiseAt(p*.28),noiseAt(p*1.41),noiseAt(p*7.31))-.5;
+        squareFinish(p,field,bands,footprint,paint,n);
+        float grit=detail*squareWeight(field)*smoothstep(.53,1.18,field.g+.76*bands.y+.65*bands.z);
+        if(grit>0.){
+          mat2 scale=mat2(1.91,2.38,-2.38,1.91);
+          vec4 stone=textureGrad(roundStone,scale*p+.53*bands.xy,scale*groundDx,scale*groundDy);
+          paint*=1.+(stone.r-.5)*grit*.95;
+          n=normalize(n-vec3(stone.gb-.5,0.)*grit*.56);
+        }
       }
     }
     if(z>.13 && strength>0. && road<.999){
@@ -3862,13 +3915,33 @@ void main(){
     if (layout2 === 'side') return { left: start2, width: end - start2, start: start2, end };
     return { left: 0, width, start: start2, end };
   }
-  function pipelines(gl, moving2) {
-    const build = (vertex, fragment) => new Pipeline(gl, vertex, moving2 ? motion(fragment) : fragment);
-    return {
-      sky: build(skyVertex, skyFragment),
-      objects: build(objectVertex, objectFragment),
-      land: build(landVertex, landFragment),
+  // These programs have no dependencies on an epoch or an asset. Submit
+  // them together so the driver can link while the map is being fetched.
+  // Keep the batch private until every link and the map have succeeded.
+  function initialPrograms(gl) {
+    const pending = [];
+    function pipelines(moving2) {
+      const build = (vertex, fragment) =>
+        new Pipeline(gl, vertex, moving2 ? motion(fragment) : fragment, pending);
+      return {
+        sky: build(skyVertex, skyFragment),
+        objects: build(objectVertex, objectFragment),
+        land: build(landVertex, landFragment),
+      };
+    }
+    const dispose = () => {
+      for (const p of pending) gl.deleteProgram(p.program);
     };
+    try {
+      const still = pipelines(false);
+      const movement = pipelines(true);
+      const depths = new Pipeline(gl, depthVertex, depthFragment, pending);
+      gl.flush();
+      return { still, movement, depths, verify: () => pending.forEach((p) => p.verify()), dispose };
+    } catch (error) {
+      dispose();
+      throw error;
+    }
   }
   // Local east/north metres. Only the terrain material is rasterized.
   // Mesh positions, camera, light and relief are shared by both epochs.
@@ -3908,20 +3981,11 @@ void main(){
     return texture;
   }
   var CityRenderer = class {
-    constructor(canvas2, world2, redraw2, notice) {
+    constructor(canvas2, gl, world2, base, redraw2, notice) {
       this.canvas = canvas2;
       this.world = world2;
-      const gl = canvas2.getContext('webgl2', {
-        alpha: false,
-        antialias: true,
-        preserveDrawingBuffer: false,
-      });
-      if (!gl || gl.getParameter(gl.MAX_TEXTURE_SIZE) < Math.max(...world2.meta.paint))
-        throw new Error('WebGL 2');
       this.gl = gl;
-      this.still = pipelines(gl, false);
-      this.movement = pipelines(gl, true);
-      this.depths = new Pipeline(gl, depthVertex, depthFragment);
+      this.base = base;
       this.sample = new Target(gl, 1, false);
       this.terrain = new Terrain(gl);
       this.houses = new Buildings(gl, world2, redraw2, notice);
@@ -3932,12 +3996,10 @@ void main(){
     }
     canvas;
     world;
-    still;
-    movement;
+    base;
     finishes;
     streetPrograms;
     trees;
-    depths;
     sample;
     terrain;
     houses;
@@ -3952,29 +4014,70 @@ void main(){
     lists = /* @__PURE__ */ new Map();
     lastFrame;
     fence = null;
+    checkID = null;
     submitted = 0;
     slow = false;
     fastFrames = 0;
     epochs = [];
     check() {
+      if (this.checkID !== null) {
+        cancelAnimationFrame(this.checkID);
+        this.checkID = null;
+      }
       if (this.gl.isContextLost() || this.gl.getError() !== this.gl.NO_ERROR)
         throw new Error('WebGL resource');
     }
-    async prepare(indices, signal) {
+    // getError is synchronous. On the first still frame after a step
+    // it would stall input until the full-resolution pass finished.
+    // Poll the existing fence without consuming it or changing the
+    // moving camera's speed estimate. Keep startup and staging checks synchronous.
+    checkAfterStop(onFailure) {
+      const { gl, fence, submitted } = this;
+      if (!fence) return this.check();
+      const poll = () => {
+        if (this.fence !== fence || this.checkID === null) return;
+        this.checkID = null;
+        try {
+          const status = gl.clientWaitSync(fence, 0, 0);
+          if (status === gl.TIMEOUT_EXPIRED && performance.now() - submitted < 15e3) {
+            this.checkID = requestAnimationFrame(poll);
+            return;
+          }
+          if (status !== gl.ALREADY_SIGNALED && status !== gl.CONDITION_SATISFIED)
+            throw new Error('WebGL fence');
+          this.check();
+        } catch {
+          onFailure();
+        }
+      };
+      this.checkID = requestAnimationFrame(poll);
+    }
+    async prepare(indices, signal, initialMaterial) {
       const prepareFinishes = !this.finishes && indices.some((i) => years[i] < 2026);
       const compact = prepareFinishes && matchMedia('(pointer: coarse)').matches;
-      const pending = this.world.prepare(indices, this.epochs, signal);
-      const [epochs, pixels] = prepareFinishes
-        ? await Promise.all([pending, bake(compact ? 128 : 256, signal)])
-        : [await pending, undefined];
-      const covers = new Set(epochs.flatMap((e) => e.covers));
-      const missing = Array.from(covers).filter(
-        (date) =>
-          !this.covers.has(date) ||
-          (!this.crops.has(date) && epochs.some((e) => years[e.index] < 2026 && e.covers.includes(date)))
-      );
       const bitmaps = /* @__PURE__ */ new Map();
+      let batch;
       try {
+        if (prepareFinishes) {
+          batch = detailedPipelines(
+            this.gl,
+            Pipeline,
+            { objectVertex, objectFragment, landVertex, landFragment },
+            this.world.plan.palette,
+            compact
+          );
+        }
+        const prepared = initialMaterial?.compact === compact ? initialMaterial.pixels : undefined;
+        const [epochs, pixels] = await Promise.all([
+          this.world.prepare(indices, this.epochs, signal),
+          prepareFinishes ? (prepared ?? bakeMaterials(compact, signal)) : undefined,
+        ]);
+        const covers = new Set(epochs.flatMap((e) => e.covers));
+        const missing = Array.from(covers).filter(
+          (date) =>
+            !this.covers.has(date) ||
+            (!this.crops.has(date) && epochs.some((e) => years[e.index] < 2026 && e.covers.includes(date)))
+        );
         const images = await Promise.all(
           missing.map((date) => checkedAsset(`city3d-cover-${date}.webp`, signal))
         );
@@ -3994,27 +4097,24 @@ void main(){
           );
         }
         signal.throwIfAborted();
-        this.stage(epochs, bitmaps, pixels, compact);
+        // Only the current request can transfer GL ownership. From here
+        // through stage() and its rollback there is no asynchronous work.
+        if (batch) {
+          this.finishes = batch.finish(pixels);
+          batch = undefined;
+        }
+        this.stage(epochs, bitmaps, compact);
         return epochs;
       } finally {
+        batch?.dispose();
         for (const image of bitmaps.values()) image.close();
       }
     }
     // Stage all textures before switching the visible dates. A failed transfer
     // must leave the last frame and its pick targets available.
-    stage(epochs, images, pixels, compact) {
+    stage(epochs, images, compact) {
       const gl = this.gl;
       try {
-        if (pixels && !this.finishes) {
-          this.finishes = detailedPipelines(
-            gl,
-            Pipeline,
-            { objectVertex, objectFragment, landVertex, landFragment },
-            this.world.plan.palette,
-            compact,
-            pixels
-          );
-        }
         if (this.finishes && !this.streetPrograms) {
           this.streetPrograms = streetPrograms(gl, Pipeline, compact, {
             header, lens, skyVertex, shadowLight, depthFragment,
@@ -4034,19 +4134,19 @@ void main(){
           if (!this.gardens.has(e.gardenKey)) {
             this.gardens.set(e.gardenKey, gardenMaterial(gl, e.park?.plan ?? this.world.plan, e.gardens));
           }
-          if (!this.layers.has(e))
-            this.layers.set(e, {
-              december: e.december
-                ? new WinterLayer(gl, e.december, { Pipeline, header, lens, air, paint: paint2, winterModels })
-                : undefined,
-              street: years[e.index] < 2026
-                ? new StreetLayer(gl, this.streetPrograms, this.world, e, years[e.index], place)
-                : undefined,
-              poses: poses(gl, e.positions, e.index),
-              shadows: new Target(gl, 1536, true),
-              centre: [0, 0, 0],
-              span: 0,
+          if (this.layers.has(e)) continue;
+          // Register resources as they become owned. A failed shadow
+          // target must roll back the completed street and pose texture too.
+          const layer = { centre: [0, 0, 0], span: 0 };
+          this.layers.set(e, layer);
+          if (e.december)
+            layer.december = new WinterLayer(gl, e.december, {
+              Pipeline, header, lens, air, paint: paint2, winterModels,
             });
+          if (years[e.index] < 2026)
+            layer.street = cityStreets(gl, this.streetPrograms, this.world, e, years[e.index], place);
+          layer.poses = poses(gl, e.positions, e.index);
+          layer.shadows = new Target(gl, 1536, true);
         }
         this.check();
       } catch (error) {
@@ -4070,10 +4170,10 @@ void main(){
       for (const [e, layer] of this.layers) {
         if (keep.includes(e)) continue;
         layer.december?.dispose();
-        this.gl.deleteTexture(layer.poses);
+        if (layer.poses) this.gl.deleteTexture(layer.poses);
         layer.grass?.dispose();
         layer.street?.dispose();
-        layer.shadows.dispose();
+        layer.shadows?.dispose();
         this.layers.delete(e);
       }
       for (const [era, value] of this.lands) {
@@ -4140,8 +4240,8 @@ void main(){
       gl.disable(gl.SCISSOR_TEST);
       gl.viewport(0, 0, target2.shadows.size, target2.shadows.size);
       gl.clear(gl.DEPTH_BUFFER_BIT);
-      this.depths.use(frame, pivot, span);
-      this.depths.sampler('poses', 0, target2.poses);
+      this.base.depths.use(frame, pivot, span);
+      this.base.depths.sampler('poses', 0, target2.poses);
       this.houses.draw(this.houses.list(epoch2, frame, target2.shadows.size, { span, pivot }));
       if (epoch2.forest) this.trees.draw(epoch2.forest, frame, target2, depth, { shadow: true });
       target2.street?.draw(frame, target2, true);
@@ -4154,7 +4254,7 @@ void main(){
         b = this.covers.get(epoch2.covers[1]);
       requireData(layer && elevation && a && b);
       const { centre: centre2, span } = layer;
-      const standard = moving2 ? this.movement : this.still;
+      const standard = moving2 ? this.base.movement : this.base.still;
       const { sky } = standard;
       const historical = !picking2 && years[epoch2.index] < 2026;
       const { land: land2, objects } = historical ? this.finishes : standard;
@@ -4231,14 +4331,27 @@ void main(){
             y < south + h + 42 &&
             z - epoch2.surface.level(x, y) < 52
           ) {
-            layer.grass ??= new Grass(
-              gl,
-              grassProgram(Pipeline, gl, header, lens, shadowLight + lightGLSL),
-              paint2,
-              buildHabitat(this.world, epoch2, year, place, this.crops, strelka, layer.street.habitat),
-              this.world.meta,
-              epoch2.surface
-            );
+            if (!layer.grass) {
+              // Submit the square before the CPU reads the mask. Only create
+              // a grass program once that readback has succeeded.
+              if (layer.street.square) gl.flush();
+              const habitat = buildHabitat(
+                this.world,
+                epoch2,
+                year,
+                place,
+                this.crops,
+                strelka,
+                layer.street.habitat
+              );
+              const program = grassProgram(Pipeline, gl, header, lens, shadowLight + lightGLSL);
+              try {
+                layer.grass = new Grass(gl, program, paint2, habitat, this.world.meta, epoch2.surface);
+              } catch (error) {
+                gl.deleteProgram(program.program);
+                throw error;
+              }
+            }
             if (layer.grass.draw(frame, layer)) this.windy = true;
           }
         }
@@ -4265,7 +4378,10 @@ void main(){
         canvas2.clientWidth / Math.max(canvas2.clientHeight, 1) / (display2.layout === 'side' ? 2 : 1);
       return camera(display2.view, this.surface(), aspect);
     }
-    draw(display2, moving2 = false) {
+    draw(display2, moving2 = false, onStopFailure) {
+      // Another redraw may have won the race with the scheduled poll.
+      // Check the previous submission before replacing its fence.
+      if (this.checkID !== null) this.check();
       clearTimeout(this.windTimer);
       this.windy = false;
       const { canvas: canvas2, gl } = this;
@@ -4303,9 +4419,10 @@ void main(){
         this.render(epoch2, frame, display2, false, moving2);
       }
       gl.disable(gl.SCISSOR_TEST);
-      if (!moving2) this.check();
+      if (!moving2 && !onStopFailure) this.check();
       this.lastFrame = {
         frame,
+        moving: moving2,
         display: { ...display2, view: { ...display2.view } },
       };
       this.houses.schedule(moving2);
@@ -4313,6 +4430,7 @@ void main(){
       this.submitted = performance.now();
       this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
+      if (onStopFailure) this.checkAfterStop(onStopFailure);
       if (
         this.windy &&
         !moving2 &&
@@ -4344,12 +4462,13 @@ void main(){
       return { row: epoch2.park?.publicId(row) ?? row, index: epoch2.index, side };
     }
     dispose() {
+      if (this.checkID !== null) cancelAnimationFrame(this.checkID);
+      this.checkID = null;
       if (this.fence) this.gl.deleteSync(this.fence);
       this.lists.clear();
       clearTimeout(this.windTimer);
       this.release([]);
-      for (const pipeline of [...Object.values(this.still), this.depths, ...Object.values(this.movement)])
-        this.gl.deleteProgram(pipeline.program);
+      this.base.dispose();
       this.terrain.dispose();
       this.houses.dispose();
       this.sample.dispose();
@@ -4595,6 +4714,7 @@ void main(){
   var hideTimer = 0;
   var playing = false;
   var moving = false;
+  var pendingStep = false;
   var failedDetails = false;
   var ready = false;
   var cancelInput;
@@ -4680,6 +4800,7 @@ void main(){
     frameID = 0;
     clearTimeout(settleTimer);
     moving = false;
+    pendingStep = false;
     streets = void 0;
     renderer?.dispose();
     renderer = void 0;
@@ -4730,10 +4851,22 @@ void main(){
       draw();
     });
   }
+  function frameFailed() {
+    failed('Браузер прервал отрисовку карты. Повторите попытку.');
+  }
   function draw() {
     if (!ready || !renderer || !world || document.hidden) return;
     try {
-      renderer.draw(screen, moving);
+      // On a slow GPU the idle timer can expire before a single step has
+      // been drawn. Submit the pending camera within the motion budget, then
+      // redraw at rest unless another step arrives while this one renders.
+      const square = !moving && renderer.lastFrame && onFoot(screen.view) &&
+        renderer.epochs.some((e) => renderer.layers.get(e)?.street?.square);
+      const lateStep = pendingStep && square;
+      const stopped = square && !lateStep && renderer.lastFrame.moving;
+      pendingStep = false;
+      renderer.draw(screen, moving || lateStep, stopped ? frameFailed : undefined);
+      if (lateStep) redraw();
       panelPose(screen, renderer);
       pins(screen, world, renderer, inspect);
       canvas.dataset.renderer = 'WebGL2';
@@ -4743,12 +4876,13 @@ void main(){
       canvas.dataset.view = encodeView(screen.view);
       canvas.dataset.selected = String(screen.selected);
     } catch {
-      failed('Браузер прервал отрисовку карты. Повторите попытку.');
+      frameFailed();
     }
   }
   function move() {
     if (!ready) return;
-    if (!onFoot(screen.view)) streets = void 0;
+    pendingStep = onFoot(screen.view);
+    if (!pendingStep) streets = void 0;
     moving = true;
     redraw();
     clearTimeout(settleTimer);
@@ -4831,21 +4965,27 @@ void main(){
     if (chosen[active] === latest) return pause2();
     playTimer = window.setTimeout(() => void show(timed(chosen[active] + 1)), 725);
   }
-  async function show(next) {
+  function bakeMaterials(compact, signal) {
+    return bake(compact ? 128 : 256, signal);
+  }
+  function visibleDates({ layout, dates, active }) {
+    return layout === 'one' ? [dates[active]] : [dates.a, dates.b];
+  }
+  async function show(next, initialMaterial) {
     const target2 = renderer;
     if (!target2) return false;
     interrupt();
     const sequence = new AbortController();
     pending = sequence;
     const { dates } = next;
-    const indices = next.layout === 'one' ? [dates[next.active]] : [dates.a, dates.b];
+    const indices = visibleDates(next);
     const same =
       target2.epochs.length === indices.length &&
       target2.epochs.every((epoch2, i) => epoch2.index === indices[i]);
     city.setAttribute('aria-busy', 'true');
     if (ready && !same) message(`Загружаем ${indices.map((i) => years[i]).join(' и ')}…`);
     try {
-      if (!same) await target2.prepare(indices, sequence.signal);
+      if (!same) await target2.prepare(indices, sequence.signal, initialMaterial);
     } catch (error) {
       if (pending !== sequence || renderer !== target2) return false;
       sequence.abort();
@@ -4992,6 +5132,7 @@ void main(){
     sceneRequest = ctl;
     startup.begin(years[chosen[active]]);
     let phase = 'capabilities';
+    let base;
     try {
       const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, preserveDrawingBuffer: false });
       if (!gl) throw new LaunchError('WEBGL2', phase);
@@ -5003,6 +5144,8 @@ void main(){
           'Для карты нужны текстуры ' + meta.paint.join(' × ') + '. Попробуйте другое устройство.'
         );
       capabilities(false);
+      phase = 'gpu';
+      base = initialPrograms(gl);
       phase = 'fetch';
       startup.stage(phase);
       const started = performance.now();
@@ -5016,21 +5159,34 @@ void main(){
         shown = mb;
         message(`Загружаем 3D-карту… Получено ${mb} МБ`, void 0, true);
       };
-      const loaded = world ?? (await CityWorld.load(ctl.signal, progress));
+      // The material atlas is independent of the scene binary. Use the
+      // download window for its CPU bake, with the same cancellation signal.
+      // A standalone modern view must never start the historic bake.
+      const historical = visibleDates(request()).some((i) => years[i] < 2026);
+      const compact = historical && matchMedia('(pointer: coarse)').matches;
+      const [loaded, pixels] = await Promise.all([
+        world ?? CityWorld.load(ctl.signal, progress),
+        !world && historical ? bakeMaterials(compact, ctl.signal) : undefined,
+      ]);
       if (ctl.signal.aborted || stamp !== generation) return false;
       world = loaded;
       phase = 'gpu';
       startup.stage(phase);
-      renderer = new CityRenderer(canvas, loaded, redraw, details);
+      base.verify();
+      renderer = new CityRenderer(canvas, gl, loaded, base, redraw, details);
+      base = undefined;
       const id = Number(state.get('focus') ?? state.get('selected'));
       const selected = Number.isSafeInteger(id) && id > 0 && id <= meta.count ? id : 0;
-      return await show(request({ selected, focus: state.has('focus') }));
+      return await show(request({ selected, focus: state.has('focus') }), pixels && { compact, pixels });
     } catch (error) {
       if (stamp === generation && !ctl.signal.aborted) {
         ctl.abort();
         failed(asFailure(error, phase === 'gpu' ? 'RENDER' : 'DATA', phase));
       }
       return false;
+    } finally {
+      // Includes an abort or navigation during the first world load.
+      base?.dispose();
     }
   }
   function focusCity(id, index) {
