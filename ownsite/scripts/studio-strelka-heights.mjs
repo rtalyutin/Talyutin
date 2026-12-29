@@ -18,6 +18,7 @@ import { byTikhon } from '../yaroslavl-walk/src/strelka/tikhon.ts';
 import { parcel } from '../yaroslavl-walk/src/strelka/rectory.ts';
 import { byNicholas, lodging } from '../yaroslavl-walk/src/strelka/kotorosl.ts';
 import { paving, bankDrive } from '../yaroslavl-walk/src/strelka/paving.ts';
+import { districtDetails, planar } from './studio-strelka-motion.mjs';
 import { bindDistrict, upperChurches } from './studio-strelka-bindings.mjs';
 import { bridgeCoordinates, invert, span, arsenal } from '../yaroslavl-walk/src/strelka/crossing.ts';
 import size from '../yaroslavl-walk/src/strelka/dimensions.json' with { type: 'json' };
@@ -309,12 +310,14 @@ export async function districtRelief(edition, read, research, binding) {
   const values = readRelief(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
   const district = bindDistrict(binding, research, values);
   const churches = await upperChurches(read, edition, bytes, district, research.anchors);
+  const level = (x, y) => elevation(values, x, y);
+  const levels = await districtDetails(district, churches, level);
   const header = Buffer.from(JSON.stringify(district));
   assert(header.byteLength <= 1024 * 1024);
-  const cover = paving((x, y) => elevation(values, x, y));
+  const cover = planar(paving(level));
   const prefix = Buffer.alloc(4);
   prefix.writeUInt32LE(header.length);
-  const result = gzipSync(Buffer.concat([raw, cover, prefix, header, ...churches]), { level: 9 });
+  const result = gzipSync(Buffer.concat([raw, cover, prefix, header, ...levels, ...churches]), { level: 9 });
   assert(result.length < 1024 * 1024, '1911 district over 1 MiB');
   return result;
 }

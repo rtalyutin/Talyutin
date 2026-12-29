@@ -5,6 +5,7 @@ import { species } from './tree-model.js';
 import { treePortrait } from './tree-portrait.js';
 import { lightGLSL, streetPrograms } from './street-light.js';
 import { bearingSurface, span } from '../yaroslavl-walk/src/strelka/crossing.ts';
+import { closeToFence } from '../yaroslavl-walk/src/strelka/motion.ts';
 import { replacements } from '../yaroslavl-walk/src/strelka/models.ts';
 import { geometry, binary } from '../yaroslavl-walk/src/strelka/yar.ts';
 import { district } from '../yaroslavl-walk/src/strelka/district.ts';
@@ -1913,24 +1914,25 @@ void main(){
     requireData(radius > 0 && radius < 2e3);
     return { data, radius, top: origin[2] + size[2], bottom: origin[2] };
   }
-  function joinForms(items, rows) {
-    const count = rows.reduce((n, id) => n + (items.get(place(id)[0])?.data.length ?? 0) / 4, 0);
+  function joinForms(items, rows, far = false) {
+    const source = (form) => far && form?.distant ? form.distant : form?.data;
+    const count = rows.reduce((n, id) => n + (source(items.get(place(id)[0]))?.length ?? 0) / 4, 0);
     const data = new Float32Array(count * 5);
     let p = 0;
     for (const id of rows) {
       const model = place(id)[0];
-      const item2 = items.get(model);
+      const item2 = source(items.get(model));
       requireData(item2);
       // Welding changes the vertices, but preserves this index interval in both
       // the survey shell and the streamed tile. No duplicate tile or new public id.
       if ((id === sobinovaRow && model === sobinovaKey) || (id === plazaRow && model === plazaKey) || replacements.has(model)) {
-        (data.facades ??= []).push({ id, start: p / 5, end: p / 5 + item2.data.length / 4 });
+        (data.facades ??= []).push({ id, start: p / 5, end: p / 5 + item2.length / 4 });
       }
-      for (let j = 0; j < item2.data.length; j += 4) {
-        data[p++] = item2.data[j];
-        data[p++] = item2.data[j + 1];
-        data[p++] = item2.data[j + 2];
-        data[p++] = item2.data[j + 3];
+      for (let j = 0; j < item2.length; j += 4) {
+        data[p++] = item2[j];
+        data[p++] = item2[j + 1];
+        data[p++] = item2[j + 2];
+        data[p++] = item2[j + 3];
         data[p++] = id;
       }
     }
@@ -2122,6 +2124,7 @@ void main(){
             if (!samples) return this.epoch(index, grid, december);
             const surface = districtSurface(this.meta, grid, samples.values, samples.paving);
             surface.foundations = samples.foundations;
+            surface.levels = samples.levels;
             surface.churches = new Map(samples.skyline.map(({key, data}) => [key, form(data, this.palette)]));
             return this.epoch(index, surface, december);
           })
@@ -3369,6 +3372,13 @@ void main(){
       const objects = [];
       const focal = height / (frame.vertical * 2);
       const street = moving2 && frame.eye[2] < 110;
+      const distant = (key, row) => {
+        if (!moving2) return false;
+        const [x,y] = frame.eye;
+        const nearby = closeToFence(key,x,y,54);
+        if (nearby !== undefined) return !nearby;
+        return Math.hypot(x-positions[16*row],y-positions[16*row+1])>76;
+      };
       const distance = (row, radius) => {
         const i = row * 16;
         if (year < positions[i + 11] || year >= positions[i + 15]) return Infinity;
@@ -3403,16 +3413,21 @@ void main(){
             const model = place(id)[0];
             const local = epoch2.summer?.get(model);
             if (!(local || (year >= 2020 && (id === plazaRow || id === sobinovaRow)))) continue;
-            if (!Number.isFinite(distance(id, local?.radius ?? (id === plazaRow ? 42 : 17)))) continue;
+            // Never put a replaced survey house back into a visible tile
+            // merely because its new bounds have just left the frustum.
+            const visible = Number.isFinite(distance(id, local?.radius ?? (id === plazaRow ? 42 : 17)));
+            if (!local && !visible) continue;
             if (start > offset) objects.push({ batch, start: offset, length: start - offset });
+            offset = end;
+            if (!visible) continue;
             const festive = id === sobinovaRow && Boolean(epoch2.december);
-            const key = local ? model : festive ? 'sobinova-winter' : id;
+            const far = local?.distant && distant(model, id);
+            const key = local ? model + (far ? '/far' : '') : festive ? 'sobinova-winter' : id;
             if (!this.facades.has(key)) {
-              const mesh = local ? joinForms(epoch2.summer, [id]) : id === plazaRow ? plazaMesh(id) : sobinovaMesh(id, festive);
+              const mesh = local ? joinForms(epoch2.summer, [id], far) : id === plazaRow ? plazaMesh(id) : sobinovaMesh(id, festive);
               this.facades.set(key, new Batch(this.gl, mesh));
             }
             objects.push({ batch: this.facades.get(key) });
-            offset = end;
           }
         }
         if (offset < batch.count) objects.push({ batch, start: offset, length: batch.count - offset });
@@ -3430,11 +3445,17 @@ void main(){
           );
         }
         const local = epoch2.summer?.get(key);
-        if (local && !this.facades.has(key)) {
-          this.facades.set(key, new Batch(this.gl, local.data, this.instances));
+        // A custom footprint may still use the unchanged cathedral shell.
+        // Each 1911 replacement has a unique, verified placement.
+        const custom = local && local.data !== form2.data;
+        const far = custom && group.rows.length === 1 && distant(key, group.rows[0]);
+        const coarse = far && local.distant;
+        const family = coarse ? key + '/far' : key;
+        if (custom && !this.facades.has(family)) {
+          this.facades.set(family, new Batch(this.gl, coarse || local.data, this.instances));
         }
-        const base = local ? this.facades.get(key) : dormant ? this.bare.get(key)[0] : this.base.get(key);
-        const overview = local ? void 0 : dormant ? this.bare.get(key)[1] : this.overview.get(key);
+        const base = custom ? this.facades.get(family) : dormant ? this.bare.get(key)[0] : this.base.get(key);
+        const overview = custom ? void 0 : dormant ? this.bare.get(key)[1] : this.overview.get(key);
         if (!base) continue;
         const high = [];
         const medium = [];
@@ -3478,9 +3499,10 @@ void main(){
         }
         // Reuse the instance interval on both sides of the detail swap.
         if (local?.addition && n > first) {
-          const ornament = key + '/1911';
+          const reduced = far && local.addition.distant;
+          const ornament = key + (reduced ? '/1911-far' : '/1911');
           if (!this.facades.has(ornament))
-            this.facades.set(ornament, new Batch(this.gl, local.addition.data, this.instances));
+            this.facades.set(ornament, new Batch(this.gl, reduced || local.addition.data, this.instances));
           objects.push({ batch: this.facades.get(ornament), first, count: n - first });
         }
       }

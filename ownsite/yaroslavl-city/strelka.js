@@ -108,6 +108,19 @@ export function facade({ data, walls, portraitVertices }) {
   return { data: packed, walls, radius: Math.sqrt(radius), top, bottom, complete: true, portraitVertices };
 }
 
+// Read the same triangle ordinals as the walk adapter. The colour lane
+// contains packed bytes and must not go through a float conversion.
+function distant(data, profile) {
+  if (!profile) return;
+  if (data.length !== 4 * profile.count) throw new Error('Выпуски детализации не совпадают.');
+  const input = new Uint32Array(data.buffer, data.byteOffset, data.length);
+  const bytes = new Uint32Array(4 * profile.indices.length);
+  let k = 0;
+  for (const index of profile.indices)
+    for (let i = 0; i < 4; i++) bytes[k++] = input[index * 4 + i];
+  return new Float32Array(bytes.buffer);
+}
+
 // Only epoch-local positions are mutable. The city catalogue and its
 // shared era surface remain valid for the other side of a comparison.
 export function alignAtlas(world, year, positions, surface, sites, place) {
@@ -235,6 +248,14 @@ export function alignAtlas(world, year, positions, surface, sites, place) {
           )
         : rings;
     forms.set(name, { ...model, walls });
+  }
+  if (surface.levels) {
+    for (const [name, shape] of forms) {
+      const overview = distant(shape.data, surface.levels.get(name));
+      const extra = shape.addition && distant(shape.addition.data, surface.levels.get(name + '/grounds'));
+      if (overview) shape.distant = overview;
+      if (extra) shape.addition.distant = extra;
+    }
   }
   return forms;
 }

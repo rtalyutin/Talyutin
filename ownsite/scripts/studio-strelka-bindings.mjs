@@ -115,7 +115,7 @@ export function bindDistrict({ summer, mesh, draws, entry, tiles }, research, va
   const instances = new Map(
     [...roots].map((i) => [[mesh.instances[i * 8], mesh.instances[i * 8 + 2]].join(), i])
   );
-  let linden;
+  let linden, distantLime;
   let cursor = 0,
     navigation = 0;
   for (const placement of summer.active) {
@@ -130,15 +130,21 @@ export function bindDistrict({ summer, mesh, draws, entry, tiles }, research, va
     if (/-(near|far)$/.test(key)) {
       const offset = instances.get([x, z].join());
       assert(instances.delete([x, z].join()), 'Unmatched plant ' + key);
-      if (key === 'tilia-near') {
+      if (key === 'tilia-near' || key === 'tilia-far') {
         const runs = draws.filter((d) => d.offset > 0 && d.offset <= offset && offset < d.offset + d.count);
         assert.deepEqual(
           runs.map((d) => [d.pass, d.length]),
           models.get(key).parts.map((d) => [d.pass, d.length])
         );
         const starts = runs.map((d) => d.start);
-        if (linden) assert.deepEqual(linden, starts);
-        linden = starts;
+        if (key === 'tilia-far') {
+          assert.equal(starts.length, 1);
+          if (distantLime !== undefined) assert.equal(distantLime, starts[0]);
+          distantLime = starts[0];
+        } else {
+          if (linden) assert.deepEqual(linden, starts);
+          linden = starts;
+        }
       }
       if (!inBounds || key.startsWith('reed-') || known.has(id)) continue;
       if (!bareBank(x, y, elevation(values, x, y)))
@@ -187,7 +193,8 @@ export function bindDistrict({ summer, mesh, draws, entry, tiles }, research, va
     assert(parts.length, 'Missing outline ' + key);
     return parts.map(({ points }) => ({ id, points }));
   });
-  return { version: 9, members, retired, barriers, foundations, linden };
+  assert(Number.isSafeInteger(distantLime));
+  return { version: 10, members, retired, barriers, foundations, linden, distantLime };
 }
 
 // The reduced 1911 shell lost whole drums and domes. Collapse edges of

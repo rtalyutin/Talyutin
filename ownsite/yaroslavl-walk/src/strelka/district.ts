@@ -5,6 +5,7 @@ import { pavingBytes } from './paving.ts';
 import { calibrated } from './anchors.ts';
 import type { Point } from './plan.ts';
 import { readSkyline, type Landmark } from './skyline.ts';
+import { readProfiles, type Profiles } from './motion.ts';
 import { readRelief, reliefCount } from './relief.ts';
 
 export type Binding = readonly [id: number, start: number, end: number];
@@ -15,6 +16,8 @@ export interface District {
   retired: Binding[];
   skyline: Landmark[];
   linden: number[];
+  distantLime: number;
+  levels: Profiles;
   barriers: Barrier[];
   foundations: Map<string, Point[][]>;
 }
@@ -22,7 +25,10 @@ export interface District {
 export function readDistrict(raw: ArrayBuffer): District {
   const end = reliefCount * 2;
   requireData(raw.byteLength > end + pavingBytes, 'покрытия Стрелки');
-  const paving = new Uint8Array(raw, end, pavingBytes);
+  const planes = new Uint8Array(raw, end, pavingBytes);
+  const paving = new Uint8Array(pavingBytes);
+  const area = pavingBytes / 4;
+  for (let i = 0; i < area; i++) for (let k = 0; k < 4; k++) paving[4 * i + k] = planes[k * area + i];
   const cursor = end + pavingBytes;
   requireData(raw.byteLength > cursor + 4, 'длина описания Стрелки');
   const length = new DataView(raw).getUint32(cursor, true),
@@ -33,7 +39,9 @@ export function readDistrict(raw: ArrayBuffer): District {
     meta &&
       typeof meta === 'object' &&
       'version' in meta &&
-      meta.version === 9 &&
+      meta.version === 10 &&
+      'levels' in meta &&
+      'distantLime' in meta &&
       'foundations' in meta &&
       'skyline' in meta &&
       'linden' in meta &&
@@ -76,7 +84,14 @@ export function readDistrict(raw: ArrayBuffer): District {
     requireData(start >= edge, 'пересечение интервалов Стрелки');
     edge = end;
   }
-  const { barriers, linden } = meta;
+  const { barriers, linden, distantLime } = meta;
+  requireData(
+    typeof distantLime === 'number' &&
+      Number.isSafeInteger(distantLime) &&
+      distantLime >= 0 &&
+      distantLime % 3 === 0,
+    'дальняя липа'
+  );
   requireData(
     Array.isArray(linden) &&
       linden.length === 2 &&
@@ -93,7 +108,8 @@ export function readDistrict(raw: ArrayBuffer): District {
     Array.isArray(base) && base.length <= 256 && base.every((b) => validBarrier(b) && 'points' in b),
     'контуры оснований'
   );
-  const skyline = readSkyline(meta.skyline, raw, models);
+  const { levels, offset } = readProfiles(meta.levels, raw, models);
+  const skyline = readSkyline(meta.skyline, raw, offset);
   const owners = new Map<number, string>();
   for (const key of calibrated) {
     const binding = members.get(key);
@@ -122,6 +138,8 @@ export function readDistrict(raw: ArrayBuffer): District {
     retired,
     barriers,
     linden,
+    distantLime,
+    levels,
     skyline,
     foundations,
   };

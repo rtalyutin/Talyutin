@@ -1,4 +1,4 @@
-import { distanceSquared } from './camera.ts';
+import { distantRange, distanceSquared } from './camera.ts';
 import { type Draw, featured, maps, type Scene, type Vec3 } from './contract.ts';
 import { pipeline } from './pipeline.ts';
 import { captureShader } from './shaders.ts';
@@ -107,7 +107,14 @@ export function daylight(
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
       throw new Error('Не удалось построить карту освещения.');
   }
-  const geometry = scene.draws.filter((d) => d.pass === 'masonry' || d.pass === 'land' || d.pass === 'grove');
+  // A texel in the 1911 sun volume spans at least 0.57 m. Use its
+  // sub-texel silhouettes for the one-time shadow and reflection passes.
+  const geometry: Draw[] = [];
+  for (const full of scene.draws) {
+    if (full.pass !== 'masonry' && full.pass !== 'land' && full.pass !== 'grove') continue;
+    const d = distantRange(full);
+    if (d) geometry.push(d);
+  }
   try {
     if (!buffer || !z) throw new Error('Не хватило памяти для освещения.');
     gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);

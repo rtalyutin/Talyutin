@@ -32,6 +32,8 @@ export interface Draw {
   pass: Pass;
   cull?: 'back';
   omitFromProbe?: true;
+  /** Optional range in the same VBO. A zero length suppresses the near trunk paired with a distant crown. */
+  distant?: { start: number; length: number; beyond: number; key?: string };
   /** Set by the dated assembler solely for the three fire-damaged lyceum models. */
   soot?: number;
   start: number;

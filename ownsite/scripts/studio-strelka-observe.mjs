@@ -31,8 +31,12 @@ export function inspectAtlas(world, year, placement, surface, catalogue, place, 
     if (!form || place(row)[0] !== key || p[11] > year || p[15] <= year)
       throw Error('Missing 1911 instance ' + key);
     const segments = [];
-    if (form.complete || surface.churches.has(key)) segments.push(positionsEN(form.data, p));
-    if (form.addition) segments.push(positionsEN(form.addition.data, p));
+    function add(shape) {
+      if (!shape.distant) throw Error('Missing moving geometry ' + key);
+      segments.push([positionsEN(shape.data, p), positionsEN(shape.distant, p)]);
+    }
+    if (form.complete || surface.churches.has(key)) add(form);
+    if (form.addition) add(form.addition);
     return {
       key,
       row,

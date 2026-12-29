@@ -66,6 +66,84 @@ export function fitGrove<T extends Draw & { actor?: number }>(
   });
 }
 
+// Each fan retains every edge vertex. Adjacent tiles can change detail
+// independently. Cells intersecting the waterline keep their exact two
+// triangles, as do slopes whose height cannot be approximated closely.
+function terrainLevels(
+  draws: Draw[],
+  xyz: Float32Array,
+  indices: Uint32Array,
+  stride: number,
+  tiles: number[],
+  cursor: number,
+  end: number
+) {
+  const result: number[] = [];
+  const h = (v: number) => xyz[3 * v + 1];
+  function patch(nw: number, size: number) {
+    const sw = nw + stride * size,
+      ne = nw + size;
+    const north = h(nw),
+      south = h(sw + size),
+      east = h(ne),
+      west = h(sw);
+    let min = Infinity,
+      max = -Infinity,
+      delta = 0;
+    const dx = size / (xyz[ne * 3] - xyz[nw * 3]),
+      dz = size / (xyz[sw * 3 + 2] - xyz[nw * 3 + 2]);
+    for (let j = 0; j <= size; j++)
+      for (let i = 0; i <= size; i++) {
+        const v = h(nw + i + stride * j);
+        min = Math.min(min, v);
+        max = Math.max(max, v);
+        const a = dx * (xyz[(nw + i) * 3] - xyz[nw * 3]),
+          b = dz * (xyz[(nw + stride * j) * 3 + 2] - xyz[nw * 3 + 2]);
+        const estimate =
+          (a + b <= size
+            ? north * (size - a - b) + east * a + west * b
+            : south * (a + b - size) + west * (size - a) + east * (size - b)) / size;
+        delta = Math.max(delta, Math.abs(v - estimate));
+      }
+    if (max < -0.032) return;
+    if (min > 0 && delta < 0.23) {
+      const centre = nw + (size / 2) * (stride + 1);
+      for (let i = 0; i < size; i++) {
+        const a = nw + stride * i,
+          b = sw + i,
+          c = sw + size - stride * i,
+          d = ne - i;
+        result.push(centre, a, a + stride, centre, b, b + 1, centre, c, c - stride, centre, d, d - 1);
+      }
+    } else if (size > 4) {
+      const half = size / 2;
+      patch(nw, half);
+      patch(nw + half, half);
+      patch(nw + stride * half, half);
+      patch(nw + stride * half + half, half);
+    } else {
+      for (let b = 0; b < size; b++)
+        for (let a = 0; a < size; a++) {
+          const v = nw + a + b * stride;
+          if (Math.max(h(v), h(v + 1), h(v + stride), h(v + stride + 1)) >= -0.032)
+            result.push(v, v + stride, v + 1, v + 1, v + stride, v + stride + 1);
+        }
+    }
+  }
+  for (const [i, d] of draws.entries()) {
+    const first = tiles[i];
+    if (first < 0) continue;
+    result.length = 0;
+    patch(first, 16);
+    // Coarse indices reuse the unused capacity from fully submerged cells.
+    // Keep the original range when no slots or too few triangles are saved.
+    if (!result.length || result.length >= d.length * 0.94 || cursor + result.length > end) continue;
+    indices.set(result, cursor);
+    d.distant = { start: cursor, length: result.length, beyond: 76 };
+    cursor += result.length;
+  }
+}
+
 // Share all edge vertices across the 56 m tiles. Preserve full resolution
 // inside the walking limits and decimate only beyond the guard ring.
 export function banks(scene: Scene, instances: Float32Array, values: Float32Array): Patch {
@@ -112,6 +190,7 @@ export function banks(scene: Scene, instances: Float32Array, values: Float32Arra
           paint.fill(255, 4 * v, 4 * v + 4);
         }
       const draws: Draw[] = [];
+      const tiles: number[] = [];
       let cursor = first;
       for (let j = 0; j < zs.length - 1; j += 16)
         for (let i = 0; i < n - 1; i += 16) {
@@ -139,6 +218,7 @@ export function banks(scene: Scene, instances: Float32Array, values: Float32Arra
               indices[cursor++] = v + n + 1;
             }
           if (cursor === offset) continue;
+          tiles.push(x1 - i === 16 && z1 - j === 16 ? start + i + j * n : -1);
           draws.push({
             pass: 'land',
             start: offset,
@@ -155,6 +235,7 @@ export function banks(scene: Scene, instances: Float32Array, values: Float32Arra
             ],
           });
         }
+      terrainLevels(draws, xyz, indices, n, tiles, cursor, first + patch.indices);
       return draws;
     },
   };

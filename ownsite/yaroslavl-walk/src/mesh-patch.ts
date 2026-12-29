@@ -1,6 +1,7 @@
 import type { Box, Draw, Mesh, Scene } from './contract.ts';
 import { stride, surface } from './strelka/geometry.ts';
-import { project, type Structure } from './strelka/structures.ts';
+import type { Profiles } from './strelka/motion.ts';
+import type { Structure } from './strelka/structures.ts';
 
 import { skyline, type Landmark } from './strelka/skyline.ts';
 import { geometry } from './strelka/yar.ts';
@@ -8,53 +9,68 @@ import { geometry } from './strelka/yar.ts';
 // Capacity and address calculations are confined to the YW01 adapter. Do
 // not reallocate the city buffers for each object or copy them once per tile.
 export interface Patch {
+  key?: string;
   vertices: number;
   indices: number;
   write(mesh: Mesh, start: number, first: number): Draw[];
 }
-export function attach(scene: Scene, mesh: Mesh, patches: Patch[]) {
+export function attach(scene: Scene, mesh: Mesh, patches: Patch[], profiles: Profiles) {
   if (!patches.length) return;
   let start = mesh.xyz.length / 3,
     first = mesh.indices.length;
   const n = patches.reduce((sum, p) => sum + p.vertices, start);
   const end = patches.reduce((sum, p) => sum + p.indices, first);
+  const alternate = patches.reduce(
+    (sum, p) => sum + (p.key ? (profiles.get(p.key)?.indices.length ?? 0) : 0),
+    end
+  );
   const xyz = new Float32Array(3 * n),
     normals = new Int8Array(4 * n),
     paint = new Uint8Array(4 * n),
     uv = new Uint16Array(2 * n),
-    indices = new Uint32Array(end);
+    indices = new Uint32Array(alternate);
   xyz.set(mesh.xyz);
   normals.set(mesh.normals);
   paint.set(mesh.paint);
   uv.set(mesh.uv);
   indices.set(mesh.indices);
   Object.assign(mesh, { xyz, normals, paint, uv, indices });
+  let cursor = end;
   for (const patch of patches) {
-    scene.draws.push(...patch.write(mesh, start, first));
+    const draws = patch.write(mesh, start, first);
+    if (patch.key) {
+      const shape = profiles.get(patch.key);
+      if (!shape || shape.count !== patch.vertices || draws.length !== 1)
+        throw new Error('Выпуски детализации не совпадают для ' + patch.key);
+      draws[0].distant = { start: cursor, length: shape.indices.length, beyond: 54, key: patch.key };
+      for (let i = 0; i < shape.indices.length; i++) indices[cursor++] = start + shape.indices[i];
+    }
+    scene.draws.push(...draws);
     start += patch.vertices;
     first += patch.indices;
   }
 }
 
-export function structurePatch({
-  centre,
-  angle,
-  floor,
-  data,
-}: Pick<Structure, 'centre' | 'angle' | 'floor' | 'data'>): Patch {
+export function structurePatch(
+  key: string,
+  { centre, angle, floor, data }: Pick<Structure, 'centre' | 'angle' | 'floor' | 'data'>
+): Patch {
   const count = data.length / stride;
   return {
+    key,
     vertices: count,
     indices: count,
     write({ xyz, normals, paint, indices }, start, first) {
       const box: Box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
-      const position = project(centre, angle),
-        direction = project([0, 0], angle);
+      const c = Math.cos(angle),
+        s = Math.sin(angle);
       for (let i = 0; i < count; i++) {
         const v = start + i,
           k = i * stride;
-        const [x, y] = position(data[k], data[k + 1]);
-        const [dx, dy] = direction(data[k + 3], data[k + 4]);
+        const x = centre[0] + c * data[k] - s * data[k + 1],
+          y = centre[1] + s * data[k] + c * data[k + 1];
+        const dx = c * data[k + 3] - s * data[k + 4],
+          dy = s * data[k + 3] + c * data[k + 4];
         xyz[v * 3] = x;
         xyz[v * 3 + 1] = floor + data[k + 2];
         xyz[v * 3 + 2] = -y;
@@ -78,7 +94,7 @@ export function structurePatch({
 }
 
 // Convert YAR1 directly to the shared YW01 buffer, including face normals.
-// Avoid staging a second 10-float array for each of the six detailed groups.
+// Avoid staging a second 10-float array for each of the seven detailed groups.
 export function skylinePatch({ centre, angle, floor, key, data }: Landmark): Patch {
   const { origin, size, parts, count } = geometry(data);
   const c = Math.cos(angle),
@@ -87,6 +103,7 @@ export function skylinePatch({ centre, angle, floor, key, data }: Landmark): Pat
     ky = size[1] / 65535,
     kz = (skyline[key] ?? size[2]) / 65535;
   return {
+    key,
     vertices: count,
     indices: count,
     write({ xyz, normals, paint, indices }, start, first) {

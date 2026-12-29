@@ -101,6 +101,28 @@ function crown(m: Mesh, x: number, y: number, r: number, h: number, tone: Vec) {
     7
   );
 }
+// The opposite bank can project to just a handful of pixels per grove.
+// Keep the two outer crowns and the central summit against the sky.
+export function distantCanopy() {
+  const mesh = new Mesh();
+  for (const [x, y, r, h] of [
+    [-4.73, 0.516, 4.114, 7.63],
+    [0.219, -2.576, 5.156, 10.82],
+    [4.227, 0.909, 4.991, 8.851],
+  ]) {
+    mesh.turn(
+      x,
+      y,
+      [
+        [-1.25, 0, leaves],
+        [0.49 * h, r * 1.25, shade(leaves, 0.83)],
+        [h, 0, shade(leaves, 1.08)],
+      ],
+      5
+    );
+  }
+  return mesh;
+}
 export function canopy() {
   const m = new Mesh();
   crown(m, -4.73, 0.516, 4.114, 7.63, leaves);

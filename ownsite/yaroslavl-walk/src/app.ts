@@ -205,10 +205,10 @@ export function startApp() {
     viewport(view, low, current.slow, low && quality.active() && !current.slow ? resolution.factor : 1);
     const pose = current.world.pose;
     try {
-      current.draw.render(pose, sceneTime);
+      current.draw.render(pose, sceneTime, low);
     } catch (error) {
       if (lost || !quality.recover(current)) throw error;
-      current.draw.render(pose, sceneTime);
+      current.draw.render(pose, sceneTime, low);
       current.draw.finish();
     }
     needle.style.transform = `rotate(${-pose.yaw}rad)`;

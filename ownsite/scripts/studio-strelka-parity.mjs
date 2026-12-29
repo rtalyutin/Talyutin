@@ -26,7 +26,7 @@ function checkPoints(key, bytes, draws, mesh) {
   let max = 0;
   for (let i = 0; i < draw.length; i++) max = Math.max(max, error(draw, i));
   assert(max < epsilon, key + ' coordinate delta ' + max);
-  return { count: draw.length, max };
+  return { count: draw.length, max, draw };
 }
 function ringsMatch(a, b) {
   if (a.length !== b.length) return false;
@@ -59,13 +59,17 @@ export function parity(snapshot, { scene, mesh, square }) {
       actual.splice(n, 1);
     }
     let vertices = 0,
+      reduced = 0,
       delta = 0;
-    for (const segment of segments) {
-      const { count, max } = checkPoints(key, segment, scene.draws, mesh);
-      delta = Math.max(delta, max);
+    for (const [segment, alt] of segments) {
+      const { count, max, draw } = checkPoints(key, segment, scene.draws, mesh);
+      assert(draw.distant?.key?.split('/')[0] === key, key);
+      const moving = checkPoints(key, alt, [{ ...draw, ...draw.distant }], mesh);
+      delta = Math.max(delta, max, moving.max);
       vertices += count;
+      reduced += moving.count;
     }
-    records.push({ key, id, row, vertices, delta, rings: outlines.length });
+    records.push({ key, id, row, vertices, reduced, delta, rings: outlines.length });
   }
   return records;
 }

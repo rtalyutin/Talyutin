@@ -12,6 +12,9 @@ export function plant(scene: Scene, mesh: Mesh, district: District) {
     if (!d) throw new Error('В выпуске не найдена ближняя модель липы.');
     return d;
   });
+  const far = scene.draws.find((d) => d.start === district.distantLime && d.pass === 'grove');
+  if (!far) throw new Error('В выпуске не найдена дальняя модель липы.');
+  const { start: farStart, length: farLength } = far;
   let top = 0,
     diameter = 0;
   for (const d of templates) {
@@ -65,8 +68,12 @@ export function plant(scene: Scene, mesh: Mesh, district: District) {
         box[5] = Math.max(box[5], -y + r);
         scene.barriers.push({ id, circle: [x, -y, 0.23 * w] });
       }
-      for (const template of templates)
-        scene.draws.push({ ...template, box: [...box], offset: first, count: items.length });
+      for (const template of templates) {
+        // Tilia's far mesh includes the trunk. Reuse this measured instance
+        // transform for both presentations and keep just one stem collider.
+        const distant = { start: farStart, length: template.pass === 'grove' ? farLength : 0, beyond: 87 };
+        scene.draws.push({ ...template, distant, box: [...box], offset: first, count: items.length });
+      }
     }
   }
   group('pillar-1829', limes);

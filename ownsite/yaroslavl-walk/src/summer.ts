@@ -115,7 +115,7 @@ export function alignWalk(scene: Scene, mesh: Mesh, district: District) {
     const level = (u: number, v: number) => groundLevel(scene.heights, u, -v);
     const floor = support(level, centre);
     const { walls, data } = lyceumGarden(level, floor);
-    patches.push(structurePatch({ centre, floor, data, angle: lyceum.angle }));
+    patches.push(structurePatch('demidov-law/grounds', { centre, floor, data, angle: lyceum.angle }));
     for (const ring of walls)
       scene.barriers.push({ id: college[0], points: ring.toReversed().map(([a, b]) => [a, -b]) });
   }
@@ -129,7 +129,7 @@ export function alignWalk(scene: Scene, mesh: Mesh, district: District) {
     }
     patches.push(skylinePatch(church));
     if (extra) {
-      patches.push(structurePatch({ ...church, data: extra.data }));
+      patches.push(structurePatch(church.key + '/grounds', { ...church, data: extra.data }));
       for (const ring of extra.walls)
         scene.barriers.push({ id: church.id, points: ring.toReversed().map(([a, b]) => [a, -b]) });
     }
@@ -150,8 +150,8 @@ export function alignWalk(scene: Scene, mesh: Mesh, district: District) {
     remove(scene, binding);
     for (const ring of item.walls)
       scene.barriers.push({ id, points: ring.toReversed().map(([a, b]) => [a, -b]) });
-    patches.push(structurePatch(item));
+    patches.push(structurePatch(key, item));
   }
   plant(scene, mesh, district);
-  attach(scene, mesh, patches);
+  attach(scene, mesh, patches, district.levels);
 }

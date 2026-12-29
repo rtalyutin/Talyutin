@@ -1,5 +1,5 @@
 import { type Field, type Terrain, extent } from './field.ts';
-import { canopy, village, distantBank, contrast, type Band } from './horizon.ts';
+import { canopy, distantCanopy, village, distantBank, contrast, type Band } from './horizon.ts';
 import { lyceumDoor } from './lyceum.ts';
 import { chainLink, cable, bollard, hangingLight, westPortal, porticoLight } from './fixtures.ts';
 import { bunch, fallenLeaf, gravel, root, rosette, twig } from './flora.ts';
@@ -9,6 +9,7 @@ import { scatter, scatterLimit, tileSize, type Detail, type DetailFloor } from '
 
 const models = {
   canopy,
+  distantCanopy,
   village,
   post: () => bollard(true),
   postFar: () => bollard(false),
@@ -326,7 +327,10 @@ export class GroundModels {
     this.furniture(view);
     for (const { kind, placement } of this.horizon) {
       const [a, b, c] = placement.point;
-      if (view.visible(a, b, c + 5, 18)) this.push(kind, placement);
+      if (!view.visible(a, b, c + 5, 18)) continue;
+      const far =
+        kind === 'canopy' && Math.hypot(view.eye[0] - a, view.eye[1] - b) > view.pixelsPerMetreAtOne * 1.12;
+      this.push(far ? 'distantCanopy' : kind, placement);
     }
     if (this.fixtures) this.ground(view);
     return this.flush();

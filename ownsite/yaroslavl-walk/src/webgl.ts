@@ -435,12 +435,12 @@ export function webgl(
     }
     const panels = scene.barriers.flatMap((shape) => ('points' in shape && shape.opaque ? shape.opaque : []));
     const walls = square ? squareWalls(scene, mesh) : [];
-    function render(pose: Pose, time: number) {
+    function render(pose: Pose, time: number, moving = false) {
       const view = camera(pose, canvas.width / canvas.height);
       const layer = enabled ? enhanced : undefined;
       const steps = layer?.steps ?? base;
       const target = layer?.post.prepare() ?? null;
-      const batches = frame(layer?.draws ?? scene.draws, view, facingWalls(view.eye, panels, walls));
+      const batches = frame(layer?.draws ?? scene.draws, view, facingWalls(view.eye, panels, walls), moving);
       const reflect = batches.mirror.length > 0;
       // Preparation and rollback can change context-wide state while the original scene survives.
       gl.disable(gl.CULL_FACE);

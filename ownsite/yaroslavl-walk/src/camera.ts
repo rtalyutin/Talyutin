@@ -1,3 +1,4 @@
+import { closeToFence } from './strelka/motion.ts';
 import type { Box, Draw, Occluder, Pass, Vec3 } from './contract.ts';
 
 export interface Pose {
@@ -95,9 +96,20 @@ function hidden(box: Box, eye: Vec3, [x0, z0, x1, z1, bottom, top]: Occluder): b
 // Its aspect ratio is independent of the projection, which follows the main view.
 export const mirrorSize = { width: 768, height: 432 };
 export type Batches = Record<Pass | 'mirror', Draw[]>;
-export function frame(draws: Draw[], view: View, panels: readonly Occluder[] = []): Batches {
+export function distantRange(draw: Draw, eye?: Vec3): Draw | undefined {
+  const lod = draw.distant;
+  if (!lod) return draw;
+  if (eye) {
+    const fence = lod.key ? closeToFence(lod.key, eye[0], -eye[2], lod.beyond) : undefined;
+    if (fence ?? distanceSquared(draw.box, eye) < lod.beyond ** 2) return draw;
+  }
+  return lod.length ? { ...draw, start: lod.start, length: lod.length } : undefined;
+}
+export function frame(draws: Draw[], view: View, panels: readonly Occluder[] = [], moving = false): Batches {
   const result: Batches = { masonry: [], land: [], grove: [], meadow: [], water: [], sky: [], mirror: [] };
-  for (const draw of draws) {
+  for (const original of draws) {
+    const draw = moving ? distantRange(original, view.eye) : original;
+    if (!draw) continue;
     const [x0, y0, z0, x1, y1, z1] = draw.box;
     // In this release only hulls cross the waterline. Test reflected bounds
     // independently: the sail may be above the screen while its image is visible.
@@ -118,7 +130,7 @@ export function frame(draws: Draw[], view: View, panels: readonly Occluder[] = [
 }
 
 export interface Renderer {
-  render(pose: Pose, time: number): number;
+  render(pose: Pose, time: number, moving?: boolean): number;
   available(): boolean;
   finish(): void;
   dispose(): void;
