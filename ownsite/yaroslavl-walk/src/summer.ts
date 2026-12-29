@@ -65,7 +65,7 @@ export function alignWalk(scene: Scene, mesh: Mesh, district?: District) {
         remove(scene, original, true);
       }
       patches.push(skylinePatch(church));
-      const extra = supplement(church.key);
+      const extra = supplement(church.key, (x, y) => groundLevel(scene.heights, x, -y), church.floor);
       if (extra) {
         patches.push(structurePatch({ ...church, data: extra.data }));
         for (const ring of extra.walls)

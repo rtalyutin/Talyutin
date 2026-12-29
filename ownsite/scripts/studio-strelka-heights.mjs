@@ -14,7 +14,8 @@ import {
   slopeSections,
 } from '../yaroslavl-walk/src/strelka/relief.ts';
 import { gate, ledge } from '../yaroslavl-walk/src/strelka/trails.ts';
-import { paving } from '../yaroslavl-walk/src/strelka/paving.ts';
+import { byNicholas, lodging } from '../yaroslavl-walk/src/strelka/kotorosl.ts';
+import { paving, bankDrive } from '../yaroslavl-walk/src/strelka/paving.ts';
 import { bindDistrict, upperChurches } from './studio-strelka-bindings.mjs';
 import { bridgeCoordinates, invert, span, arsenal } from '../yaroslavl-walk/src/strelka/crossing.ts';
 import size from '../yaroslavl-walk/src/strelka/dimensions.json' with { type: 'json' };
@@ -80,6 +81,36 @@ function ravine(line) {
   };
 }
 
+// The last measured point on the terrace precedes the transition up
+// towards the square. A small outward fall directs runoff to the southern rut.
+function kotorosl(x, y, h) {
+  if (x < 437 || x > 609 || y < -360 || y > -255) return h;
+  if (x < 502 && y > -310) {
+    const [u, v] = byNicholas(x, y);
+    const edge = Math.max(
+      Math.abs(u - lodging.x) - lodging.width / 2,
+      Math.abs(v - lodging.y) - lodging.depth / 2
+    );
+    h = mix(h, lodging.grade, smooth(6.7, 0.3, edge));
+  }
+  let d = Infinity,
+    lateral = 0;
+  for (let j = 1; j <= 6; j++) {
+    const [a, b] = bankDrive[j - 1],
+      [u, v] = bankDrive[j],
+      dx = u - a,
+      dy = v - b;
+    const t = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy)));
+    const dist = Math.hypot(x - a - t * dx, y - b - t * dy);
+    if (dist < d) {
+      d = dist;
+      lateral = ((y - b) * dx - (x - a) * dy) / Math.hypot(dx, dy);
+    }
+  }
+  const crossfall = size['T11.05'] * 0.01;
+  const road = size['T10.08'] + crossfall * lateral;
+  return mix(h, road, smooth(8.27, 5.79, d) * smooth(440, 454, x) * smooth(614, 597, x));
+}
 function bankProfiles(contours) {
   const upper = contours['Z03-B1'];
   // V1 is the last measured cross-section. South of it round the toe
@@ -190,7 +221,7 @@ export function coastline({ contours, routes }) {
       // Match the slopes on the two sides of zero in the last triangle.
       // An unmatched clipping skirt moves the apparent coast by a metre.
       const toe = mix(land * 0.147, plate, smooth(3.54, 8.5, land));
-      h = road(x, y, mix(toe, sand, t));
+      h = kotorosl(x, y, road(x, y, mix(toe, sand, t)));
       if (x > 749 && y > -37 && y < 18) {
         // Narrow last approach. Do not equate the east end of R06 to the
         // waterline. The last walkable metre still has a dry support ring.

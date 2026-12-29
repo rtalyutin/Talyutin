@@ -168,7 +168,7 @@ export function alignAtlas(world, year, positions, surface, sites, place) {
       positions[row * 16 + 11] <= year &&
       year < positions[row * 16 + 15]
     ) {
-      const extra = supplement(name);
+      const extra = supplement(name, surface.level, positions[row * 16 + 2]);
       if (!extra) forms.set(name, model);
       else {
         const addition = facade(extra);

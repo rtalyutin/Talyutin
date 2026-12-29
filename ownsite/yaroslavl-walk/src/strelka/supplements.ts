@@ -1,3 +1,5 @@
+import type { Support } from './alignment.ts';
+import { parish } from './kotorosl.ts';
 import type { Point } from './plan.ts';
 import { Mesh, shade, surface, type Vec } from './geometry.ts';
 import { paint } from './structures.ts';
@@ -104,6 +106,7 @@ function resurrection(): Addition {
     m.tube([x - w, y, h - rise], [x + w, y, h + rise], 0.036, 0.036, gold, surface.iron, 6);
   return { walls: [], data: m.data };
 }
-export function supplement(key: string): Addition | undefined {
+export function supplement(key: string, level: Support, floor: number): Addition | undefined {
+  if (key === 'rubleny') return parish(level, floor);
   if (key === 'resurrection') return resurrection();
 }

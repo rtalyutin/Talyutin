@@ -318,7 +318,7 @@ test('T33 · three distinct skyline groups measured in the loaded walk', () => {
 test('T33.04 · five closed dome sections and a separate north-west tent', () => {
   const group = district.skyline.find((c) => c.key === 'resurrection')!;
   const { size, parts } = geometry(group.data);
-  const level = (20.25 * 65535) / size[2];
+  const section = (20.25 * 65535) / size[2];
   const edges = new Map<string, Set<string>>();
   for (const { points: p } of parts)
     for (let k = 0; k < p.length; k += 9) {
@@ -326,7 +326,7 @@ test('T33.04 · five closed dome sections and a separate north-west tent', () =>
       for (let i = 0; i < 3; i++) {
         const a = k + 3 * i,
           b = k + 3 * ((i + 1) % 3);
-        if (p[a + 2] > level === p[b + 2] > level) continue;
+        if (p[a + 2] > section === p[b + 2] > section) continue;
         cut.push([String(p.subarray(a, a + 3)), String(p.subarray(b, b + 3))].sort().join('/'));
       }
       if (!cut.length) continue;
@@ -351,7 +351,7 @@ test('T33.04 · five closed dome sections and a separate north-west tent', () =>
   }
   assert.equal(components, 5);
   assert(tent[0] < -9 && tent[1] > 3);
-  const apex = supplement('resurrection')!;
+  const apex = supplement('resurrection', level, group.floor)!;
   assert(!apex.walls.length);
   const tip = apex.data.filter((_, i) => i % 10 === 2);
   assert(Math.min(...tip) > 9 && Math.max(...tip) < size[2] && Math.max(...tip) > 26);

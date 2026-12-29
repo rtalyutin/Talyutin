@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { level, assembled, district } from './kit/district.ts';
 import { replacements } from '../src/strelka/models.ts';
 import { project } from '../src/strelka/structures.ts';
-import { length } from '../src/strelka/outdoors.ts';
+import { length, side, add, along } from '../src/strelka/outdoors.ts';
+import { atNicholas, posts, lodging } from '../src/strelka/kotorosl.ts';
+import { roads, bankDrive } from '../src/strelka/paving.ts';
 import { stride, surface } from '../src/strelka/geometry.ts';
 import {
   landlords,
@@ -108,5 +110,29 @@ test('T32 · exclusive construction phase and clear front of the school', () => 
   for (const { data } of [during, after]) {
     const top = Math.max(...data.filter((_, i) => i % stride === 2));
     assert(top > 15 && top < 18);
+  }
+});
+
+test('T10–11 · western house, low rail and crossfall to the Kotorosl gutter', () => {
+  const { x, y, width, grade } = lodging;
+  assert(!passage(atNicholas(x, y)));
+  same(width, size['T10.04']);
+  assert(Math.abs(level(...atNicholas(x, y)) - grade) < 0.2);
+  assert(posts.length >= survey.parameters['T11.03'].minimum);
+  same(length(posts[5], posts[6]), size['T11.02']);
+  for (const p of posts) assert(!passage(atNicholas(...p)));
+  assert(passage(atNicholas(-14, -11.2)));
+  const road = roads(level).find(({ name }) => name === 'terrace')!;
+  same(road.drain!, size['T11.04']);
+  same(road.width, size['T11.01']);
+  for (let i = 1; i <= 6; i++) {
+    const a = bankDrive[i - 1],
+      b = bankDrive[i],
+      centre = along(a, b, 0.5);
+    assert(passage(centre));
+    const at = (d: number) => level(...add(centre, side(a, b, d * road.width * 0.5)));
+    const grade = (100 * (at(1) - at(-1))) / road.width;
+    assert(Math.abs(grade - size['T11.05']) < 0.1, 'crossfall ' + grade);
+    assert(Math.abs(at(0) - size['T10.08']) < 0.01);
   }
 });

@@ -64,6 +64,8 @@ export function passages(level: Support): Record<keyof typeof traces, Point[]> {
   path.splice(0, 1, gardenGate, gardenAt(0, -4));
   const bank = terrace.slice();
   bank.splice(5, 1, [575.6, -327.06]);
+  // Stay outside the seven visible posts and the western return at St Nicholas.
+  bank.splice(2, 0, line('Z04-R2')[1]);
   return {
     R01: path,
     R02: [
