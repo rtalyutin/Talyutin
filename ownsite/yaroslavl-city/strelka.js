@@ -174,6 +174,8 @@ export function alignAtlas(world, year, positions, surface, sites, place) {
         const addition = facade(extra);
         forms.set(name, {
           ...model,
+          // A rebuilt flight replaces both its high-detail mesh and hull.
+          ...(extra.includesBase ? { complete: true, walls: extra.walls } : {}),
           addition,
           radius: Math.max(model.radius, addition.radius),
           top: Math.max(model.top, addition.top),

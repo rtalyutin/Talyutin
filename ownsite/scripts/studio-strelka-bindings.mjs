@@ -178,19 +178,54 @@ export function bindDistrict({ summer, mesh, draws, entry, tiles }, research, va
   assert.equal(cursor, walls.length);
   assert.equal(navigation, 11, 'Changed moorings near the spit');
   assert.equal(linden?.length, 2);
-  return { version: 7, members, retired, barriers, linden };
+  return { version: 8, members, retired, barriers, linden };
 }
 
 // The reduced 1911 shell lost whole drums and domes. Collapse edges of
 // each material separately, in metres. Keep tiny gilded crosses and the
 // full box. Empty and one-sided disconnected parts must not be pruned.
+// Isolate the seventeen steps, their two parapets and four capped
+// newels. The triangular pediment and the column plinths belong to the
+// church. Retain every other face, including the open northern belfry.
+function withoutFlight(source, { origin, size, parts }) {
+  const header = Buffer.from(source.subarray(0, 32));
+  const result = [header];
+  const counts = [0, 0];
+  const at = (p, axis) => origin[axis] + (p * size[axis]) / 65535;
+  for (const { points, rgbm } of parts) {
+    const index = [0x00dae8eb, 0x00c7dde6].indexOf(rgbm);
+    const raw = Buffer.alloc(8 + points.byteLength);
+    let used = 0;
+    for (let i = 0; i < points.length; i += 9) {
+      let flight = index >= 0;
+      for (let j = i; flight && j < i + 9; j += 3) {
+        const y = at(points[j + 1], 1);
+        flight = at(points[j], 0) < -16.17 && y > -4.122 && y < 3.622 && at(points[j + 2], 2) < 4.219;
+      }
+      if (flight) {
+        counts[index]++;
+        continue;
+      }
+      for (let j = 0; j < 9; j++) raw.writeUInt16LE(points[i + j], 8 + 2 * used++);
+    }
+    if (!used) continue;
+    raw.writeUInt32LE(used / 3);
+    raw.writeUInt32LE(rgbm, 4);
+    result.push(raw.subarray(0, 8 + used * 2));
+  }
+  assert.deepEqual(counts, [(17 * 2 + 4) * 12, (17 + 4) * 12], 'Changed west portico');
+  header.writeUInt32LE(result.length - 1, 4);
+  return Buffer.concat(result);
+}
+
 function reduceMesh(key, source) {
   const buffer = source.buffer.slice(source.byteOffset, source.byteOffset + source.byteLength);
   const { origin, size, parts } = geometry(buffer);
   const height = skyline[key] ?? size[2];
   assert(Math.abs(size[2] - height) < 0.01 && Math.abs(origin[2]) < 0.001, key);
+  if (key === 'tikhon-19') return withoutFlight(source, { origin, size, parts });
   const blocks = [source.subarray(0, 32)];
-  const tolerance = { elijah: 0.14, spas: 0.14, 'tikhon-19': 0.072, rubleny: 0.075 }[key] ?? 0.097;
+  const tolerance = { elijah: 0.14, spas: 0.14, rubleny: 0.075 }[key] ?? 0.097;
   let top = 0;
   for (const { points, rgbm } of parts) {
     const coords = Float32Array.from(points, (v, i) => (v * size[i % 3]) / 65535);

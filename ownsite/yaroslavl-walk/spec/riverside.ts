@@ -5,6 +5,8 @@ import { geometry } from '../src/strelka/yar.ts';
 import { stride, type Vec } from '../src/strelka/geometry.ts';
 import { councilHouse, palaceWindows, storeys } from '../src/strelka/chambers.ts';
 import { atJohn, entrance, gateAxis } from '../src/strelka/chrysostom.ts';
+import { supplement } from '../src/strelka/supplements.ts';
+import { atTikhon } from '../src/strelka/tikhon.ts';
 import { radius } from '../src/ground.ts';
 import { length } from '../src/strelka/outdoors.ts';
 import { belfry } from '../src/strelka/alignment.ts';
@@ -141,4 +143,34 @@ test('T20 · measure the standing walls, western bell and usable southern openin
     const far = district.skyline.find((c) => c.key === 'tikhon-19')!.centre;
     assert(length(station, near) + 50 < length(station, far));
   }
+});
+
+test('T23 · measure the clear flight between plaster walls and count six shafts', () => {
+  const key = 'tikhon-19';
+  const p = vertices(key);
+  const c = district.skyline.find((c) => c.key === key)!;
+  const extra = supplement(key, level, c.floor);
+  if (extra)
+    for (let k = 0; k < extra.data.length; k += stride)
+      p.push([extra.data[k], extra.data[k + 1], extra.data[k + 2]]);
+  const foot = p.filter((q) => q[2] < 0.01 && q[0] > -21);
+  measure('T23.01', bounds(foot, 0).span);
+  measure('T23.02', bounds(foot, 1).span);
+  close(bounds(p, 2).b, size['T23.03']);
+  const stairs = p.filter((q) => q[0] < -16.75 && q[2] < 4.6 && Math.abs(q[1] + 0.25) < 4.03);
+  const gap = 2 * Math.min(...stairs.map((q) => Math.abs(q[1] + 0.25)));
+  close(gap, size['T23.06']);
+  const start = stairs.filter((q) => q[0] < -20.35 && q[2] > 0.01 && q[2] < 1.4);
+  close(bounds(start, 2).span, size['T23.07']);
+  const topTread = bounds(
+    p.filter(([x, y, z]) => x > -16.8 && x < -16.35 && Math.abs(Math.abs(y + 0.25) - 2.615) < 0.001 && z < 4),
+    2
+  ).b;
+  measure('T23.05', topTread - level(...atTikhon(-20.44, -0.25)) + c.floor);
+  // Upper shaft rings sit above the stair posts and below the capitals.
+  const centres = p
+    .filter(([x, , z]) => x < -15 && z > 5 && z < 9.5)
+    .map((q) => q[1])
+    .sort((a, b) => a - b);
+  assert.equal(centres.filter((y, i) => i === 0 || y - centres[i - 1] > 0.8).length, size['T23.04']);
 });

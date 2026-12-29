@@ -1,4 +1,5 @@
 import type { Support } from './alignment.ts';
+import { westPortal } from './tikhon.ts';
 import { southGate } from './chrysostom.ts';
 import { parish } from './kotorosl.ts';
 import type { Point } from './plan.ts';
@@ -8,6 +9,7 @@ import { paint } from './structures.ts';
 export interface Addition {
   data: Float32Array;
   walls: Point[][];
+  includesBase?: true;
 }
 
 // O213 places the belfry above the north-west corner of the adjoining
@@ -108,6 +110,7 @@ function resurrection(): Addition {
   return { walls: [], data: m.data };
 }
 export function supplement(key: string, level: Support, floor: number): Addition | undefined {
+  if (key === 'tikhon-19') return westPortal(level, floor);
   if (key === 'chrysostom') return southGate(level, floor);
   if (key === 'rubleny') return parish(level, floor);
   if (key === 'resurrection') return resurrection();

@@ -60,12 +60,12 @@ export function alignWalk(scene: Scene, mesh: Mesh, district?: District) {
     for (const binding of district.retired) remove(scene, binding);
     for (const church of district.skyline) {
       const original = district.members.get(church.key);
+      const extra = supplement(church.key, (x, y) => groundLevel(scene.heights, x, -y), church.floor);
       if (original) {
         if (original[0] !== church.id) throw new Error('В выпуске изменились церкви за садом.');
-        remove(scene, original, true);
+        remove(scene, original, !extra?.includesBase);
       }
       patches.push(skylinePatch(church));
-      const extra = supplement(church.key, (x, y) => groundLevel(scene.heights, x, -y), church.floor);
       if (extra) {
         patches.push(structurePatch({ ...church, data: extra.data }));
         for (const ring of extra.walls)
