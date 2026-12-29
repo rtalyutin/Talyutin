@@ -2,14 +2,15 @@ import type { Point } from './plan.ts';
 import { requireData } from '../contract.ts';
 import size from './dimensions.json' with { type: 'json' };
 
-// Heights from each building's own base. Spas has only a width in the
-// survey, so the existing YAR1 height remains authoritative for that site.
+// Heights from each building's own base. Keep the existing YAR1 height
+// when the survey measures only the width or the adjacent bell tower.
 export const skyline = {
   resurrection: size['T33.01'],
   'proboi-19': size['T33.02'],
   elijah: size['T33.03'],
   rubleny: size['T10.03'],
   spas: null,
+  chrysostom: null,
   'tikhon-19': size['T23.03'],
 };
 export type Church = keyof typeof skyline;

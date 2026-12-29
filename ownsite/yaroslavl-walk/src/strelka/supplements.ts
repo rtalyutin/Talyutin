@@ -1,4 +1,5 @@
 import type { Support } from './alignment.ts';
+import { southGate } from './chrysostom.ts';
 import { parish } from './kotorosl.ts';
 import type { Point } from './plan.ts';
 import { Mesh, shade, surface, type Vec } from './geometry.ts';
@@ -107,6 +108,7 @@ function resurrection(): Addition {
   return { walls: [], data: m.data };
 }
 export function supplement(key: string, level: Support, floor: number): Addition | undefined {
+  if (key === 'chrysostom') return southGate(level, floor);
   if (key === 'rubleny') return parish(level, floor);
   if (key === 'resurrection') return resurrection();
 }

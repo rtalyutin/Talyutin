@@ -178,7 +178,7 @@ export function bindDistrict({ summer, mesh, draws, entry, tiles }, research, va
   assert.equal(cursor, walls.length);
   assert.equal(navigation, 11, 'Changed moorings near the spit');
   assert.equal(linden?.length, 2);
-  return { version: 6, members, retired, barriers, linden };
+  return { version: 7, members, retired, barriers, linden };
 }
 
 // The reduced 1911 shell lost whole drums and domes. Collapse edges of
