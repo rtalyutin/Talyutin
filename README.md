@@ -36,6 +36,6 @@ npm run check
 - [Атлас Переславля, публикация и проверка](ownsite/docs/pereslavl.md)
 - [Историческая 3D-карта Ярославля, сады и улицы](ownsite/docs/yaroslavl.md)
 - [Прогулка по Стрелке с 1010 по 2026 год](ownsite/docs/yaroslavl-walk.md)
-- [Соборная площадь в 1911 году, план и проверка двух камер](ownsite/docs/strelka-1911.md)
+- [Стрелка в 1911 году, две камеры и 12 зон](ownsite/docs/strelka-1911.md) · [36 решений](ownsite/docs/strelka-1911-results.md)
 
 Для Timeweb рабочий каталог — `ownsite`, порт — `4173`. [Dockerfile](ownsite/Dockerfile) требует `PORTFOLIO_API_URL` публичного API Tg-mcp. Новая главная работает при временном отказе этого API.

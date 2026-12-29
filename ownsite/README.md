@@ -13,7 +13,7 @@
 - [Атлас Переславля на /pereslavl](docs/pereslavl.md)
 - [Историческая 3D-карта Ярославля на /yaroslavl](docs/yaroslavl.md)
 - [Прогулка по Стрелке на /yaroslavl-walk](docs/yaroslavl-walk.md)
-- [Соборная площадь 1911 года, план и приёмка участка](docs/strelka-1911.md)
+- [Стрелка в 1911 году, 12 зон и две камеры](docs/strelka-1911.md) · [36 решений](docs/strelka-1911-results.md) · [253 размера](docs/strelka-1911-dimensions.md) · [Маршруты](docs/strelka-1911-routes.md)
 - [Исследование Стрелки, проверка и обновление данных](docs/strelka-data.md)
 
 ## Портфолио

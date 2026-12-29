@@ -208,3 +208,23 @@ test('both entries keep a static escape route and serve a separate, versioned ch
   }
   assert.equal((await get('/yaroslavl-check/manifest.json')).status, 404);
 });
+
+test('the first walk and both diagnostic pages refer to exactly one verified summer layer', async () => {
+  const script = await readFile(new URL('../yaroslavl-check/check.js', dir), 'utf8');
+  const release = JSON.parse(script.match(/^const release = (.*);\n/)[1]);
+  const files = release.pins['yaroslavl-walk'];
+  const layer = 'district.bin.gz';
+  const data = await readFile(new URL(layer, dir));
+  const sha = createHash('sha256').update(data).digest('hex');
+  assert.equal(files[layer], sha);
+  assert.deepEqual(release.district, { name: layer, bytes: data.length });
+  for (const page of ['index.html', '../yaroslavl/index.html']) {
+    const html = await readFile(new URL(page, dir), 'utf8');
+    assert(html.includes('name="strelka-1911" content="' + sha + '.' + data.length + '"'));
+  }
+  for (const name of ['reflection.webp', 'walls.webp', 'landlight.webp']) assert(!Object.hasOwn(files, name));
+  const body = await readFile(new URL('index.html', dir));
+  let total = body.byteLength;
+  for (const name of Object.keys(files)) total += (await readFile(new URL(name, dir))).length;
+  assert.equal(release.volumes['yaroslavl-walk'], total);
+});

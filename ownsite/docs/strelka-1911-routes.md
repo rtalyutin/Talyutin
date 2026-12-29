@@ -206,7 +206,7 @@
 | Z01 | Нижняя коса | 961,00 / -640,00 | 82,00 / 12,00 | `/yaroslavl-walk#strelka=sandbank&year=1911` | `/yaroslavl#strelka=sandbank&year=1911` |
 | Z02 | Спуск к подножию мыса | 873,00 / -404,00 | -42,00 / -7,00 | `/yaroslavl-walk#strelka=riverside-stair&year=1911` | `/yaroslavl#strelka=riverside-stair&year=1911` |
 | Z03 | Волжский склон и ограда | 809,00 / -309,00 | 14,00 / 0,00 | `/yaroslavl-walk#strelka=volga-rail&year=1911` | `/yaroslavl#object=volga-rail&year=1911` |
-| Z04 | Которосль у Николы Рубленого | 459,00 / -293,00 | 71,00 / -9,00 | `/yaroslavl-walk#strelka=rubleny&year=1911` | `/yaroslavl#object=rubleny&year=1911` |
+| Z04 | Которосль у Николы Рубленого | 467,00 / -316,00 | 30,00 / -15,00 | `/yaroslavl-walk#strelka=rubleny&year=1911` | `/yaroslavl#object=rubleny&year=1911` |
 | Z05 | Демидовский лицей со стороны сада | 775,00 / -371,00 | -32,00 / -7,00 | `/yaroslavl-walk#strelka=demidov-law&year=1911` | `/yaroslavl#object=demidov-law&year=1911` |
 | Z06 | Соборная площадь | 721,78 / -345,88 | 0,08 / -0,75 | `/yaroslavl-walk#sobornaya-1911` | `/yaroslavl#object=usp-19&year=1911` |
 | Z07 | Соборный дом и Златоуст | 748,00 / -210,00 | -24,00 / -10,00 | `/yaroslavl-walk#strelka=chambers&year=1911` | `/yaroslavl#object=chambers&year=1911` |

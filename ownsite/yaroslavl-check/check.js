@@ -4,7 +4,7 @@
   'use strict';
   const C = 'yaroslavl',
     W = C + '-walk';
-  const { pins, paint, texture, volumes, versions } = release;
+  const { pins, paint, texture, volumes, versions, district } = release;
   let cancelled = false,
     activeRequest;
   const $ = (id) => document.getElementById(id),
@@ -49,7 +49,10 @@
       )
         event.phase = data.phase;
       if (versions.includes(data.code)) event.code = data.code;
-      if (release.assets[data.route].includes(data.asset) && typeof data.asset === 'string')
+      if (
+        typeof data.asset === 'string' &&
+        (data.asset === district.name || release.assets[data.route].includes(data.asset))
+      )
         event.asset = data.asset;
       for (const key of ['status', 'elapsedMs', 'bytes', 'year'])
         if (Number.isSafeInteger(data[key]) && data[key] >= 0 && data[key] <= 1e9) event[key] = data[key];
@@ -79,7 +82,8 @@
     return [C, W].filter((k) => !choice || choice === group(k));
   }
   function policy() {
-    const mb = targets().reduce((sum, k) => sum + volumes[k], 0);
+    const routes = targets();
+    const mb = routes.reduce((sum, k) => sum + volumes[k], routes.includes(W) ? 0 : district.bytes);
     $('policy').textContent =
       'Проверка браузера работает без загрузки сцены. По кнопке «Проверить файлы сайта» загрузится около ' +
       Math.ceil(mb / 1e6) +
@@ -439,6 +443,9 @@
     for (const k of routes) {
       const i = group(k),
         list = Object.keys(pins[k]);
+      // Both pages share one object under the walk prefix. Verify its
+      // descriptor on both pages, and its body just once per run.
+      if (k === C && !routes.includes(W)) list.push(district.name);
       let n = '',
         read = 0;
       try {
@@ -446,6 +453,8 @@
         const html = decode(await deadline(get(k, ''), 36000));
         for (const f of list.filter((x) => /\.(js|css)$/.test(x)))
           must(html.includes('/' + k + '/' + f + '?v=' + pins[k][f].slice(0, 16)), 'OTHER_BUILD');
+        const descriptor = pins[W][district.name] + '.' + district.bytes;
+        must(html.includes('name="strelka-1911" content="' + descriptor + '"'), 'OTHER_BUILD');
         let meta;
         if (k === C) {
           const match = html.match(/<script id="edition" type="application\/json">([\s\S]*?)<\/script>/);
@@ -457,12 +466,15 @@
         for (n of list.sort((a, b) => (a === 'walk.json' ? -1 : b === 'walk.json' ? 1 : 0))) {
           $('progress').textContent = names[i] + ' · ' + (read + 1) + ' из ' + list.length + ' · ' + n;
           must(!cancelled, 'CANCEL');
-          const b = await deadline(get(k, n), 36000);
+          const b = await deadline(get(n === district.name ? W : k, n), 36000);
           must(!cancelled, 'CANCEL');
+          if (n === district.name) must(b.byteLength === district.bytes, 'SIZE');
           if (n === 'walk.js') must(decode(b).includes(pins[k]['walk.json']), 'BUNDLE');
           if (n === 'walk.json') {
             meta = JSON.parse(decode(b));
-            for (const f of list.filter((x) => !['walk.js', 'walk.json', 'style.css'].includes(x)))
+            for (const f of list.filter(
+              (x) => !['walk.js', 'walk.json', 'style.css', district.name].includes(x)
+            ))
               must(meta.files[f].sha256 === pins[k][f], 'MANIFEST');
           }
           read++;

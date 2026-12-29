@@ -326,9 +326,23 @@ test(
         }
         return upload.apply(this, args);
       };
+      const decode = window.createImageBitmap;
+      counts.irradiance = 0;
+      window.createImageBitmap = function (src, ...args) {
+        if (src instanceof ImageData) counts.irradiance++;
+        return decode.call(window, src, ...args);
+      };
       const get = window.fetch;
       window.fetch = async (...args) => {
         const response = await get(...args);
+        if (
+          globalThis.holdGrass &&
+          new URL(args[0], location.href).pathname === '/yaroslavl-walk/grass.webp'
+        ) {
+          await new Promise((resolve) => {
+            globalThis.releaseGrass = resolve;
+          });
+        }
         if (new URL(args[0], location.href).pathname !== '/yaroslavl-walk/district.bin.gz' || counts.held)
           return response;
         counts.held = true;
@@ -353,15 +367,53 @@ test(
     const failed = await inspect();
     assert.equal(failed.live, 0);
     assert.equal(failed.duplicates, 0);
+    assert.equal(failed.irradiance, 0);
     assert.equal(await saved(page), null);
+    // Geometry and local lighting can finish before the last material.
+    // The visitor must not enter until the complete set has arrived.
+    await page.evaluate(() => {
+      globalThis.holdGrass = true;
+    });
     await page.click('#retry');
+    await page.waitForFunction(() => globalThis.releaseGrass && globalThis.staging.irradiance === 1);
+    assert.equal(await page.getAttribute('body', 'data-mode'), 'loading');
+    await page.evaluate(() => globalThis.releaseGrass());
     await page.waitForSelector('body[data-mode=ready]');
     const final = await inspect();
     assert.equal(final.duplicates, 0);
     assert.equal(final.uploads - failed.uploads, 9);
+    assert.equal(final.irradiance, 1);
     assert.equal(final.programs - failed.programs, 11);
     assert.equal(await saved(page), null);
     await page.close();
+    assert.deepEqual(errors, []);
+  }
+);
+
+test(
+  'The 1911 search follows the moorings while an omitted boat keeps its catalogue record',
+  { timeout: 180000 },
+  async (t) => {
+    const { origin, open, press, errors } = await start(t, false);
+    const atlas = await open();
+    await atlas.goto(origin + '/yaroslavl#year=1911&labels=0&selected=14179&camera=' + square);
+    await city(atlas, 1911);
+    assert.equal(await atlas.getAttribute('#city-map', 'data-selected'), '0');
+    await press(atlas, '#city-search');
+    await press(atlas, '#filters [data-filter="frame"]');
+    const results = atlas.locator('#rows [data-row]');
+    await atlas.fill('#search', '14181');
+    await atlas.waitForSelector('#rows [data-row="14181"]');
+    assert.equal(await results.count(), 1);
+    await atlas.fill('#search', '14179');
+    await atlas.getByText('Совпадений нет.', { exact: false }).waitFor();
+    assert.equal(await results.count(), 0);
+    await press(atlas, '#filters [data-filter="all"]');
+    await press(atlas, '#rows [data-row="14179"]');
+    await atlas.getByText('В летнем виде 1911 года этот объект не показан.').waitFor();
+    assert(await atlas.isDisabled('#city-focus'));
+    assert.equal(await view(atlas), square);
+    await atlas.close();
     assert.deepEqual(errors, []);
   }
 );

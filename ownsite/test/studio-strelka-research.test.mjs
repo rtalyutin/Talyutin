@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import places from '../yaroslavl-walk/research/places.json' with { type: 'json' };
+import records from '../yaroslavl-walk/research/implementation.json' with { type: 'json' };
+import { applicationsFor, ledger } from '../scripts/studio-strelka-ledger.mjs';
 import {
   checkedUrl,
   dimensions,
@@ -97,5 +99,43 @@ test('the public guide cites only the selected evidence in the corresponding zon
     const copy = structuredClone(places);
     change(copy);
     assert.throws(() => visitorGuide(data, copy), Error, change.toString());
+  }
+});
+
+test('the 36 engineering records account for each parameter once and keep the original historical verdicts', async () => {
+  const applications = applicationsFor(data, records);
+  assert.equal(applications.size, 253);
+  const documents = await ledger(data);
+  const actions = documents['strelka-1911-results.md'];
+  const sizes = documents['strelka-1911-dimensions.md'];
+  assert.equal((actions.match(/^## Z\d\d$/gm) ?? []).length, 12);
+  assert.equal((actions.match(/^### T\d\d$/gm) ?? []).length, 36);
+  assert.equal((actions.match(/\*\*Исследование\*\* · Пробел/g) ?? []).length, 28);
+  assert.equal((sizes.match(/^\| `T\d\d\.\d\d` /gm) ?? []).length, 253);
+  for (const [id, p] of Object.entries(data.parameters)) {
+    assert(sizes.includes(applications.get(id)));
+    assert(sizes.includes('`' + id + '` `' + p.object + '`'));
+  }
+  assert(sizes.includes('**49,0728**'));
+  assert(sizes.includes('**55,4736**'));
+  assert(actions.includes('https://www.yararchive.ru/publications/'));
+});
+test('reject silent omissions, duplicates and a misplaced scenario even when task totals match', () => {
+  for (const change of [
+    (r) => delete r.T29,
+    (r) => delete r.T01.applications['01'],
+    (r) => (r.T05.applications['01 01'] = 'Повторное назначение размера'),
+    (r) => (r.T02.applications['99'] = 'Параметр из другого выпуска'),
+    (r) => (r.T04.status = 'Реализовано'),
+    (r) => (r.T05.status = 'Принято'),
+    (r) => (r.T08.keys = ['unknown']),
+    (r) => (r.T12.tests = []),
+    (r) => (r.T13.modules = ['../secret.ts']),
+    (r) => (r.T20.atlas = '<script>unexpected</script>'),
+    (r) => (r.T16.status = 'Заблокировано'),
+  ]) {
+    const copy = structuredClone(records);
+    change(copy);
+    assert.throws(() => applicationsFor(data, copy), Error, change.toString());
   }
 });

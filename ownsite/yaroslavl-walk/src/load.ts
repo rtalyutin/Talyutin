@@ -1,6 +1,6 @@
 import type { UltraFile } from './ultra.ts';
 import { squareFor, type Square } from './square.ts';
-import { district, type District } from './strelka/district.ts';
+import { district, summerMaps, type District } from './strelka/district.ts';
 import { activeIn } from './strelka/plan.ts';
 import { alignWalk } from './summer.ts';
 import { LaunchError, checkResponse, asFailure, capabilities } from './launch.ts';
@@ -229,13 +229,7 @@ export async function loadEpoch(
       progress(14);
       let mesh: WorldData['mesh'] | undefined;
       const relight = activeIn(scene.year);
-      const needed = maps.filter(
-        (key) =>
-          (isDatedMap(key) || common.includes(key)) &&
-          !(relight && (key === 'reflection' || key === 'walls' || key === 'landlight'))
-      );
-      // Start decoding the first textures before computing the local grid.
-      // It occupies one slot while the other workers finish the last maps.
+      const needed = (relight ? summerMaps : maps).filter((key) => isDatedMap(key) || common.includes(key));
       let square: Square | undefined;
       let values: District | undefined;
       const jobs: ('geometry' | 'district' | MapName)[] = ['geometry'];
@@ -253,16 +247,19 @@ export async function loadEpoch(
           signal.throwIfAborted();
           images[key] = bitmap;
           decoded?.(key, bitmap);
+          return;
+        }
+        // Exactly the second of the two geometry jobs sees both inputs.
+        // Use its slot while the other workers decode the remaining maps.
+        if (mesh && values) {
+          signal.throwIfAborted();
+          const { heights, bounds, barriers } = scene;
+          alignWalk(scene, mesh, values);
+          square = squareFor(scene, manifest, { heights, bounds, barriers });
+          images.landlight = await image(irradiance(scene, scene.lightRect));
         }
       });
       requireData(mesh && needed.every((key) => images[key]) && (!relight || values), 'комплект');
-      if (relight) {
-        requireData(values, 'рельеф Стрелки');
-        const { heights, bounds, barriers } = scene;
-        alignWalk(scene, mesh, values);
-        square = squareFor(scene, manifest, { heights, bounds, barriers });
-        images.landlight = await image(irradiance(scene, scene.lightRect));
-      }
       requireData(
         images.cover &&
           images.landlight &&

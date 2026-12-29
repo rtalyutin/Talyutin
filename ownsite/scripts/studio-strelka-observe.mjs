@@ -23,7 +23,24 @@ export function inspectAtlas(world, year, placement, surface, catalogue, place, 
   delete sites['usp-19'];
   const incomplete = { ...surface };
   const kept = align(world, year, placement.slice(), incomplete, sites, place);
+  const before = placement.slice();
   const summer = align(world, year, placement, surface, catalogue.sites, place);
+  const visitors = [];
+  for (let id = 1; id <= world.meta.count; id++) {
+    const [key, , , , , , category] = place(id);
+    const i = id * 16;
+    const shown = (a) => a[i + 11] <= year && year < a[i + 15];
+    if ((category === 'navigation' && shown(before)) || key === 'firewood-1910') {
+      visitors.push({
+        id,
+        key,
+        x: before[i],
+        y: before[i + 1],
+        before: shown(before),
+        shown: shown(placement),
+      });
+    }
+  }
   const rows = attachments.map((key) => {
     const row = catalogue.sites[key]?.row ?? world.summerRows.get(key);
     const p = Array.from(placement.subarray(16 * row, 16 * row + 16));
@@ -48,6 +65,7 @@ export function inspectAtlas(world, year, placement, surface, catalogue, place, 
   });
   globalThis.atlasDraft = {
     rows,
+    visitors,
     survey: catalogue.survey,
     missing: [...(incomplete.issues?.missing ?? [])],
     kept: [...kept.keys()],

@@ -6,6 +6,7 @@ import { elevation } from '../../src/strelka/relief.ts';
 import { alignWalk } from '../../src/summer.ts';
 import { squareFor } from '../../src/square.ts';
 import { Ground } from '../../src/ground.ts';
+import { layout } from '../../src/layers.ts';
 
 const directory = new URL('../../../public/yaroslavl-walk/', import.meta.url);
 const bytes = (name: string) => readFileSync(new URL(name, directory));
@@ -21,6 +22,12 @@ export const level = (x: number, y: number) => {
   if (z == null) throw new RangeError('Outside the city');
   return z;
 };
+
+export async function activeInPlan(year: 1910 | 1911) {
+  const entry = manifest.calendar[year];
+  const plan: unknown = JSON.parse(new TextDecoder().decode(raw(entry.plan)));
+  return (await layout(plan, year, entry, manifest.zone.bounds)).active;
+}
 
 export function original() {
   const scene = readScene(object('scene.json'), 1911);

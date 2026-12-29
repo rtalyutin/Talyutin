@@ -8,11 +8,12 @@ import { renderUpdates } from './studio-updates.mjs';
 import { renderOrders } from './studio-orders.mjs';
 import { additionalSources, reviewSources } from '../yaroslavl-walk/src/strelka/plan.ts';
 import { register } from './studio-strelka-research.mjs';
+import { ledger } from './studio-strelka-ledger.mjs';
 import { districtRelief } from './studio-strelka-heights.mjs';
+import { districtAsset, summerMaps } from '../yaroslavl-walk/src/strelka/district.ts';
 import { squareRegister } from './studio-strelka.mjs';
 import {
   byYear,
-  maps,
   textureName,
   initialYear,
   publicFiles,
@@ -200,6 +201,8 @@ async function prepareWalk() {
   const edition = JSON.parse(
     await readData(paired ? input : resolve(site, 'yaroslavl-city'), 'edition.json')
   );
+  const research = await register();
+  for (const [file, body] of Object.entries(await ledger(research))) put(resolve(site, 'docs'), file, body);
   const relief = await districtRelief(
     edition,
     async (file) => {
@@ -207,12 +210,12 @@ async function prepareWalk() {
       assert.equal(sha(data), edition.assets[file], file);
       return data;
     },
-    await register(),
+    research,
     binding
   );
   const descriptor = sha(relief) + '.' + relief.length;
-  bytes.set('district.bin.gz', relief);
-  put(output, 'district.bin.gz', relief);
+  bytes.set(districtAsset, relief);
+  put(output, districtAsset, relief);
   const ultra = {};
   for (const name of ultraFiles) {
     const data = await readData(resolve(source, 'ultra'), name);
@@ -477,11 +480,13 @@ async function prepareChecks(map, release) {
     'Prata-Regular.ttf',
     edition.scene,
     edition.geometry,
-    ...maps.map((key) => textureName(initialYear, key)),
+    districtAsset,
+    ...summerMaps.map((key) => textureName(initialYear, key)),
   ]);
   const config = {
     pins,
     volumes,
+    district: { name: districtAsset, bytes: generated.get(resolve(output, districtAsset)).length },
     paint: city.paint,
     texture: walkTextureLimit,
     assets: { yaroslavl: Object.keys(map.files), 'yaroslavl-walk': Object.keys(release.files) },

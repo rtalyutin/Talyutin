@@ -278,12 +278,20 @@ import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.j
     const gap = indexData.gaps[row];
     return date[1] <= year && year < date[2] && !(gap && gap[0] <= year && year < gap[1]);
   }
+  // Catalogue dates are immutable. Once the epoch is committed its effective
+  // interval also accounts for seasonal props, replanting and moorings.
+  function omitted(row, index) {
+    if (!activeIn(years[index]) || !row) return false;
+    const positions = renderer?.epochs.find((epoch) => epoch.index === index)?.positions;
+    const i = row * 16;
+    return !!positions && positions[i + 11] === positions[i + 15] && present(row, years[index]);
+  }
+  function inFrame(row, index) {
+    return present(row, years[index]) && !omitted(row, index);
+  }
   function variantAt(id, index) {
     if (!id) return;
-    const date = years[index];
-    return variants(indexData.redirects[id] ?? id).find((row) => {
-      return present(row, date);
-    });
+    return variants(indexData.redirects[id] ?? id).find((row) => inFrame(row, index));
   }
   function includeSurvey(extra, houses) {
     if (!edition.city || edition.count + extra.length !== edition.city.count)
@@ -1078,18 +1086,20 @@ void main(){
       const ok = await currentCity.inspect(id, index);
       if (token !== storyEpoch || !story.open) return;
       if (!ok) throw new Error('Cannot display this date');
-      button('city-focus').disabled = false;
+      const hidden = omitted(id, index);
+      button('city-focus').disabled = hidden;
       const target2 = mapIndex(place(id), index);
       element('city-focus-label').textContent =
         target2 === index ? 'Показать на 3D-карте' : `Показать на 3D-карте · ${years[target2]} год`;
       if (shownId !== id || shownSummer !== activeIn(date) || inspector.study !== studyFor(id, index)) describe(id, index);
-      element('order-action').hidden = !relative || !reconstructionKey(edition, indexData, id);
+      element('order-action').hidden = hidden || !relative || !reconstructionKey(edition, indexData, id);
       inspecting = id;
       storyIndex = index;
       setLabel(button('share'), 'Скопировать ссылку');
       element('share-state').textContent = '';
       address(objectURL());
-      if (relative) element('visibility').textContent = `${date} год · объект на 3D-карте`;
+      if (hidden) element('visibility').textContent = 'В летнем виде 1911 года этот объект не показан.';
+      else if (relative) element('visibility').textContent = `${date} год · объект на 3D-карте`;
       else {
         const group = variants(id);
         const earlier = date < place(group[0])[1];
@@ -1572,7 +1582,7 @@ void main(){
         }
         const p = data.objects[id];
         if (!p) return;
-        if (currentFilter === 'frame' && !present(id, years[index])) return;
+        if (currentFilter === 'frame' && !inFrame(id, index)) return;
         if (number && id !== (data.redirects[number] ?? number)) return;
         if (!number && tokens.length) {
           const haystack = corpus(id, p);
@@ -5161,9 +5171,9 @@ void main(){
         ...screen,
         active: next.active,
         layout: next.layout,
-        selected: next.selected,
+        selected: indices.every((index) => omitted(next.selected, index)) ? 0 : next.selected,
       };
-      if (next.focus) focusModel(next.selected);
+      if (next.focus && screen.selected) focusModel(screen.selected);
       else if (!same) streets = void 0;
       let airborne = false;
       const before = [screen.view.x, screen.view.y];

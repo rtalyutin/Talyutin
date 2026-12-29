@@ -1,4 +1,4 @@
-import { requireData, validBarrier, type Barrier } from '../contract.ts';
+import { maps, requireData, validBarrier, type Barrier } from '../contract.ts';
 import { json, checked, bounded, expand } from '../binary.ts';
 import { asFailure, checkResponse, LaunchError } from '../launch.ts';
 import { pavingBytes } from './paving.ts';
@@ -145,8 +145,13 @@ export function readDistrict(raw: ArrayBuffer): District {
   };
 }
 
-const asset = 'district.bin.gz';
+export const districtAsset = 'district.bin.gz';
+// Lighting and reflections are rebuilt from the corrected geometry.
+export const summerMaps = maps.filter(
+  (key) => key !== 'walls' && key !== 'reflection' && key !== 'landlight'
+);
 export async function district(signal: AbortSignal) {
+  const asset = districtAsset;
   // The same versioned object is referenced from both release pages.
   // Never reuse a successful entry after a release or a WebGL restart.
   const source = document.querySelector<HTMLMetaElement>('meta[name="strelka-1911"]')?.content;

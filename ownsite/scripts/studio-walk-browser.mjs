@@ -784,6 +784,9 @@ test(
       );
       assert.ok(resources.every((url) => /^[0-9a-f]{16}$/.test(url.searchParams.get('v'))));
       const scene = home ? ['mesh.bin.gz', 'scene.json'] : expectedLayers(1010);
+      assert.equal(resources.filter((url) => url.pathname.endsWith('/district.bin.gz')).length, home ? 1 : 0);
+      if (home)
+        assert(!resources.some((url) => /\/(?:walls|reflection|landlight)\.webp$/.test(url.pathname)));
       const chosen = resources.filter((url) => /\/(?:cal-|mesh\.bin|scene\.json)/.test(url.pathname));
       assert.deepEqual(chosen.map((url) => url.pathname.split('/').pop()).sort(), [...scene].sort());
       for (const name of [
@@ -983,6 +986,8 @@ test(
     await page.click('#net');
     await page.waitForSelector('#export');
     assert.match(await page.inputValue('#out'), /OK .*PAIR/);
+    const shared = calls.filter((r) => new URL(r.url()).pathname === '/yaroslavl-walk/district.bin.gz');
+    assert.equal(shared.length, 1);
     assert.ok(calls.every((r) => r.method() === 'GET' && r.url().startsWith(origin + '/yaroslavl')));
     await page.route('**/yaroslavl', () => {}, { times: 1 });
     await page.click('#net');

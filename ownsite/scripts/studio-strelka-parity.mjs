@@ -34,7 +34,24 @@ function ringsMatch(a, b) {
   return a.every(([x, y], i) => Math.hypot(x - b[i][0], y + b[i][1]) < epsilon);
 }
 
-export function parity(snapshot, { scene, mesh, square, ground }, rails) {
+function checkVessels(visitors, catalogue) {
+  const wood = visitors.filter((v) => v.key === 'firewood-1910');
+  assert.equal(wood.length, 1);
+  assert(!wood[0].before && !wood[0].shown);
+  const vessels = visitors.filter((v) => v.before);
+  assert.equal(vessels.length, 19);
+  assert.equal(vessels.filter((v) => !v.shown).length, 13);
+  for (const { id, x, y, shown } of vessels)
+    assert.equal(shown, x < 380 || x > 1650 || y < -1120 || y > 275, 'Unexpected mooring ' + id);
+  assert.deepEqual(
+    catalogue,
+    visitors.map(({ id, shown }) => ({ id, shown })),
+    'T04/T35: selection must follow the actual 1911 scene'
+  );
+}
+
+export function parity(snapshot, { scene, mesh, square, ground }, rails, catalogue) {
+  checkVessels(snapshot.visitors, catalogue);
   const fence = scene.draws.find((d) => d.distant?.key === 'volga-rail');
   assert.equal(rails.length, 4);
   for (const { x, y, heading, runs } of rails) {

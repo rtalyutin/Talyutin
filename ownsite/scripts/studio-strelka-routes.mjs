@@ -29,6 +29,7 @@ async function atlas() {
   const hook = `globalThis.exercise = (routes,sights,saveTrace) => ({
  ...throughAtlas(routes,{streets,place,footSpeed,clearance},saveTrace),
  rails:railRanges(renderer,screen),
+ catalogue:globalThis.atlasDraft.visitors.map(({id})=>({id,shown:variantAt(id,streets.epochs[0].index)===id})),
  issues: [...(streets.epochs[0].surface.issues?.missing??[])],
  forms:[...streets.epochs[0].summer.keys()],
  stops:sights.map(({key,view:[x,y]})=>[key,streets.walkable(x,y)]),
@@ -84,7 +85,7 @@ async function atlas() {
 const { city, snapshot } = await atlas();
 const area = assembled();
 const { scene, ground } = area;
-const records = parity(snapshot, area, city.rails);
+const records = parity(snapshot, area, city.rails, city.catalogue);
 const walk = throughWalk(
   routes,
   { World, scene, ground, pace, runPace, maxDelta, radius, eyeHeight, level },

@@ -110,14 +110,29 @@ async function checkPage() {
   }
 }
 
+function headingIds(tokens) {
+  return new Set(
+    tokens
+      .filter((token) => token.type === 'heading')
+      .map((heading) =>
+        heading.text
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}_ -]/gu, '')
+          .replaceAll(' ', '-')
+      )
+  );
+}
+
 async function checkDocumentation() {
   const docs = (await readdir(resolve(root, 'docs'), { recursive: true }))
     .filter((path) => path.endsWith('.md'))
     .map((path) => resolve(root, 'docs', path));
   const links = [];
+  const headings = new Map();
   let examples = 0;
   for (const file of [resolve(root, '../README.md'), resolve(root, 'README.md'), ...docs]) {
     const tokens = marked.lexer(await readFile(file, 'utf8'));
+    headings.set(file, headingIds(tokens));
     const titles = tokens.filter((token) => token.type === 'heading' && token.depth === 1);
     assert.equal(titles.length, 1, file);
     marked.walkTokens(tokens, (token) => {
@@ -147,16 +162,8 @@ async function checkDocumentation() {
   for (const { target, fragment, file } of links) {
     await stat(target);
     if (!fragment) continue;
-    const tokens = marked.lexer(await readFile(target, 'utf8'));
-    const ids = tokens
-      .filter((token) => token.type === 'heading')
-      .map((heading) =>
-        heading.text
-          .toLowerCase()
-          .replace(/[^\p{L}\p{N}_ -]/gu, '')
-          .replaceAll(' ', '-')
-      );
-    assert.ok(ids.includes(fragment), file + ': unknown #' + fragment);
+    if (!headings.has(target)) headings.set(target, headingIds(marked.lexer(await readFile(target, 'utf8'))));
+    assert.ok(headings.get(target).has(fragment), file + ': unknown #' + fragment);
   }
   console.log(
     `Verified studio HTML, ${docs.length + 2} documents, ${links.length} local links and ${examples} brief example(s).`
