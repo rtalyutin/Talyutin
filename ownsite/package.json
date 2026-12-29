@@ -27,6 +27,8 @@
     "walk:cards": "node scripts/studio-walk-cards.mjs && npm run walk:build",
     "walk:bench": "node --experimental-strip-types scripts/studio-walk-benchmark.mjs",
     "strelka:routes": "node --experimental-strip-types scripts/studio-strelka-routes.mjs",
+    "strelka:views": "node --experimental-strip-types scripts/studio-strelka-views.mjs",
+    "strelka:history": "node --experimental-strip-types scripts/studio-strelka-history.mjs",
     "strelka:bench": "node --experimental-strip-types scripts/studio-strelka-benchmark.mjs",
     "walk:preview": "npm run lint && npm run walk:check && node test/studio-yaroslavl.test.mjs --base-preview && node --test test/studio-walk.test.mjs && node scripts/studio-docs.mjs && node --test scripts/studio-walk-browser.mjs",
     "walk:check": "node scripts/studio-strelka-research.mjs && tsc -p yaroslavl-walk && prettier --check yaroslavl-walk/spec && node --experimental-strip-types scripts/yaroslavl-walk.mjs && node --experimental-strip-types --test yaroslavl-walk/spec/*.ts"
