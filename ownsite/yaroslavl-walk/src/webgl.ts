@@ -7,6 +7,7 @@ import {
   type Box,
   type Draw,
   type EpochData,
+  featured,
   isDatedMap,
   type MapName,
   maps,
@@ -90,6 +91,7 @@ export function webgl(
   // texture setup callback pins the complete YW01 buffer after upload.
   const { mesh, images, scene, square } = world;
   const dated = !!scene.probe;
+  const baked = dated && featured(scene.year);
   const coarse = matchMedia('(pointer:coarse)').matches;
   const release: Array<() => void> = [];
   const gate = frameGate(gl);
@@ -128,7 +130,7 @@ export function webgl(
     attribute(2, mesh.paint, 4, gl.UNSIGNED_BYTE, true);
     attribute(3, mesh.uv, 2, gl.UNSIGNED_SHORT, true);
     const instances = upload(gl.ARRAY_BUFFER, mesh.instances);
-    const columns = dated ? 4 : 2;
+    const columns = dated && !baked ? 4 : 2;
     const stride = columns * 16;
     let offset = -1;
     function moveBase(draw: Draw) {
@@ -255,6 +257,7 @@ export function webgl(
       gl.uniform3fv(loc('sun'), scene.sun);
       gl.uniform4fv(loc('lightRect'), scene.lightRect);
       gl.uniform1i(loc('landlightTex'), maps.indexOf('landlight'));
+      gl.uniform1i(loc('wallsTex'), maps.indexOf('walls'));
       const eye = loc('eye'),
         clip = loc('clip');
       // Frustum rejection runs for every near clump, thousands per frame.
@@ -289,9 +292,9 @@ export function webgl(
       };
       const stages = (['mirror', ...passes] as const).map((pass) => ({
         pass,
-        ready: prepare(pass, shader(pass, softwareSampling, dated, coarse, detail, park, !!field)),
+        ready: prepare(pass, shader(pass, softwareSampling, dated, coarse, detail, park, !!field, baked)),
       }));
-      const ground = dressing && prepare('square', squareShader(detail));
+      const ground = dressing && prepare('square', squareShader(detail, dated));
       return () => {
         const steps = stages.map(({ pass, ready }) => {
           const program = ready();
@@ -416,7 +419,11 @@ export function webgl(
     gl.frontFace(gl.CCW);
     gl.disable(gl.BLEND);
     gl.clearColor(0, 0, 0, 0);
-    if (dated) daylight(gl, scene, bindings, projectCover(scene.cover), coarse, submit);
+    if (dated) {
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, instances);
+      daylight(gl, scene, bindings, projectCover(scene.cover), coarse, submit);
+    }
     function finish() {
       gl.finish();
       const error = gl.getError();

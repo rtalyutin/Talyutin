@@ -1,5 +1,8 @@
-import { rows, lantern, doorstep, type Point } from './plan.ts';
-import { attachment, bracket } from './fixtures.ts';
+import { rows, lantern, doorstep, postRadius, type Point } from './plan.ts';
+import { atLyceum, lyceum, northLamp } from './alignment.ts';
+import { entrance } from './lyceum.ts';
+import { attachment, bracket, cap } from './fixtures.ts';
+import size from './dimensions.json' with { type: 'json' };
 import type { Site, Stem } from './field.ts';
 import type { Vec } from './geometry.ts';
 import portico from './portico.json' with { type: 'json' };
@@ -22,15 +25,16 @@ export function instance(point: Vec, yaw: number, size: Vec = [1, 1, 1], tint = 
   return { point, yaw, size, tint, pitch };
 }
 
-function span(a: Vec, b: Vec, yaw: number): Span {
+const postHeight = size['T17.03'] / cap;
+function span(a: Vec, b: Vec, yaw: number, index: number): Span {
   const dx = b[0] - a[0],
     dy = b[1] - a[1],
     length = Math.hypot(dx, dy);
-  const sag = Math.min(0.48, 0.122 * length);
+  const sag = size['T17.04'] + 0.012 * Math.sin(index * 2.4);
   const at = (t: number): Vec => [
     a[0] + t * dx,
     a[1] + t * dy,
-    a[2] + attachment + (b[2] - a[2]) * t - 4 * sag * t * (1 - t),
+    a[2] + attachment * postHeight + (b[2] - a[2]) * t - 4 * sag * t * (1 - t),
   ];
   function run(n: number, hollow: boolean) {
     const links: Placement[] = [];
@@ -69,11 +73,13 @@ export function furniture(level: Site['level'], includePortico = false) {
         y = a[1] + ((b[1] - a[1]) * j) / n;
       const point = base(level, [x, y]);
       const scale = linked ? 1 : 0.73;
-      posts.push(instance(point, yaw, [scale, scale, scale], 0.91 + (0.12 * ((j * 7) % 11)) / 10));
-      if (linked && previous) spans.push(span(previous, point, yaw));
+      posts.push(
+        instance(point, yaw, [scale, scale, linked ? postHeight : scale], 0.91 + (0.12 * ((j * 7) % 11)) / 10)
+      );
+      if (linked && previous) spans.push(span(previous, point, yaw, j - 1));
       previous = point;
       feet.push([x, y, 0.17 * scale]);
-      if (!linked) barriers.push({ host: 'school', edge: [x, y, x, y, 0.16 * scale] });
+      if (!linked) barriers.push({ host: 'school', edge: [x, y, x, y, postRadius] });
     }
     if (linked) barriers.push({ host: 'cathedral', edge: [...a, ...b, 0.16] });
   }
@@ -94,20 +100,36 @@ export function furniture(level: Site['level'], includePortico = false) {
     portal.point[0] - depth * c - width * s,
     portal.point[1] - depth * s + width * c,
   ];
-  // Three shallow steps on the model of a closed building. Reserve their
+  // Five shallow steps on the model of a closed building. Reserve their
   // complete footprint so the existing street solver cannot clip the risers.
-  const steps = [at(-1.72, 0), at(-1.72, 1.48), at(1.72, 1.48), at(1.72, 0)];
+  const depth = size['T16.09'];
+  const steps = [at(-1.72, 0), at(-1.72, depth), at(1.72, depth), at(1.72, 0)];
   // A single thick segment fills the landing too. Edge-only barriers would
   // allow a saved camera or a year change to land inside the middle tread.
-  const half = 1.48 / 2;
+  const half = depth / 2;
   barriers.push({ host: 'cathedral', edge: [...at(-1.72 + half, half), ...at(1.72 - half, half), half] });
   // The atlas already has the lyceum light in the historic street layer.
   const [u, v] = portico.lamp;
-  const lamp = includePortico ? instance(base(level, [u, v]), 0.33) : undefined;
-  if (lamp) {
-    feet.push([u, v, 0.18]);
-    barriers.push({ host: 'school', edge: [u, v, u, v, 0.15] });
+  function localLight([a, b]: Point) {
+    if (!includePortico) return;
+    feet.push([a, b, 0.18]);
+    barriers.push({ host: 'school', edge: [a, b, a, b, 0.15] });
+    return instance(base(level, [a, b]), 0.33, [1, 1, size['T14.09'] / 4.032]);
   }
-  return { posts, spans, pole, portal, steps, emitter, feet, barriers, lamp };
+  const lamp = localLight([u, v]),
+    opposite = localLight(northLamp);
+  const landing = base(level, atLyceum(0, entrance.back));
+  const door = instance([lyceum.east, lyceum.north, landing[2]], lyceum.angle);
+  const r = entrance.depth / 2,
+    halfSpan = entrance.halfWidth - r;
+  const lip = entrance.back + r;
+  barriers.push({ host: 'school', edge: [...atLyceum(-halfSpan, lip), ...atLyceum(halfSpan, lip), r] });
+  const treads = [
+    atLyceum(-entrance.halfWidth, entrance.back),
+    atLyceum(entrance.halfWidth, entrance.back),
+    atLyceum(entrance.halfWidth, lip + r),
+    atLyceum(-entrance.halfWidth, lip + r),
+  ];
+  return { posts, spans, pole, portal, steps, emitter, feet, barriers, lamp, opposite, door, treads };
 }
 export type Furniture = ReturnType<typeof furniture>;

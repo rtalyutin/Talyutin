@@ -167,7 +167,7 @@ test('the square bookmark, every old stop and the active approaches admit a walk
         dz = -b - at.z;
       const steps = Math.ceil(Math.hypot(dx, dz) / 0.21);
       const end = i === points.length - 1;
-      const stopShort = end ? ({ cathedral: 2, through: 1.4, carriage: 0.95, entrance: 0.4 }[id] ?? 0) : 0;
+      const stopShort = end ? ({ cathedral: 0.45, through: 1.4, carriage: 0.95, entrance: 0.4 }[id] ?? 0) : 0;
       for (let j = 0; j < steps - Math.ceil(stopShort / 0.21); j++) {
         const next = ground.move(at, dx / steps, dz / steps);
         assert.equal(next.limit, null, `${id} at ${at.x}, ${at.z} blocked by ${next.object}`);
@@ -378,4 +378,26 @@ test('every mesh has non-degenerate triangles, finite local coordinates and unit
       assert.ok(Math.abs(Math.hypot(data[i + 3], data[i + 4], data[i + 5]) - 1) < 1e-6);
     }
   }
+});
+
+test('T17 shows the five documented spans on six supports and keeps an open end', () => {
+  assert.equal(fixtures.spans.length, 5);
+  const links = rows.filter((q) => q.linked);
+  assert.equal(links.length, 1);
+  const { a, b } = links[0];
+  const distance = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  assert.ok(Math.abs(distance / 5 - 4.017) < 1e-5);
+  for (const near of [true, false]) {
+    const shape = bollard(near).data;
+    let top = -Infinity;
+    for (let i = 2; i < shape.length; i += stride) top = Math.max(top, shape[i]);
+    assert.ok(Math.abs(top * fixtures.posts[0].size[2] - 0.75) < 1e-5);
+  }
+  for (const span of fixtures.spans) {
+    const [x, y, z] = span.centre;
+    assert.ok(Math.abs(z - terrain.level(x, y)! - 0.344) < 0.04);
+  }
+  const x = b[0] + (b[0] - a[0]) / distance,
+    y = b[1] + (b[1] - a[1]) / distance;
+  assert.ok(ground.safe(x, -y));
 });

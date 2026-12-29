@@ -1,3 +1,6 @@
+import { atLyceum } from './alignment.ts';
+import size from './dimensions.json' with { type: 'json' };
+
 // Y3D1 local east/north metres. This is a summer interpretation of one
 // calendar entry. Dates of the evidence are distinct from the display interval.
 export type Point = readonly [east: number, north: number];
@@ -220,9 +223,10 @@ export const zones: Zone[] = [
       [661, -255.6],
       [681, -264.8],
       [693, -270],
-      [705.3, -275.7],
+      // The round end of this strip stops 0.26 m before the first riser.
+      [701.54, -273.94],
     ],
-    3.25
+    size['T18.02']
   ),
   zone(
     'carriage',
@@ -238,7 +242,7 @@ export const zones: Zone[] = [
       [686.3, -297.6],
       [687.8, -306.1],
     ],
-    4.95
+    size['T18.03']
   ),
   zone(
     'crossing',
@@ -330,36 +334,30 @@ export const zones: Zone[] = [
   ),
 ];
 
-// One break on the axis to the western door, another in front of the
-// portico. The lyceum views do not establish chains on the short posts.
+// Retain the eastern end and bearing of chain-road. W15 resolves only
+// five complete spans. Do not extrapolate around the other approaches.
+const run = size['T17.01'] * size['T17.02'];
+const bearing = Math.atan2(-18.8, 35.5);
 const chains: Evidence = {
-  confidence: 'B',
+  confidence: 'A',
   sources: ['sobor67', 'sobor68', 'yw165'],
-  note: 'На видах с площади различимы провисающие цепи. Количество столбиков, шаг и разрыв прохода условны.',
+  note: 'Видны пять провисов между шестью опорами. Положение концов, высота и величина провиса приблизительны.',
 };
 const markers: Evidence = {
   confidence: 'B',
   sources: ['pv209403', 'pv663881', 'prokudin'],
   note: 'Светлые столбики вдоль портика. Разрыв у входа и расстояния приблизительны. Цепь не показана.',
 };
+export const postRadius = 0.16 * 0.73;
+const opening = size['T14.07'] / 2 + postRadius;
 export const rows = [
   {
     id: 'chain-road',
     ...interval,
     ...chains,
-    a: [641, -262.86],
+    a: [676.5 - run * Math.cos(bearing), -281.66 - run * Math.sin(bearing)],
     b: [676.5, -281.66],
-    spans: 10,
-    linked: true,
-  },
-  { id: 'chain-north', ...interval, ...chains, a: [663, -244], b: [678.3, -260.2], spans: 6, linked: true },
-  {
-    id: 'chain-south',
-    ...interval,
-    ...chains,
-    a: [685.2, -269.6],
-    b: [694.4, -286.5],
-    spans: 5,
+    spans: size['T17.01'],
     linked: true,
   },
   {
@@ -367,7 +365,7 @@ export const rows = [
     ...interval,
     ...markers,
     a: [732.98, -322.05],
-    b: [740.45, -310.15],
+    b: atLyceum(-opening, 16.65),
     spans: 6,
     linked: false,
   },
@@ -375,7 +373,7 @@ export const rows = [
     id: 'portico-north',
     ...interval,
     ...markers,
-    a: [743.05, -306.03],
+    a: atLyceum(opening, 16.65),
     b: [749.48, -295.8],
     spans: 5,
     linked: false,

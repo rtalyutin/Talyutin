@@ -1,5 +1,5 @@
 import { distanceSquared } from './camera.ts';
-import { type Draw, maps, type Scene, type Vec3 } from './contract.ts';
+import { type Draw, featured, maps, type Scene, type Vec3 } from './contract.ts';
 import { pipeline } from './pipeline.ts';
 import { captureShader } from './shaders.ts';
 import { placementGLSL, type GroundModels } from './strelka/render.ts';
@@ -85,7 +85,11 @@ export function daylight(
   const z = gl.createRenderbuffer();
   const programs: WebGLProgram[] = [];
   function prepare(depth: boolean) {
-    const program = pipeline(gl, depth ? 'солнечный свет' : 'отражения', captureShader(depth));
+    const program = pipeline(
+      gl,
+      depth ? 'солнечный свет' : 'отражения',
+      captureShader(depth, featured(scene.year))
+    );
     programs.push(program);
     gl.useProgram(program);
     const at = (name: string) => gl.getUniformLocation(program, name);

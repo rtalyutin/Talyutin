@@ -46,7 +46,7 @@ export function squareFor(scene: Scene, manifest: Manifest) {
   if (!Object.values(owners).every((id) => scene.barriers.some((b) => b.id === id))) return;
   const level = (x: number, y: number) => groundLevel(scene.heights, x, -y);
   const fixtures = furniture(level, true);
-  const site: Site = { level, stems: [], walls: [fixtures.steps], ways: [], verge: [] };
+  const site: Site = { level, stems: [], walls: [fixtures.steps, fixtures.treads], ways: [], verge: [] };
   for (const item of scene.barriers) {
     if ('circle' in item) {
       const [x, z, r] = item.circle;

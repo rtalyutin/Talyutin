@@ -3,6 +3,10 @@ import { StreetLayer } from './street-light.js';
 import { footprint, streetField, surfaces } from './streets.js';
 import { species } from './tree-model.js';
 import { activeIn, stop } from '../yaroslavl-walk/src/strelka/plan.ts';
+import { lyceumColumns } from '../yaroslavl-walk/src/strelka/lyceum.ts';
+import { replacements } from '../yaroslavl-walk/src/strelka/structures.ts';
+import { stride, surface } from '../yaroslavl-walk/src/strelka/geometry.ts';
+import { belfry, belfryHeight, belfrySource, support } from '../yaroslavl-walk/src/strelka/alignment.ts';
 import { extent, groundField, sampleIndex } from '../yaroslavl-walk/src/strelka/field.ts';
 import { surfaceTexture } from '../yaroslavl-walk/src/strelka/material.ts';
 import { furniture } from '../yaroslavl-walk/src/strelka/furniture.ts';
@@ -12,6 +16,97 @@ import {
   finishGLSL,
   finishInputs,
 } from '../yaroslavl-walk/src/strelka/render.ts';
+
+// The general-purpose YAR1 simplifier rounds every pair of shafts onto a
+// single cell. Retain the full building outside the colonnade. Picking,
+// obstruction and the moving level of detail all use the same local form.
+export function colonnade(original) {
+  const { data } = original;
+  const source = new Uint32Array(data.buffer, data.byteOffset, data.length);
+  const pillars = lyceumColumns().data;
+  const vertices = new Float32Array(data.length + (pillars.length / stride) * 4);
+  const words = new Uint32Array(vertices.buffer);
+  let n = 0;
+  for (let i = 0; i < data.length; i += 12) {
+    const front = Math.min(data[i + 1], data[i + 5], data[i + 9]);
+    const width = Math.max(Math.abs(data[i]), Math.abs(data[i + 4]), Math.abs(data[i + 8]));
+    const top = Math.max(data[i + 2], data[i + 6], data[i + 10]);
+    if (front > 11.28 && width < 12.5 && top < 12.9) continue;
+    words.set(source.subarray(i, i + 12), n);
+    n += 12;
+  }
+  for (let i = 0; i < pillars.length; i += stride) {
+    vertices[n++] = pillars[i];
+    vertices[n++] = pillars[i + 1];
+    vertices[n++] = pillars[i + 2];
+    words[n++] = 0x03dae8eb;
+  }
+  return { ...original, data: vertices.subarray(0, n) };
+}
+
+export function facade({ data }) {
+  const packed = new Float32Array((data.length / stride) * 4);
+  const bytes = new Uint8ClampedArray(packed.buffer);
+  let radius = 0,
+    top = -Infinity,
+    bottom = Infinity;
+  for (let i = 0, k = 0; i < data.length; i += stride, k += 4) {
+    const x = data[i],
+      y = data[i + 1],
+      z = data[i + 2];
+    packed[k] = x;
+    packed[k + 1] = y;
+    packed[k + 2] = z;
+    radius = Math.max(radius, x * x + y * y + z * z);
+    top = Math.max(z, top);
+    bottom = Math.min(z, bottom);
+    for (let j = 0; j < 3; j++) bytes[k * 4 + 12 + j] = data[i + 6 + j] * 255;
+    const finish = data[i + 9];
+    bytes[k * 4 + 15] =
+      finish === surface.iron ? 2 : finish === surface.wood ? 3 : finish === surface.glass ? 5 : 1;
+  }
+  return { data: packed, radius: Math.sqrt(radius), top, bottom, complete: true };
+}
+
+// Only epoch-local positions are mutable. The city catalogue and its
+// shared era surface remain valid for the other side of a comparison.
+export function alignAtlas(world, year, positions, surface, sites, place) {
+  if (!activeIn(year)) return;
+  for (const key of ['usp-19', 'bell-19']) {
+    const row = sites[key]?.row;
+    const k = row * 16;
+    if (!row || place(row)[0] !== key || !(positions[k + 11] <= year && year < positions[k + 15])) return;
+  }
+  const i = sites['bell-19'].row * 16;
+  const body = world.forms.get('bell-19');
+  if (!body || Math.hypot(positions[i] - belfrySource[0], positions[i + 1] - belfrySource[1]) > 0.01) {
+    throw new Error('Изменилась привязка колокольни.');
+  }
+  const rise = belfryHeight / (body.top - body.bottom);
+  positions[i] = belfry[0];
+  positions[i + 1] = belfry[1];
+  positions[i + 2] = support(surface.level, belfry) - body.bottom * rise;
+  positions[i + 6] = rise;
+  const key = 'demidov-law';
+  const k = sites[key]?.row * 16;
+  const forms = new Map();
+  if (positions[k + 11] <= year && year < positions[k + 15] && world.forms.has(key))
+    forms.set(key, colonnade(world.forms.get(key)));
+  for (const [name, assemble] of replacements) {
+    const row = world.summerRows?.get(name);
+    if (!row) continue;
+    const off = row * 16;
+    if (positions[off + 11] > year || positions[off + 15] <= year) continue;
+    const structure = assemble(surface.level);
+    const [east, north] = structure.source;
+    if (Math.hypot(positions[off] - east, positions[off + 1] - north) > 0.02)
+      throw new Error('Изменилась привязка ' + name);
+    positions.set([...structure.centre, structure.floor, structure.angle, 1, 1, 1, 0, 1, 1, 1], off);
+    positions.set([1, 1, 1], off + 12);
+    forms.set(name, facade(structure));
+  }
+  return forms;
+}
 
 // Use the exact same historical poses as the trees, footprints and street
 // lighting. Survey row numbers may shift on the next import.
@@ -32,7 +127,7 @@ export function atlasSite(world, epoch, year, place) {
       sy = p[k + 5];
     const row = place(id),
       key = row[0];
-    const form = forms.get(key);
+    const form = epoch.summer?.get(key) ?? forms.get(key);
     if (!form || row[6] === 'navigation' || key === 'reed') continue;
     const r = form.radius * Math.max(sx, sy) + 5;
     if (x + r < west || y + r < south || x - r > west + width || y - r > south + height) continue;
@@ -71,7 +166,7 @@ export function cityStreets(gl, programs, world, epoch, year, place) {
   const fixtures = site && furniture(site.level);
   const city = streetField(world, epoch, year, place, fixtures?.emitter);
   if (!site) return new StreetLayer(gl, programs, epoch, city);
-  site.walls.push(fixtures.steps);
+  site.walls.push(fixtures.steps, fixtures.treads);
   const near = city.routes.filter(({ key }) =>
     ['portico', 'frontage', 'entrance', 'margin', 'green-lyceum', 'green-courtyard'].includes(key)
   );
@@ -155,9 +250,10 @@ export function cityStreets(gl, programs, world, epoch, year, place) {
     layer.barriers.push(...fixtures.barriers.map(({ edge }) => edge));
     // The solid landing blocks a descent from flight. Trace all four
     // outer edges as well so the rounded player clears the tread corners.
-    for (const [i, point] of fixtures.steps.entries()) {
-      layer.barriers.push([...point, ...fixtures.steps.at(i - 1), 0]);
-    }
+    for (const ring of [fixtures.steps, fixtures.treads])
+      for (const [i, point] of ring.entries()) {
+        layer.barriers.push([...point, ...ring.at(i - 1), 0]);
+      }
     return layer;
   } catch (error) {
     dispose();

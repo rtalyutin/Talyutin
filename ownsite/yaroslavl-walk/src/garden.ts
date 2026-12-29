@@ -75,7 +75,8 @@ export function gardenRenderer(
     right = loc('rightLeg');
   const shadow = allocate(gl.createFramebuffer(), (f) => gl.deleteFramebuffer(f));
   const mask = allocate(gl.createTexture(), (t) => gl.deleteTexture(t));
-  const unit = maps.indexOf('walls'); // Masonry is finished by the land pass.
+  // The terrain needs the depth texture. Only masonry reads the reflection.
+  const unit = maps.indexOf('reflection');
   const extent = coarse ? 256 : 512;
   const tile = extent / 2;
   gl.activeTexture(gl.TEXTURE0 + unit);

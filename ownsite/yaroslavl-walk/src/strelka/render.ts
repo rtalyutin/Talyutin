@@ -1,4 +1,5 @@
 import { type Field, type Terrain, extent } from './field.ts';
+import { lyceumDoor } from './lyceum.ts';
 import { chainLink, cable, bollard, hangingLight, westPortal, porticoLight } from './fixtures.ts';
 import { bunch, fallenLeaf, gravel, root, rosette, twig } from './flora.ts';
 import { type Furniture, type Placement } from './furniture.ts';
@@ -23,6 +24,8 @@ const models = {
   twig,
   root,
   lamp: porticoLight,
+  lyceum: () => lyceumDoor(true),
+  lyceumFar: () => lyceumDoor(false),
 };
 type Model = keyof typeof models;
 export interface Frustum {
@@ -269,6 +272,8 @@ export class GroundModels {
     const { posts, pole, portal, spans, lamp } = this.fixtures;
     this.push('poleFar', pole);
     if (lamp) this.push('lamp', lamp);
+    if (this.fixtures.opposite) this.push('lamp', this.fixtures.opposite);
+    this.push('lyceumFar', this.fixtures.door);
     this.push('portalFar', portal);
     for (const post of posts) this.push('postFar', post);
     if (cables) for (const span of spans) for (const link of span.line) this.push('cable', link);
@@ -287,6 +292,11 @@ export class GroundModels {
     };
     place(pole, 'pole', 'poleFar', 3.65);
     if (this.fixtures.lamp) place(this.fixtures.lamp, 'lamp', 'lamp', 2.45);
+    if (this.fixtures.opposite) place(this.fixtures.opposite, 'lamp', 'lamp', 2.45);
+    const door = this.fixtures.door;
+    const [u, v, h] = door.point;
+    if (view.visible(u, v, h + 7, 19) && Math.hypot(u - x, v - y) < 148)
+      this.push(Math.hypot(u - x, v - y) < 88 ? 'lyceum' : 'lyceumFar', door);
     place(portal, 'portal', 'portalFar', 3.2);
     for (const post of posts) place(post, 'post', 'postFar', 0.65);
     for (const span of spans) {

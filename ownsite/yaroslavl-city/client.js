@@ -4,7 +4,8 @@ import { Trees, treeStand } from './trees.js';
 import { species } from './tree-model.js';
 import { treePortrait } from './tree-portrait.js';
 import { lightGLSL, streetPrograms } from './street-light.js';
-import { cityStreets } from './strelka.js';
+import { replacements } from '../yaroslavl-walk/src/strelka/structures.ts';
+import { alignAtlas, cityStreets } from './strelka.js';
 import { groundGLSL } from '../yaroslavl-walk/src/strelka/material.ts';
 import { streetGLSL } from './street-materials.js';
 import { reviewSources } from '../yaroslavl-walk/src/strelka/plan.ts';
@@ -1904,7 +1905,7 @@ void main(){
       requireData(item2);
       // Welding changes the vertices, but preserves this index interval in both
       // the survey shell and the streamed tile. No duplicate tile or new public id.
-      if ((id === sobinovaRow && model === sobinovaKey) || (id === plazaRow && model === plazaKey)) {
+      if ((id === sobinovaRow && model === sobinovaKey) || (id === plazaRow && model === plazaKey) || replacements.has(model)) {
         (data.facades ??= []).push({ id, start: p / 5, end: p / 5 + item2.data.length / 4 });
       }
       for (let j = 0; j < item2.data.length; j += 4) {
@@ -1932,6 +1933,10 @@ void main(){
       const models = /* @__PURE__ */ new Map();
       for (let id = 1; id <= meta.count; id++) {
         const key = id > edition.count ? plan2.extra[id - edition.count - 1][0] : place(id)[0];
+        if (replacements.has(key)) {
+          requireData(!this.summerRows.has(key));
+          this.summerRows.set(key, id);
+        }
         if (!this.forms.has(key)) {
           requireData(Object.hasOwn(sources2, key));
           this.forms.set(key, form(binary(sources2[key]), this.palette));
@@ -1971,6 +1976,7 @@ void main(){
     fields;
     base;
     groups = [];
+    summerRows = new Map();
     forms = /* @__PURE__ */ new Map();
     tiles;
     palette = /* @__PURE__ */ new Map();
@@ -2049,11 +2055,12 @@ void main(){
       }
       if (december) clearEventSpace(positions, place, december.clearings);
       park?.apply(positions, surface2);
+      const summer = alignAtlas(this, years[index], positions, surface2, edition.sites, place);
       let forest;
       if (years[index] < 2026) {
         // Use the same dated, transformed building triangles as the walk.
         // This temporary index excludes the vegetation being tested.
-        const sites = new Footprints(this, { index, positions, surface: surface2, park }, undefined, true);
+        const sites = new Footprints(this, { index, positions, surface: surface2, park, summer }, undefined, true);
         const identify = park ? (id) => place(park.publicId(id)) : place;
         forest = treeStand(park ?? this, years[index], gardens, positions, surface2, identify, sites);
       }
@@ -2065,6 +2072,7 @@ void main(){
         blend,
         positions,
         gardens,
+        summer,
         park,
         gardenKey: gardens.join('/') + (park ? '/vlas-modern' : ''),
         december,
@@ -3354,14 +3362,17 @@ void main(){
         let offset = 0;
         // The shell and the streamed tile can contain both facades. Preserve
         // all intervening indices, including for comparison and picking.
-        if (year >= 2020 && batch.facades) {
+        if ((year >= 2020 || epoch2.summer) && batch.facades) {
           for (const { id, start, end } of batch.facades) {
-            if (!Number.isFinite(distance(id, id === plazaRow ? 42 : 17))) continue;
+            const model = place(id)[0];
+            const local = epoch2.summer?.get(model);
+            if (!(local || (year >= 2020 && (id === plazaRow || id === sobinovaRow)))) continue;
+            if (!Number.isFinite(distance(id, local?.radius ?? (id === plazaRow ? 42 : 17)))) continue;
             if (start > offset) objects.push({ batch, start: offset, length: start - offset });
             const festive = id === sobinovaRow && Boolean(epoch2.december);
-            const key = festive ? 'sobinova-winter' : id;
+            const key = local ? model : festive ? 'sobinova-winter' : id;
             if (!this.facades.has(key)) {
-              const mesh = id === plazaRow ? plazaMesh(id) : sobinovaMesh(id, festive);
+              const mesh = local ? joinForms(epoch2.summer, [id]) : id === plazaRow ? plazaMesh(id) : sobinovaMesh(id, festive);
               this.facades.set(key, new Batch(this.gl, mesh));
             }
             objects.push({ batch: this.facades.get(key) });
@@ -3382,8 +3393,12 @@ void main(){
             )
           );
         }
-        const base = dormant ? this.bare.get(key)[0] : this.base.get(key);
-        const overview = dormant ? this.bare.get(key)[1] : this.overview.get(key);
+        const local = epoch2.summer?.get(key);
+        if (local && !this.facades.has(key)) {
+          this.facades.set(key, new Batch(this.gl, local.data, this.instances));
+        }
+        const base = local ? this.facades.get(key) : dormant ? this.bare.get(key)[0] : this.base.get(key);
+        const overview = local ? void 0 : dormant ? this.bare.get(key)[1] : this.overview.get(key);
         if (!base) continue;
         const high = [];
         const medium = [];
@@ -3393,7 +3408,7 @@ void main(){
         const important = Object.hasOwn(edition.sites, key);
         for (const row of group.rows) {
           const p = row * 16;
-          const radius = form2.radius * Math.max(positions[p + 4], positions[p + 5], positions[p + 6]);
+          const radius = (local ?? form2).radius * Math.max(positions[p + 4], positions[p + 5], positions[p + 6]);
           const d = distance(row, radius);
           if (!Number.isFinite(d)) continue;
           if (street && !important && d > (plant ? 780 : 1150)) continue;
@@ -3401,7 +3416,7 @@ void main(){
           if (pixels < (moving2 ? (plant ? 2.4 : 1.7) : 0.7)) continue;
           if (
             !shadow &&
-            !dormant &&
+            !dormant && !local?.complete &&
             (important ? pixels > 45 : plant ? d < 29 && high.length < 4 : pixels > 90 && d < 105)
           ) {
             detail = this.ask(name, important ? pixels * 3 : plant ? 30 / d : pixels * 0.14);
@@ -4552,7 +4567,7 @@ void main(){
         const row = place(epoch2.park?.publicId(id) ?? id);
         if (row[6] === 'navigation' || row[0] === 'reed') continue;
         if (solidsOnly ? species.has(row[0]) : epoch2.forest?.omitted.has(id)) continue;
-        const mesh = world2.forms.get(row[0]);
+        const mesh = epoch2.summer?.get(row[0]) ?? world2.forms.get(row[0]);
         if (!mesh) continue;
         const radius = this.tree(row)
           ? Math.max(approachWidth, clearance + 0.23 * p[i + 4])
@@ -4595,7 +4610,7 @@ void main(){
           if (dx * dx + dy * dy < Math.max(sight, clearance + 0.23 * p[i + 4]) ** 2) return false;
           continue;
         }
-        const form2 = this.world.forms.get(row[0]);
+        const form2 = this.epoch.summer?.get(row[0]) ?? this.world.forms.get(row[0]);
         if (form2 && inside(form2, p, i, dx, dy, h - p[i + 2])) return false;
       }
       return true;

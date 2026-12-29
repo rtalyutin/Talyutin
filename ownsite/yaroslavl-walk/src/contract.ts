@@ -77,7 +77,12 @@ export const maps = [
 ] as const;
 export type MapName = (typeof maps)[number];
 export type Images = Record<MapName, ImageBitmap>;
-export type WorldData = { scene: Scene; mesh: Mesh; images: Images; square?: import('./square.ts').Square };
+export type WorldData = {
+  scene: Scene;
+  mesh: Mesh;
+  images: Omit<Images, 'walls' | 'reflection'> & Partial<Pick<Images, 'walls' | 'reflection'>>;
+  square?: import('./square.ts').Square;
+};
 export const datedMaps = ['cover', 'reflection', 'landlight', 'walls'] as const;
 export type DatedMap = (typeof datedMaps)[number];
 export type EpochData = Omit<WorldData, 'images'> & {

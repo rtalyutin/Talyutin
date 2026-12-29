@@ -40,7 +40,7 @@ layout(location=2) in vec4 tint;
 layout(location=3) in vec2 st;
 layout(location=4) in vec4 anchor;
 layout(location=5) in vec4 stretch;
-#ifdef DATED
+#if defined(DATED) && !defined(BAKED)
 layout(location=6) in vec4 facade;
 layout(location=7) in vec4 roof;
 #endif
@@ -52,7 +52,7 @@ void place(out vec3 p,out vec3 norm,out vec4 paint){
   p=point*stretch.xyz;
   norm=normalCode.xyz/127.;
   paint=vec4(tint.rgb*stretch.w,tint.a);
-#ifdef DATED
+#if defined(DATED) && !defined(BAKED)
   p.y+=p.x*facade.w;
   norm/=stretch.xyz;
   norm.x-=norm.y*facade.w;
@@ -261,7 +261,7 @@ vec3 landLight(vec2 xz){
   vec2 v=(xz-lightRect.xy)/lightRect.zw;
   vec4 light=texture(landlightTex,v);
   vec3 sampleLight=light.rgb;
-#ifdef DATED
+#if defined(DATED) && !defined(FIXTURE)
   sampleLight.r=visibility(local,normalize(n));
 #endif
 #ifdef GARDEN
@@ -690,8 +690,8 @@ export function gardenShader(coarse: boolean) {
     fragment: flags + header + fragment + gardenFragment,
   };
 }
-export function squareShader(detail: boolean) {
-  const flags = detail ? '#define DETAIL\n' : '';
+export function squareShader(detail: boolean, relit = false) {
+  const flags = (detail ? '#define DETAIL\n' : '') + (relit ? '#define DATED\n#define FIXTURE\n' : '');
   return {
     vertex:
       header +
@@ -713,7 +713,11 @@ export function squareShader(detail: boolean) {
       vec3 p=vec3(localPosition.x,localPosition.z,-localPosition.y);
       vec3 normal=normalize(vec3(localNormal.x,localNormal.z,-localNormal.y));
       vec3 delta=p-eye;
-      vec3 rgb=sq(substance())*naturalLight(normal,landLight(p.xz).rg);
+      vec2 light=landLight(p.xz).rg;
+#ifdef DATED
+      light.x=visibility(p,normal);
+#endif
+      vec3 rgb=sq(substance())*naturalLight(normal,light);
       finalColour=vec4(finishColour(air(rgb,normalize(delta),length(delta))),1.);
     }`,
   };
@@ -725,10 +729,12 @@ export function shader(
   coarse = false,
   detail = false,
   park = false,
-  square = false
+  square = false,
+  baked = false
 ) {
   const survey = square && (pass === 'land' || pass === 'meadow');
   const define =
+    (baked ? '#define BAKED\n' : '') +
     (survey ? '#define SOBORNAYA\n' : '') +
     (detail ? '#define DETAIL\n' : '') +
     (park ? '#define GARDEN\n' : '') +
@@ -756,10 +762,11 @@ export function shader(
 }
 
 /** One shared vertex transform for direct light, reflection capture and the player's view. */
-export function captureShader(depth: boolean) {
+export function captureShader(depth: boolean, baked = false) {
   return {
     vertex:
       '#define DATED\n' +
+      (baked ? '#define BAKED\n' : '') +
       header +
       attributes +
       instance +

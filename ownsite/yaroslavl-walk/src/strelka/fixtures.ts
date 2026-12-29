@@ -1,4 +1,5 @@
 import { Mesh, shade, surface, type Vec } from './geometry.ts';
+import size from './dimensions.json' with { type: 'json' };
 
 const iron: Vec = [0.135, 0.151, 0.143],
   trim: Vec = [0.269, 0.246, 0.193],
@@ -9,6 +10,7 @@ const { wood, glass } = surface;
 const metal = surface.iron;
 
 // Heights are relative to the terrain at the shaft, not to the tower.
+export const cap = 1.029;
 export const attachment = 0.815;
 export const bracket = { reach: 0.92, level: 5.15, angle: 1.139 };
 
@@ -21,7 +23,7 @@ export function bollard(detail: boolean) {
       [
         [-0.14, 0.161, stone],
         [0.9, 0.13, stone],
-        [0.965, 0, iron],
+        [cap, 0, iron],
       ],
       6
     );
@@ -44,7 +46,7 @@ export function bollard(detail: boolean) {
       [0.938, 0.149, iron, metal],
       [0.971, 0.149, trim, metal],
       [1.016, 0.057, iron, metal],
-      [1.029, 0, trim, metal],
+      [cap, 0, trim, metal],
     ],
     8
   );
@@ -256,12 +258,12 @@ function canopy(m: Mesh, detail: boolean) {
 // facade and is not an entrance to a new interior.
 export function westPortal(detail: boolean) {
   const m = new Mesh();
-  for (let i = 0; i < 3; i++) {
-    const depth = 1.38 - 0.18 * i;
-    const width = 3.37 - 0.19 * i;
-    const z = 0.137 * i;
-    m.box([-0.5 * depth, 0, z + 0.03], [depth + 0.2, width, 0.166], shade(stone, 0.81 + i * 0.061));
-    m.box([-0.5 * depth - 0.046, 0, z + 0.116], [depth + 0.15, width + 0.04, 0.034], stone);
+  for (let i = 0; i < 5; i++) {
+    const depth = size['T16.09'] - 0.245 * i;
+    const width = 3.37 - 0.115 * i;
+    const z = (size['T16.08'] * (i + 1)) / 5;
+    m.box([-0.5 * depth + 0.05, 0, z - 0.13], [depth, width, 0.2], shade(stone, 0.81 + i * 0.04));
+    m.box([-0.5 * depth, 0, z - 0.017], [depth, width + 0.04, 0.034], stone);
   }
   m.box([-0.194, 0, 1.786], [0.298, 2.2, 2.82], shade(timber, 0.57), wood);
   m.box([-0.275, 0, 3.251], [0.316, 2.378, 0.201], shade(stone, 0.77));

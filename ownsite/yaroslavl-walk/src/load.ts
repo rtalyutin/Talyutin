@@ -1,6 +1,7 @@
 import type { UltraFile } from './ultra.ts';
 import { squareFor, type Square } from './square.ts';
 import { activeIn } from './strelka/plan.ts';
+import { alignWalk, canAlign } from './summer.ts';
 import { LaunchError, checkResponse, asFailure, capabilities } from './launch.ts';
 import { bounded, checked, expand, json, localDigestAvailable } from './binary.ts';
 import {
@@ -223,30 +224,39 @@ export async function loadEpoch(
       signal.throwIfAborted();
       progress(14);
       let mesh: WorldData['mesh'] | undefined;
-      const needed = maps.filter((key) => isDatedMap(key) || common.includes(key));
+      const relight = canAlign(scene);
+      const needed = maps.filter(
+        (key) =>
+          (isDatedMap(key) || common.includes(key)) && !(relight && (key === 'reflection' || key === 'walls'))
+      );
       // Start decoding the first textures before computing the local grid.
       // It occupies one slot while the other workers finish the last maps.
       let square: Square | undefined;
-      const jobs: ('geometry' | MapName | 'field')[] = ['geometry', ...needed];
-      if (activeIn(year)) jobs.push('field');
+      const jobs: ('geometry' | MapName)[] = ['geometry', ...needed];
       await process(jobs, async (key) => {
-        if (key === 'field') square = squareFor(scene, manifest);
-        else if (key === 'geometry')
+        if (key === 'geometry') {
           mesh = readMesh(
             await unpack(await get(edition.geometry), scene.byteLength, edition.geometry),
             scene
           );
-        else images[key] = await image(textureName(year, key));
+          if (activeIn(year)) {
+            alignWalk(scene, mesh);
+            square = squareFor(scene, manifest);
+          }
+        } else images[key] = await image(textureName(year, key));
       });
       requireData(mesh && needed.every((key) => images[key]), 'комплект');
       requireData(
-        images.cover && images.cover.width === scene.cover[3] && images.cover.height === scene.cover[4],
+        images.cover &&
+          images.landlight &&
+          images.cover.width === scene.cover[3] &&
+          images.cover.height === scene.cover[4],
         'координаты земли'
       );
       return {
         scene: square ? { ...scene, barriers: [...scene.barriers, ...square.barriers] } : scene,
         mesh,
-        images: images as EpochData['images'],
+        images: { ...images, cover: images.cover, landlight: images.landlight },
         square,
       };
     }
@@ -306,9 +316,12 @@ export async function load(signal: AbortSignal, progress: (percent: number) => v
   const manifest = await openRelease(signal);
   progress(7);
   const data = await loadEpoch(manifest, initialYear, signal, progress);
-  requireData(
-    maps.every((key) => data.images[key]),
-    'материалы'
-  );
-  return { ...data, images: data.images as Images };
+  requireData(data.scene.probe || (data.images.walls && data.images.reflection), 'материалы');
+  const { images } = data;
+  requireData(firstLoad(images), 'материалы');
+  return { ...data, images };
+}
+
+function firstLoad(images: EpochData['images']): images is WorldData['images'] {
+  return maps.every((key) => key === 'walls' || key === 'reflection' || images[key]);
 }
