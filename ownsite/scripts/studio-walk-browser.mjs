@@ -604,7 +604,7 @@ test(
         await page.waitForSelector('#city-map[data-dates]');
         await page.click('#city-guide');
       }
-      const target = page.locator(link);
+      const target = page.locator(home ? link : '#city-help ' + link);
       assert.equal(await target.count(), 1);
       assert.match(await target.innerText(), /1010–2026.*312 дат/);
       await target.scrollIntoViewIfNeeded();

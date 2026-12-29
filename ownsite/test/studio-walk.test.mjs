@@ -35,9 +35,10 @@ test('the studio and the Yaroslavl atlas each link directly to the walk with the
     assert.equal(response.status, 200);
     const html = await response.text();
     const links = [...html.matchAll(/<a\b[^>]*href="\/yaroslavl-walk"[^>]*>([\s\S]*?)<\/a>/g)];
-    assert.equal(links.length, 1, site);
-    assert.match(links[0][1], /1010–2026.*312 дат/);
-    assert.match(links[0][1], /прогулка/i);
+    assert.equal(links.length, site === '/yaroslavl' ? 2 : 1, site);
+    const cards = links.filter(([, text]) => /1010–2026.*312 дат/.test(text));
+    assert.equal(cards.length, 1, site);
+    assert.match(cards[0][1], /прогулка/i);
     assert.doesNotMatch(html, /<(?:script|link)\b[^>]*(?:src|href)="\/yaroslavl-walk\//);
   }
 });

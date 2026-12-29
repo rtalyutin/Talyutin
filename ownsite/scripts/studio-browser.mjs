@@ -227,6 +227,29 @@ test('Yaroslavl orders fit a narrow touch screen, expose both sections and link 
   await page.waitForSelector('#release-streets-and-lanterns[open] .notes');
 });
 
+test('Yaroslavl keeps a direct walk link in the top bar on desktop and mobile', async (t) => {
+  const { page, requests } = await citySession(t, {
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  });
+  page.setDefaultTimeout(40000);
+  await page.goto(origin + '/yaroslavl');
+  await page.waitForSelector('#city-map[data-dates]');
+  await page.evaluate(() => document.fonts.ready);
+  const bar = page.locator('.city-bar');
+  const walk = bar.getByRole('link', { name: 'Прогулка по Стрелке', exact: true });
+  for (const width of [1440, 1021, 761, 441, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    assert.ok(await walk.isVisible(), 'Walk link at ' + width);
+    assert.ok(await bar.evaluate((node) => node.scrollWidth <= node.clientWidth), 'Top bar at ' + width);
+  }
+  assert.ok(!requests.some(({ url }) => url.startsWith(origin + '/yaroslavl-walk/')));
+  await walk.tap();
+  await page.waitForURL(origin + '/yaroslavl-walk');
+  await page.waitForSelector('body[data-mode="ready"] #begin:enabled');
+});
+
 test('Yaroslavl has a direct Telegram link inside a surveyed building on mobile', async (t) => {
   const { page, requests } = await citySession(t, {
     isMobile: true,
