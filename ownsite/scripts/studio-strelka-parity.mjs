@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { attachments } from '../yaroslavl-walk/src/strelka/anchors.ts';
+import { belfry, belfryHeight } from '../yaroslavl-walk/src/strelka/alignment.ts';
+import { district } from '../yaroslavl-walk/spec/kit/district.ts';
+
+// Compare all geometry that actually went through the two binary adapters.
+// One float32 coordinate near the edge of the survey is about 0.12 mm.
+// Reconstructing the local rotation can incur an additional rounding.
+const epsilon = 0.00025;
+function checkPoints(key, bytes, draws, mesh) {
+  const packed = Buffer.from(bytes, 'base64');
+  const points = new Float32Array(packed.buffer, packed.byteOffset, packed.length / 4);
+  function error(draw, i) {
+    const j = mesh.indices[draw.start + i] * 3;
+    return Math.max(
+      Math.abs(points[3 * i] - mesh.xyz[j]),
+      Math.abs(points[3 * i + 1] + mesh.xyz[j + 2]),
+      Math.abs(points[3 * i + 2] - mesh.xyz[j + 1])
+    );
+  }
+  const candidates = draws.filter(
+    (d) => d.pass === 'masonry' && d.offset === 0 && d.length === points.length / 3 && error(d, 0) < epsilon
+  );
+  assert.equal(candidates.length, 1, key + ' at ' + points.slice(0, 3));
+  const [draw] = candidates;
+  let max = 0;
+  for (let i = 0; i < draw.length; i++) max = Math.max(max, error(draw, i));
+  assert(max < epsilon, key + ' coordinate delta ' + max);
+  return { count: draw.length, max };
+}
+function ringsMatch(a, b) {
+  if (a.length !== b.length) return false;
+  return a.every(([x, y], i) => Math.hypot(x - b[i][0], y + b[i][1]) < epsilon);
+}
+
+export function parity(snapshot, { scene, mesh, square }) {
+  const { rows, survey, missing, kept } = snapshot;
+  assert(missing.includes('usp-19') && missing.includes('bell-19'));
+  assert(!kept.includes('bell-19'));
+  assert(kept.includes('tikhon-house') && kept.includes('volga-stone'));
+  assert.deepEqual(rows.map((r) => r.key).sort(), [...attachments].sort());
+  assert(!scene.issues);
+  assert(square);
+  const records = [];
+  const walls = scene.barriers.filter((b) => 'points' in b && !square.barriers.includes(b));
+  for (const { key, row, pose, segments, height, walls: outlines } of rows) {
+    const id = district.members.get(key)?.[0] ?? district.skyline.find((c) => c.key === key)?.id;
+    assert(id, key);
+    assert.equal(row, id + (id > survey.after ? survey.count : 0), key);
+    if (key === 'bell-19') {
+      assert(Math.abs(height - belfryHeight) < epsilon);
+      assert(Math.hypot(pose[0] - belfry[0], pose[1] - belfry[1]) < epsilon);
+    }
+    const actual = walls.filter((b) => b.id === id).map((b) => b.points.toReversed());
+    assert.equal(actual.length, outlines.length, key + ' wall count');
+    for (const ring of outlines) {
+      const n = actual.findIndex((candidate) => ringsMatch(ring, candidate));
+      assert(n >= 0, key + ' wall ' + ring[0]);
+      actual.splice(n, 1);
+    }
+    let vertices = 0,
+      delta = 0;
+    for (const segment of segments) {
+      const { count, max } = checkPoints(key, segment, scene.draws, mesh);
+      delta = Math.max(delta, max);
+      vertices += count;
+    }
+    records.push({ key, id, row, vertices, delta, rings: outlines.length });
+  }
+  return records;
+}

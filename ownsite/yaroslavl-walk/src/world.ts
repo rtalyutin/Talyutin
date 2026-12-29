@@ -11,7 +11,7 @@ export function initialView(aspect: number): Viewpoint {
   return { ...start, yaw: start.yaw + narrow * 18 * radians, pitch: start.pitch - narrow * 4 * radians };
 }
 export const pace = 2.16;
-const runPace = 5;
+export const runPace = 5;
 export type Gait = 'walk' | 'run';
 export const maxDelta = 0.24;
 export const sensitivity = 0.0021;
