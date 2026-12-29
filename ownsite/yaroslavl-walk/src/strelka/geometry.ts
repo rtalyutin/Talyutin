@@ -7,7 +7,7 @@ export const stride = 10;
 const minus = ([x, y, z]: Vec, [u, v, w]: Vec): Vec => [x - u, y - v, z - w];
 const cross = ([x, y, z]: Vec, [u, v, w]: Vec): Vec => [y * w - z * v, z * u - x * w, x * v - y * u];
 const unit = (v: Vec): Vec => {
-  const r = Math.hypot(...v) || 1;
+  const r = Math.hypot(v[0], v[1], v[2]) || 1;
   return [v[0] / r, v[1] / r, v[2] / r];
 };
 export function shade(c: Vec, t: number): Vec {
@@ -15,17 +15,43 @@ export function shade(c: Vec, t: number): Vec {
 }
 
 export class Mesh {
-  private readonly vertices: number[] = [];
+  // A single fence can exceed 60,000 vertices. Grow in the final format
+  // so completing a mesh does not keep a second array of boxed numbers.
+  private vertices = new Float32Array(stride * 96);
+  private cursor = 0;
   get count() {
-    return this.vertices.length / stride;
+    return this.cursor / stride;
   }
   get data() {
-    return new Float32Array(this.vertices);
+    return this.vertices.slice(0, this.cursor);
+  }
+
+  private vertex(point: Vec, n: Vec, tone: Vec, finish: Finish) {
+    const v = this.vertices,
+      i = this.cursor;
+    v[i] = point[0];
+    v[i + 1] = point[1];
+    v[i + 2] = point[2];
+    v[i + 3] = n[0];
+    v[i + 4] = n[1];
+    v[i + 5] = n[2];
+    v[i + 6] = tone[0];
+    v[i + 7] = tone[1];
+    v[i + 8] = tone[2];
+    v[i + 9] = finish;
+    this.cursor += stride;
   }
 
   triangle(a: Vec, b: Vec, c: Vec, tone: Vec, finish: Finish = surface.matte, tip = tone) {
+    if (this.cursor === this.vertices.length) {
+      const buffer = new Float32Array(2 * this.cursor);
+      buffer.set(this.vertices);
+      this.vertices = buffer;
+    }
     const n = unit(cross(minus(b, a), minus(c, a)));
-    this.vertices.push(...a, ...n, ...tone, finish, ...b, ...n, ...tone, finish, ...c, ...n, ...tip, finish);
+    this.vertex(a, n, tone, finish);
+    this.vertex(b, n, tone, finish);
+    this.vertex(c, n, tip, finish);
   }
   quad(a: Vec, b: Vec, c: Vec, d: Vec, tone: Vec, finish?: Finish) {
     this.triangle(a, b, c, tone, finish);
@@ -37,6 +63,7 @@ export class Mesh {
       center[1] + (((i >> 1) & 1) - 0.5) * size[1],
       center[2] + (((i >> 2) & 1) - 0.5) * size[2],
     ];
+    const corners = Array.from({ length: 8 }, (_, i) => corner(i));
     for (const [a, b, c, d] of [
       [0, 2, 3, 1],
       [4, 5, 7, 6],
@@ -45,7 +72,7 @@ export class Mesh {
       [3, 2, 6, 7],
       [2, 0, 4, 6],
     ]) {
-      this.quad(corner(a), corner(b), corner(c), corner(d), colour, finish);
+      this.quad(corners[a], corners[b], corners[c], corners[d], colour, finish);
     }
   }
   // Frustum between two centres. Use a constant radial basis along a shaft,
