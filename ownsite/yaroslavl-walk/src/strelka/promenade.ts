@@ -166,12 +166,15 @@ function apron(work: Groundwork) {
 export function riverRail(level: Support): Structure {
   const centre: Point = [790, -235];
   const work = new Groundwork(centre, level);
+  const sections: number[] = [];
   grille(work);
   const h = size['T08.01'];
   // No second post on the last masonry support.
   const next = along(decorated[1], crest[1], 0.12);
   for (const z of [0.154, h - 0.031]) work.rod(work.at(decorated[1], z), work.at(next, z), 0.047);
-  railing(work, [next, ...crest.slice(1, 8), stairMouth[0]], h, 2.38, paint.iron, 8, pier);
+  sections.push(work.mesh.count);
+  railing(work, [next, ...crest.slice(1, 8), stairMouth[0]], h, 2.38, paint.iron, 8, pier, sections);
+  sections.push(work.mesh.count);
   railing(work, [stairMouth[1], ...crest.slice(8)], h, 2.38, paint.iron, 8, pier);
   for (const trace of descent) steps(work, trace);
   const landing = rectangle(descent[1].at(-1)!, 0, size['T05.05'], size['T05.05']);
@@ -180,9 +183,12 @@ export function riverRail(level: Support): Structure {
     0.106,
     [0.644, 0.563, 0.431]
   );
+  sections.push(work.mesh.count);
   apron(work);
+  sections.push(work.mesh.count);
   return {
     key: 'volga-rail',
+    sections,
     source: centre,
     triangles: 60364,
     angle: 0,

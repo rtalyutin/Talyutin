@@ -251,7 +251,9 @@ export function alignAtlas(world, year, positions, surface, sites, place) {
   }
   if (surface.levels) {
     for (const [name, shape] of forms) {
-      const overview = distant(shape.data, surface.levels.get(name));
+      const profile = surface.levels.get(name);
+      const overview = distant(shape.data, profile);
+      if (profile?.sections) shape.sections=profile.sections;
       const extra = shape.addition && distant(shape.addition.data, surface.levels.get(name + '/grounds'));
       if (overview) shape.distant = overview;
       if (extra) shape.addition.distant = extra;

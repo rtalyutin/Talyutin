@@ -54,3 +54,33 @@ export function inspectAtlas(world, year, placement, surface, catalogue, place, 
   };
   return summer;
 }
+
+// Ask the actual atlas instance collector for its consecutive index runs.
+// Keep camera changes in a copy. No synthetic draw or pose is published.
+export function railRanges(renderer, screen) {
+  const epoch = renderer.epochs[0],
+    houses = renderer.houses;
+  const full = epoch.summer.get('volga-rail');
+  return [
+    [705, -57, 0],
+    [667, -27, 64],
+    [809, -309, 14],
+    [733, -100, 30],
+  ].map(([x, y, heading]) => {
+    const frame = renderer.frame({ ...screen, view: { x, y, distance: 60, heading, tilt: 0, mode: 'walk' } });
+    const { objects } = houses.list(epoch, frame, 360, undefined, true);
+    const runs = [];
+    for (const { batch, start = 0, length = batch.count, count } of objects) {
+      const far = batch === houses.facades.get('volga-rail/far');
+      if (!far && batch !== houses.facades.get('volga-rail')) continue;
+      if (
+        count !== 1 ||
+        start + length > batch.count ||
+        batch.count !== (far ? full.distant : full.data).length / 4
+      )
+        throw Error('Invalid rail range');
+      runs.push({ far, start, length });
+    }
+    return { x, y, heading, runs };
+  });
+}

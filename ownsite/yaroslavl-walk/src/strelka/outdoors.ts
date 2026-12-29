@@ -78,11 +78,14 @@ export function railing(
   pitch: number,
   colour: Vec = paint.iron,
   bars = 0,
-  post = 0.11
+  post = 0.11,
+  sections?: number[]
 ) {
   const stations = divided(trace, pitch);
   const metal = shade(colour, 0.9);
   for (const [i, p] of stations.entries()) {
+    // Cut only between spans, never through an individual cast panel.
+    if (sections && i && i % 36 === 0 && i < stations.length - 4) sections.push(work.mesh.count);
     if (i === 0 || i === stations.length - 1) {
       const other = stations[i === 0 ? 1 : i - 1];
       const base = rectangle(p, Math.atan2(other[1] - p[1], other[0] - p[0]), post, post);

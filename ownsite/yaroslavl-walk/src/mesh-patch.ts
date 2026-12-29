@@ -42,7 +42,13 @@ export function attach(scene: Scene, mesh: Mesh, patches: Patch[], profiles: Pro
       const shape = profiles.get(patch.key);
       if (!shape || shape.count !== patch.vertices || draws.length !== 1)
         throw new Error('Выпуски детализации не совпадают для ' + patch.key);
-      draws[0].distant = { start: cursor, length: shape.indices.length, beyond: 54, key: patch.key };
+      draws[0].distant = {
+        start: cursor,
+        length: shape.indices.length,
+        beyond: 54,
+        key: patch.key,
+        sections: shape.sections,
+      };
       for (let i = 0; i < shape.indices.length; i++) indices[cursor++] = start + shape.indices[i];
     }
     scene.draws.push(...draws);

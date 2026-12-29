@@ -33,7 +33,13 @@ export interface Draw {
   cull?: 'back';
   omitFromProbe?: true;
   /** Optional range in the same VBO. A zero length suppresses the near trunk paired with a distant crown. */
-  distant?: { start: number; length: number; beyond: number; key?: string };
+  distant?: {
+    start: number;
+    length: number;
+    beyond: number;
+    key?: string;
+    sections?: import('./strelka/motion.ts').Sections;
+  };
   /** Set by the dated assembler solely for the three fire-damaged lyceum models. */
   soot?: number;
   start: number;

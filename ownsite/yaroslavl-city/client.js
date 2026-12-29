@@ -5,7 +5,7 @@ import { species } from './tree-model.js';
 import { treePortrait } from './tree-portrait.js';
 import { lightGLSL, streetPrograms } from './street-light.js';
 import { bearingSurface, span } from '../yaroslavl-walk/src/strelka/crossing.ts';
-import { closeToFence } from '../yaroslavl-walk/src/strelka/motion.ts';
+import { closeToFence, sectionRuns } from '../yaroslavl-walk/src/strelka/motion.ts';
 import { replacements } from '../yaroslavl-walk/src/strelka/models.ts';
 import { geometry, binary } from '../yaroslavl-walk/src/strelka/yar.ts';
 import { district } from '../yaroslavl-walk/src/strelka/district.ts';
@@ -3377,7 +3377,11 @@ void main(){
         const [x,y] = frame.eye;
         const nearby = closeToFence(key,x,y,54);
         if (nearby !== undefined) return !nearby;
-        return Math.hypot(x-positions[16*row],y-positions[16*row+1])>76;
+        // Reserve extra approach distance for long facades. Smaller
+        // buildings use the same moving threshold as the walk.
+        const radius = epoch2.summer?.get(key)?.radius ?? 0;
+        const limit = Math.max(54, Math.min(76, radius + 20));
+        return Math.hypot(x-positions[16*row],y-positions[16*row+1])>limit;
       };
       const distance = (row, radius) => {
         const i = row * 16;
@@ -3486,7 +3490,15 @@ void main(){
             medium.push(row);
           else ids[n++] = row;
         }
-        if (n > first) objects.push({ batch: overview ?? base, first, count: n - first });
+        if (n > first && moving2 && local?.sections) {
+          requireData(n === first + 1 && local.distant);
+          for (const { start, length, far: reduced } of sectionRuns(local.sections,frame.eye[0],frame.eye[1])) {
+            const id = reduced ? key + '/far' : key;
+            if (!this.facades.has(id))
+              this.facades.set(id,new Batch(this.gl, reduced ? local.distant : local.data, this.instances));
+            objects.push({ batch:this.facades.get(id), first, count:1, start, length });
+          }
+        } else if (n > first) objects.push({ batch: overview ?? base, first, count: n - first });
         if (medium.length) {
           objects.push({ batch: base, first: n, count: medium.length });
           ids.set(medium, n);
@@ -3514,13 +3526,11 @@ void main(){
       gl.bufferData(gl.ARRAY_BUFFER, ids, gl.STREAM_DRAW);
       for (const { batch, first, count, start = 0, length = batch.count } of objects) {
         gl.bindVertexArray(batch.vao);
+        const stride = batch.indexType === gl.UNSIGNED_SHORT ? 2 : 4;
         if (count) {
           gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 4, first * 4);
-          gl.drawElementsInstanced(gl.TRIANGLES, batch.count, batch.indexType, 0, count);
-        } else {
-          const stride = batch.indexType === gl.UNSIGNED_SHORT ? 2 : 4;
-          gl.drawElements(gl.TRIANGLES, length, batch.indexType, start * stride);
-        }
+          gl.drawElementsInstanced(gl.TRIANGLES, length, batch.indexType, start * stride, count);
+        } else gl.drawElements(gl.TRIANGLES, length, batch.indexType, start * stride);
       }
       gl.bindVertexArray(null);
     }

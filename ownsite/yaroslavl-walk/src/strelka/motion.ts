@@ -2,9 +2,18 @@ import { requireData } from '../contract.ts';
 import { attachments } from './anchors.ts';
 import { boundary, pillar } from './parade.ts';
 import { distance } from './field.ts';
-import { descent, line } from './trails.ts';
 
+type Section = readonly [
+  count: number,
+  distant: number,
+  west: number,
+  south: number,
+  east: number,
+  north: number,
+];
+export type Sections = readonly Section[];
 export interface Profile {
+  sections?: Sections;
   count: number;
   indices: Uint16Array;
 }
@@ -18,8 +27,11 @@ export function readProfiles(input: unknown, raw: ArrayBuffer, offset: number) {
   const levels: Profiles = new Map();
   const bytes = new DataView(raw);
   for (const item of input) {
-    requireData(Array.isArray(item) && item.length === 3, 'индексы детализации');
-    const [key, count, n] = item;
+    requireData(
+      Array.isArray(item) && item.length === (item[0] === 'volga-rail' ? 4 : 3),
+      'индексы детализации'
+    );
+    const [key, count, n, sections] = item;
     requireData(
       typeof key === 'string' &&
         !levels.has(key) &&
@@ -43,18 +55,68 @@ export function readProfiles(input: unknown, raw: ArrayBuffer, offset: number) {
       indices[i] = v;
       offset += 2;
     }
-    levels.set(key, { count, indices });
+    if (key === 'volga-rail') checkSections(sections, indices, count);
+    levels.set(key, { count, indices, sections });
   }
   return { levels, offset };
 }
 
-// Distance to the centre is misleading for the two fences that extend
-// hundreds of metres. Retain the full relief as one approaches either end.
-const crest = line('Z03-B1');
+function checkSections(entries: unknown, indices: Uint16Array, count: number) {
+  requireData(Array.isArray(entries) && entries.length > 1 && entries.length <= 16, 'участки ограды');
+  let full = 0,
+    far = 0;
+  for (const entry of entries) {
+    requireData(
+      Array.isArray(entry) && entry.length === 6 && entry.every(Number.isSafeInteger),
+      'интервал ограды'
+    );
+    const [n, k, w, s, e, t] = entry;
+    requireData(
+      n >= k &&
+        k > 0 &&
+        n % 3 === 0 &&
+        k % 3 === 0 &&
+        full + n <= count &&
+        far + k <= indices.length &&
+        w < e &&
+        s < t &&
+        w >= 0 &&
+        e <= 1500 &&
+        s >= -1500 &&
+        t <= 0,
+      'граница участка ограды'
+    );
+    for (let i = far; i < far + k; i++)
+      requireData(indices[i] >= full && indices[i] < full + n, 'стык ограды');
+    full += n;
+    far += k;
+  }
+  requireData(full === count && far === indices.length, 'длина ограды');
+}
+
+// The four hundred metre facade has one placement, selection and collision
+// model. Choose detail between whole bays and merge adjacent GPU ranges.
+export function sectionRuns(sections: Sections, x: number, north: number) {
+  const runs: { start: number; length: number; far: boolean }[] = [];
+  let start = 0,
+    alternative = 0;
+  for (const [count, reduced, w, s, e, t] of sections) {
+    const dx = Math.max(0, w - x, x - e),
+      dy = Math.max(0, s - north, north - t);
+    const far = dx * dx + dy * dy > 34 ** 2;
+    const length = far ? reduced : count;
+    const previous = runs.at(-1);
+    if (previous?.far === far) previous.length += length;
+    else runs.push({ start: far ? alternative : start, length, far });
+    start += count;
+    alternative += reduced;
+  }
+  return runs;
+}
+
+// The column and the garden fence share a model. Test both separately.
 export function closeToFence(key: string, x: number, north: number, limit: number) {
   if (key === 'pillar-1829')
     return Math.hypot(x - pillar[0], north - pillar[1]) < limit || distance(boundary, x, north) < limit;
-  if (key === 'volga-rail')
-    return distance(crest, x, north) < limit || descent.some((p) => distance(p, x, north) < limit);
   return;
 }

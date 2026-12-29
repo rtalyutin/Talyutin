@@ -9,7 +9,7 @@ import { geometry } from '../yaroslavl-walk/src/strelka/yar.ts';
 
 // The moving views share index lists, not a second set of coordinates or
 // collision footprints. The vertex ordinal is the same in YAR1 and YW01.
-function reduced(key, points, material) {
+function reduced(key, points, material, rails = false) {
   const n = points.length / 3;
   assert(n > 0 && n <= 65535 && n % 3 === 0, key);
   const corners = simplifier.generatePositionRemap(points, 3);
@@ -26,6 +26,15 @@ function reduced(key, points, material) {
     surfaces.set(slot, j);
     corners[i] = j;
     if (points[3 * i + 2] >= top - 0.1) lock[j] = 1;
+  }
+  // Quadrics alone can erase long thin parts of the quay. Keep the
+  // horizontal rods of each bay and the full-width wooden risers.
+  if (rails) {
+    for (let i = 0; i < n; i += 3) {
+      const k = i * 3;
+      const reach = (d) => Math.hypot(points[k + d] - points[k], points[k + d + 1] - points[k + 1]);
+      if (Math.max(reach(3), reach(6)) > 1) for (let j = i; j < i + 3; j++) lock[corners[j]] = 1;
+    }
   }
   const [indices] = simplifier.simplifyWithAttributes(
     corners,
@@ -44,6 +53,10 @@ function reduced(key, points, material) {
     indices.some((i) => points[i * 3 + 2] === top),
     key + ' lost the highest point'
   );
+  return indices;
+}
+
+function deltas(indices) {
   const bytes = Buffer.alloc(indices.length * 2);
   let previous = 0;
   for (const [i, index] of indices.entries()) {
@@ -57,12 +70,48 @@ export async function districtDetails(district, churches, level) {
   await simplifier.ready;
   const chunks = [];
   district.levels = [];
-  function add(key, positions, groups) {
-    const data = reduced(key, positions, groups);
-    district.levels.push([key, positions.length / 3, data.length / 2]);
-    chunks.push(data);
+  function add(key, positions, groups, layout) {
+    const n = positions.length / 3;
+    if (!layout?.sections) {
+      const data = reduced(key, positions, groups);
+      district.levels.push([key, n, data.length]);
+      chunks.push(deltas(data));
+      return;
+    }
+    const {
+      centre: [east, north],
+      angle,
+      sections,
+    } = layout;
+    assert.equal(angle, 0);
+    assert.equal(key, 'volga-rail');
+    const indices = [],
+      intervals = [];
+    let start = 0;
+    for (const end of sections) {
+      assert(end > start && end <= n && end % 3 === 0);
+      const points = positions.subarray(3 * start, 3 * end);
+      const batch = reduced(key, points, groups.subarray(start, end), true);
+      for (const index of batch) indices.push(index + start);
+      let w = Infinity,
+        s = Infinity,
+        e = -Infinity,
+        t = -Infinity;
+      for (let i = 0; i < points.length; i += 3) {
+        w = Math.min(w, east + points[i]);
+        e = Math.max(e, east + points[i]);
+        s = Math.min(s, north + points[i + 1]);
+        t = Math.max(t, north + points[i + 1]);
+      }
+      intervals.push([end - start, batch.length, Math.floor(w), Math.floor(s), Math.ceil(e), Math.ceil(t)]);
+      start = end;
+    }
+    assert.equal(start, n);
+    district.levels.push([key, n, indices.length, intervals]);
+    chunks.push(deltas(indices));
   }
-  function structure(key, { data }) {
+  function structure(key, layout) {
+    const { data } = layout;
     const positions = new Float32Array((data.length / stride) * 3);
     const groups = new Uint8Array(data.length / stride);
     for (let i = 0, j = 0; i < data.length; i += stride, j++) {
@@ -71,7 +120,7 @@ export async function districtDetails(district, churches, level) {
       positions[j * 3 + 2] = data[i + 2];
       groups[j] = data[i + 9];
     }
-    add(key, positions, groups);
+    add(key, positions, groups, layout);
   }
   for (const [key, build] of replacements) structure(key, build(level));
   structure('demidov-law/grounds', lyceumGarden(level, level(lyceum.east, lyceum.north)));

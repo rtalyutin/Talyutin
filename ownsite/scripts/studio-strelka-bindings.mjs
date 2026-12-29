@@ -194,7 +194,7 @@ export function bindDistrict({ summer, mesh, draws, entry, tiles }, research, va
     return parts.map(({ points }) => ({ id, points }));
   });
   assert(Number.isSafeInteger(distantLime));
-  return { version: 10, members, retired, barriers, foundations, linden, distantLime };
+  return { version: 11, members, retired, barriers, foundations, linden, distantLime };
 }
 
 // The reduced 1911 shell lost whole drums and domes. Collapse edges of

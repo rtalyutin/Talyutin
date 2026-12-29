@@ -112,3 +112,73 @@ test('Detail indices reject a missing tail, a repeated owner and a vertex outsid
   new DataView(bin).setUint16(2, 6, true);
   assert.throws(() => readProfiles([item], bin, 0));
 });
+
+test('T08 · approaching the bridge draws local ironwork without the whole 400 m bank', () => {
+  const x = 705,
+    z = 57;
+  const foot = ground.safe(x, z);
+  assert(foot);
+  const view = camera({ x, z, y: foot.level + 1.7, yaw: -24 * radians, pitch: -5 * radians }, 16 / 9);
+  const lengths = (moving: boolean) =>
+    frame(scene.draws, view, [], moving)
+      .masonry.filter((draw) => draw.distant?.key === 'volga-rail')
+      .map((d) => d.length);
+  const full = lengths(false);
+  assert.equal(full.length, 1);
+  const moving = lengths(true);
+  assert(moving.length >= 2 && moving.length <= 4, 'expected a local and a distant run, got ' + moving);
+  const total = moving.reduce((a, b) => a + b, 0);
+  assert(total < 0.62 * full[0] && total > district.levels.get('volga-rail')!.indices.length);
+  assert.deepEqual(lengths(false), full);
+});
+
+test('T08 · the thin horizontal rails survive simplification including the span ends', () => {
+  const draw = scene.draws.find((d) => d.distant?.key === 'volga-rail')!;
+  const coverage = (start: number, length: number) => {
+    const bins = new Set<number>();
+    for (let i = start; i < start + length; i += 3) {
+      const z = [0, 1, 2].map((j) => mesh.xyz[3 * mesh.indices[i + j] + 2]);
+      const low = Math.min(...z),
+        high = Math.max(...z);
+      if (high - low < 1) continue;
+      for (let j = Math.ceil(low * 4); j <= Math.floor(high * 4); j++) if (j < 320 * 4) bins.add(j);
+    }
+    return bins;
+  };
+  const full = coverage(draw.start, draw.length),
+    moving = coverage(draw.distant!.start, draw.distant!.length);
+  assert(full.size > 1050);
+  assert.deepEqual(moving, full, 'a missing quarter metre in the moving view');
+});
+
+test('T05 · keep both short flights visible when crossing the river', () => {
+  const draw = scene.draws.find((d) => d.distant?.key === 'volga-rail')!;
+  const footprint = ({ start, length }: { start: number; length: number }) => {
+    const station = new Set<number>();
+    for (let i = start; i < start + length; i += 3) {
+      const ids = [i, i + 1, i + 2].map((j) => mesh.indices[j]);
+      if (!ids.every((v) => mesh.normals[4 * v + 3] === 7)) continue;
+      const east = ids.map((v) => mesh.xyz[3 * v]);
+      if (Math.max(...east) - Math.min(...east) > 0.8)
+        station.add(Math.round(ids.reduce((s, v) => s + mesh.xyz[3 * v + 2], 0) / 3));
+    }
+    return station;
+  };
+  const full = footprint(draw);
+  assert(full.size > 20 && Math.min(...full) < 325 && Math.max(...full) > 400);
+  assert.deepEqual(footprint(draw.distant!), full);
+});
+
+test('Section metadata cannot move an index or an entire range to the next bay', () => {
+  const bounds = [705, -60, 715, -40];
+  const a = [3, 3, ...bounds],
+    b = [3, 3, ...bounds];
+  const read = (cuts: number[][], bytes: number[]) =>
+    readProfiles([['volga-rail', 6, 6, cuts]], new Uint16Array(bytes).buffer, 0);
+  const values = [0, 1, 1, 1, 1, 1];
+  assert.equal(read([a, b], values).levels.get('volga-rail')?.sections?.length, 2);
+  assert.throws(() => read([a, [3, 3, 715, -60, 705, -40]], values));
+  assert.throws(() => read([a, b], [0, 1, 1, 0, 2, 1]));
+  assert.throws(() => read([a, b, b], values));
+  assert.throws(() => read([a], values));
+});

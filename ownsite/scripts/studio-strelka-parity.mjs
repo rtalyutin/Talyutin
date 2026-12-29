@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { attachments } from '../yaroslavl-walk/src/strelka/anchors.ts';
 import { belfry, belfryHeight } from '../yaroslavl-walk/src/strelka/alignment.ts';
+import { camera, frame } from '../yaroslavl-walk/src/camera.ts';
 import { district } from '../yaroslavl-walk/spec/kit/district.ts';
 
 // Compare all geometry that actually went through the two binary adapters.
@@ -33,7 +34,20 @@ function ringsMatch(a, b) {
   return a.every(([x, y], i) => Math.hypot(x - b[i][0], y + b[i][1]) < epsilon);
 }
 
-export function parity(snapshot, { scene, mesh, square }) {
+export function parity(snapshot, { scene, mesh, square, ground }, rails) {
+  const fence = scene.draws.find((d) => d.distant?.key === 'volga-rail');
+  assert.equal(rails.length, 4);
+  for (const { x, y, heading, runs } of rails) {
+    const foot = ground.safe(x, -y);
+    assert(foot);
+    const view = camera({ x, z: -y, y: foot.level + 1.7, yaw: (heading * Math.PI) / 180, pitch: 0 }, 16 / 9);
+    const list = frame([fence], view, [], true).masonry.map((d) => {
+      const far = d.start >= fence.distant.start;
+      return { far, start: d.start - (far ? fence.distant.start : fence.start), length: d.length };
+    });
+    assert(list.length > 0);
+    assert.deepEqual(runs, list, 'Visible rail spans differ at ' + x + ',' + y);
+  }
   const { rows, survey, missing, kept } = snapshot;
   assert(missing.includes('usp-19') && missing.includes('bell-19'));
   assert(!kept.includes('bell-19'));

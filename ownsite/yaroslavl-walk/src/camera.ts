@@ -1,4 +1,4 @@
-import { closeToFence } from './strelka/motion.ts';
+import { closeToFence, sectionRuns } from './strelka/motion.ts';
 import type { Box, Draw, Occluder, Pass, Vec3 } from './contract.ts';
 
 export interface Pose {
@@ -108,7 +108,8 @@ export function distantRange(draw: Draw, eye?: Vec3): Draw | undefined {
 export function frame(draws: Draw[], view: View, panels: readonly Occluder[] = [], moving = false): Batches {
   const result: Batches = { masonry: [], land: [], grove: [], meadow: [], water: [], sky: [], mirror: [] };
   for (const original of draws) {
-    const draw = moving ? distantRange(original, view.eye) : original;
+    const segmented = moving && original.distant?.sections;
+    const draw = moving && !segmented ? distantRange(original, view.eye) : original;
     if (!draw) continue;
     const [x0, y0, z0, x1, y1, z1] = draw.box;
     // In this release only hulls cross the waterline. Test reflected bounds
@@ -120,7 +121,12 @@ export function frame(draws: Draw[], view: View, panels: readonly Occluder[] = [
       draw.pass === 'sky' ||
       (visible(draw.box, view) && !panels.some((panel) => hidden(draw.box, view.eye, panel)))
     )
-      result[draw.pass].push(draw);
+      if (segmented && draw.distant) {
+        for (const part of sectionRuns(segmented, view.eye[0], -view.eye[2])) {
+          const base = part.far ? draw.distant : draw;
+          result[draw.pass].push({ ...draw, start: base.start + part.start, length: part.length });
+        }
+      } else result[draw.pass].push(draw);
   }
   if (!result.water.length) result.mirror.length = 0;
   for (const list of Object.values(result)) {

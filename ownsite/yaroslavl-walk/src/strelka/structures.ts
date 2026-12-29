@@ -13,6 +13,8 @@ export interface Registration {
 export interface Structure extends Registration {
   /** Optional prefix for the object viewer, without adjoining street works. */
   portraitVertices?: number;
+  /** End vertex (exclusive) of each independently reducible section. */
+  sections?: number[];
   centre: Point;
   angle: number;
   floor: number;

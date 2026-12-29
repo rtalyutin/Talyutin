@@ -39,7 +39,7 @@ export function readDistrict(raw: ArrayBuffer): District {
     meta &&
       typeof meta === 'object' &&
       'version' in meta &&
-      meta.version === 10 &&
+      meta.version === 11 &&
       'levels' in meta &&
       'distantLime' in meta &&
       'foundations' in meta &&

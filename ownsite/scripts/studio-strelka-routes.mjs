@@ -28,6 +28,7 @@ async function atlas() {
   assert.equal(client.split(location).length, 2);
   const hook = `globalThis.exercise = (routes,sights,saveTrace) => ({
  ...throughAtlas(routes,{streets,place,footSpeed,clearance},saveTrace),
+ rails:railRanges(renderer,screen),
  issues: [...(streets.epochs[0].surface.issues?.missing??[])],
  forms:[...streets.epochs[0].summer.keys()],
  stops:sights.map(({key,view:[x,y]})=>[key,streets.walkable(x,y)]),
@@ -43,7 +44,7 @@ async function atlas() {
   const { outputFiles } = await build({
     stdin: {
       contents:
-        "import {throughAtlas} from '../scripts/studio-strelka-paths.mjs';import {inspectAtlas} from '../scripts/studio-strelka-observe.mjs';\n" +
+        "import {throughAtlas} from '../scripts/studio-strelka-paths.mjs';import {inspectAtlas, railRanges} from '../scripts/studio-strelka-observe.mjs';\n" +
         inspected.replace(location, hook + location),
       resolveDir: process.cwd() + '/yaroslavl-city',
     },
@@ -83,7 +84,7 @@ async function atlas() {
 const { city, snapshot } = await atlas();
 const area = assembled();
 const { scene, ground } = area;
-const records = parity(snapshot, area);
+const records = parity(snapshot, area, city.rails);
 const walk = throughWalk(
   routes,
   { World, scene, ground, pace, runPace, maxDelta, radius, eyeHeight, level },
