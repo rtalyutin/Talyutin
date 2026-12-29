@@ -284,3 +284,84 @@ test(
     assert.deepEqual(errors, []);
   }
 );
+
+test(
+  'The initial summer upload is bounded, released on failure and reused exactly once on retry',
+  { timeout: 140000 },
+  async (t) => {
+    const { origin, open, errors } = await start(t, false);
+    const page = await open();
+    await page.addInitScript(() => {
+      const gl = WebGL2RenderingContext.prototype;
+      const pending = new Set(),
+        mapped = new Map();
+      const counts = (globalThis.staging = { maps: 0, programs: 0, live: 0, duplicates: 0, uploads: 0 });
+      for (const kind of ['Texture', 'Program']) {
+        const create = gl['create' + kind],
+          free = gl['delete' + kind];
+        gl['create' + kind] = function (...args) {
+          const object = create.apply(this, args);
+          if (this.canvas.id === 'view' && object) {
+            pending.add(object);
+            counts[kind === 'Texture' ? 'maps' : 'programs']++;
+            counts.live = pending.size;
+          }
+          return object;
+        };
+        gl['delete' + kind] = function (object) {
+          if (this.canvas.id === 'view' && object) {
+            if (!pending.delete(object)) counts.duplicates++;
+            counts.live = pending.size;
+          }
+          return free.call(this, object);
+        };
+      }
+      const upload = gl.texImage2D;
+      gl.texImage2D = function (...args) {
+        const bitmap = args.at(-1);
+        if (this.canvas.id === 'view' && bitmap instanceof ImageBitmap) {
+          counts.uploads++;
+          if (mapped.has(bitmap)) counts.duplicates++;
+          mapped.set(bitmap, true);
+        }
+        return upload.apply(this, args);
+      };
+      const get = window.fetch;
+      window.fetch = async (...args) => {
+        const response = await get(...args);
+        if (new URL(args[0], location.href).pathname !== '/yaroslavl-walk/district.bin.gz' || counts.held)
+          return response;
+        counts.held = true;
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        await new Promise((resolve) => {
+          globalThis.failSurvey = resolve;
+        });
+        bytes[0] ^= 1;
+        return new Response(bytes, { headers: response.headers });
+      };
+    });
+    await page.goto(origin + '/yaroslavl-walk?quality=standard#sobornaya-1911');
+    await page.waitForFunction(() => globalThis.failSurvey && globalThis.staging.uploads >= 3);
+    const inspect = () => page.evaluate(() => globalThis.staging);
+    const staged = await inspect();
+    assert.equal(staged.programs, 8);
+    assert(staged.maps >= 3 && staged.maps <= 8);
+    assert.equal(staged.live, staged.maps + staged.programs);
+    await page.evaluate(() => globalThis.failSurvey());
+    await page.waitForSelector('body[data-mode=error]');
+    assert.match(await page.textContent('#reason'), /SHA-256|HASH/);
+    const failed = await inspect();
+    assert.equal(failed.live, 0);
+    assert.equal(failed.duplicates, 0);
+    assert.equal(await saved(page), null);
+    await page.click('#retry');
+    await page.waitForSelector('body[data-mode=ready]');
+    const final = await inspect();
+    assert.equal(final.duplicates, 0);
+    assert.equal(final.uploads - failed.uploads, 9);
+    assert.equal(final.programs - failed.programs, 11);
+    assert.equal(await saved(page), null);
+    await page.close();
+    assert.deepEqual(errors, []);
+  }
+);

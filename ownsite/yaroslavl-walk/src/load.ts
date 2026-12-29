@@ -159,7 +159,8 @@ export async function loadEpoch(
   parent: AbortSignal,
   progress: (percent: number) => void,
   resident?: (name: MapName) => boolean,
-  cache?: LayerCache
+  cache?: LayerCache,
+  decoded?: (key: MapName, bitmap: ImageBitmap) => void
 ): Promise<EpochData> {
   const local = new AbortController();
   const signal = AbortSignal.any([parent, local.signal]);
@@ -247,7 +248,12 @@ export async function loadEpoch(
             scene
           );
         } else if (key === 'district') values = await district(signal);
-        else images[key] = await image(textureName(year, key));
+        else {
+          const bitmap = await image(textureName(year, key));
+          signal.throwIfAborted();
+          images[key] = bitmap;
+          decoded?.(key, bitmap);
+        }
       });
       requireData(mesh && needed.every((key) => images[key]) && (!relight || values), 'комплект');
       if (relight) {

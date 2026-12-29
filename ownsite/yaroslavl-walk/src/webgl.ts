@@ -17,7 +17,8 @@ import {
 import { daylight, fixtureShadows } from './daylight.ts';
 import { frameGate } from './pacing.ts';
 import { pipeline, submitPipeline, type ShaderSource } from './pipeline.ts';
-import { shader, squareShader, textureRules } from './shaders.ts';
+import { type FirstFrame, uploadMap } from './first-frame.ts';
+import { shader, squareShader } from './shaders.ts';
 import { facingWalls, squareWalls } from './square-walls.ts';
 import { groundLevel } from './ground.ts';
 import { unadorned } from './strelka/field.ts';
@@ -86,7 +87,8 @@ export function webgl(
   device: WalkDevice,
   world: EpochData,
   bank: TextureBank = new Map(),
-  initial?: UltraAssets
+  initial?: UltraAssets,
+  firstFrame?: FirstFrame
 ): WalkRenderer {
   const { gl, canvas, slow: softwareSampling, multi, aniso } = device;
   // Capture the small survey separately. Referring to world inside the
@@ -188,11 +190,11 @@ export function webgl(
       submit(first);
       return end;
     }
-    const bindings = maps.map((key, unit) => {
-      const rule = textureRules[key];
+    const bindings = maps.map((key) => {
       const shared = !isDatedMap(key);
       const old = shared ? bank.get(key) : undefined;
-      const tex = old?.texture ?? gl.createTexture();
+      const loaded = old ? undefined : firstFrame?.takeMap(key);
+      const tex = old?.texture ?? loaded ?? gl.createTexture();
       if (!tex) throw new Error('Не хватило памяти для материалов квартала.');
       const resource = old ?? { texture: tex, users: 0 };
       if (shared && !old) bank.set(key, resource);
@@ -203,27 +205,11 @@ export function webgl(
           gl.deleteTexture(tex);
         }
       });
-      if (old || (dated && (key === 'reflection' || key === 'walls'))) return tex;
+      if (old || loaded || (dated && (key === 'reflection' || key === 'walls'))) return tex;
       const bitmap = images[key];
       if (!bitmap) throw new Error('Пропущен материал квартала.');
 
-      const target = gl.TEXTURE_2D;
-      gl.activeTexture(gl.TEXTURE0 + unit);
-      gl.bindTexture(target, tex);
-      // The baked facade map encodes direct and ambient light only. RG8
-      // preserves both bytes without allocating unused blue and alpha planes.
-      if (key === 'walls') gl.texImage2D(target, 0, gl.RG8, gl.RG, gl.UNSIGNED_BYTE, bitmap);
-      else gl.texImage2D(target, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
-      gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, rule.mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
-      gl.texParameteri(
-        target,
-        gl.TEXTURE_WRAP_S,
-        rule.repeat || key === 'clouds' || key === 'reflection' ? gl.REPEAT : gl.CLAMP_TO_EDGE
-      );
-      gl.texParameteri(target, gl.TEXTURE_WRAP_T, rule.repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
-      if (rule.mips && !(square && key === 'landlight')) gl.generateMipmap(target);
-      if (aniso && (key === 'soil' || key === 'grass')) gl.texParameterf(target, aniso.name, aniso.value);
+      uploadMap(device, key, tex, bitmap, !!square);
       return tex;
     });
     const mirror = allocate(gl.createFramebuffer(), (f) => gl.deleteFramebuffer(f));
@@ -290,7 +276,12 @@ export function webgl(
     function preparePrograms(detail: boolean, park: boolean, pending?: Array<() => void>) {
       const destroy = (p: WebGLProgram) => gl.deleteProgram(p);
       const prepare = (pass: string, source: ShaderSource) => {
-        if (!pending) return () => allocate(pipeline(gl, pass, source), destroy);
+        if (!pending)
+          return () =>
+            allocate(
+              (!detail && firstFrame?.takeProgram(pass, source)) || pipeline(gl, pass, source),
+              destroy
+            );
         const program = allocate(gl.createProgram(), destroy, pending);
         return submitPipeline(gl, program, pass, source);
       };

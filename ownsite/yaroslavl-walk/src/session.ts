@@ -1,3 +1,5 @@
+import { firstFrame } from './first-frame.ts';
+import { activeIn } from './strelka/plan.ts';
 import { bridgeSupport } from './strelka/crossing.ts';
 import { asFailure } from './launch.ts';
 import { type Checkpoint, restorable } from './checkpoint.ts';
@@ -87,14 +89,17 @@ export function sessions(device: WalkDevice, manifest: Manifest) {
     progress: Progress,
     place: (scene: Scene, square: Square | undefined) => { world: World; message: string; restored?: boolean }
   ): Promise<Prepared<Session> & { restored?: boolean }> {
-    const data = await loadEpoch(manifest, year, signal, progress, (key) => bank.has(key), cache);
+    signal.throwIfAborted();
+    const staged = activeIn(year) && !bank.size ? firstFrame(device) : undefined;
     let draw: WalkRenderer | undefined;
+    let data: Awaited<ReturnType<typeof loadEpoch>> | undefined;
     try {
+      data = await loadEpoch(manifest, year, signal, progress, (key) => bank.has(key), cache, staged?.upload);
       signal.throwIfAborted();
       const { world, message, restored } = place(data.scene, data.square);
       progress(87);
       try {
-        draw = webgl(device, data, bank);
+        draw = webgl(device, data, bank, undefined, staged);
       } catch (error) {
         throw asFailure(error, 'RENDER', 'gpu');
       }
@@ -105,8 +110,10 @@ export function sessions(device: WalkDevice, manifest: Manifest) {
       };
     } catch (error) {
       draw?.dispose();
-      for (const image of Object.values(data.images)) image.close();
+      if (data) for (const image of Object.values(data.images)) image.close();
       throw error;
+    } finally {
+      staged?.dispose();
     }
   }
 
