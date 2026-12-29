@@ -3,6 +3,7 @@ import { resources, validBarrier } from '../yaroslavl-walk/src/contract.ts';
 import { bareBank, withdraw } from '../yaroslavl-walk/src/strelka/channel.ts';
 import { MeshoptSimplifier as simplifier } from 'meshoptimizer';
 import { geometry } from '../yaroslavl-walk/src/strelka/yar.ts';
+import { calibrated } from '../yaroslavl-walk/src/strelka/anchors.ts';
 import { skyline } from '../yaroslavl-walk/src/strelka/skyline.ts';
 import { gunzipSync } from 'node:zlib';
 import { area, elevation } from '../yaroslavl-walk/src/strelka/relief.ts';
@@ -178,7 +179,15 @@ export function bindDistrict({ summer, mesh, draws, entry, tiles }, research, va
   assert.equal(cursor, walls.length);
   assert.equal(navigation, 11, 'Changed moorings near the spit');
   assert.equal(linden?.length, 2);
-  return { version: 8, members, retired, barriers, linden };
+  // Carry the baked pedestrian outlines, including individual column bases.
+  // The atlas's coarse facades also contain cornices above the walker.
+  const foundations = calibrated.flatMap((key) => {
+    const [id] = members[key];
+    const parts = summer.barriers.filter((b) => b.id === id && b.points);
+    assert(parts.length, 'Missing outline ' + key);
+    return parts.map(({ points }) => ({ id, points }));
+  });
+  return { version: 9, members, retired, barriers, foundations, linden };
 }
 
 // The reduced 1911 shell lost whole drums and domes. Collapse edges of

@@ -42,7 +42,9 @@ import {
 } from '../src/strelka/crossing.ts';
 import size from '../src/strelka/dimensions.json' with { type: 'json' };
 import traces from '../src/strelka/traces.json' with { type: 'json' };
-import { assembled, district, level, manifest, raw } from './kit/district.ts';
+import { assembled, district, level, manifest, raw, original } from './kit/district.ts';
+import { alignWalk } from '../src/summer.ts';
+import { squareFor } from '../src/square.ts';
 
 const { scene, ground } = assembled();
 const routes = passages(level);
@@ -414,4 +416,45 @@ test('all twelve inspection points and all three existing gardens are on a dry a
     assert.equal(ground.landing(x, z).kind, 'kept', key);
     assert(ground.distanceToEdge(x, z) > 0);
   }
+});
+
+test('a missing cathedral disables its local ensemble, never the river, garden or bridge', () => {
+  const { scene, mesh } = original();
+  scene.barriers = scene.barriers.filter((b) => b.id !== scene.place?.landmark?.id);
+  alignWalk(scene, mesh, district);
+  assert(scene.heights.district);
+  assert(scene.paving);
+  assert(scene.probe);
+  assert.equal(scene.place?.belfry?.x, 694);
+  assert(scene.issues?.missing.has('usp-19'));
+  assert(scene.issues?.missing.has('bell-19'));
+  assert.equal(squareFor(scene, manifest), undefined);
+  assert(scene.barriers.some((b) => b.id === district.members.get('tikhon-house')![0]));
+  const [x, y] = crossing;
+  assert(new World(scene, { x, z: -y, yaw: 0, pitch: 0 }).onBridge);
+  assert.equal(
+    mapStops(manifest, scene).some((s) => s.key === 'usp-19'),
+    false
+  );
+  assert.equal(
+    mapStops(manifest, scene).some((s) => s.key === 'sandbank'),
+    true
+  );
+});
+
+test('a missing deck model cannot leave an invisible floor, a marker or a floating tower behind', () => {
+  const { scene, mesh } = original();
+  const members = new Map(district.members);
+  members.delete('volga-stone');
+  alignWalk(scene, mesh, { ...district, members });
+  const [x, y] = crossing;
+  const body = new World(scene, { x, z: -y, yaw: 0, pitch: 0 });
+  assert(!body.onBridge);
+  assert(scene.issues?.missing.has('volga-stone'));
+  assert(scene.issues?.missing.has('volga'));
+  assert.equal(
+    mapStops(manifest, scene).some((s) => s.key === 'volga-stone'),
+    false
+  );
+  assert(squareFor(scene, manifest));
 });

@@ -140,6 +140,17 @@ export interface Field {
 // open soil. A trunk excludes other scatter but admits its own root flare.
 export const sealed = 1;
 const trunk = 2;
+// Keep the district texture and distant bank when a local fixture is missing.
+// Zero alpha lets the original square remain visible without a false overlay.
+export function unadorned(level: Site['level']) {
+  const field: Field = {
+    data: new Uint8Array(count * 4),
+    shelter: new Uint8Array(count),
+    blocked: new Uint8Array(count).fill(sealed),
+  };
+  const terrain: Terrain = { level, stems: [] };
+  return { field, terrain, fixtures: undefined };
+}
 export function groundField(site: Site, feet: readonly Stem[]): Field {
   const data = new Uint8Array(count * 4),
     shelter = new Uint8Array(count),

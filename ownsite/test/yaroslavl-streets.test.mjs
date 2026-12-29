@@ -48,7 +48,15 @@ test('street coverage uses the actual dated garden lines and the July 1918 break
 test('street pages are bounded, continuous at negative grid boundaries and stable across neighbouring slices', () => {
   const a = field(1911),
     b = field(1915);
-  assert.deepEqual(a.data, b.data);
+  // 1911 alone uses the rebuilt garden paths and opposite lyceum light.
+  // Compare binary arrays directly. Formatting a diff of millions of
+  // individual channels can exhaust the CI runner on a single failure.
+  assert.equal(Buffer.compare(field(1910).data, b.data), 0);
+  assert.notEqual(Buffer.compare(a.data, b.data), 0);
+  assert.equal(Buffer.compare(a.data, field(1911).data), 0);
+  assert.equal(a.lights.length, b.lights.length + 1);
+  assert(!scene(1911).routes.some((r) => ['green-garden', 'green-fountain', 'green-lyceum'].includes(r.key)));
+  assert(scene(1915).routes.some((r) => r.key === 'green-lyceum'));
   assert.ok(a.data.length < 4 * 1024 * 1024);
   assert.equal(a.habitat(-481, 42), 'sealed');
   assert.equal(a.habitat(738.12, -317.25), 'sealed');
@@ -133,4 +141,38 @@ test('fieldstone albedo, normals and roughness share a deterministic, wrapping h
       if (c === 1 || c === 2) assert.ok(Math.abs(sum / (size * size) - 128) < 0.15);
     }
   }
+});
+
+test('a relocated 1911 wall masks only the new ground projection, including the gaps in a fence', () => {
+  const positions = new Float32Array(32);
+  positions.set([-470, 43, 18, 0, 1, 1, 1, 0, 0, 0, 0, 1800, 0, 0, 0, 1918], 16);
+  const old = {
+    data: new Float32Array([-1, -1, 0, 0, 1, -1, 0, 0, 1, 1, 0, 0]),
+    bottom: 0,
+    top: 5,
+    radius: 8,
+  };
+  const world = { ...empty, meta: { count: 1 }, forms: new Map([['wall', old]]) };
+  const relocated = {
+    ...old,
+    walls: [
+      [
+        [-474, 41],
+        [-473, 41],
+        [-473, 46],
+        [-474, 46],
+      ],
+      [
+        [-467, 41],
+        [-466, 41],
+        [-466, 46],
+        [-467, 46],
+      ],
+    ],
+  };
+  const epoch = { surface, gardens: [], positions, summer: new Map([['wall', relocated]]) };
+  const result = streetField(world, epoch, 1911, () => ['wall']);
+  assert.equal(result.habitat(-470, 43), 'sealed');
+  for (const x of [-473.5, -466.5]) assert.equal(result.habitat(x, 43), undefined);
+  assert.equal(world.forms.get('wall'), old);
 });

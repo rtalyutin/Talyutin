@@ -1,3 +1,4 @@
+import { inspectAnchors } from '../yaroslavl-walk/src/strelka/anchors.ts';
 import { bareBank, withdraw } from '../yaroslavl-walk/src/strelka/channel.ts';
 import { elevation, region } from '../yaroslavl-walk/src/strelka/relief.ts';
 import { rootHeight } from './grass.js';
@@ -12,7 +13,7 @@ import { supplement } from '../yaroslavl-walk/src/strelka/supplements.ts';
 import { replacements } from '../yaroslavl-walk/src/strelka/models.ts';
 import { stride, surface } from '../yaroslavl-walk/src/strelka/geometry.ts';
 import { belfry, belfryHeight, belfrySource, support } from '../yaroslavl-walk/src/strelka/alignment.ts';
-import { extent, groundField, sampleIndex } from '../yaroslavl-walk/src/strelka/field.ts';
+import { extent, groundField, sampleIndex, unadorned } from '../yaroslavl-walk/src/strelka/field.ts';
 import { districtIndex } from '../yaroslavl-walk/src/strelka/paving.ts';
 import { surfaceTexture } from '../yaroslavl-walk/src/strelka/material.ts';
 import { furniture } from '../yaroslavl-walk/src/strelka/furniture.ts';
@@ -147,27 +148,38 @@ export function alignAtlas(world, year, positions, surface, sites, place) {
     }
     if (lime !== limes.length) throw new Error('В выпуске изменились посадки Демидовского сада.');
   }
-  for (const key of ['usp-19', 'bell-19']) {
-    const row = sites[key]?.row;
+  const issues = inspectAnchors((key) => {
+    const row = replacements.has(key) ? world.summerRows?.get(key) : sites[key]?.row;
     const k = row * 16;
-    if (!row || place(row)[0] !== key || !(positions[k + 11] <= year && year < positions[k + 15])) return;
+    return (
+      row &&
+      place(row)[0] === key &&
+      world.forms.has(key) &&
+      positions[k + 11] <= year &&
+      year < positions[k + 15]
+    );
+  });
+  if (surface.source) surface.issues = issues;
+  const missing = issues?.missing;
+  if (!missing?.has('bell-19')) {
+    const i = sites['bell-19'].row * 16;
+    const body = world.forms.get('bell-19');
+    if (!body || Math.hypot(positions[i] - belfrySource[0], positions[i + 1] - belfrySource[1]) > 0.01) {
+      throw new Error('Изменилась привязка колокольни.');
+    }
+    const rise = belfryHeight / (body.top - body.bottom);
+    positions[i] = belfry[0];
+    positions[i + 1] = belfry[1];
+    positions[i + 2] = support(surface.level, belfry) - body.bottom * rise;
+    positions[i + 6] = rise;
   }
-  const i = sites['bell-19'].row * 16;
-  const body = world.forms.get('bell-19');
-  if (!body || Math.hypot(positions[i] - belfrySource[0], positions[i + 1] - belfrySource[1]) > 0.01) {
-    throw new Error('Изменилась привязка колокольни.');
-  }
-  const rise = belfryHeight / (body.top - body.bottom);
-  positions[i] = belfry[0];
-  positions[i + 1] = belfry[1];
-  positions[i + 2] = support(surface.level, belfry) - body.bottom * rise;
-  positions[i + 6] = rise;
   const key = 'demidov-law';
   const k = sites[key]?.row * 16;
   const forms = new Map();
   for (const [name, model] of surface.churches ?? []) {
     const row = sites[name]?.row;
     if (
+      !missing?.has(name) &&
       row &&
       place(row)[0] === name &&
       positions[row * 16 + 11] <= year &&
@@ -176,7 +188,7 @@ export function alignAtlas(world, year, positions, surface, sites, place) {
       const extra = supplement(name, surface.level, positions[row * 16 + 2]);
       if (!extra) forms.set(name, model);
       else {
-        const addition = facade(extra);
+        const addition = facade(extra.includesBase ? { ...extra, walls: [] } : extra);
         forms.set(name, {
           ...model,
           // A rebuilt flight replaces both its high-detail mesh and hull.
@@ -188,7 +200,7 @@ export function alignAtlas(world, year, positions, surface, sites, place) {
       }
     }
   }
-  if (positions[k + 11] <= year && year < positions[k + 15] && world.forms.has(key)) {
+  if (!missing?.has(key)) {
     const building = colonnade(world.forms.get(key));
     if (surface.source) {
       const addition = facade(lyceumGarden(surface.level, positions[k + 2]));
@@ -199,7 +211,7 @@ export function alignAtlas(world, year, positions, surface, sites, place) {
   }
   for (const [name, assemble] of replacements) {
     const row = world.summerRows?.get(name);
-    if (!row) continue;
+    if (!row || missing?.has(name)) continue;
     const off = row * 16;
     if (positions[off + 11] > year || positions[off + 15] <= year) continue;
     const structure = assemble(surface.level);
@@ -210,13 +222,28 @@ export function alignAtlas(world, year, positions, surface, sites, place) {
     positions.set([1, 1, 1], off + 12);
     forms.set(name, facade(structure));
   }
+  // Only the low solid outlines block a pedestrian. Roof overhangs and
+  // the snapped 44-cell preview of the colonnade must not close a path.
+  for (const [name, rings] of surface.foundations ?? []) {
+    if (missing?.has(name)) continue;
+    const model = forms.get(name) ?? world.forms.get(name);
+    if (!model || model.walls) continue;
+    const walls =
+      name === 'bell-19'
+        ? rings.map((r) =>
+            r.map(([x, y]) => [x + belfry[0] - belfrySource[0], y + belfry[1] - belfrySource[1]])
+          )
+        : rings;
+    forms.set(name, { ...model, walls });
+  }
   return forms;
 }
 
 // Use the exact same historical poses as the trees, footprints and street
 // lighting. Survey row numbers may shift on the next import.
 export function atlasSite(world, epoch, year, place) {
-  if (!activeIn(year) || !epoch.gardens.includes('green-lyceum')) return;
+  if (!activeIn(year) || epoch.surface.issues?.square === false || !epoch.gardens.includes('green-lyceum'))
+    return;
   const { meta, forms } = world;
   const [west, south, width, height] = extent;
   const missing = new Set(['bell-19', 'usp-19', 'demidov-law']);
@@ -241,6 +268,7 @@ export function atlasSite(world, epoch, year, place) {
       stems.push([x, y, Math.max(0.32, sx * 0.24)]);
       continue;
     }
+    if (form.addition?.walls) walls.push(...form.addition.walls);
     if (form.walls) {
       walls.push(...form.walls);
       continue;
@@ -274,15 +302,20 @@ export function cityStreets(gl, programs, world, epoch, year, place) {
   if (site) gl.flush();
   const fixtures = site && furniture(site.level);
   const city = streetField(world, epoch, year, place, fixtures?.emitter);
-  if (!site) return new StreetLayer(gl, programs, epoch, city);
-  site.walls.push(fixtures.steps, fixtures.treads);
-  const near = city.routes.filter(({ key }) =>
-    ['portico', 'frontage', 'entrance', 'margin', 'green-lyceum', 'green-courtyard'].includes(key)
-  );
-  site.ways = near.filter((r) => r.material !== surfaces.verge);
-  site.verge = near.filter((r) => r.material === surfaces.verge);
-  const feet = city.lights.filter((l) => l.type !== 'pendant').map(({ x, y }) => [x, y, 0.18]);
-  const field = groundField(site, [...feet, ...fixtures.feet]);
+  if (!site && !epoch.surface.paving) return new StreetLayer(gl, programs, epoch, city);
+  let field, terrain;
+  if (site) {
+    site.walls.push(fixtures.steps, fixtures.treads);
+    const near = city.routes.filter(({ key }) =>
+      ['portico', 'frontage', 'entrance', 'margin', 'green-lyceum', 'green-courtyard'].includes(key)
+    );
+    site.ways = near.filter((r) => r.material !== surfaces.verge);
+    site.verge = near.filter((r) => r.material === surfaces.verge);
+    const feet = city.lights.filter((l) => l.type !== 'pendant').map(({ x, y }) => [x, y, 0.18]);
+    field = groundField(site, [...feet, ...fixtures.feet]);
+    terrain = site;
+    city.visits.unshift(stop);
+  } else ({ field, terrain } = unadorned(epoch.surface.level));
   const pixels = epoch.surface.paving;
   const street = city.habitat;
   city.habitat = (x, y) => {
@@ -293,8 +326,7 @@ export function cityStreets(gl, programs, world, epoch, year, place) {
     if (pixels && d >= 0 && pixels[d + 3] > 55 && pixels[d] < 84) return 'sealed';
     return street(x, y);
   };
-  city.visits.unshift(stop);
-  const models = new GroundModels(gl, site, field, fixtures, programs.compact);
+  const models = new GroundModels(gl, terrain, field, fixtures, programs.compact);
   let depth, lit, texture;
   function dispose() {
     models.dispose();
@@ -361,6 +393,7 @@ export function cityStreets(gl, programs, world, epoch, year, place) {
       dispose,
     };
     const layer = new StreetLayer(gl, programs, epoch, city, square);
+    if (!fixtures) return layer;
     layer.barriers.push(...fixtures.barriers.map(({ edge }) => edge));
     // The solid landing blocks a descent from flight. Trace all four
     // outer edges as well so the rounded player clears the tread corners.

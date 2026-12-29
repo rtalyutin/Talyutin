@@ -34,13 +34,13 @@ export function buildHabitat(world, epoch, year, place, covers, bounds, streetHa
   // Red encodes plot class. Blue is a hard veto, including paths
   // narrower than a source texel. Green records wear around their edges.
   const plots = { orchard: 40, turf: 80, lawn: 120, yard: 160, beds: 200 };
-  for (const key of epoch.gardens)
+  for (const key of epoch.plots ?? epoch.gardens)
     for (const [material, points] of plan.gardens[key].plots) {
       trace(points);
       g.fillStyle = plots[material] ? `rgb(${plots[material]},0,0)` : 'blue';
       g.fill();
     }
-  for (const key of epoch.gardens)
+  for (const key of epoch.plots ?? epoch.gardens)
     for (const [, width, points] of plan.gardens[key].ways) {
       trace(points);
       g.globalCompositeOperation = 'destination-over';
@@ -55,12 +55,12 @@ export function buildHabitat(world, epoch, year, place, covers, bounds, streetHa
   const boxes = new Map();
   for (let id = 1; id <= meta.count; id++) {
     const i = id * 16;
-    if (year < p[i + 11] || year >= p[i + 15]) continue;
+    if (year < p[i + 11] || year >= p[i + 15] || (epoch.summer && epoch.forest?.omitted.has(id))) continue;
     const x = p[i],
       y = p[i + 1];
     const row = place(id),
       key = row[0],
-      form = forms.get(key);
+      form = epoch.summer?.get(key) ?? forms.get(key);
     if (!form || row[6] === 'navigation' || key === 'reed') continue;
     const radius = form.radius * Math.max(p[i + 4], p[i + 5]) + 6;
     if (x + radius < west || x - radius > west + w || y + radius < south || y - radius > south + h) continue;
@@ -77,6 +77,19 @@ export function buildHabitat(world, epoch, year, place, covers, bounds, streetHa
       g.beginPath();
       g.arc(x, y, r, 0, 7);
       g.fill();
+      continue;
+    }
+    if (form.walls) {
+      g.save();
+      g.fillStyle = g.strokeStyle = 'blue';
+      g.lineWidth = 0.56;
+      for (const ring of [...form.walls, ...(form.addition?.walls ?? [])]) {
+        trace(ring);
+        g.closePath();
+        g.fill();
+        g.stroke();
+      }
+      g.restore();
       continue;
     }
     // Conservative oriented bounds include low stairs and bridge decks.

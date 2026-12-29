@@ -1,3 +1,4 @@
+import { inspectAnchors, ensemble } from './strelka/anchors.ts';
 import type { Draw, Mesh, Scene } from './contract.ts';
 import { attach, structurePatch, skylinePatch, type Patch } from './mesh-patch.ts';
 import { lyceumGarden } from './strelka/lyceum-garden.ts';
@@ -39,51 +40,10 @@ function remove(scene: Scene, [id, from, to]: Binding, keepFootprint = false) {
   if (!keepFootprint) scene.barriers = scene.barriers.filter((b) => b.id !== id);
 }
 
-// The loader owns these arrays exclusively. A decoded mesh is never reused
-// between dates or read straight from the cache of compressed bytes.
-export function canAlign(scene: Scene) {
-  const { landmark, belfry } = scene.place ?? {};
-  return (
-    activeIn(scene.year) &&
-    landmark?.key === 'usp-19' &&
-    belfry?.key === 'bell-19' &&
-    [landmark, belfry].every((p) => scene.barriers.some((b) => b.id === p.id))
-  );
-}
-export function alignWalk(scene: Scene, mesh: Mesh, district?: District) {
+function alignTower(scene: Scene, mesh: Mesh) {
   const place = scene.place;
-  if (!canAlign(scene) || !place?.belfry) return;
-  const tower = place.belfry;
-  const patches: Patch[] = district ? [banks(scene, mesh.instances, district.values)] : [];
-  if (district) {
-    scene.paving = district.paving;
-    scene.barriers = [...scene.barriers, ...district.barriers];
-    for (const binding of district.retired) remove(scene, binding);
-    const college = district.members.get('demidov-law');
-    if (college) {
-      const centre: Point = [lyceum.east, lyceum.north];
-      const level = (u: number, v: number) => groundLevel(scene.heights, u, -v);
-      const floor = support(level, centre);
-      const { walls, data } = lyceumGarden(level, floor);
-      patches.push(structurePatch({ centre, floor, data, angle: lyceum.angle }));
-      for (const ring of walls)
-        scene.barriers.push({ id: college[0], points: ring.toReversed().map(([a, b]) => [a, -b]) });
-    }
-    for (const church of district.skyline) {
-      const original = district.members.get(church.key);
-      const extra = supplement(church.key, (x, y) => groundLevel(scene.heights, x, -y), church.floor);
-      if (original) {
-        if (original[0] !== church.id) throw new Error('В выпуске изменились церкви за садом.');
-        remove(scene, original, !extra?.includesBase);
-      }
-      patches.push(skylinePatch(church));
-      if (extra) {
-        patches.push(structurePatch({ ...church, data: extra.data }));
-        for (const ring of extra.walls)
-          scene.barriers.push({ id: church.id, points: ring.toReversed().map(([a, b]) => [a, -b]) });
-      }
-    }
-  }
+  const tower = place?.belfry;
+  if (!tower) return;
   const [x, north] = belfry;
   const [east, y] = belfrySource;
   if (Math.hypot(tower.x - east, tower.z + y) > 0.01) throw new Error('Изменилась привязка колокольни.');
@@ -123,21 +83,75 @@ export function alignWalk(scene: Scene, mesh: Mesh, district?: District) {
     b.id === tower.id && 'points' in b ? { id: b.id, points: b.points.map(([u, v]) => [u + dx, v + dz]) } : b
   );
   scene.place = { ...place, belfry: { ...tower, x, z: -north } };
-  // Capture reflections from the gap between the two silhouettes.
-  scene.probe = [x + 14, floor + 4.5, -north];
+}
 
-  if (district)
-    for (const [key, assemble] of replacements) {
-      const binding = district.members.get(key);
-      if (!binding) continue;
-      const [id, from, to] = binding;
-      const item = assemble((u, v) => groundLevel(scene.heights, u, -v));
-      if (to - from !== item.triangles * 3) throw new Error('Изменилась модель ' + key);
-      remove(scene, binding);
-      for (const ring of item.walls)
-        scene.barriers.push({ id, points: ring.toReversed().map(([a, b]) => [a, -b]) });
-      patches.push(structurePatch(item));
+// The loader owns these arrays exclusively. A decoded mesh is never reused
+// between dates or read straight from the cache of compressed bytes.
+export function alignWalk(scene: Scene, mesh: Mesh, district: District) {
+  if (!activeIn(scene.year)) return;
+  const { landmark, belfry: tower, strelka } = scene.place ?? {};
+  scene.issues = inspectAnchors((key) => {
+    const binding = district.members.get(key);
+    if (key === 'elijah') return district.skyline.some((c) => c.key === key);
+    if (!binding) return false;
+    if (key === 'demidov-law' && !strelka?.includes(key)) return false;
+    if (key === 'usp-19' || key === 'bell-19') {
+      const owner = key === 'usp-19' ? landmark : tower;
+      if (owner?.key !== key || owner.id !== binding[0]) return false;
     }
-  if (district) plant(scene, mesh, district);
+    return (
+      !ensemble.some((k) => k === key) || scene.barriers.some((b) => b.id === binding[0] && 'points' in b)
+    );
+  });
+  const missing = scene.issues?.missing;
+  const patches: Patch[] = [banks(scene, mesh.instances, district.values)];
+  if (missing?.has('volga-stone')) scene.heights.withoutDeck = true;
+  scene.paving = district.paving;
+  scene.barriers = [...scene.barriers, ...district.barriers];
+  for (const binding of district.retired) remove(scene, binding);
+  const college = district.members.get('demidov-law');
+  if (college && !missing?.has('demidov-law')) {
+    const centre: Point = [lyceum.east, lyceum.north];
+    const level = (u: number, v: number) => groundLevel(scene.heights, u, -v);
+    const floor = support(level, centre);
+    const { walls, data } = lyceumGarden(level, floor);
+    patches.push(structurePatch({ centre, floor, data, angle: lyceum.angle }));
+    for (const ring of walls)
+      scene.barriers.push({ id: college[0], points: ring.toReversed().map(([a, b]) => [a, -b]) });
+  }
+  for (const church of district.skyline) {
+    if (missing?.has(church.key)) continue;
+    const original = district.members.get(church.key);
+    const extra = supplement(church.key, (x, y) => groundLevel(scene.heights, x, -y), church.floor);
+    if (original) {
+      if (original[0] !== church.id) throw new Error('В выпуске изменились церкви за садом.');
+      remove(scene, original, !extra?.includesBase);
+    }
+    patches.push(skylinePatch(church));
+    if (extra) {
+      patches.push(structurePatch({ ...church, data: extra.data }));
+      for (const ring of extra.walls)
+        scene.barriers.push({ id: church.id, points: ring.toReversed().map(([a, b]) => [a, -b]) });
+    }
+  }
+
+  if (!missing?.has('bell-19')) alignTower(scene, mesh);
+  // Capture reflections from the gap between the two silhouettes. The
+  // reflection camera is independent of the presence of either wall.
+  const [x, north] = belfry;
+  scene.probe = [x + 14, support((u, v) => groundLevel(scene.heights, u, -v), belfry) + 4.5, -north];
+
+  for (const [key, assemble] of replacements) {
+    const binding = district.members.get(key);
+    if (!binding || missing?.has(key)) continue;
+    const [id, from, to] = binding;
+    const item = assemble((u, v) => groundLevel(scene.heights, u, -v));
+    if (to - from !== item.triangles * 3) throw new Error('Изменилась модель ' + key);
+    remove(scene, binding);
+    for (const ring of item.walls)
+      scene.barriers.push({ id, points: ring.toReversed().map(([a, b]) => [a, -b]) });
+    patches.push(structurePatch(item));
+  }
+  plant(scene, mesh, district);
   attach(scene, mesh, patches);
 }

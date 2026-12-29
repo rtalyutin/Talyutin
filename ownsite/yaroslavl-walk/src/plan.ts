@@ -64,15 +64,22 @@ export function strelkaVisit(hash: string) {
 export function mapStops(manifest: Manifest, scene: Scene) {
   const stops = stopsFor(manifest, scene.year);
   if (!scene.heights.district || !activeIn(scene.year)) return stops;
-  const points = sights.map((sight): Stop => {
-    const {
-      key,
-      name,
-      view: [x, y, h, t],
-    } = sight;
-    return { key, name, view: look(x, y, h, t), sight };
-  });
-  return [...points, ...stops.filter((stop) => !points.some((s) => s.key === stop.key))];
+  const points = sights
+    .filter(({ model }) => !model || !scene.issues?.missing.has(model))
+    .map((sight): Stop => {
+      const {
+        key,
+        name,
+        view: [x, y, h, t],
+      } = sight;
+      return { key, name, view: look(x, y, h, t), sight };
+    });
+  return [
+    ...points,
+    ...stops.filter(
+      (stop) => !scene.issues?.missing.has(stop.key) && !points.some((s) => s.key === stop.key)
+    ),
+  ];
 }
 
 /** A shared link can select an existing stop, never an arbitrary position or file. */

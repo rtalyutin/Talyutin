@@ -2,6 +2,8 @@ import { requireData, validBarrier, type Barrier } from '../contract.ts';
 import { json, checked, bounded, expand } from '../binary.ts';
 import { asFailure, checkResponse, LaunchError } from '../launch.ts';
 import { pavingBytes } from './paving.ts';
+import { calibrated } from './anchors.ts';
+import type { Point } from './plan.ts';
 import { readSkyline, type Landmark } from './skyline.ts';
 import { readRelief, reliefCount } from './relief.ts';
 
@@ -14,6 +16,7 @@ export interface District {
   skyline: Landmark[];
   linden: number[];
   barriers: Barrier[];
+  foundations: Map<string, Point[][]>;
 }
 
 export function readDistrict(raw: ArrayBuffer): District {
@@ -30,7 +33,8 @@ export function readDistrict(raw: ArrayBuffer): District {
     meta &&
       typeof meta === 'object' &&
       'version' in meta &&
-      meta.version === 8 &&
+      meta.version === 9 &&
+      'foundations' in meta &&
       'skyline' in meta &&
       'linden' in meta &&
       'members' in meta &&
@@ -84,6 +88,33 @@ export function readDistrict(raw: ArrayBuffer): District {
     Array.isArray(barriers) && barriers.length < 8192 && barriers.every(validBarrier),
     'границы Стрелки'
   );
+  const { foundations: base } = meta;
+  requireData(
+    Array.isArray(base) && base.length <= 256 && base.every((b) => validBarrier(b) && 'points' in b),
+    'контуры оснований'
+  );
+  const skyline = readSkyline(meta.skyline, raw, models);
+  const owners = new Map<number, string>();
+  for (const key of calibrated) {
+    const binding = members.get(key);
+    requireData(binding, 'ключ основания');
+    owners.set(binding[0], key);
+  }
+  for (const church of skyline) owners.set(church.id, church.key);
+  const foundations = new Map<string, Point[][]>();
+  function add(shape: Barrier, required = false) {
+    const key = owners.get(shape.id);
+    if (!key || !('points' in shape)) {
+      requireData(!required, 'владелец основания');
+      return;
+    }
+    const rings = foundations.get(key) ?? [];
+    rings.push(shape.points.toReversed().map(([x, z]) => [x, -z]));
+    foundations.set(key, rings);
+  }
+  for (const b of base) add(b, true);
+  for (const b of barriers) add(b);
+  for (const key of calibrated) requireData(foundations.has(key), 'пропущен контур основания');
   return {
     values: readRelief(raw.slice(0, end)),
     paving,
@@ -91,7 +122,8 @@ export function readDistrict(raw: ArrayBuffer): District {
     retired,
     barriers,
     linden,
-    skyline: readSkyline(meta.skyline, raw, models),
+    skyline,
+    foundations,
   };
 }
 

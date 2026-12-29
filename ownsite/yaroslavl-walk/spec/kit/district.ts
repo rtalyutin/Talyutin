@@ -22,10 +22,15 @@ export const level = (x: number, y: number) => {
   return z;
 };
 
-export function assembled() {
+export function original() {
   const scene = readScene(object('scene.json'), 1911);
   scene.place = manifest.calendar[1911];
   const mesh = readMesh(raw('mesh.bin.gz'), scene);
+  return { scene, mesh };
+}
+
+export function assembled() {
+  const { scene, mesh } = original();
   const { heights, bounds, barriers } = scene;
   alignWalk(scene, mesh, district);
   const square = squareFor(scene, manifest, { heights, bounds, barriers });

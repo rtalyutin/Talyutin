@@ -21,6 +21,7 @@ export interface Heights {
   depth: number;
   samples: number[] | Float32Array;
   district?: true;
+  withoutDeck?: true;
 }
 /** Internal vertical section of solid masonry, [x0, south0, x1, south1, bottom, top]. */
 export type Occluder = readonly [number, number, number, number, number, number];
@@ -41,6 +42,7 @@ export interface Draw {
 }
 export interface Scene {
   paving?: Uint8Array<ArrayBuffer>;
+  issues?: import('./strelka/anchors.ts').AnchorIssues;
   version: 1;
   year: Year;
   coordinates: 'east,up,south/m';
@@ -135,6 +137,7 @@ export interface Place {
   landmark: Feature | null;
   belfry: Feature | null;
   chambers: boolean;
+  strelka?: string[];
 }
 export interface CalendarEntry extends Place {
   terrain: number;
@@ -145,7 +148,6 @@ export interface CalendarEntry extends Place {
   layers: LayerFile[];
   objects: number;
   selection: string;
-  strelka?: string[];
 }
 export interface Landmark {
   id: number;

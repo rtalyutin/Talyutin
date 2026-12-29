@@ -19,6 +19,8 @@ import { frameGate } from './pacing.ts';
 import { pipeline, submitPipeline, type ShaderSource } from './pipeline.ts';
 import { shader, squareShader, textureRules } from './shaders.ts';
 import { facingWalls, squareWalls } from './square-walls.ts';
+import { groundLevel } from './ground.ts';
+import { unadorned } from './strelka/field.ts';
 import { GroundModels } from './strelka/render.ts';
 import { surfaceTexture } from './strelka/material.ts';
 
@@ -89,7 +91,8 @@ export function webgl(
   const { gl, canvas, slow: softwareSampling, multi, aniso } = device;
   // Capture the small survey separately. Referring to world inside the
   // texture setup callback pins the complete YW01 buffer after upload.
-  const { mesh, images, scene, square } = world;
+  const { mesh, images, scene } = world;
+  const square = world.square ?? (scene.paving && unadorned((x, y) => groundLevel(scene.heights, x, -y)));
   const dated = !!scene.probe;
   const baked = dated && featured(scene.year);
   const coarse = matchMedia('(pointer:coarse)').matches;

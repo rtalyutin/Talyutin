@@ -40,6 +40,7 @@ export function squareFor(
   const school = manifest.sites?.['demidov-law'];
   if (
     !activeIn(scene.year) ||
+    scene.issues?.square === false ||
     !school ||
     !entry.strelka?.includes('demidov-law') ||
     entry.landmark?.key !== 'usp-19' ||

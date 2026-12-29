@@ -50,12 +50,13 @@ export function sightNote(root, sight, view) {
   reading(root, sight, view);
 }
 
-export function listSights(root, year, view, visit) {
+export function listSights(root, year, view, visit, missing) {
   root.replaceChildren();
   root.hidden = !activeIn(year);
   if (root.hidden) return;
   root.append(text('h3', 'Стрелка летом 1911 года'));
   for (const sight of sights) {
+    if (sight.model && missing?.has(sight.model)) continue;
     const line = document.createElement('section');
     line.dataset.strelka = sight.key;
     const button = text('button', sight.name);

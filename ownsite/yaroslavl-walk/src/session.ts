@@ -100,7 +100,7 @@ export function sessions(device: WalkDevice, manifest: Manifest) {
       }
       return {
         visit: { world, draw, scene: data.scene, cover: keepPlan(data), slow },
-        message,
+        message: [message, data.scene.issues?.message].filter(Boolean).join(' '),
         restored,
       };
     } catch (error) {

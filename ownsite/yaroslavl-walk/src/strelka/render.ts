@@ -185,7 +185,7 @@ export class GroundModels {
   private readonly gl: WebGL2RenderingContext;
   private readonly site: Terrain;
   private readonly field: Field;
-  private readonly fixtures: Furniture;
+  private readonly fixtures: Furniture | undefined;
   private readonly compact: boolean;
   private readonly horizon: Band[];
   private readonly streams = new Map<Model, Stream>();
@@ -195,7 +195,7 @@ export class GroundModels {
     gl: WebGL2RenderingContext,
     site: Terrain,
     field: Field,
-    fixtures: Furniture,
+    fixtures: Furniture | undefined,
     compact: boolean
   ) {
     this.gl = gl;
@@ -281,6 +281,7 @@ export class GroundModels {
   // The atlas renders the full depth pass. The baked walk has only six
   // light texels per metre, too coarse to project individual chain links.
   cast(cables = true) {
+    if (!this.fixtures) return 0;
     const { posts, pole, portal, spans, lamp } = this.fixtures;
     this.push('poleFar', pole);
     if (lamp) this.push('lamp', lamp);
@@ -291,7 +292,8 @@ export class GroundModels {
     if (cables) for (const span of spans) for (const link of span.line) this.push('cable', link);
     return this.flush();
   }
-  draw(view: Frustum) {
+  private furniture(view: Frustum) {
+    if (!this.fixtures) return;
     const { posts, spans, pole, portal } = this.fixtures;
     const [x, y, z] = view.eye;
     const place = (piece: Placement, high: Model, low: Model, r: number) => {
@@ -319,11 +321,14 @@ export class GroundModels {
       const close = this.detailed(span, d, Math.min(this.compact ? 7 : 12, 0.02 * view.pixelsPerMetreAtOne));
       for (const link of close ? span.links : span.line) this.push(close ? 'link' : 'cable', link);
     }
+  }
+  draw(view: Frustum) {
+    this.furniture(view);
     for (const { kind, placement } of this.horizon) {
       const [a, b, c] = placement.point;
       if (view.visible(a, b, c + 5, 18)) this.push(kind, placement);
     }
-    this.ground(view);
+    if (this.fixtures) this.ground(view);
     return this.flush();
   }
   private flush() {

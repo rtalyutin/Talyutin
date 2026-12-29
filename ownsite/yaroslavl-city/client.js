@@ -951,7 +951,7 @@ void main(){
     if (activeIn(years[index])) {
       const key = place(id)[0];
       const form = summerForm(key);
-      if (key === 'bell-19' || form?.complete || (form?.addition && key !== 'demidov-law'))
+      if ((key === 'bell-19' && form) || form?.complete || (form?.addition && key !== 'demidov-law'))
         return summerPortrait;
     }
     if (years[index] >= 2020 && id === plazaRow && place(id)[0] === plazaKey) return plazaPortrait;
@@ -983,9 +983,10 @@ void main(){
     element('duration').textContent = `В модели ${yearsOf(item2)}`;
     element('dimensions').textContent = info ? `Габариты модели ${info.size.map(num).join(' × ')} м.` : '';
     const summer = activeIn(years[index]);
-    const sight = publicView(model, years[index]);
+    const missing = renderer?.epochs.find(e => e.index === index)?.surface.issues?.missing;
+    const sight = !missing?.has(model) && publicView(model, years[index]);
     sightNote(element('strelka-reading'), sight, onFoot(screen.view) ? screen.view : undefined);
-    if (summer && (study === summerPortrait || replacements.has(model))) {
+    if (summer && !missing?.has(model) && (study === summerPortrait || replacements.has(model))) {
       // The catalogue dimensions and floor counts describe a different phase.
       element('dimensions').textContent = '';
       if (model === 'bell-19') {
@@ -2120,6 +2121,7 @@ void main(){
             signal.throwIfAborted();
             if (!samples) return this.epoch(index, grid, december);
             const surface = districtSurface(this.meta, grid, samples.values, samples.paving);
+            surface.foundations = samples.foundations;
             surface.churches = new Map(samples.skyline.map(({key, data}) => [key, form(data, this.palette)]));
             return this.epoch(index, surface, december);
           })
@@ -2551,6 +2553,7 @@ void main(){
       element('winter-places').hidden = year !== season;
       element('winter-notes').open = false;
       describeWinter(year === season ? winterLocation(screen.view, screen.layout) : undefined);
+      const epoch = renderer?.epochs.find((e) => years[e.index] === year);
       listSights(element('strelka-places'), year, onFoot(screen.view) ? screen.view : undefined, sight => {
         if (!dialog('city-spots').open || !ready || years[chosen[active]] !== year) return;
         stop();
@@ -2558,9 +2561,8 @@ void main(){
         dialog('city-spots').close();
         go({ x,y,distance:60,heading,tilt,mode:'walk' }, true, sightRow(sight));
         canvas.focus({ preventScroll:true });
-      });
+      }, epoch?.surface.issues?.missing);
       const places = element('street-places');
-      const epoch = renderer?.epochs.find((e) => years[e.index] === year);
       const visits = renderer?.layers.get(epoch)?.street?.visits ?? [];
       element('sobornaya-notes').hidden = !visits.some(([key]) => key === 'sobornaya');
       places.hidden = !visits.length;
@@ -4849,7 +4851,7 @@ void main(){
         renderer?.retry();
         message();
       });
-    else message();
+    else message(renderer?.epochs.find(e => e.surface.issues)?.surface.issues.message);
   }
   function tip(text2) {
     if (pending || !ready) return;
@@ -5432,7 +5434,7 @@ void main(){
     }
   }
   function sightRow(sight) {
-    if (!sight.model) return 0;
+    if (!sight.model || renderer?.epochs.some(e => e.surface.issues?.missing.has(sight.model))) return 0;
     const id = edition.sites[sight.model]?.row ?? world?.summerRows.get(sight.model);
     return id && place(id)[0] === sight.model && present(id, 1911) ? id : 0;
   }

@@ -2,7 +2,7 @@ import type { UltraFile } from './ultra.ts';
 import { squareFor, type Square } from './square.ts';
 import { district, type District } from './strelka/district.ts';
 import { activeIn } from './strelka/plan.ts';
-import { alignWalk, canAlign } from './summer.ts';
+import { alignWalk } from './summer.ts';
 import { LaunchError, checkResponse, asFailure, capabilities } from './launch.ts';
 import { bounded, checked, expand, json, localDigestAvailable } from './binary.ts';
 import {
@@ -84,10 +84,10 @@ async function limited<T>(list: readonly T[], signal: AbortSignal, run: (value: 
 }
 
 /** Consume a successfully uploaded epoch. Only the plan still needs a CPU image. */
-export function keepPlan({ images, mesh, square }: EpochData): ImageBitmap {
+export function keepPlan({ images, mesh, scene }: EpochData): ImageBitmap {
   // YW01 originally had one private buffer. The expanded district can
   // replace all six arrays. No CPU geometry is needed after GPU upload.
-  if (square) {
+  if (scene.heights.district) {
     const buffers = new Set(Object.values(mesh).map((view) => view.buffer as ArrayBufferLike));
     for (const buffer of buffers)
       if ('transfer' in buffer && typeof buffer.transfer === 'function') buffer.transfer(0);
@@ -227,7 +227,7 @@ export async function loadEpoch(
       signal.throwIfAborted();
       progress(14);
       let mesh: WorldData['mesh'] | undefined;
-      const relight = canAlign(scene);
+      const relight = activeIn(scene.year);
       const needed = maps.filter(
         (key) =>
           (isDatedMap(key) || common.includes(key)) &&
@@ -250,11 +250,12 @@ export async function loadEpoch(
         else images[key] = await image(textureName(year, key));
       });
       requireData(mesh && needed.every((key) => images[key]) && (!relight || values), 'комплект');
-      if (activeIn(year)) {
+      if (relight) {
+        requireData(values, 'рельеф Стрелки');
         const { heights, bounds, barriers } = scene;
         alignWalk(scene, mesh, values);
         square = squareFor(scene, manifest, { heights, bounds, barriers });
-        if (relight) images.landlight = await image(irradiance(scene, scene.lightRect));
+        images.landlight = await image(irradiance(scene, scene.lightRect));
       }
       requireData(
         images.cover &&

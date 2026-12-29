@@ -295,18 +295,47 @@ function reserve(page, x, y, c, s, sx, sy, bounds, block) {
   }
 }
 
+// The district supplies absolute EN polygons. Rasterise each one,
+// including the page apron. Treating a long thin grille as a single
+// rectangle would remove the road and lamp light on the other side.
+function reserveRing(page, ring, height) {
+  const cuts = [];
+  const rows = ring.map((p) => (p[1] - page.y) * scale);
+  const low = Math.max(-1, Math.floor(Math.min(...rows)));
+  const high = Math.min(side - 2, Math.ceil(Math.max(...rows)));
+  for (let j = low; j <= high; j++) {
+    const y = page.y + (j + 0.5) / scale;
+    cuts.length = 0;
+    let [a, b] = ring.at(-1);
+    for (const [x, v] of ring) {
+      if (b > y !== v > y) cuts.push((a + ((x - a) * (y - b)) / (v - b) - page.x) * scale);
+      a = x;
+      b = v;
+    }
+    cuts.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < cuts.length; k += 2) {
+      const x0 = Math.max(-1, Math.ceil(cuts[k] - 0.92));
+      const x1 = Math.min(side - 2, Math.floor(cuts[k + 1] - 0.08));
+      for (let i = x0; i <= x1; i++) {
+        const index = pixel(i, j) / 4;
+        page.blocks[index] = Math.max(page.blocks[index], height);
+      }
+    }
+  }
+}
+
 function maskBuildings({ meta, forms }, epoch, year, place, atlas, lights) {
   const p = epoch.positions,
     cache = new Map();
   if (!atlas.pages.length) return;
   for (let id = 1; id <= meta.count; id++) {
     const i = id * 16;
-    if (year < p[i + 11] || year >= p[i + 15]) continue;
+    if (year < p[i + 11] || year >= p[i + 15] || (epoch.summer && epoch.forest?.omitted.has(id))) continue;
     const x = p[i],
       y = p[i + 1];
     const row = place(id),
       key = row[0],
-      form = forms.get(key);
+      form = epoch.summer?.get(key) ?? forms.get(key);
     if (!form || row[6] === 'navigation' || key === 'reed') continue;
     // [К] Reuse the dated boulevard objects, including their own Z and scale.
     if (key === 'park-light' && x >= -300 && x <= -210 && y >= 280 && y <= 510) {
@@ -320,6 +349,12 @@ function maskBuildings({ meta, forms }, epoch, year, place, atlas, lights) {
     if (x + r < -1024 || x - r > 1024 || y + r < -1024 || y - r > 1024) continue;
     for (const page of atlas.pages) {
       if (x + r < page.x || y + r < page.y || x - r > page.x + cell || y - r > page.y + cell) continue;
+      if (form.walls) {
+        const height = form.top * p[i + 6] > 1.8 ? 2 : 1;
+        for (const ring of form.walls) reserveRing(page, ring, height);
+        for (const ring of form.addition?.walls ?? []) reserveRing(page, ring, height);
+        continue;
+      }
       if (!cache.has(key)) {
         const tree =
           ['tree', 'garden', 'grove', 'avenue'].includes(row[6]) ||
@@ -368,7 +403,10 @@ function visibility(atlas, lights) {
 }
 
 export function streetField(world, epoch, year, place, pendant) {
-  const { routes, posts } = streetPlan(year, epoch.gardens, world.plan);
+  const gardens = epoch.surface.issues?.missing.has('demidov-law')
+    ? epoch.gardens.filter((key) => key !== 'green-lyceum')
+    : epoch.gardens;
+  const { routes, posts } = streetPlan(year, gardens, world.plan);
   const lights = posts.map(([x, y, type]) => ({
     x,
     y,

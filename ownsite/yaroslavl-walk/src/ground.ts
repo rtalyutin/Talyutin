@@ -146,7 +146,7 @@ export class Ground {
     if (this.distanceToEdge(x, z) < -1e-8) return 'edge';
     const level = groundLevel(this.grid, x, z);
     if (level === null) return 'unknown';
-    if (this.grid.district) {
+    if (this.grid.district && !this.grid.withoutDeck) {
       const on = bearingSurface(x, -z, level, radius, stature, from);
       if (on === 'wall') return 'wall';
       if (on === 'deck') return { x, z, level: span.top, deck: true };
