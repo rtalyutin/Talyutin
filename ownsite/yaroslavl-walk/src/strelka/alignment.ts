@@ -29,4 +29,10 @@ export function atLyceum(u: number, v: number): Point {
     north + u * Math.sin(angle) + v * Math.cos(angle),
   ];
 }
+export function byLyceum([x, y]: Point): Point {
+  const { east, north, angle } = lyceum;
+  const c = Math.cos(angle),
+    s = Math.sin(angle);
+  return [(x - east) * c + (y - north) * s, (y - north) * c - (x - east) * s];
+}
 export const northLamp = atLyceum(10.24, 14.87);

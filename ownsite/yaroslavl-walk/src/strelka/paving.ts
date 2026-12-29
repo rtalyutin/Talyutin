@@ -5,7 +5,7 @@ import { atLyceum } from './alignment.ts';
 import { atTikhon } from './tikhon.ts';
 import { cityPavement, riverPavement } from './rectory.ts';
 import { avenues, boundary, flankRoads, gardenAt, gardenWidth, crossWidth } from './parade.ts';
-import { gate, line, passages, promenade, ravine } from './trails.ts';
+import { gate, kotoroslBend, line, passages, promenade, ravine } from './trails.ts';
 import size from './dimensions.json' with { type: 'json' };
 
 // One RGBA texture. Keep the existing 40 cm square at full precision,
@@ -36,9 +36,9 @@ export const towardsVolga: Point[] = [
   [729, -252],
   [740, -249],
   [756, -256],
-  atLyceum(50, 19),
+  [766.28, -265.31],
   atLyceum(50, 4),
-  [790, -269],
+  [790.064, -271.28],
   [797.2, -270],
 ];
 export const towardsRiver = line('Z06-R3');
@@ -53,12 +53,13 @@ export const lyceumAxis: Point[] = [
 ];
 export const lyceumPaths: Point[][] = [
   [atLyceum(36, -14), [794.8, -298.9], [802, -300.5]],
-  [atLyceum(21, -14), [790, -313.4], [798, -320]],
+  [atLyceum(21, -14), atLyceum(22.47, -20.71), atLyceum(22.34, -26.91), [798, -320]],
   [atLyceum(0, -14), [780, -331.24], [790, -340]],
   [lyceumAxis[2], [793, -396], [811.8, -409]],
 ];
 export const bankDrive = [...line('Z04-R2')];
 bankDrive[0] = [459.3, -291.1];
+bankDrive[5] = kotoroslBend;
 
 export function roads(level: Support): Way[] {
   const { paths, crossing } = avenues();

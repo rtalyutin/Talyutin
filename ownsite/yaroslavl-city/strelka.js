@@ -6,6 +6,7 @@ import { footprint, streetField, surfaces } from './streets.js';
 import { limes, bankTree } from '../yaroslavl-walk/src/strelka/planting.ts';
 import { species } from './tree-model.js';
 import { activeIn, stop } from '../yaroslavl-walk/src/strelka/plan.ts';
+import { lyceumGarden } from '../yaroslavl-walk/src/strelka/lyceum-garden.ts';
 import { lyceumColumns } from '../yaroslavl-walk/src/strelka/lyceum.ts';
 import { supplement } from '../yaroslavl-walk/src/strelka/supplements.ts';
 import { replacements } from '../yaroslavl-walk/src/strelka/models.ts';
@@ -66,6 +67,10 @@ export function colonnade(original) {
     const width = Math.max(Math.abs(data[i]), Math.abs(data[i + 4]), Math.abs(data[i + 8]));
     const top = Math.max(data[i + 2], data[i + 6], data[i + 10]);
     if (front > 11.28 && width < 12.5 && top < 12.9) continue;
+    const back = Math.max(data[i + 1], data[i + 5], data[i + 9]);
+    const edge = Math.min(Math.abs(data[i]), Math.abs(data[i + 4]), Math.abs(data[i + 8]));
+    if (top < 12.93 && ((width < 11.55 && back < -8.13) || (edge > 30 && width < 43.7 && back < -10.26)))
+      continue;
     words.set(source.subarray(i, i + 12), n);
     n += 12;
   }
@@ -183,8 +188,15 @@ export function alignAtlas(world, year, positions, surface, sites, place) {
       }
     }
   }
-  if (positions[k + 11] <= year && year < positions[k + 15] && world.forms.has(key))
-    forms.set(key, colonnade(world.forms.get(key)));
+  if (positions[k + 11] <= year && year < positions[k + 15] && world.forms.has(key)) {
+    const building = colonnade(world.forms.get(key));
+    if (surface.source) {
+      const addition = facade(lyceumGarden(surface.level, positions[k + 2]));
+      building.addition = addition;
+      building.radius = Math.max(building.radius, addition.radius);
+    }
+    forms.set(key, building);
+  }
   for (const [name, assemble] of replacements) {
     const row = world.summerRows?.get(name);
     if (!row) continue;

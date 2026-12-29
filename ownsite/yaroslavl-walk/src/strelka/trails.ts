@@ -19,6 +19,8 @@ const axis = (key: keyof typeof traces) => points(traces[key]);
 export const promenade = axis('R04');
 export const ravine = axis('R06');
 export const terrace = axis('R03');
+// Share the same bend round the lime with the crossfall and wheel ruts.
+export const kotoroslBend: Point = [575.548, -325.662];
 export const gateRoad = axis('R01');
 
 // The control line ends on dry land. Find the zero contour of the actual
@@ -63,7 +65,7 @@ export function passages(level: Support): Record<keyof typeof traces, Point[]> {
   path.splice(2, 0, [543.54, -135.88]);
   path.splice(0, 1, gardenGate, gardenAt(0, -4));
   const bank = terrace.slice();
-  bank.splice(5, 1, [575.6, -327.06]);
+  bank.splice(5, 1, kotoroslBend);
   // Stay outside the seven visible posts and the western return at St Nicholas.
   bank.splice(2, 0, line('Z04-R2')[1]);
   return {

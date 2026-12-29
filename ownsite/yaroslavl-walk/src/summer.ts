@@ -1,5 +1,6 @@
 import type { Draw, Mesh, Scene } from './contract.ts';
 import { attach, structurePatch, skylinePatch, type Patch } from './mesh-patch.ts';
+import { lyceumGarden } from './strelka/lyceum-garden.ts';
 import { supplement } from './strelka/supplements.ts';
 import { replacements } from './strelka/models.ts';
 import type { Binding, District } from './strelka/district.ts';
@@ -7,7 +8,7 @@ import { plant } from './limes.ts';
 import { banks } from './riverbanks.ts';
 import { groundLevel } from './ground.ts';
 import { activeIn, type Point } from './strelka/plan.ts';
-import { belfry, belfryHeight, belfrySource, support } from './strelka/alignment.ts';
+import { lyceum, belfry, belfryHeight, belfrySource, support } from './strelka/alignment.ts';
 
 // The featured scene bakes the wall groups in world space. Restrict changes
 // to the complete set inside the original calibrated box, never to a row
@@ -58,6 +59,16 @@ export function alignWalk(scene: Scene, mesh: Mesh, district?: District) {
     scene.paving = district.paving;
     scene.barriers = [...scene.barriers, ...district.barriers];
     for (const binding of district.retired) remove(scene, binding);
+    const college = district.members.get('demidov-law');
+    if (college) {
+      const centre: Point = [lyceum.east, lyceum.north];
+      const level = (u: number, v: number) => groundLevel(scene.heights, u, -v);
+      const floor = support(level, centre);
+      const { walls, data } = lyceumGarden(level, floor);
+      patches.push(structurePatch({ centre, floor, data, angle: lyceum.angle }));
+      for (const ring of walls)
+        scene.barriers.push({ id: college[0], points: ring.toReversed().map(([a, b]) => [a, -b]) });
+    }
     for (const church of district.skyline) {
       const original = district.members.get(church.key);
       const extra = supplement(church.key, (x, y) => groundLevel(scene.heights, x, -y), church.floor);

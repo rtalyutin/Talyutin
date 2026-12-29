@@ -123,26 +123,31 @@ export function lyceumDoor(detail: boolean) {
 export const intercolumniation = 2.02;
 export function lyceumColumns() {
   const m = new Mesh();
-  const n = size['T14.01'];
-  for (let i = 0; i < n; i++) {
-    const x = (i - (n - 1) / 2) * intercolumniation;
-    m.box([x, 12.1, 0.476], [1.43, 0.88, 0.475], stone);
-    m.turn(
-      x,
-      12.1,
-      [
-        [0.68, 0.653, stone],
-        [0.82, 0.658, stone],
-        [0.93, 0.567, stone],
-        [1.02, 0.593, stone],
-        [1.11, 0.563, stone],
-        [11.65, 0.43, stone],
-        [11.824, 0.578, stone],
-        [12.35, 0.67, stone],
-      ],
-      12
-    );
-    m.box([x, 12.1, 12.515], [1.44, 1.44, 0.36], stone);
+  function row(n: number, centre: number, y: number, pitch: number) {
+    for (let i = 0; i < n; i++) {
+      const x = centre + (i - (n - 1) / 2) * pitch;
+      const base = y > 0 ? 0.238 : -0.6;
+      m.box([x, y, (0.714 + base) / 2], [1.43, y > 0 ? 0.88 : 1.433, 0.714 - base], stone);
+      m.turn(
+        x,
+        y,
+        [
+          [0.68, 0.653, stone],
+          [0.82, 0.658, stone],
+          [0.93, 0.567, stone],
+          [1.02, 0.593, stone],
+          [1.11, 0.563, stone],
+          [11.65, 0.43, stone],
+          [11.824, 0.578, stone],
+          [12.35, 0.67, stone],
+        ],
+        12
+      );
+      m.box([x, y, 12.515], [1.44, 1.44, 0.36], stone);
+    }
   }
+  row(size['T14.01'], 0, 12.1, intercolumniation);
+  row(12, 0, -9.43, 1.8);
+  for (const sign of [-1, 1]) row(6, sign * 36.88, -11.72, 1.74);
   return m;
 }
