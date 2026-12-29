@@ -119,7 +119,8 @@ export function lyceumDoor(detail: boolean) {
 }
 
 // The compressed overview snaps vertices on a 44-cell lattice. Its
-// 2.06 m cell can fuse adjacent pillars. Keep the 12 shafts separate.
+// 2.06 m cell can fuse adjacent pillars. Retain the taper and footprint
+// while moving. The streamed model restores the individual mouldings.
 export const intercolumniation = 2.02;
 export function lyceumColumns() {
   const m = new Mesh();
@@ -133,15 +134,11 @@ export function lyceumColumns() {
         y,
         [
           [0.68, 0.653, stone],
-          [0.82, 0.658, stone],
-          [0.93, 0.567, stone],
-          [1.02, 0.593, stone],
           [1.11, 0.563, stone],
           [11.65, 0.43, stone],
-          [11.824, 0.578, stone],
           [12.35, 0.67, stone],
         ],
-        12
+        8
       );
       m.box([x, y, 12.515], [1.44, 1.44, 0.36], stone);
     }

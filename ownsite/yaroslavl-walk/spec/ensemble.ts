@@ -10,7 +10,8 @@ import { World } from '../src/world.ts';
 import { squareFor } from '../src/square.ts';
 import { belfry, belfryHeight, atLyceum } from '../src/strelka/alignment.ts';
 import { distance } from '../src/strelka/field.ts';
-import { inscription, intercolumniation } from '../src/strelka/lyceum.ts';
+import { stride } from '../src/strelka/geometry.ts';
+import { inscription, intercolumniation, lyceumColumns } from '../src/strelka/lyceum.ts';
 import { boundary, zones, rows, postRadius, type Point } from '../src/strelka/plan.ts';
 import { roads } from '../src/strelka/paving.ts';
 import { level } from './kit/district.ts';
@@ -203,4 +204,28 @@ test('T18 · repeat the D22 area and both D03 conflicts before measuring clearan
     }
     assert(Math.abs(inside - target) < 0.009, inside + ' vs ' + target);
   }
+});
+
+test('T13–T15 · the streaming atlas keeps the shafts separated in four groups at walking speed', () => {
+  const shafts = lyceumColumns();
+  assert(shafts.count <= 8000, String(shafts.count));
+  const coords = shafts.data;
+  const rows = new Map<number, Set<number>>();
+  for (let k = 0; k < coords.length; k += stride) {
+    const x = coords[k],
+      y = coords[k + 1],
+      height = coords[k + 2];
+    if (height < 1 || height > 11.8) continue;
+    const row = y > 0 ? 0 : Math.abs(x) < 20 ? 1 : x < 0 ? 2 : 3;
+    if (!rows.has(row)) rows.set(row, new Set());
+    const centre = row > 1 ? (row === 2 ? -36.88 : 36.88) : 0;
+    const pitch = [2.02, 1.8, 1.74, 1.74][row];
+    const axis = Math.round((x - centre) / pitch - 0.5);
+    assert(Math.abs(x - centre - (axis + 0.5) * pitch) < 0.64);
+    rows.get(row)!.add(axis);
+  }
+  assert.deepEqual(
+    [0, 1, 2, 3].map((key) => rows.get(key)?.size),
+    [12, 12, 6, 6]
+  );
 });
