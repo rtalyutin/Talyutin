@@ -19,7 +19,8 @@ export interface Heights {
   pitch: number;
   width: number;
   depth: number;
-  samples: number[];
+  samples: number[] | Float32Array;
+  district?: true;
 }
 /** Internal vertical section of solid masonry, [x0, south0, x1, south1, bottom, top]. */
 export type Occluder = readonly [number, number, number, number, number, number];
@@ -39,6 +40,7 @@ export interface Draw {
   box: Box;
 }
 export interface Scene {
+  paving?: Uint8Array<ArrayBuffer>;
   version: 1;
   year: Year;
   coordinates: 'east,up,south/m';

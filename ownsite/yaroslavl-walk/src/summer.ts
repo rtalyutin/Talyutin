@@ -1,6 +1,8 @@
 import type { Draw, Mesh, Scene } from './contract.ts';
 import { attach, structurePatch, type Patch } from './mesh-patch.ts';
-import { replacements } from './strelka/structures.ts';
+import { replacements } from './strelka/models.ts';
+import type { Binding, District } from './strelka/district.ts';
+import { banks } from './riverbanks.ts';
 import { groundLevel } from './ground.ts';
 import { activeIn, type Point } from './strelka/plan.ts';
 import { belfry, belfryHeight, belfrySource, support } from './strelka/alignment.ts';
@@ -23,6 +25,17 @@ export function shell(draws: Draw[], [x, y]: Point, dx: number, dy: number, tria
   return selected;
 }
 
+function remove(scene: Scene, [id, from, to]: Binding) {
+  let length = 0;
+  scene.draws = scene.draws.filter((d) => {
+    if (d.start < from || d.start >= to || d.pass !== 'masonry' || d.offset !== 0) return true;
+    length += d.length;
+    return false;
+  });
+  if (length !== to - from) throw new Error('Выпуски замены и геометрии не совпадают.');
+  scene.barriers = scene.barriers.filter((b) => b.id !== id);
+}
+
 // The loader owns these arrays exclusively. A decoded mesh is never reused
 // between dates or read straight from the cache of compressed bytes.
 export function canAlign(scene: Scene) {
@@ -34,10 +47,16 @@ export function canAlign(scene: Scene) {
     [landmark, belfry].every((p) => scene.barriers.some((b) => b.id === p.id))
   );
 }
-export function alignWalk(scene: Scene, mesh: Mesh) {
+export function alignWalk(scene: Scene, mesh: Mesh, district?: District) {
   const place = scene.place;
   if (!canAlign(scene) || !place?.belfry) return;
   const tower = place.belfry;
+  const patches: Patch[] = district ? [banks(scene, mesh.instances, district.values)] : [];
+  if (district) {
+    scene.paving = district.paving;
+    scene.barriers = [...scene.barriers, ...district.barriers];
+    for (const binding of district.retired) remove(scene, binding);
+  }
   const [x, north] = belfry;
   const [east, y] = belfrySource;
   if (Math.hypot(tower.x - east, tower.z + y) > 0.01) throw new Error('Изменилась привязка колокольни.');
@@ -79,26 +98,18 @@ export function alignWalk(scene: Scene, mesh: Mesh) {
   scene.place = { ...place, belfry: { ...tower, x, z: -north } };
   // Capture reflections from the gap between the two silhouettes.
   scene.probe = [x + 14, floor + 4.5, -north];
-  const patches: Patch[] = [];
-  for (const assemble of replacements.values()) {
-    const item = assemble((u, v) => groundLevel(scene.heights, u, -v));
-    const [u, v] = item.source,
-      [width, depth] = item.extent;
-    const ids = new Set(
-      scene.barriers.flatMap((b) =>
-        'points' in b &&
-        b.points.every(([a, z]) => Math.abs(a - u) < width + 0.02 && Math.abs(z + v) < depth + 0.02)
-          ? [b.id]
-          : []
-      )
-    );
-    const [id] = ids;
-    if (ids.size !== 1) throw new Error('Не найдена граница корпуса ' + item.key);
-    const old = new Set(shell(scene.draws, item.source, width, depth, item.triangles));
-    scene.draws = scene.draws.filter((d) => !old.has(d));
-    scene.barriers = scene.barriers.filter((b) => b.id !== id);
-    for (const ring of item.walls) scene.barriers.push({ id, points: ring.map(([a, b]) => [a, -b]) });
-    patches.push(structurePatch(item));
-  }
+
+  if (district)
+    for (const [key, assemble] of replacements) {
+      const binding = district.members.get(key);
+      if (!binding) continue;
+      const [id, from, to] = binding;
+      const item = assemble((u, v) => groundLevel(scene.heights, u, -v));
+      if (to - from !== item.triangles * 3) throw new Error('Изменилась модель ' + key);
+      remove(scene, binding);
+      for (const ring of item.walls)
+        scene.barriers.push({ id, points: ring.toReversed().map(([a, b]) => [a, -b]) });
+      patches.push(structurePatch(item));
+    }
   attach(scene, mesh, patches);
 }

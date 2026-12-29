@@ -148,9 +148,41 @@ export function dimensions(source) {
 
 if (process.argv[1] === import.meta.filename) {
   const data = await register();
-  const destination = resolve(directory, 'src/strelka/dimensions.json');
-  const bytes = await format(JSON.stringify(dimensions(data)), { parser: 'json', printWidth: 110 });
-  if (process.argv[2] === '--write') await writeFile(destination, bytes);
-  else assert.equal(await readFile(destination, 'utf8'), bytes, 'Run npm run walk:build');
+  // Only release the contours used for physical placement and clearance.
+  const traces = Object.fromEntries(Object.entries(data.routes).map(([id, route]) => [id, route.points]));
+  const lines = Object.fromEntries(
+    [
+      'Z04-20',
+      'Z03-B1',
+      'Z03-B2',
+      'Z04-B1',
+      'Z04-K1',
+      'Z01-V1',
+      'Z01-K1',
+      'Z02-L1',
+      'Z03-O1',
+      'Z02-S2',
+      'Z04-R2',
+      'Z05-O1',
+      'Z05-A1',
+      'Z05-A2',
+      'Z06-R2',
+      'Z06-R3',
+      'Z10-06',
+      'Z10-07',
+      'Z10-P1',
+      'Z10-R3',
+      'Z10-R4',
+    ].map((id) => {
+      assert(Object.hasOwn(data.contours, id));
+      return [id, data.contours[id]];
+    })
+  );
+  for (const [file, source] of Object.entries({ dimensions: dimensions(data), lines, traces })) {
+    const destination = resolve(directory, 'src/strelka/' + file + '.json');
+    const bytes = await format(JSON.stringify(source), { parser: 'json', printWidth: 110 });
+    if (process.argv[2] === '--write') await writeFile(destination, bytes);
+    else assert.equal(await readFile(destination, 'utf8'), bytes, 'Run npm run walk:build');
+  }
   console.log('Strelka EN-1911.1 · 36 decisions · 253 parameters · 8 routes');
 }

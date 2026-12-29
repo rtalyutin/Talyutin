@@ -1,13 +1,16 @@
+import { bareBank, withdraw } from '../yaroslavl-walk/src/strelka/channel.ts';
+import { elevation, region } from '../yaroslavl-walk/src/strelka/relief.ts';
 import { rootHeight } from './grass.js';
 import { StreetLayer } from './street-light.js';
 import { footprint, streetField, surfaces } from './streets.js';
 import { species } from './tree-model.js';
 import { activeIn, stop } from '../yaroslavl-walk/src/strelka/plan.ts';
 import { lyceumColumns } from '../yaroslavl-walk/src/strelka/lyceum.ts';
-import { replacements } from '../yaroslavl-walk/src/strelka/structures.ts';
+import { replacements } from '../yaroslavl-walk/src/strelka/models.ts';
 import { stride, surface } from '../yaroslavl-walk/src/strelka/geometry.ts';
 import { belfry, belfryHeight, belfrySource, support } from '../yaroslavl-walk/src/strelka/alignment.ts';
 import { extent, groundField, sampleIndex } from '../yaroslavl-walk/src/strelka/field.ts';
+import { districtIndex } from '../yaroslavl-walk/src/strelka/paving.ts';
 import { surfaceTexture } from '../yaroslavl-walk/src/strelka/material.ts';
 import { furniture } from '../yaroslavl-walk/src/strelka/furniture.ts';
 import {
@@ -16,6 +19,35 @@ import {
   finishGLSL,
   finishInputs,
 } from '../yaroslavl-walk/src/strelka/render.ts';
+
+// A 1910/1911 curtain can share an era but must not share a writable
+// elevation texture. Keep the unmodified era grid for the next request.
+export function districtSurface(meta, source, samples, paving) {
+  const {
+    grid: [cols, rows],
+    origin,
+    cell,
+  } = meta;
+  const { west, south, width, height, pitch } = region;
+  const i = (west - origin[0]) / cell,
+    j = (south - origin[1]) / cell;
+  if (
+    cell !== pitch ||
+    !Number.isInteger(i) ||
+    !Number.isInteger(j) ||
+    i < 0 ||
+    j < 0 ||
+    i + width > cols ||
+    j + height > rows ||
+    samples.length !== width * height
+  )
+    throw new Error('Выпуски рельефа не совпадают.');
+  const values = source.values.slice();
+  for (let k = 0; k < height; k++)
+    values.set(samples.subarray(k * width, (k + 1) * width), i + cols * (k + j));
+  const level = (x, y) => elevation(samples, x, y) ?? source.level(x, y);
+  return { era: source.era, source, values, level, paving };
+}
 
 // The general-purpose YAR1 simplifier rounds every pair of shafts onto a
 // single cell. Retain the full building outside the colonnade. Picking,
@@ -44,7 +76,7 @@ export function colonnade(original) {
   return { ...original, data: vertices.subarray(0, n) };
 }
 
-export function facade({ data }) {
+export function facade({ data, walls }) {
   const packed = new Float32Array((data.length / stride) * 4);
   const bytes = new Uint8ClampedArray(packed.buffer);
   let radius = 0,
@@ -63,15 +95,33 @@ export function facade({ data }) {
     for (let j = 0; j < 3; j++) bytes[k * 4 + 12 + j] = data[i + 6 + j] * 255;
     const finish = data[i + 9];
     bytes[k * 4 + 15] =
-      finish === surface.iron ? 2 : finish === surface.wood ? 3 : finish === surface.glass ? 5 : 1;
+      finish === surface.iron ? 2 : finish === surface.wood ? 6 : finish === surface.glass ? 5 : 3;
   }
-  return { data: packed, radius: Math.sqrt(radius), top, bottom, complete: true };
+  return { data: packed, walls, radius: Math.sqrt(radius), top, bottom, complete: true };
 }
 
 // Only epoch-local positions are mutable. The city catalogue and its
 // shared era surface remain valid for the other side of a comparison.
 export function alignAtlas(world, year, positions, surface, sites, place) {
   if (!activeIn(year)) return;
+  if (surface.source) {
+    for (let id = 1; id <= world.meta.count; id++) {
+      const i = id * 16,
+        x = positions[i],
+        y = positions[i + 1];
+      if (year < positions[i + 11] || year >= positions[i + 15] || x < 92 || x > 1736 || y < -1275 || y > 468)
+        continue;
+      const row = place(id);
+      const h = surface.level(x, y);
+      const plant = species.has(row[0]) || row[0] === 'reed';
+      if (plant ? bareBank(x, y, h) : withdraw(row[0], x, y, row[6] === 'navigation')) {
+        positions[i + 11] = positions[i + 15];
+      } else if (plant) {
+        const original = surface.source.level(x, y);
+        positions[i + 2] = h + Math.max(-0.21, Math.min(0.16, positions[i + 2] - original));
+      }
+    }
+  }
   for (const key of ['usp-19', 'bell-19']) {
     const row = sites[key]?.row;
     const k = row * 16;
@@ -136,6 +186,10 @@ export function atlasSite(world, epoch, year, place) {
       stems.push([x, y, Math.max(0.32, sx * 0.24)]);
       continue;
     }
+    if (form.walls) {
+      walls.push(...form.walls);
+      continue;
+    }
     const c = Math.cos(p[k + 3]),
       s = Math.sin(p[k + 3]);
     const point = (a, b) => [x + a * sx * c - b * sy * s, y + a * sx * s + b * sy * c];
@@ -174,10 +228,13 @@ export function cityStreets(gl, programs, world, epoch, year, place) {
   site.verge = near.filter((r) => r.material === surfaces.verge);
   const feet = city.lights.filter((l) => l.type !== 'pendant').map(({ x, y }) => [x, y, 0.18]);
   const field = groundField(site, [...feet, ...fixtures.feet]);
+  const pixels = epoch.surface.paving;
   const street = city.habitat;
   city.habitat = (x, y) => {
     const i = sampleIndex(x, y);
     if (i >= 0 && field.data[4 * i + 3] > 64) return 'sealed';
+    const d = districtIndex(x, y) * 4;
+    if (pixels && d >= 0 && pixels[d + 3] > 55 && pixels[d] < 84) return 'sealed';
     return street(x, y);
   };
   city.visits.unshift(stop);
@@ -215,7 +272,7 @@ export function cityStreets(gl, programs, world, epoch, year, place) {
     }
    `
     );
-    texture = surfaceTexture(gl, field);
+    texture = surfaceTexture(gl, field, pixels);
     const square = {
       texture,
       draw(frame, layer, shadow) {

@@ -73,7 +73,7 @@ export function relocation(reason: NonNullable<Limit>, world: World) {
         ? 'На пути препятствие. Вы на ближайшем свободном месте.'
         : 'Рельеф изменился. Вы на ближайшем безопасном участке.';
   const { x, z, yaw } = world.pose;
-  const foot = world.ground.safe(x, z);
+  const foot = world.ground.safe(x, z, world.onBridge ? 'deck' : 'ground');
   if (!foot) return text;
   const directions = [
     [0, 'вперёд (W)'],

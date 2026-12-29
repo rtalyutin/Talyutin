@@ -2,7 +2,7 @@ import { type Pose, radians } from './camera.ts';
 import type { Scene } from './contract.ts';
 import { eyeHeight, type Foot, Ground, type Limit } from './ground.ts';
 
-export type Viewpoint = Pick<Pose, 'x' | 'z' | 'yaw' | 'pitch'>;
+export type Viewpoint = Pick<Pose, 'x' | 'z' | 'yaw' | 'pitch'> & { deck?: boolean };
 // In 1911 the original starting point is almost under a portico.
 export const start: Viewpoint = { x: 775, z: 379, yaw: -52 * radians, pitch: 8.5 * radians };
 export function initialView(aspect: number): Viewpoint {
@@ -57,7 +57,7 @@ export class World {
 
   constructor(scene: Scene, origin: Viewpoint = start) {
     this.ground = new Ground(scene.heights, scene.bounds, scene.barriers);
-    const pos = this.ground.safe(origin.x, origin.z);
+    const pos = this.ground.safe(origin.x, origin.z, origin.deck === false ? 'ground' : 'highest');
     if (!pos || !Number.isFinite(origin.yaw) || !Number.isFinite(origin.pitch))
       throw new Error('Начальная точка недоступна. Проверьте комплект квартала.');
     this.year = scene.year;
@@ -69,6 +69,9 @@ export class World {
   get pose(): Pose {
     const { x, z, level } = this.#place;
     return { x, z, y: level + eyeHeight, yaw: this.#yaw, pitch: this.#pitch };
+  }
+  get onBridge() {
+    return this.#place.deck === true;
   }
   get limit() {
     return this.#contact;
@@ -112,9 +115,9 @@ export class World {
 
 export function arrive(scene: Scene, from: Viewpoint) {
   const ground = new Ground(scene.heights, scene.bounds, scene.barriers);
-  const landing = ground.landing(from.x, from.z);
+  const landing = ground.landing(from.x, from.z, from.deck === false ? 'ground' : 'highest');
   if (landing.kind === 'blocked') return landing;
   const { x, z } = landing.foot;
-  const world = new World(scene, { x, z, yaw: from.yaw, pitch: from.pitch });
+  const world = new World(scene, { x, z, yaw: from.yaw, pitch: from.pitch, deck: !!landing.foot.deck });
   return { ...landing, world };
 }

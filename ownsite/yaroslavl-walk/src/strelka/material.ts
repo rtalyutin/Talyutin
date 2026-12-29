@@ -1,10 +1,14 @@
+import { apron, pitch, height } from './paving.ts';
 import { columns, rows, extent, type Field } from './field.ts';
 
-export function surfaceTexture(gl: WebGL2RenderingContext, field: Field) {
+export function surfaceTexture(gl: WebGL2RenderingContext, field: Field, pixels?: Uint8Array<ArrayBuffer>) {
   const texture = gl.createTexture();
   if (!texture) throw new Error('Surface texture unavailable');
   gl.bindTexture(gl.TEXTURE_2D, texture);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, columns, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, field.data);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, pitch, height);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, columns, rows, gl.RGBA, gl.UNSIGNED_BYTE, field.data);
+  if (pixels)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, rows, pitch, height - rows, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -15,10 +19,20 @@ export function surfaceTexture(gl: WebGL2RenderingContext, field: Field) {
 export const surveyGLSL = `
 uniform highp sampler2D squareMap;
 const vec4 squareBounds=vec4(${extent.join(',')});
+const vec4 districtBounds=vec4(${apron.join(',')});
+const vec2 sheets=vec2(${pitch}.,${height}.);
 vec4 squareSample(vec2 p){
   vec2 q=(p-squareBounds.xy)/squareBounds.zw;
-  if(any(lessThan(q,vec2(0.)))||any(greaterThan(q,vec2(1.))))return vec4(0.);
-  return textureLod(squareMap,q,0.);
+  vec4 square=vec4(0.);
+  if(all(greaterThan(q,vec2(0.)))&&all(lessThan(q,vec2(1.)))){
+    square=textureLod(squareMap,q*vec2(${columns}.,${rows}.)/sheets,0.);
+    if(square.a>.499)return square;
+  }
+  vec2 t=p-districtBounds.xy;
+  if(any(lessThan(t,vec2(0.)))||any(greaterThan(t,districtBounds.zw)))return square;
+  vec4 district=textureLod(squareMap,(t*2.+vec2(0.,${rows}.))/sheets,0.);
+  if(district.a<=0.)return square;
+  return mix(district,square,min(1.,square.a*1.9921875));
 }
 `;
 

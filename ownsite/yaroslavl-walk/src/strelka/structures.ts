@@ -72,7 +72,7 @@ export const ringers: Registration = {
   triangles: 84,
 };
 
-function lodge(level: Support): Structure {
+export function lodge(level: Support): Structure {
   const w = size['T16.11'],
     d = size['T16.12'];
   const centre = ringers.source,
@@ -117,5 +117,3 @@ function lodge(level: Support): Structure {
     data: m.data,
   };
 }
-
-export const replacements = new Map<string, (level: Support) => Structure>([[ringers.key, lodge]]);

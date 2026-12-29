@@ -1,9 +1,12 @@
 import type { Manifest, Year } from './contract.ts';
 import { isYear, previousEdition } from './contract.ts';
+import { bridgeSupport } from './strelka/crossing.ts';
+import { reach } from './riverbanks.ts';
+import { activeIn } from './strelka/plan.ts';
 import { pitchLimit, type Viewpoint, type World } from './world.ts';
 
 export const storageKey = 'yaroslavl-walk:strelka';
-export interface Checkpoint extends Viewpoint {
+export interface Checkpoint extends Omit<Viewpoint, 'deck'> {
   version: 1;
   world: string;
   catalogue: string;
@@ -30,7 +33,8 @@ function valid(value: unknown, manifest: Manifest): value is Checkpoint {
     !!manifest.gardens &&
     e.world === '7cbca700123f99b68eaada91f52d831d28edc78fade10e74e9bb7b8202c2985f' &&
     e.catalogue === 'bdb4bc51a238230ad466dcbfc220718ce493a3929e42c81e202886912ac6f53b';
-  const [west, north, east, south] = legacy ? [628, 205, 944, 382] : manifest.zone.bounds;
+  const district = !legacy && !strelka && isYear(e.year, manifest) && activeIn(e.year);
+  const [west, north, east, south] = legacy ? [628, 205, 944, 382] : district ? reach : manifest.zone.bounds;
   const range = (n: unknown, a: number, b: number) =>
     typeof n === 'number' && Number.isFinite(n) && n >= a && n <= b;
   return (
@@ -42,7 +46,7 @@ function valid(value: unknown, manifest: Manifest): value is Checkpoint {
     e.axes === manifest.zone.axes &&
     isYear(e.year, manifest) &&
     (!legacy || ![1902, 1919, 2014].includes(e.year)) &&
-    e.support === support(manifest, e.year) &&
+    (e.support === support(manifest, e.year) || (district && e.support === bridgeSupport)) &&
     range(e.x, west, east) &&
     range(e.z, north, south) &&
     range(e.level, -100, 1000) &&
@@ -53,7 +57,7 @@ function valid(value: unknown, manifest: Manifest): value is Checkpoint {
 
 export function confirmed(world: World, manifest: Manifest): Checkpoint {
   const { x, z, yaw, pitch } = world.pose;
-  const foot = world.ground.safe(x, z);
+  const foot = world.ground.safe(x, z, world.onBridge ? 'deck' : 'ground');
   if (!foot) throw new Error('Позиция не подтверждена.');
   const value: Checkpoint = {
     version: 1,
@@ -65,7 +69,7 @@ export function confirmed(world: World, manifest: Manifest): Checkpoint {
     year: world.year,
     x,
     z,
-    support: support(manifest, world.year),
+    support: foot.deck ? bridgeSupport : support(manifest, world.year),
     level: foot.level,
     yaw,
     pitch,
@@ -77,8 +81,9 @@ export function confirmed(world: World, manifest: Manifest): Checkpoint {
 /** Never install persisted coordinates into the camera before rechecking the target terrain and walls. */
 export function restorable(candidate: Checkpoint, world: Pick<World, 'ground' | 'year'>) {
   if (world.year !== candidate.year) return false;
-  const foot = world.ground.safe(candidate.x, candidate.z);
-  return foot !== null && Math.abs(foot.level - candidate.level) < 1e-5;
+  const deck = candidate.support === bridgeSupport;
+  const foot = world.ground.safe(candidate.x, candidate.z, deck ? 'deck' : 'ground');
+  return foot !== null && !!foot.deck === deck && Math.abs(foot.level - candidate.level) < 1e-5;
 }
 
 export class Journal {

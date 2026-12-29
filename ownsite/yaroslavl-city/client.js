@@ -4,8 +4,13 @@ import { Trees, treeStand } from './trees.js';
 import { species } from './tree-model.js';
 import { treePortrait } from './tree-portrait.js';
 import { lightGLSL, streetPrograms } from './street-light.js';
-import { replacements } from '../yaroslavl-walk/src/strelka/structures.ts';
-import { alignAtlas, cityStreets } from './strelka.js';
+import { bearingSurface, span } from '../yaroslavl-walk/src/strelka/crossing.ts';
+import { replacements } from '../yaroslavl-walk/src/strelka/models.ts';
+import { district } from '../yaroslavl-walk/src/strelka/district.ts';
+import { activeIn } from '../yaroslavl-walk/src/strelka/plan.ts';
+import { alignAtlas, cityStreets, districtSurface } from './strelka.js';
+import { distance as ringDistance } from '../yaroslavl-walk/src/strelka/field.ts';
+import { channelGLSL } from '../yaroslavl-walk/src/strelka/channel.ts';
 import { groundGLSL } from '../yaroslavl-walk/src/strelka/material.ts';
 import { streetGLSL } from './street-materials.js';
 import { reviewSources } from '../yaroslavl-walk/src/strelka/plan.ts';
@@ -1698,7 +1703,7 @@ void main(){
     const range = orbit ? view.distance : 0;
     const x = view.x - range * forward[0],
       y = view.y - range * forward[1];
-    const floor = Math.max(0, surface2.level(view.x, view.y));
+    const floor = onFoot(view) && view.tier === 'deck' ? Math.max(span.top,surface2.level(view.x, view.y)) : Math.max(0, surface2.level(view.x, view.y));
     const z = orbit
       ? Math.max(floor + Math.min(11, range * 0.09) + range * sin, surface2.level(x, y) + 2)
       : floor + (onFoot(view) ? 1.72 : view.distance);
@@ -2080,7 +2085,7 @@ void main(){
     }
     async prepare(indices, current, signal) {
       const land2 = /* @__PURE__ */ new Map([[this.base.era, Promise.resolve(this.base)]]);
-      for (const epoch2 of current) land2.set(epoch2.surface.era, Promise.resolve(epoch2.surface));
+      for (const { surface } of current) land2.set(surface.era, Promise.resolve(surface.source ?? surface));
       const stages = /* @__PURE__ */ new Map();
       for (const index of new Set(indices)) {
         const old = current.find((s) => s.index === index);
@@ -2097,7 +2102,10 @@ void main(){
           years[index] === season ? inflate('city3d-december.bin', signal).then(readDecember) : undefined;
         stages.set(
           index,
-          Promise.all([field, winter]).then(([grid, december]) => this.epoch(index, grid, december))
+          Promise.all([field, winter, activeIn(years[index]) ? district(signal) : undefined]).then(([grid, december, samples]) => {
+            signal.throwIfAborted();
+            return this.epoch(index, samples ? districtSurface(this.meta,grid,samples.values,samples.paving) : grid, december);
+          })
         );
       }
       const ready2 = new Map(
@@ -2758,7 +2766,8 @@ void main(){
         const row = place(id);
         if (year < row[1] || year >= row[2]) continue;
         const i = id * 16;
-        const top = (world2.forms.get(row[0])?.top ?? 0) * p[i + 6];
+        if (epoch2.summer && (year < p[i+11] || year >= p[i+15])) continue;
+        const top = (epoch2.summer?.get(row[0])?.top ?? world2.forms.get(row[0])?.top ?? 0) * p[i + 6];
         const at = project(frame, p[i], p[i + 1], p[i + 2] + top);
         if (at.depth < 60) continue;
         const x = at.x * (layout2 === 'side' ? w * 0.5 : w) + (layout2 === 'side' ? left : 0);
@@ -3582,8 +3591,10 @@ uniform sampler2D elevation;
 uniform vec3 grid;
 out vec3 world;
 out vec2 uv;
+out float reliefHeight;
 void main(){
 	float h=texelFetch(elevation,ivec2(node),0).r;
+    reliefHeight=h;
 	uv=node/(vec2(textureSize(elevation,0))-1.);
 	world=vec3(grid.xy+node*grid.z,max(0.,h));
 	gl_Position=project(world);
@@ -3594,7 +3605,9 @@ void main(){
 ${materialGLSL + lightGLSL + streetGLSL + groundGLSL}
 uniform vec3 pavingRGB;
 uniform bool sobornaya;
+${channelGLSL}
 #endif
+in float reliefHeight;
 uniform sampler2D firstCover,secondCover,elevation,gardenCover;
 uniform vec4 gardenBounds;
 uniform float blend;
@@ -3615,7 +3628,19 @@ void main(){
     vec2 gardenUV=(world.xy-gardenBounds.xy)/gardenBounds.zw;
     vec4 garden=texture(gardenCover,gardenUV);
     paint=mix(paint,garden.rgb,garden.a);
+    float shoreline=smoothstep(-.16,.13,z);
+    float deep=smoothstep(.02,5.,-z);
 #ifdef HISTORICAL_FINISH
+    if(sobornaya&&world.x>150.&&world.x<1700.&&world.y<275.&&world.y> -1190.){
+      z=reliefHeight;
+      float aa=clamp(.5*fwidth(z),.0025,.052);
+      shoreline=smoothstep(-aa,aa,z);
+      deep=.67;
+      if(z<2.4){
+        vec3 bands=vec3(noiseAt(world.xy*.27),noiseAt(world.xy*1.41),noiseAt(world.xy*7.31))-.5;
+        paint=exposedBank(paint,world.xy,z,length(n.xy)/max(.2,n.z),bands);
+      }
+    }
     float strength=1.-smoothstep(detailRange*.23,detailRange,dist);
     float road=0.;
     vec4 section=vec4(0.);
@@ -3632,8 +3657,9 @@ void main(){
         road*=smoothstep(.89,.975,n.z)*(1.-smoothstep(205.,420.,dist));
       }
     }
-    if(sobornaya && z>.13 && road<.999){
+    if(sobornaya && z>.13){
       vec4 field=squareSample(world.xy);
+      if(field.a>0. && (world.x<620.||world.x>796.||world.y< -370.||world.y> -210.))road*=1.-squareWeight(field);
       if(field.a>0.){
         vec2 p=world.xy;
         float detail=1.-smoothstep(.06,.32,footprint);
@@ -3669,7 +3695,7 @@ void main(){
     if(nocturne){
       vec3 ground=afterDark(world,n,paint,shadow,0);
       vec3 water=vec3(.033,.074,.105)+.019*noiseAt(world.xy*.015);
-      color=vec4(mix(water,ground,smoothstep(-.16,.13,z)),1.);
+      color=vec4(mix(water,ground,shoreline),1.);
       return;
     }
 #endif
@@ -3681,8 +3707,8 @@ void main(){
     }
 	if(moving){
 		vec3 ground=paint*(vec3(.62,.699,.77)+vec3(.9,.705,.45)*c*shadow);
-		vec3 water=mix(vec3(.34,.536,.54),vec3(.21,.41,.47),smoothstep(.02,5.,-z));
-		color=vec4(mist(mix(water,ground,smoothstep(-.16,.13,z)),world),1.);
+		vec3 water=mix(vec3(.34,.536,.54),vec3(.21,.41,.47),deep);
+		color=vec4(mist(mix(water,ground,shoreline),world),1.);
 		return;
 	}
 	float grain=0.;
@@ -3715,11 +3741,10 @@ void main(){
 	vec3 ripple=normalize(vec3(waves*.36,waves,1.));
 	float shine=pow(max(0.,dot(reflect(-sun,ripple),viewDir)),78.);
 	float fresnel=.14+.74*pow(1.-clamp(dot(viewDir,ripple),0.,1.),3.);
-	vec3 depth=mix(vec3(.34,.536,.54),vec3(.14,.343,.412),smoothstep(.02,5.,-z));
+	vec3 depth=mix(vec3(.34,.536,.54),vec3(.14,.343,.412),deep);
 	vec3 river=mix(depth,sky(reflect(-viewDir,ripple)),fresnel)+vec3(1.,.86,.68)*shine*.5+waves*.42;
 	river*=.72+.28*shadow;
-	float shore=smoothstep(-.16,.13,z);
-	vec3 rgb=mix(river,land,shore);
+	vec3 rgb=mix(river,land,shoreline);
 	color=vec4(mist(rgb,world),1.);
 }
 `;
@@ -4144,8 +4169,8 @@ void main(){
             this.crops.set(date, cropCover(bitmap, this.world.meta, strelka));
         }
         for (const e of epochs) {
-          if (!this.lands.has(e.surface.era))
-            this.lands.set(e.surface.era, heights(gl, this.world.meta, e.surface));
+          if (!this.lands.has(e.surface))
+            this.lands.set(e.surface, heights(gl, this.world.meta, e.surface));
           if (!this.gardens.has(e.gardenKey)) {
             this.gardens.set(e.gardenKey, gardenMaterial(gl, e.park?.plan ?? this.world.plan, e.gardens));
           }
@@ -4191,10 +4216,10 @@ void main(){
         layer.shadows?.dispose();
         this.layers.delete(e);
       }
-      for (const [era, value] of this.lands) {
-        if (keep.some((e) => e.surface.era === era)) continue;
+      for (const [grid, value] of this.lands) {
+        if (keep.some((e) => e.surface === grid)) continue;
         this.gl.deleteTexture(value);
-        this.lands.delete(era);
+        this.lands.delete(grid);
       }
       for (const [key, value] of this.gardens) {
         if (keep.some((e) => e.gardenKey === key)) continue;
@@ -4264,7 +4289,7 @@ void main(){
     render(epoch2, frame, display2, picking2, moving2 = false, pixel) {
       const gl = this.gl;
       const layer = this.layers.get(epoch2);
-      const elevation = this.lands.get(epoch2.surface.era);
+      const elevation = this.lands.get(epoch2.surface);
       const a = this.covers.get(epoch2.covers[0]),
         b = this.covers.get(epoch2.covers[1]);
       requireData(layer && elevation && a && b);
@@ -4504,6 +4529,12 @@ void main(){
     return x * x + y * y < margin * margin;
   }
   function inside(form2, p, o, dx, dy, height) {
+    // Includes non-solid architecture (steps on the bank, windows and
+    // overhangs). Its silhouette in plan is not a collision volume.
+    if (form2.walls) {
+      const x=dx+p[o],y=dy+p[o+1];
+      return form2.walls.some(ring=>ringDistance(ring,x,y,true)>-clearance);
+    }
     const c = Math.cos(p[o + 3]),
       s = Math.sin(p[o + 3]);
     const x = dx * c + dy * s,
@@ -4567,6 +4598,8 @@ void main(){
         const row = place(epoch2.park?.publicId(id) ?? id);
         if (row[6] === 'navigation' || row[0] === 'reed') continue;
         if (solidsOnly ? species.has(row[0]) : epoch2.forest?.omitted.has(id)) continue;
+        // A 2-D footprint of the full barrel would seal both levels.
+        if (row[0] === 'volga-stone' && epoch2.summer?.has(row[0])) continue;
         const mesh = epoch2.summer?.get(row[0]) ?? world2.forms.get(row[0]);
         if (!mesh) continue;
         const radius = this.tree(row)
@@ -4593,10 +4626,13 @@ void main(){
       const origin = row[6];
       return origin === 'tree' || origin === 'garden' || origin === 'grove' || origin === 'avenue';
     }
-    free(x, y, sight) {
+    free(x, y, sight, from = 'highest') {
       const surface2 = this.epoch.surface;
-      const h = surface2.level(x, y);
-      if (h <= 0.18) return false;
+      const terrain = surface2.level(x, y);
+      const tier = this.epoch.summer?.has('volga-stone') ? bearingSurface(x, y, terrain, clearance, 1.86, from) : 'ground';
+      const h = tier === 'deck' ? span.top : terrain;
+      if (h <= 0.18 || tier === 'wall') return false;
+      if (surface2.source && h < .6 && !dryRim(surface2, x, y)) return false;
       for (const [a, b, c, d, r] of this.fences.get(bucket(x, y)) ?? []) {
         if (beside(a - x, b - y, c - x, d - y, clearance + r)) return false;
       }
@@ -4616,6 +4652,13 @@ void main(){
       return true;
     }
   };
+  function dryRim(surface, x, y) {
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6, r=clearance/Math.cos(Math.PI/12);
+      if(surface.level(x+Math.cos(a)*r,y+Math.sin(a)*r)<=.045) return false;
+    }
+    return true;
+  }
   var Streets = class {
     constructor(world2, epochs, layers) {
       this.epochs = epochs;
@@ -4625,13 +4668,24 @@ void main(){
     }
     epochs;
     obstacles;
-    walkable(x, y, sight = 0) {
-      return this.obstacles.every((index) => index.free(x, y, sight));
+    walkable(x, y, sight = 0, from = 'highest') {
+      return this.obstacles.every((index) => index.free(x, y, sight, from));
+    }
+    tier(x,y,from='highest'){
+      for(const epoch of this.epochs){
+        if(epoch.summer?.has('volga-stone'))return bearingSurface(x,y,epoch.surface.level(x,y),clearance,1.86,from);
+      }
+      return 'ground';
+    }
+    floor(epoch,x,y,tier){
+      return tier==='deck'&&epoch.summer?.has('volga-stone')?span.top:epoch.surface.level(x,y);
     }
     // When the pivot is on a roof, prefer a clear approach looking back at
     // the building. A nearest-point search alone would put the eye at its wall.
     arrive(view) {
+      view.tier=undefined;
       if (this.walkable(view.x, view.y)) {
+        view.tier=this.tier(view.x,view.y);
         view.tilt = -6;
         return true;
       }
@@ -4651,7 +4705,7 @@ void main(){
               clear += 1.5;
             }
             if (clear < radius * 0.54) continue;
-            Object.assign(view, eye, { tilt: radius > 45 ? -15 : -10 });
+            Object.assign(view, eye, { tilt: radius > 45 ? -15 : -10, tier:this.tier(eye.x,eye.y) });
             return true;
           }
         }
@@ -4662,7 +4716,10 @@ void main(){
     }
     // Both dates must be passable. This matters when the riverbank changes.
     find(view) {
-      if (this.walkable(view.x, view.y)) return true;
+      if (this.walkable(view.x, view.y, 0, view.tier)) {
+        view.tier=this.tier(view.x,view.y,view.tier);
+        return true;
+      }
       for (let r = 1; r <= 180; r += r < 22 ? 1 : 3) {
         const n = Math.min(96, Math.ceil(r * 5));
         for (let j = 0; j < n; j++) {
@@ -4672,6 +4729,7 @@ void main(){
           if (this.walkable(point.x, point.y)) {
             view.x = point.x;
             view.y = point.y;
+            view.tier=this.tier(view.x,view.y);
             return true;
           }
         }
@@ -4685,16 +4743,17 @@ void main(){
       if (!steps) return;
       const dx = (point.x - view.x) / steps,
         dy = (point.y - view.y) / steps;
+      view.tier ??= this.tier(view.x,view.y);
       const tryStep = (x, y) => {
+        const tier=this.tier(x,y,view.tier);
         if (
-          !this.walkable(x, y) ||
-          this.epochs.some(
-            ({ surface: surface2 }) => Math.abs(surface2.level(view.x, view.y) - surface2.level(x, y)) > 0.25
-          )
+          tier==='wall' || !this.walkable(x, y, 0, view.tier) ||
+          this.epochs.some((epoch) => Math.abs(this.floor(epoch,view.x,view.y,view.tier) - this.floor(epoch,x,y,tier)) > 0.25)
         )
           return false;
         view.x = x;
         view.y = y;
+        view.tier=tier;
         return true;
       };
       for (let i = 0; i < steps; i++) {
@@ -4779,6 +4838,9 @@ void main(){
   function save(state) {
     state.set('mode', '3d');
     state.set('camera', encodeView(screen.view));
+    const {view}=screen;
+    if (onFoot(view) && streets?.tier(view.x,view.y)==='deck') state.set('level',view.tier==='ground'?'lower':'upper');
+    else state.delete('level');
     if (screen.selected) state.set('selected', String(screen.selected));
     if (screen.layout !== 'one') state.set('view', screen.layout);
     else state.delete('view');
@@ -4947,7 +5009,7 @@ void main(){
     const e = renderer.epochs[screen.layout === 'one' || active === 'a' ? 0 : 1];
     id = variantAt(id, e.index) ?? id;
     const i = id * 16;
-    const form2 = world.forms.get(place(id)[0]);
+    const form2 = e.summer?.get(place(id)[0]) ?? world.forms.get(place(id)[0]);
     const radius = (form2?.radius ?? 25) * Math.max(...e.positions.subarray(i + 4, i + 7));
     const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight) / (screen.layout === 'side' ? 2 : 1);
     screen.view = constrain(
@@ -5126,6 +5188,7 @@ void main(){
       selected: 0,
       view: readView(state.get('camera'), meta, homeView(canvas.clientWidth, canvas.clientHeight)),
     };
+    if(onFoot(screen.view)&&state.get('level')==='lower')screen.view.tier='ground';
     const winter = state.get('winter');
     if (years[chosen[active]] === season && !state.has('camera') && Object.hasOwn(edition.december, winter))
       screen.view = winterView(winter, layout2);

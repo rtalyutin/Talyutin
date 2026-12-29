@@ -1,3 +1,4 @@
+import { fitGrove } from './riverbanks.ts';
 import { distanceSquared, visible, type View } from './camera.ts';
 import { type Scene, maps } from './contract.ts';
 import { visitorCount, visitorPose, type Visitor } from './visitors.ts';
@@ -49,7 +50,11 @@ export function gardenRenderer(
   vertex(1, mesh.normals, 4, gl.BYTE, false);
   vertex(2, mesh.paint, 4, gl.UNSIGNED_BYTE, true);
   vertex(3, mesh.uv, 2, gl.UNSIGNED_SHORT, true);
-  const instances = buffer(gl.ARRAY_BUFFER, mesh.instances);
+  const plants = scene.heights.district ? mesh.instances.slice() : mesh.instances;
+  const groups = scene.heights.district
+    ? fitGrove(structuredClone(data.draws), plants, scene.heights)
+    : data.draws;
+  const instances = buffer(gl.ARRAY_BUFFER, plants);
   for (const a of [4, 5]) {
     gl.enableVertexAttribArray(a);
     gl.vertexAttribDivisor(a, 1);
@@ -63,7 +68,6 @@ export function gardenRenderer(
   const clip = loc('clip'),
     eye = loc('eye'),
     clock = loc('time');
-  const groups = data.draws;
   const byType = (pass: string) => groups.filter((d) => d.pass === pass && d.actor === undefined);
   const visitors = groups.filter((d) => d.actor !== undefined);
   const ordered = [...byType('masonry'), ...byType('grove'), ...byType('meadow')];

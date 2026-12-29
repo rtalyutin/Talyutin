@@ -1,3 +1,4 @@
+import { bearingSurface, span, type Arrival } from './strelka/crossing.ts';
 import type { Barrier, Heights, Rect, Vec2 } from './contract.ts';
 
 export const radius = 0.32;
@@ -17,6 +18,7 @@ export interface Foot {
   x: number;
   z: number;
   level: number;
+  deck?: true;
 }
 export type Step = Foot & { limit: Limit; object?: number };
 export type Landing =
@@ -44,6 +46,14 @@ export function groundLevel(grid: Heights, x: number, z: number) {
     b = v - j;
   const k = j * grid.width + i;
   const h = grid.samples;
+  if (grid.district) {
+    const t = 1 - b;
+    const y =
+      h[k + grid.width] * (1 - Math.max(a, t)) +
+      h[k + 1] * Math.min(a, t) +
+      Math.abs(a - t) * h[k + (a > t ? grid.width + 1 : 0)];
+    return Number.isFinite(y) ? y : null;
+  }
   // Same diagonal as the indexed terrain. Bilinear interpolation would make a second surface.
   const level =
     (1 - Math.max(a, b)) * h[k] +
@@ -132,10 +142,15 @@ export class Ground {
     return Math.min(x - a, z - b, c - x, d - z) - radius;
   }
 
-  support(x: number, z: number): Foot | TerrainLimit {
+  support(x: number, z: number, from: Arrival = 'highest'): Foot | TerrainLimit | 'wall' {
     if (this.distanceToEdge(x, z) < -1e-8) return 'edge';
     const level = groundLevel(this.grid, x, z);
     if (level === null) return 'unknown';
+    if (this.grid.district) {
+      const on = bearingSurface(x, -z, level, radius, stature, from);
+      if (on === 'wall') return 'wall';
+      if (on === 'deck') return { x, z, level: span.top, deck: true };
+    }
     if (level <= shoreGuard) return 'water';
     for (const [u, v] of footRing) {
       const foot = groundLevel(this.grid, x + u, z + v);
@@ -146,8 +161,8 @@ export class Ground {
     return { x, z, level };
   }
 
-  #placement(x: number, z: number): Foot | NonNullable<Limit> {
-    const foot = this.support(x, z);
+  #placement(x: number, z: number, from: Arrival = 'highest'): Foot | NonNullable<Limit> {
+    const foot = this.support(x, z, from);
     if (typeof foot === 'string') return foot;
     for (const wall of this.#near(x, z)) {
       const hit = contact(wall, x, z);
@@ -156,8 +171,8 @@ export class Ground {
     return foot;
   }
 
-  safe(x: number, z: number): Foot | null {
-    const result = this.#placement(x, z);
+  safe(x: number, z: number, from: Arrival = 'highest'): Foot | null {
+    const result = this.#placement(x, z, from);
     return typeof result === 'string' ? null : result;
   }
 
@@ -197,9 +212,9 @@ export class Ground {
   }
 
   /** Nearest horizontal support. Never snap to a spawn point on failure. */
-  landing(x: number, z: number): Landing {
+  landing(x: number, z: number, from: Arrival = 'highest'): Landing {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return { kind: 'blocked' };
-    const at = this.#placement(x, z);
+    const at = this.#placement(x, z, from);
     if (typeof at !== 'string') return { kind: 'kept', foot: at };
     const gradient = this.#gradient();
     const [west, north, east, south] = this.area;
@@ -211,7 +226,7 @@ export class Ground {
     const visit = (u: number, v: number) => {
       const d = (u - x) ** 2 + (v - z) ** 2;
       if (d > distance + 1e-10) return false;
-      const foot = this.safe(u, v);
+      const foot = this.safe(u, v, from);
       if (!foot) return false;
       if (
         !best ||
@@ -279,22 +294,22 @@ export class Ground {
       }
       if (!obstructed) break;
     }
-    const foot = this.#placement(x, z);
+    const foot = this.#placement(x, z, last.deck ? 'deck' : 'ground');
     if (typeof foot === 'string') {
-      return { x: last.x, z: last.z, level: last.level, limit: limit ?? foot, object };
+      return { ...last, limit: limit ?? foot, object };
     }
     if (
       Math.abs(foot.level - last.level) > stride * 1.04 ||
       Math.hypot(x - last.x, z - last.z) > Math.hypot(dx, dz) + 0.0001
     )
-      return { x: last.x, z: last.z, level: last.level, limit: 'slope' };
+      return { ...last, limit: 'slope' };
     return { ...foot, limit, object };
   }
   move(start: Foot, dx: number, dz: number): Step {
     const length = Math.hypot(dx, dz);
     if (!Number.isFinite(length) || length > 2) throw new RangeError('Недопустимый шаг');
     const count = Math.max(1, Math.ceil(length / stride));
-    let point: Step = { x: start.x, z: start.z, level: start.level, limit: null };
+    let point: Step = { ...start, limit: null };
     for (let i = 0; i < count; i++) point = this.#advance(point, dx / count, dz / count);
     return point;
   }

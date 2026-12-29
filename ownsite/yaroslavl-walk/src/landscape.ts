@@ -67,19 +67,20 @@ export function meadow(site: Layout, cover: Uint8ClampedArray) {
 }
 
 /** Local sky occlusion near contact surfaces. Direct sun is computed separately in the depth pass. */
-export function irradiance(site: Layout) {
-  const [u, v, width, height] = lightRect;
-  const w = 2 * width,
-    h = 2 * height;
+export function irradiance(site: Pick<Layout, 'heights' | 'barriers'>, rect = lightRect) {
+  const [u, v, width, height] = rect;
+  const scale = site.heights.district ? 1 : 2;
+  const w = scale * width,
+    h = scale * height;
   const ctx = canvas(w, h);
   ctx.fillStyle = '#e9e9e9';
   ctx.fillRect(0, 0, w, h);
-  const x = (a: number) => (a - u) * 2,
-    z = (b: number) => (b - v) * 2;
+  const x = (a: number) => (a - u) * scale,
+    z = (b: number) => (b - v) * scale;
   for (const shape of site.barriers) {
     if (!('circle' in shape)) continue;
     const [a, b, r] = shape.circle;
-    const radius = 4 + 13 * r;
+    const radius = (2 + 6.5 * r) * scale;
     const halo = ctx.createRadialGradient(x(a), z(b), 0, x(a), z(b), radius);
     halo.addColorStop(0, '#0000008c');
     halo.addColorStop(1, '#00000000');
@@ -88,7 +89,7 @@ export function irradiance(site: Layout) {
   }
   ctx.fillStyle = '#5c5c5c';
   ctx.shadowColor = '#000000cb';
-  ctx.shadowBlur = 6;
+  ctx.shadowBlur = 3 * scale;
   for (const shape of site.barriers) {
     if (!('points' in shape)) continue;
     ctx.beginPath();
@@ -101,10 +102,10 @@ export function irradiance(site: Layout) {
   const grid = site.heights;
   // Evaluate the slope on the same pair of triangles as the collision surface.
   for (let j = 0; j < h; j++) {
-    const t = (v + (j + 0.5) / 2 - grid.z) / grid.pitch,
+    const t = (v + (j + 0.5) / scale - grid.z) / grid.pitch,
       b = Math.floor(t);
     for (let i = 0; i < w; i++) {
-      const s = (u + (i + 0.5) / 2 - grid.x) / grid.pitch,
+      const s = (u + (i + 0.5) / scale - grid.x) / grid.pitch,
         a = Math.floor(s);
       const n = (j * w + i) * 4;
       pixels[n] = 255;
@@ -112,8 +113,14 @@ export function irradiance(site: Layout) {
       if (a < 0 || b < 0 || a >= grid.width - 1 || b >= grid.depth - 1) continue;
       const k = b * grid.width + a,
         values = grid.samples;
-      const mid = values[k + (s - a > t - b ? 1 : grid.width)];
-      const gradient = Math.hypot(mid - values[k], values[k + grid.width + 1] - mid) / grid.pitch;
+      const mid = grid.district
+        ? values[k + (s - a + t - b > 1 ? grid.width + 1 : 0)]
+        : values[k + (s - a > t - b ? 1 : grid.width)];
+      const gradient =
+        Math.hypot(
+          mid - values[k + (grid.district ? grid.width : 0)],
+          values[k + (grid.district ? 1 : grid.width + 1)] - mid
+        ) / grid.pitch;
       pixels[n + 2] = 230 * gradient;
       pixels[n + 1] *= 1 - 0.14 * Math.min(gradient, 1);
     }

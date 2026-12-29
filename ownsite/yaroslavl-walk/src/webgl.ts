@@ -244,7 +244,8 @@ export function webgl(
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     // The survey is part of the confirmed epoch. Both quality settings
     // retain it, including rollback after a failed Ultra installation.
-    const field = square && allocate(surfaceTexture(gl, square.field), (t) => gl.deleteTexture(t));
+    const field =
+      square && allocate(surfaceTexture(gl, square.field, scene.paving), (t) => gl.deleteTexture(t));
     const dressing =
       square &&
       allocate(new GroundModels(gl, square.terrain, square.field, square.fixtures, coarse), (layer) =>

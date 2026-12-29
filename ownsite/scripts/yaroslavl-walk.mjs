@@ -7,6 +7,8 @@ import { build } from 'esbuild';
 import { renderUpdates } from './studio-updates.mjs';
 import { renderOrders } from './studio-orders.mjs';
 import { additionalSources, reviewSources } from '../yaroslavl-walk/src/strelka/plan.ts';
+import { register } from './studio-strelka-research.mjs';
+import { districtRelief } from './studio-strelka-heights.mjs';
 import { squareRegister } from './studio-strelka.mjs';
 import {
   byYear,
@@ -97,6 +99,7 @@ async function sceneData() {
     if (paired || importing) put(output, name, value);
   }
   const baked = new Map();
+  let summerMesh;
   for (const year of years) {
     const scene = readScene(JSON.parse(bytes.get(byYear(year, 'scene.json'))), year);
     assert.deepEqual(scene.bounds, manifest.zone.bounds);
@@ -104,10 +107,14 @@ async function sceneData() {
       assert.equal(scene.selection, manifest.calendar[year].selection, `Baked list ${year}`);
     baked.set(year, scene);
     const mesh = gunzipSync(bytes.get(byYear(year, 'mesh.bin.gz')), { maxOutputLength: scene.byteLength });
-    readMesh(mesh.buffer.slice(mesh.byteOffset, mesh.byteOffset + mesh.byteLength), scene);
+    const geometry = readMesh(mesh.buffer.slice(mesh.byteOffset, mesh.byteOffset + mesh.byteLength), scene);
+    if (year === 1911) summerMesh = geometry;
   }
   // Validate all dates on import and in CI. No public request reaches a
   // survey file, a launch script, or a filename supplied by a query.
+  const entry1911 = manifest.calendar[1911];
+  const required = new Set(resources(entry1911));
+  const tiles = new Map();
   const plans = new Map(),
     templates = new Map();
   for (const [name, value] of bytes) {
@@ -118,11 +125,14 @@ async function sceneData() {
     else {
       const data = tile(decoded.buffer.slice(decoded.byteOffset, decoded.byteOffset + decoded.length));
       templates.set(name, [...data.prototypes.keys()]);
+      if (required.has(name)) tiles.set(name, data);
     }
   }
+  let summer;
   for (const year of manifest.years) {
     const entry = manifest.calendar[year];
     const scene = await layout(plans.get(entry.plan), year, entry, manifest.zone.bounds);
+    if (year === 1911) summer = scene;
     if (manifest.gardens) {
       const ground = new Ground(scene.heights, scene.bounds, scene.barriers);
       const stops = stopsFor(manifest, year);
@@ -175,11 +185,34 @@ async function sceneData() {
   const walk = JSON.stringify(manifest) + '\n';
   put(output, 'walk.json', walk);
   bytes.set('walk.json', Buffer.from(walk));
-  return { bytes, manifest, cards };
+  assert.ok(summer && summerMesh);
+  return {
+    bytes,
+    manifest,
+    cards,
+    binding: { summer, mesh: summerMesh, draws: baked.get(1911).draws, entry: entry1911, tiles },
+  };
 }
 
 async function prepareWalk() {
-  const { bytes, manifest, cards } = await sceneData();
+  const { bytes, manifest, cards, binding } = await sceneData();
+  const root = paired ? resolve(input, 'yaroslavl') : atlas;
+  const edition = JSON.parse(
+    await readData(paired ? input : resolve(site, 'yaroslavl-city'), 'edition.json')
+  );
+  const relief = await districtRelief(
+    edition,
+    async (file) => {
+      const data = await readData(root, file);
+      assert.equal(sha(data), edition.assets[file], file);
+      return data;
+    },
+    await register(),
+    binding
+  );
+  const descriptor = sha(relief) + '.' + relief.length;
+  bytes.set('district.bin.gz', relief);
+  put(output, 'district.bin.gz', relief);
   const ultra = {};
   for (const name of ultraFiles) {
     const data = await readData(resolve(source, 'ultra'), name);
@@ -235,6 +268,7 @@ async function prepareWalk() {
     .replace(/[ \t]+$/gm, '');
   let page = await readText(source, 'index.html');
   page = launchPage(page, code);
+  page = replaceOnce(page, '{{DISTRICT}}', descriptor);
   page = replaceOnce(page, '{{BRAND}}', brand);
   page = replaceOnce(page, '{{SECTIONS}}', navigation);
   page = replaceOnce(page, '{{STYLE}}', `/yaroslavl-walk/style.css?v=${version(css)}`);
@@ -274,7 +308,7 @@ async function prepareWalk() {
       [...Object.keys(files), 'manifest.json'].sort()
     );
   }
-  return { files, walk: manifest };
+  return { files, walk: manifest, descriptor };
 }
 
 async function checkDestination(dir) {
@@ -288,7 +322,7 @@ async function checkDestination(dir) {
 }
 
 // The standalone history and the in-map plan share the same validated content.
-async function linkAtlas({ files, walk }) {
+async function linkAtlas({ files, walk, descriptor }) {
   const city = resolve(site, 'yaroslavl-city');
   const root = paired ? resolve(input, 'yaroslavl') : atlas;
   const raw = await readData(paired ? input : city, 'edition.json');
@@ -381,6 +415,7 @@ async function linkAtlas({ files, walk }) {
   orders = replaceOnce(orders, '{{PUBLISHED}}', published);
   let html = await readText(city, 'index.html');
   html = launchPage(html, code);
+  html = replaceOnce(html, '{{DISTRICT}}', descriptor);
   html = replaceOnce(html, '{{SECTIONS}}', navigation);
   html = replaceOnce(html, '{{CONTACT}}', contact);
   html = replaceOnce(html, '{{ROADMAP}}', roadmap);

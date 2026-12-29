@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { readDistrict } from '../yaroslavl-walk/src/strelka/district.ts';
+import { bankGrid } from '../yaroslavl-walk/src/riverbanks.ts';
 import { groundLevel } from '../yaroslavl-walk/src/ground.ts';
 
 export async function checkpoint(root, pose) {
@@ -9,6 +12,13 @@ export async function checkpoint(root, pose) {
   const { world, catalogue, calendar, zone, release } = await read('walk.json');
   const scene = await read('scene.json');
   assert.equal(scene.year, pose.year);
+  const releaseFiles = await read('manifest.json');
+  if (releaseFiles.files['district.bin.gz']) {
+    const raw = gunzipSync(await readFile(resolve(root, 'public/yaroslavl-walk/district.bin.gz')));
+    scene.heights = bankGrid(
+      readDistrict(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)).values
+    );
+  }
   const level = groundLevel(scene.heights, pose.x, pose.z);
   assert.ok(Number.isFinite(level));
   const saved = {

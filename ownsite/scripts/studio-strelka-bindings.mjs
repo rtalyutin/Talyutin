@@ -1,0 +1,160 @@
+import assert from 'node:assert/strict';
+import { resources, validBarrier } from '../yaroslavl-walk/src/contract.ts';
+import { bareBank, withdraw } from '../yaroslavl-walk/src/strelka/channel.ts';
+import { area, elevation } from '../yaroslavl-walk/src/strelka/relief.ts';
+
+const round = (x) => Math.round(x * 1000) / 1000;
+const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+
+// The baked and modular exports often split the same walls into different
+// numbers of groups. Check the complete triangle budget AND six extrema
+// after applying the calibration. A changed order must fail at import.
+function verify({ key, transform }, template, groups) {
+  const [x, y, z, angle, sx, sy, sz] = transform;
+  const c = Math.cos(angle),
+    s = Math.sin(angle);
+  const local = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+  const {
+    mesh: { xyz, indices },
+    parts,
+  } = template;
+  for (const d of parts) {
+    for (let i = d.start; i < d.start + d.length; i++) {
+      const k = 3 * indices[i],
+        a = xyz[k] * sx,
+        b = xyz[k + 2] * sz;
+      const east = x + a * c + b * s,
+        up = y + xyz[k + 1] * sy + transform[11] * a,
+        south = z + b * c - a * s;
+      local[0] = Math.min(local[0], east);
+      local[1] = Math.min(local[1], up);
+      local[2] = Math.min(local[2], south);
+      local[3] = Math.max(local[3], east);
+      local[4] = Math.max(local[4], up);
+      local[5] = Math.max(local[5], south);
+    }
+  }
+  for (const [i, target] of local.entries()) {
+    const bound = (i < 3 ? Math.min : Math.max)(...groups.map((d) => d.box[i]));
+    assert(Math.abs(target - bound) < 0.002, 'Unmatched baked extent ' + key);
+  }
+}
+
+// Survey walls start with a closed chain of full-storey vertical quads.
+// Preserve setbacks and recessed yards. Only use a convex base for the
+// smaller solid props and compact landmarks with no exterior courtyard.
+function footprint(mesh, groups, { id, key, transform }) {
+  const { xyz, indices } = mesh;
+  const vertex = (k) => [round(xyz[3 * indices[k]]), round(xyz[3 * indices[k] + 2])];
+  if (key.startsWith('house-')) {
+    const { start, length } = groups[0];
+    const points = [];
+    for (let i = start; i < start + length; i += 6) {
+      const a = vertex(i),
+        b = vertex(i + 1);
+      const h = xyz[indices[i + 2] * 3 + 1] - xyz[indices[i] * 3 + 1];
+      assert(h > 1.8 && (i === start || String(vertex(i - 5)) === String(a)), key);
+      points.push(a);
+      if (String(points[0]) === String(b)) {
+        const wall = { id, points };
+        if (!validBarrier(wall)) points.reverse();
+        assert(validBarrier(wall), key);
+        return wall;
+      }
+    }
+    assert.fail('Open walls ' + key);
+  }
+  const pts = [];
+  for (const g of groups) {
+    for (let i = g.start; i < g.start + g.length; i++) {
+      if (xyz[indices[i] * 3 + 1] - transform[1] < 1.86) pts.push(vertex(i));
+    }
+  }
+  pts.sort(([a, b], [x, y]) => a - x || b - y);
+  function side(list) {
+    const chain = [];
+    for (const p of list) {
+      while (chain.length > 1 && cross(chain.at(-2), chain.at(-1), p) <= 0) chain.pop();
+      chain.push(p);
+    }
+    return chain.slice(0, -1);
+  }
+  const wall = { id, points: [...side(pts), ...side(pts.reverse())] };
+  assert(validBarrier(wall), key);
+  return wall;
+}
+
+export function bindDistrict({ summer, mesh, draws, entry, tiles }, research, values) {
+  const models = new Map();
+  for (const name of resources(entry)) {
+    const tile = tiles.get(name);
+    if (!tile) continue;
+    for (const [key, parts] of tile.prototypes) {
+      assert(!models.has(key), key);
+      models.set(key, { mesh: tile.mesh, parts });
+    }
+  }
+  const walls = draws.filter((d) => d.pass === 'masonry' && d.offset === 0);
+  const known = new Set(summer.barriers.map((b) => b.id));
+  const members = {};
+  const retired = [];
+  const barriers = [];
+  const roots = new Set();
+  for (const d of draws) {
+    if (!d.offset || d.pass === 'meadow') continue;
+    for (let i = d.offset; i < d.offset + d.count; i++) roots.add(i);
+  }
+  const instances = new Set([...roots].map((i) => [mesh.instances[i * 8], mesh.instances[i * 8 + 2]].join()));
+  let cursor = 0,
+    navigation = 0;
+  for (const placement of summer.active) {
+    const {
+      id,
+      key,
+      transform: [x, , z, , scale],
+    } = placement;
+    const y = -z;
+    const inBounds =
+      x >= area.west - 12 && x <= area.east + 12 && y >= area.south - 12 && y <= area.north + 12;
+    if (/-(near|far)$/.test(key)) {
+      assert(instances.delete([x, z].join()), 'Unmatched plant ' + key);
+      if (!inBounds || key.startsWith('reed-') || known.has(id)) continue;
+      if (!bareBank(x, y, elevation(values, x, y)))
+        barriers.push({ id, circle: [round(x), round(z), round(0.23 * scale)] });
+      continue;
+    }
+    const model = models.get(key);
+    const first = cursor;
+    let left = model.parts.reduce((n, g) => n + g.length, 0);
+    while (left > 0 && cursor < walls.length) left -= walls[cursor++].length;
+    assert.equal(left, 0, 'Split baked geometry ' + key);
+    const parts = walls.slice(first, cursor);
+    verify(placement, model, parts);
+    const from = parts[0].start,
+      to = parts.at(-1).start + parts.at(-1).length;
+    assert.equal(
+      to - from,
+      parts.reduce((n, g) => n + g.length, 0)
+    );
+    const vessel = key === 'boat' || key === 'sail';
+    if (withdraw(key, x, y, vessel)) {
+      if (vessel) navigation++;
+      retired.push([id, from, to]);
+      continue;
+    }
+    if (Object.hasOwn(research.anchors, key) || key.startsWith('house-')) {
+      assert(!Object.hasOwn(members, key), 'Duplicate calibrated key ' + key);
+      if (research.anchors[key]) {
+        const [u, v] = research.anchors[key];
+        assert(Math.hypot(x - u, y - v) < 0.02, key);
+      }
+      members[key] = [id, from, to];
+    }
+    if (inBounds && !vessel && !known.has(id) && !['volga', 'volga-stone'].includes(key))
+      barriers.push(footprint(mesh, parts, placement));
+  }
+  assert.equal(instances.size, 0);
+  assert.equal(cursor, walls.length);
+  assert.equal(navigation, 11, 'Changed moorings near the spit');
+  return { version: 3, members, retired, barriers };
+}

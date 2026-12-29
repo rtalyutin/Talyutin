@@ -1,5 +1,6 @@
 import type { UltraFile } from './ultra.ts';
 import { squareFor, type Square } from './square.ts';
+import { district, type District } from './strelka/district.ts';
 import { activeIn } from './strelka/plan.ts';
 import { alignWalk, canAlign } from './summer.ts';
 import { LaunchError, checkResponse, asFailure, capabilities } from './launch.ts';
@@ -227,25 +228,32 @@ export async function loadEpoch(
       const relight = canAlign(scene);
       const needed = maps.filter(
         (key) =>
-          (isDatedMap(key) || common.includes(key)) && !(relight && (key === 'reflection' || key === 'walls'))
+          (isDatedMap(key) || common.includes(key)) &&
+          !(relight && (key === 'reflection' || key === 'walls' || key === 'landlight'))
       );
       // Start decoding the first textures before computing the local grid.
       // It occupies one slot while the other workers finish the last maps.
       let square: Square | undefined;
-      const jobs: ('geometry' | MapName)[] = ['geometry', ...needed];
+      let values: District | undefined;
+      const jobs: ('geometry' | 'district' | MapName)[] = ['geometry'];
+      if (relight) jobs.push('district');
+      jobs.push(...needed);
       await process(jobs, async (key) => {
         if (key === 'geometry') {
           mesh = readMesh(
             await unpack(await get(edition.geometry), scene.byteLength, edition.geometry),
             scene
           );
-          if (activeIn(year)) {
-            alignWalk(scene, mesh);
-            square = squareFor(scene, manifest);
-          }
-        } else images[key] = await image(textureName(year, key));
+        } else if (key === 'district') values = await district(signal);
+        else images[key] = await image(textureName(year, key));
       });
-      requireData(mesh && needed.every((key) => images[key]), 'комплект');
+      requireData(mesh && needed.every((key) => images[key]) && (!relight || values), 'комплект');
+      if (activeIn(year)) {
+        const { heights, bounds, barriers } = scene;
+        alignWalk(scene, mesh, values);
+        square = squareFor(scene, manifest, { heights, bounds, barriers });
+        if (relight) images.landlight = await image(irradiance(scene, scene.lightRect));
+      }
       requireData(
         images.cover &&
           images.landlight &&

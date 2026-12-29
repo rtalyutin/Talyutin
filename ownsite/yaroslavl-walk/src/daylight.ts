@@ -132,7 +132,13 @@ export function daylight(
     // Keep out-of-frame occluders. Only cull boxes fully outside the sun volume in plan.
     for (const d of geometry) {
       const box = d.box;
-      if (box[3] < 557 || box[0] > 1016 || box[5] < 0 || box[2] > 610) continue;
+      if (scene.heights.district) {
+        // The large, shallow sand flats receive shadow but have no
+        // overhangs. Rasterising them into their own PCF map causes bands.
+        if (d.pass === 'land') continue;
+        const [x, z, u, v] = scene.bounds;
+        if (box[3] < x - 86 || box[0] > u + 86 || box[5] < z - 86 || box[2] > v + 86) continue;
+      } else if (box[3] < 557 || box[0] > 1016 || box[5] < 0 || box[2] > 610) continue;
       submit(d);
     }
     const at = prepare(false);

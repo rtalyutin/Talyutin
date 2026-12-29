@@ -1,3 +1,4 @@
+import { bridgeSupport } from './strelka/crossing.ts';
 import { asFailure } from './launch.ts';
 import { type Checkpoint, restorable } from './checkpoint.ts';
 import { initialYear, type Manifest, type Scene, type Year } from './contract.ts';
@@ -47,7 +48,17 @@ export function initialPosition(
   if (saved && saved.world !== manifest.world) return { ...atPosition(scene, saved), restored: true };
   const start = atPosition(scene, initialView(aspect)).world;
   if (saved) {
-    if (restorable(saved, start)) return { world: new World(scene, saved), message: '', restored: true };
+    if (restorable(saved, start))
+      return {
+        world: new World(scene, { ...saved, deck: saved.support === bridgeSupport }),
+        message: '',
+        restored: true,
+      };
+    if (square?.previous) {
+      const { heights, bounds, barriers } = square.previous;
+      if (restorable(saved, { year: scene.year, ground: new Ground(heights, bounds, barriers) }))
+        return { ...atPosition(scene, saved), restored: true };
+    }
     if (
       square &&
       restorable(saved, {

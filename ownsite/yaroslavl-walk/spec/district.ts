@@ -1,0 +1,225 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { validBarrier } from '../src/contract.ts';
+import { confirmed, Journal, restorable } from '../src/checkpoint.ts';
+import { groundLevel, radius, stature } from '../src/ground.ts';
+import { World, arrive } from '../src/world.ts';
+import { activeIn, type Point } from '../src/strelka/plan.ts';
+import { readDistrict } from '../src/strelka/district.ts';
+import { paving, pavingBytes } from '../src/strelka/paving.ts';
+import { length } from '../src/strelka/outdoors.ts';
+import { shoreSections, slopeSections, station, reliefCount } from '../src/strelka/relief.ts';
+import { passages, riverTurn, ledge, gate, descent } from '../src/strelka/trails.ts';
+import { openRiver } from '../src/strelka/channel.ts';
+import { decorated, stairMouth } from '../src/strelka/promenade.ts';
+import {
+  atBridge,
+  arsenal,
+  bearingSurface,
+  bridgeSupport,
+  crossing,
+  invert,
+  soffit,
+  span,
+} from '../src/strelka/crossing.ts';
+import size from '../src/strelka/dimensions.json' with { type: 'json' };
+import traces from '../src/strelka/traces.json' with { type: 'json' };
+import { assembled, district, level, manifest, raw } from './kit/district.ts';
+
+const { scene, ground } = assembled();
+const routes = passages(level);
+function close(actual: number, expected: number, precision: number) {
+  assert(Math.abs(actual - expected) < precision, actual + ' vs ' + expected + ' ± ' + precision);
+}
+
+test('dated relief, walls and pixel cover belong to a single bounded package', () => {
+  assert.equal(activeIn(1910.99999), false);
+  assert(activeIn(1911) && activeIn(1911.999));
+  assert.equal(activeIn(1912), false);
+  assert(district.members.size >= 90);
+  assert(district.barriers.length > 500);
+  assert(scene.barriers.every(validBarrier));
+  assert.deepEqual(paving(level), district.paving);
+  const bytes = raw('district.bin.gz');
+  assert.throws(() => readDistrict(bytes.slice(0, reliefCount * 2 + pavingBytes)));
+  assert.throws(() => readDistrict(bytes.slice(0, -1)));
+  for (const [x, y] of [
+    [719, -282],
+    crossing,
+    [436.2, 0.5],
+    [497.3, -277],
+    [337.8, 6.2],
+    [892, -746],
+    gate,
+    ledge,
+  ] as Point[]) {
+    close(groundLevel(scene.heights, x, -y)!, level(x, y), 1e-8);
+  }
+  for (const [id, from, to] of district.retired) {
+    assert(!scene.draws.some((d) => d.start >= from && d.start < to));
+    assert(!scene.barriers.some((b) => b.id === id));
+  }
+  assert(openRiver(989, -462) && !openRiver(140, 90));
+});
+
+function changes(point: (t: number) => Point, from: number, to: number) {
+  const roots: Point[] = [];
+  let previous = level(...point(from));
+  for (let i = 1; i <= Math.ceil((to - from) * 10); i++) {
+    const t = from + i * 0.1;
+    const h = level(...point(t));
+    if (previous > 0 !== h > 0) roots.push(point(t - (0.1 * h) / (h - previous)));
+    previous = h;
+  }
+  return roots;
+}
+
+// Independent D01 map-to-local transform from the checked survey matrix.
+function d01(u: number, v: number): Point {
+  return [
+    1.650919074676 * u - 0.270706672126 * v - 3373.05990355264,
+    -0.312954342715 * u - 1.58510400501 * v + 3794.200649507424,
+  ];
+}
+test('T01–T03, T07 and T12 · measure the triangulated coast after packing', () => {
+  const base = d01(2969, 2127),
+    tip = d01(3014, 2371);
+  close(length(tip, base), size['T01.01'], 0.002);
+  close(tip[0], size['T01.02'], 0.001);
+  close(tip[1], size['T01.03'], 0.001);
+  close(level(...tip), 0, 0.01);
+  close(level(...base), 0, 0.01);
+  for (const cut of shoreSections) {
+    const hits = changes((t) => station(cut, t), -122, 127);
+    assert.equal(hits.length, 2, cut.id);
+    close(length(hits[0], hits[1]), cut.width, 0.06);
+    close(level((hits[0][0] + hits[1][0]) * 0.5, (hits[0][1] + hits[1][1]) * 0.5), cut.rise, 0.032);
+    close(0.005 * size['T03.04'] * cut.width, cut.rise, 0.0001);
+  }
+  for (const cut of slopeSections) {
+    const at = (d: number) => level(...station(cut, cut.crest + d));
+    close(at(0), 16, 0.22);
+    close(at(cut.slope), 5, 0.14);
+    close(at(cut.slope + cut.apron), 0, 0.002);
+  }
+  const bank = changes((t) => station({ origin: [488, -315], azimuth: 160 }, t), 86, 224);
+  assert.equal(bank.length, 2);
+  close(length(bank[0], bank[1]), size['T12.01'], 0.03);
+});
+
+test('T34 · the island separates the principal channel and the eastern branch', () => {
+  const water = changes((t) => d01(t, 2013), 2890, 3330);
+  assert.equal(water.length, 4);
+  close(length(water[0], water[1]), size['T34.01'], 0.5);
+  close(length(water[2], water[3]), size['T34.02'], 1.2);
+  for (let y = -850; y < 140; y += 3) {
+    assert(level(1091, y) < 0, 'land bridge to the island');
+  }
+  assert(ground.safe(959.2, 900.5));
+  assert(!ground.safe(960.965, 907.325));
+  assert.equal(ground.support(981, 907), 'water');
+});
+
+test('T05 and T08 · the path heads left on both photographs and passes the two new posts', () => {
+  close(level(...gate) - level(...ledge), size['T05.03'], 0.06);
+  close(level(...ledge), size['T05.04'], 0.01);
+  close(length(stairMouth[0], stairMouth[1]) - 0.14, size['T08.04'], 1e-6);
+  close(length(decorated[0], decorated[1]), 13.50515, 0.002);
+  assert.equal(size['T05.01'], size['T08.04']);
+  for (const [x, y] of [
+    [964, -525],
+    [1016, -554],
+  ]) {
+    const angle = (p: Point) => Math.atan2(p[0] - x, p[1] - y);
+    assert(angle(ledge) < angle(gate));
+    for (const fragment of descent) assert(angle(fragment.at(-1)!) < angle(fragment[0]));
+  }
+  for (const [x, n] of stairMouth) assert(!ground.safe(x, -n));
+  assert(ground.safe(gate[0], -gate[1]));
+  for (const [i, p] of descent.flat().entries()) {
+    const q = descent.flat()[i - 1];
+    if (!q) continue;
+    for (let n = 0; n <= 250; n++)
+      assert(ground.safe(q[0] + ((p[0] - q[0]) * n) / 250, -q[1] - ((p[1] - q[1]) * n) / 250));
+  }
+});
+test('T25 and T26 · arch, armory and deck exclude the correct body at the same EN position', () => {
+  close(span.end - span.start, size['T26.01'], 1e-8);
+  close(span.clear * 2, size['T26.04'], 1e-8);
+  for (const sign of [-1, 1]) {
+    const u = span.edge * sign;
+    const h = level(...atBridge(u, 0));
+    close(h, invert(u), 0.001);
+    close(soffit(u, 0) - h, sign === 1 ? 5.9 : 4.97, 0.001);
+    const support = (u: number, v: number, tier: 'ground' | 'deck') =>
+      bearingSurface(...atBridge(u, v), invert(u), radius, stature, tier);
+    assert.equal(support(u, 0, 'ground'), 'ground');
+    assert.equal(support(u, sign * (span.opening - radius + 0.02), 'ground'), 'wall');
+    assert.equal(support(sign * (span.clear - radius + 0.02), 0, 'deck'), 'wall');
+    assert.equal(support(sign * (span.clear - radius - 0.02), 0, 'deck'), 'deck');
+    assert.equal(support(0, sign * 7, 'ground'), 'wall');
+  }
+  const [x, n] = atBridge(arsenal.u, arsenal.v);
+  assert(!ground.safe(x, -n));
+  for (const dim of [true, false]) {
+    const world = new World(scene, { x: crossing[0], z: -crossing[1], deck: dim, yaw: -0.31, pitch: 0.42 });
+    assert.equal(world.onBridge, dim);
+    const item = confirmed(world, manifest);
+    assert.equal(item.support, dim ? bridgeSupport : 'terrain/1873');
+    assert(restorable(item, world));
+    assert(!restorable({ ...item, support: dim ? 'terrain/1873' : bridgeSupport }, world));
+    assert(!restorable({ ...item, level: item.level + 0.01 }, world));
+    const store = {
+      value: '',
+      getItem() {
+        return this.value;
+      },
+      setItem(_k: string, v: string) {
+        this.value = v;
+      },
+    };
+    const journal = new Journal(manifest, () => store);
+    assert(journal.save(world));
+    const saved = journal.read();
+    assert(saved.kind === 'candidate');
+    const landing = arrive(scene, { ...saved.data, deck: saved.data.support === bridgeSupport });
+    assert(landing.kind === 'kept');
+    assert.equal(landing.world.onBridge, dim);
+    assert.deepEqual(landing.world.pose, world.pose);
+  }
+});
+
+test('T27 · follow R06 past the control point and stop one metre before the water', () => {
+  const { edge, curve, end } = riverTurn(level);
+  close(edge - 778, size['T27.02'], 0.01);
+  assert.deepEqual(routes.R06.at(-1), end);
+  assert(curve.every(([x, y]) => level(x, y) > 0.18));
+  let closest = Infinity;
+  for (let i = 0; i < 360; i++) {
+    const t = (i * Math.PI) / 180;
+    let a = 0,
+      b = 2;
+    for (let n = 0; n < 14; n++) {
+      const u = (a + b) * 0.5;
+      if (level(end[0] + u * Math.cos(t), end[1] + u * Math.sin(t)) > 0) a = u;
+      else b = u;
+    }
+    closest = Math.min(closest, b);
+  }
+  close(closest, size['T27.04'], 0.02);
+  const player = new World(scene, { x: end[0], z: -end[1], yaw: Math.PI * 0.5, pitch: 0 });
+  player.step({ side: 0, straight: 1, turn: 0, tilt: 0 }, 1, 'run');
+  assert.equal(player.limit, 'water');
+  assert(ground.safe(player.pose.x, player.pose.z));
+});
+
+test('I03 · every original and adopted axis lies within relief coverage with a full body radius', () => {
+  for (const paths of [traces, routes]) {
+    assert.equal(Object.keys(paths).length, 8);
+    for (const points of Object.values(paths))
+      for (const [x, y] of points) {
+        assert(ground.distanceToEdge(x, -y) > 0);
+        assert((groundLevel(scene.heights, x, -y) ?? -1) > 0);
+      }
+  }
+});

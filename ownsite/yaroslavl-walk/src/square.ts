@@ -31,7 +31,11 @@ function barrier(id: number, [x, y, u, v, r]: Edge): Barrier {
 
 // Baked walk coordinates are east/up/south. Do the sign conversion at
 // this boundary and sample the walk mesh, not the atlas elevation grid.
-export function squareFor(scene: Scene, manifest: Manifest) {
+export function squareFor(
+  scene: Scene,
+  manifest: Manifest,
+  previous?: Pick<Scene, 'heights' | 'bounds' | 'barriers'>
+) {
   const entry = manifest.calendar[scene.year];
   const school = manifest.sites?.['demidov-law'];
   if (
@@ -63,6 +67,7 @@ export function squareFor(scene: Scene, manifest: Manifest) {
     field,
     terrain: { level, stems: site.stems },
     surveyed: scene.barriers,
+    previous,
     barriers: fixtures.barriers.map(({ host, edge }) => barrier(owners[host], edge)),
   };
 }

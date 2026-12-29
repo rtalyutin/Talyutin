@@ -1,4 +1,5 @@
 import { gardenFragment, gardenLight, gardenVertex } from './garden-light.ts';
+import { channelGLSL } from './strelka/channel.ts';
 import { groundGLSL, surveyGLSL } from './strelka/material.ts';
 import { placementGLSL, finishGLSL, finishInputs } from './strelka/render.ts';
 import type { MapName, Pass } from './contract.ts';
@@ -67,10 +68,18 @@ const projection = `
 // The orthographic volume extends beyond the walk in the sun direction.
 // This keeps off-screen occluders and high belfries in the shadow pass.
 vec3 lightSpace(vec3 p){
+#ifdef BAKED
+  vec3 q=p-vec3(620.,18.,196.);
+#else
   vec3 q=p-vec3(786.,20.,272.);
+#endif
   vec3 r=normalize(vec3(sun.z,0.,-sun.x));
   vec3 up=cross(sun,r);
+#ifdef BAKED
+  return vec3(dot(q,r)/680.,dot(q,up)/585.,-dot(q,sun)/790.);
+#else
   return vec3(dot(q,r)/213.,dot(q,up)/175.,-dot(q,sun)/320.);
+#endif
 }
 `;
 const outputs = `
@@ -139,12 +148,16 @@ float visibility(vec3 p,vec3 norm){
   // Receiver-plane bias for the broader footprint of the north–south walk.
   // A fixed depth offset on horizontal sand produced stripes at low sun angles.
   vec2 stepSize=.55/vec2(textureSize(wallsTex,0));
-#ifdef DETAIL
+#if defined(DETAIL) || defined(BAKED)
   // The grazing angle changes with both the hillside and the light.
   // Account for the depth slope across all four bilinear comparisons.
   vec3 right=normalize(vec3(sun.z,0.,-sun.x));
   vec3 up=cross(sun,right);
+#ifdef BAKED
+  vec2 slope=vec2(dot(norm,right)*1360.,dot(norm,up)*1170.)/(1580.*max(front,.215));
+#else
   vec2 slope=vec2(dot(norm,right)*426.,dot(norm,up)*350.)/(640.*max(front,.215));
+#endif
   vec2 footprint=stepSize/.55;
   uvw.z-=dot(abs(slope),footprint)*.92;
 #else
@@ -435,6 +448,9 @@ void main(){
 }`;
 
 const floorSource = `
+#ifdef BAKED
+${channelGLSL}
+#endif
 // Blend translated patches across a triangular lattice. Use gradients from
 // the unbroken coordinates so mip selection stays stable at each cell edge.
 vec2 phase(vec2 id){
@@ -565,6 +581,10 @@ void main(){
     meadow=mix(meadow,turf,weight);
   }
 #endif
+#ifdef BAKED
+  pigment=exposedBank(pigment,vec2(p.x,-p.y),local.y,length(n.xz)/max(.2,n.y),vec3(broad.r,mid.g,grit.b));
+  dry=mix(dry,1.,tongue(vec2(p.x,-p.y)));
+#endif
   pigment*=.73+.27*dry;
   vec3 result=sq(pigment)*naturalLight(norm,flux.xy);
   result*=1.-.21*meadow*smoothstep(36.,280.,d);
@@ -691,7 +711,8 @@ export function gardenShader(coarse: boolean) {
   };
 }
 export function squareShader(detail: boolean, relit = false) {
-  const flags = (detail ? '#define DETAIL\n' : '') + (relit ? '#define DATED\n#define FIXTURE\n' : '');
+  const flags =
+    (detail ? '#define DETAIL\n' : '') + (relit ? '#define DATED\n#define FIXTURE\n#define BAKED\n' : '');
   return {
     vertex:
       header +
