@@ -17,6 +17,7 @@ export default [
       'scripts/studio-walk-benchmark.mjs',
       'scripts/studio-walk-probe.mjs',
       'scripts/studio-strelka-benchmark.mjs',
+      'scripts/studio-strelka-browser.mjs',
       'scripts/studio-walk-cards.mjs',
       'scripts/portfolio-*.mjs',
       'scripts/cat-modeler-browser.mjs',

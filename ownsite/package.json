@@ -7,7 +7,7 @@
     "dev": "node server.mjs",
     "start": "node server.mjs",
     "test": "node --test --test-concurrency=2",
-    "test:browser": "node --test --test-concurrency=1 scripts/portfolio-browser.mjs scripts/studio-browser.mjs scripts/cat-modeler-browser.mjs scripts/simworld-browser.mjs scripts/studio-walk-browser.mjs scripts/sumrak-browser.mjs",
+    "test:browser": "node --test --test-concurrency=1 scripts/portfolio-browser.mjs scripts/studio-browser.mjs scripts/studio-strelka-browser.mjs scripts/cat-modeler-browser.mjs scripts/simworld-browser.mjs scripts/studio-walk-browser.mjs scripts/sumrak-browser.mjs",
     "card": "node scripts/studio-card.mjs",
     "portfolio:poster": "node scripts/portfolio-poster.mjs",
     "docs": "node scripts/studio-docs.mjs --write",

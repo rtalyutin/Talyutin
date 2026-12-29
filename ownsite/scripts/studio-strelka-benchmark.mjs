@@ -18,20 +18,26 @@ assert.ok(
 const roots = { before: resolve(previous), after: resolve(import.meta.dirname, '..') };
 assert.notEqual(roots.before, roots.after);
 const [, , east, north, heading, tilt] = stop;
-const pose = {
-  year: 1911,
-  x: east,
-  z: -north,
-  yaw: (heading * Math.PI) / 180,
-  pitch: (-tilt * Math.PI) / 180,
-};
+function position(x, y, azimuth, slope) {
+  return { year: 1911, x, z: -y, yaw: (azimuth * Math.PI) / 180, pitch: (-slope * Math.PI) / 180 };
+}
+const pose = position(east, north, heading, tilt);
+const views = [
+  { name: 'walk', pose },
+  // The earlier walk stops at z=52 and z=492. Keep both camera centres
+  // inside that overlap, with the bridge and sandbank in the field of view.
+  { name: 'walk-bridge', pose: position(705, -57, -24, 5) },
+  { name: 'walk-spit', pose: position(922, -440, 170, 2) },
+];
 const routes = [
   { name: 'edge', camera: '650,-250.5,60,115,3,1', count: 110 },
   { name: 'south', camera: [east, north, 60, heading, tilt, 1].join(','), count: 90 },
+  { name: 'bridge', camera: '667,-27,60,64,-5,1', count: 90 },
+  { name: 'spit', camera: '908,-630,60,176,3,1', count: 90 },
 ];
 const scenarios = [
   ...routes.flatMap((route) => ['fine', 'coarse'].map((profile) => ({ ...route, profile }))),
-  ...['standard', 'ultra'].map((profile) => ({ name: 'walk', profile, count: 100 })),
+  ...views.flatMap((view) => ['standard', 'ultra'].map((profile) => ({ ...view, profile, count: 100 }))),
 ];
 const pairs = ['before', 'after', 'after', 'before', 'before', 'after', 'after', 'before', 'before', 'after'];
 // A motion run yields hundreds of intervals but only five cold starts per build.
@@ -84,8 +90,8 @@ async function traverse(count) {
 }
 
 async function sample(root, scenario, browser, origin) {
-  const { name, profile, camera, count } = scenario;
-  const atlas = name !== 'walk',
+  const { pose, profile, camera, count } = scenario;
+  const atlas = !!camera,
     coarse = profile === 'coarse';
   const page = await browser.newPage({
     viewport: coarse ? { width: 390, height: 844 } : atlas ? { width: 1280, height: 784 } : motion,
@@ -123,6 +129,7 @@ async function sample(root, scenario, browser, origin) {
       state: 'attached',
     });
   }
+  if (!atlas) await page.waitForFunction(() => window.frameSample.firstFrame > 0);
   const cold = await page.evaluate((atlas) => {
     const state = window.frameSample;
     const gl = document.getElementById(atlas ? 'city-map' : 'view').getContext('webgl2');
@@ -135,17 +142,19 @@ async function sample(root, scenario, browser, origin) {
       renderer,
       size: [gl.drawingBufferWidth, gl.drawingBufferHeight],
       readyMS: atlas ? state.frames[0].end : state.readyMS,
+      firstFrameMS: atlas ? state.frames[0].end : state.firstFrame,
       pose: atlas ? state.frames[0].view : state.eye,
       requests: entries.length,
       transfer: entries.reduce((n, r) => n + r.transferSize, 0),
     };
   }, atlas);
-  assert.ok(cold.readyMS > 0);
+  assert.ok(cold.readyMS > 0 && cold.firstFrameMS > 0);
   assert.ok(cold.size.every((value) => value > 0));
   if (atlas) assert.equal(cold.pose, camera);
   else {
     assert.ok(Math.hypot(cold.pose[0] - pose.x, cold.pose[2] - pose.z) < 0.001);
     assert.ok(Math.abs(cold.pose[1] - saved.level - 1.7) < 0.001);
+    cold.level = saved.level;
   }
   if (startupOnly) {
     assert.deepEqual(errors, []);
@@ -226,7 +235,15 @@ for (const scenario of scenarios) {
         const first = results.find((r) => r.key === key);
         if (first) {
           assert.deepEqual(result.trace, first.trace);
-          assert.deepEqual(result.cold.pose, first.cold.pose);
+          if (scenario.pose) {
+            // The elevation changes with the two versions of the terrain.
+            // Compare each eye against its independently sampled ground level
+            // above, and require identical world coordinates within a version.
+            const eye = ({ pose: [x, h, z], level }) => [x, Math.round((h - level) * 1000), z];
+            assert.deepEqual(eye(result.cold), eye(first.cold));
+            const same = results.find((r) => r.key === key && r.label === label);
+            if (same) assert.deepEqual(result.cold.pose, same.cold.pose);
+          } else assert.deepEqual(result.cold.pose, first.cold.pose);
           assert.deepEqual(result.cold.size, first.cold.size);
           assert.equal(result.cold.renderer, first.cold.renderer);
           for (const k of ['width', 'height']) assert.equal(result.stats[k], first.stats[k]);
@@ -256,7 +273,12 @@ for (const key of new Set(results.map((r) => r.key))) {
   for (const label of ['before', 'after']) {
     const series = results
       .filter((r) => r.key === key && r.label === label)
-      .map(({ cold, stats }) => ({ ...stats, readyMS: cold.readyMS, transfer: cold.transfer }));
+      .map(({ cold, stats }) => ({
+        ...stats,
+        readyMS: cold.readyMS,
+        firstFrameMS: cold.firstFrameMS,
+        transfer: cold.transfer,
+      }));
     medians[key][label] = Object.fromEntries(
       Object.keys(series[0]).map((k) => [
         k,

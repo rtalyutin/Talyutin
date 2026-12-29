@@ -39,6 +39,7 @@ export async function checkpoint(root, pose) {
 // off-screen passes. The software renderer uses a fixed motion pixel budget.
 export function instrument({ saved, profile, ultra }) {
   if (saved) localStorage.setItem('yaroslavl-walk:strelka', JSON.stringify(saved));
+  if (profile) performance.setResourceTimingBufferSize(2048);
   const state = (window.frameSample = { capture: false, frames: [], eye: null });
   if (profile === 'walk') {
     // Measure the actual transition. Playwright's selector polls may
@@ -61,7 +62,7 @@ export function instrument({ saved, profile, ultra }) {
     write = gl.uniform3fv;
   gl.getUniformLocation = function (p, k) {
     const loc = lookup.call(this, p, k);
-    if (k === 'eye' && loc) eyes.add(loc);
+    if (k === 'eye' && loc && lookup.call(this, p, 'clip')) eyes.add(loc);
     return loc;
   };
   gl.uniform3fv = function (loc, value, ...args) {
@@ -135,6 +136,20 @@ export function instrument({ saved, profile, ultra }) {
   const mark = gl.fenceSync;
   gl.fenceSync = function (...args) {
     const fence = mark.apply(this, args);
+    // The walk becomes interactive after its initial draw. Measure both the
+    // GPU marker and the later UI transition without consuming the app fence.
+    if (profile === 'walk' && !state.initial) {
+      const first = mark.apply(this, args);
+      state.initial = performance.now();
+      const watch = () => {
+        const status = this.clientWaitSync(first, 0, 0);
+        if (status === this.TIMEOUT_EXPIRED) return setTimeout(watch, 5);
+        this.deleteSync(first);
+        if (status === this.WAIT_FAILED) throw Error('Initial frame fence failed');
+        state.firstFrame = performance.now();
+      };
+      setTimeout(watch, 1);
+    }
     if (state.capture || profile === 'atlas') {
       const row = {
         t: performance.now(),
