@@ -1,5 +1,7 @@
 import { jointShader } from './visitors.ts';
 
+export const barkKind = 0;
+
 /** The three lighting channels are direct sunlight, ambient sky visibility and grass coverage. */
 export const gardenLight = `
 #ifdef DETAIL
@@ -140,7 +142,7 @@ void main(){
     tintRGB*=spray.rgb/max(spray.a,.17);
   }
   vec3 c;
-  if(kind==0){
+  if(kind==${barkKind}){
     vec2 coord=uv*vec2(2.,20.);
     coord.x+=.028*sin(coord.y*5.87+coord.x*4.)+.009*cos(coord.y*14.);
     Surface bark=sampleSurface(coord,vec2(0.));

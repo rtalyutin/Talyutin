@@ -5,6 +5,9 @@ import { gunzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { readScene } from '../src/contract.ts';
 import { eyeHeight } from '../src/ground.ts';
+import { gardenLayout } from '../src/garden.ts';
+import { bankGrid } from '../src/riverbanks.ts';
+import { district } from './kit/district.ts';
 import { Tour, tourLength, tourPose, tourSeconds, alongTrail, onTrail } from '../src/tour.ts';
 import { World, pace, start } from '../src/world.ts';
 import { readGarden, ultraFiles } from '../src/ultra.ts';
@@ -46,6 +49,46 @@ test('garden groups match the 1911 site and replace only specified plantings', (
   const corrupt = data.slice(0);
   new DataView(corrupt).setUint32(0, 0x7fffffff, true);
   assert.throws(() => readGarden(corrupt));
+});
+
+test('the 1911 relief preserves the portico, lamp, visitors and flying gulls in Ultra', () => {
+  const layer = readGarden(data);
+  const original = layer.mesh.instances.slice();
+  const { indices, normals } = layer.mesh;
+  // Ultra material codes for the portico, lamp and gull body in garden-light.ts.
+  const fixed = [7, 8, 16].map((kind) => {
+    const group = layer.draws.find((d) => normals[indices[d.start] * 4 + 3] === kind);
+    assert.ok(group, `missing garden material ${kind}`);
+    return group;
+  });
+  assert.deepEqual(
+    fixed.map((d) => d.count),
+    [6, 1, 6]
+  );
+  const { draws, instances } = gardenLayout(layer, bankGrid(district.values));
+  for (const draw of [...fixed, ...layer.draws.filter((d) => d.actor !== undefined)]) {
+    const start = draw.offset * 8,
+      end = start + draw.count * 8;
+    assert.deepEqual(instances.subarray(start, end), original.subarray(start, end));
+    assert.deepEqual(
+      draws.find((d) => d.offset === draw.offset),
+      draw
+    );
+  }
+  assert.deepEqual(layer.mesh.instances, original);
+});
+
+test('Ultra trunks and crowns still move and clear the riverbank together', () => {
+  const layer = readGarden(data);
+  const { draws, instances } = gardenLayout(layer, bankGrid(district.values));
+  const { indices, normals } = layer.mesh;
+  const trunks = draws.filter((d) => d.pass === 'masonry' && normals[indices[d.start] * 4 + 3] === 0);
+  const crowns = draws.filter((d) => d.pass === 'grove');
+  assert.ok(crowns.length > 0 && crowns.length < layer.draws.filter((d) => d.pass === 'grove').length);
+  assert.ok(crowns.some((d) => instances[d.offset * 8 + 1] !== layer.mesh.instances[d.offset * 8 + 1]));
+  const transforms = (d: { offset: number; count: number }) =>
+    instances.slice(d.offset * 8, (d.offset + d.count) * 8);
+  assert.deepEqual(trunks.map(transforms), crowns.map(transforms));
 });
 
 test('manual and guided cameras share the same origin, collision tests and ground', () => {

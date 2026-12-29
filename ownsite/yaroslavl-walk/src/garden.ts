@@ -1,10 +1,11 @@
 import { fitGrove } from './riverbanks.ts';
 import { distanceSquared, visible, type View } from './camera.ts';
-import { type Scene, maps } from './contract.ts';
+import { type Heights, type Scene, maps } from './contract.ts';
 import { visitorCount, visitorPose, type Visitor } from './visitors.ts';
 import type { Garden, GardenDraw } from './ultra.ts';
 import { pipeline } from './pipeline.ts';
 import { gardenShader } from './shaders.ts';
+import { barkKind } from './garden-light.ts';
 
 export const detailUniforms = ['surfaceMap', 'reliefMap', 'botanyMap', 'gardenMap'];
 export const firstDetailUnit = maps.length + 1;
@@ -14,6 +15,18 @@ export function bindDetails(gl: WebGL2RenderingContext, program: WebGLProgram) {
   );
 }
 export type Allocate = <T>(object: T | null, release: (value: T) => void) => T;
+
+export function gardenLayout(data: Garden, heights: Heights) {
+  if (!heights.district) return { draws: data.draws, instances: data.mesh.instances };
+  const { indices, normals } = data.mesh;
+  const instances = data.mesh.instances.slice();
+  // Ultra stores each trunk separately from its crown. Only bark is rooted
+  // in the opaque pass. Portico vertices and flying gulls already carry altitude.
+  const isTrunk = (d: GardenDraw) =>
+    indices.subarray(d.start, d.start + d.length).every((v) => normals[v * 4 + 3] === barkKind);
+  const draws = fitGrove(structuredClone(data.draws), instances, heights, isTrunk);
+  return { draws, instances };
+}
 
 /** Local vegetation shares the atlas camera, projection, depth and sun. */
 export function gardenRenderer(
@@ -50,10 +63,7 @@ export function gardenRenderer(
   vertex(1, mesh.normals, 4, gl.BYTE, false);
   vertex(2, mesh.paint, 4, gl.UNSIGNED_BYTE, true);
   vertex(3, mesh.uv, 2, gl.UNSIGNED_SHORT, true);
-  const plants = scene.heights.district ? mesh.instances.slice() : mesh.instances;
-  const groups = scene.heights.district
-    ? fitGrove(structuredClone(data.draws), plants, scene.heights)
-    : data.draws;
+  const { draws: groups, instances: plants } = gardenLayout(data, scene.heights);
   const instances = buffer(gl.ARRAY_BUFFER, plants);
   for (const a of [4, 5]) {
     gl.enableVertexAttribArray(a);

@@ -1,10 +1,10 @@
 {
   "release": "ae038600f1512c0bf60441927113bb8ba65fa1d9f8bac03d1459a77e3be30343",
-  "client": "693b68fb53874257119d96b085187cf038d3918c21dff0f90f9f50da95cbc074",
+  "client": "57869d57cb156aaf03a5dd17091babba1b59f1e47f3d5ded916a604e5acf1b04",
   "images": {
-    "strelka-1911.webp": "cbf00e4d95dcb71e30e75a90cbb8431984fa854bda3b347803b90c8d908070c0",
-    "preview.webp": "f4b4056afbfbd4ba78a6e6ff0c91c69023f5dd331c2a9ef48fc1e8660f466a0f",
-    "share.jpg": "d60e1d6f08b7dee601baf0a025ba9127af4ed9ddf3bcf9dc0ca2dcfd31078bd2",
+    "strelka-1911.webp": "97c58ec71480c9e43657878488809a896f259594cde5b4c14b5d44a102880857",
+    "preview.webp": "c3da8efc571bb2b8d601c2dc5b09347459270ed922c6c657e5697fabaabc123d",
+    "share.jpg": "28e1ed42e6652804f8d987c268fbeba5334ce11e9e5f5462ac7b389af0bf1d9b",
     "strelka-1962.webp": "e938eb86021a4c9fceb3a74032cd9481c1d02669c2d21712ed2f9ab6ff2cd7ad",
     "strelka-2026.webp": "cbe5d63f1befb7fd502a3a37edebe8e0b82501ebce25da8b4877ab06ecb48e4b"
   }

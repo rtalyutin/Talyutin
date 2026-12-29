@@ -24,17 +24,19 @@ function nodes(first: number, n: number, from: number, to: number) {
   return indices;
 }
 
-// Compact the live instances inside each original allocation. A tree may
-// share its run with the trunk and two canopy meshes, also in Ultra.
+// Compact each planting once, including trees with several meshes sharing
+// a run. The two formats identify trunks differently in the opaque pass.
 export function fitGrove<T extends Draw & { actor?: number }>(
   draws: T[],
   instances: Float32Array,
   grid: Heights,
+  isTrunk: (draw: T) => boolean,
   old?: Heights
 ) {
   const blocks = new Map<number, { count: number; min: number; max: number }>();
   return draws.filter((d) => {
-    if (d.actor !== undefined || (!d.offset && old)) return true;
+    const planted = d.pass === 'grove' || d.pass === 'meadow' || (d.pass === 'masonry' && isTrunk(d));
+    if (d.actor !== undefined || !planted) return true;
     let block = blocks.get(d.offset);
     if (!block) {
       block = { count: 0, min: 0, max: 0 };
@@ -162,7 +164,9 @@ export function banks(scene: Scene, instances: Float32Array, values: Float32Arra
     zs = nodes(-north, height, -area.north, -area.south);
   const n = xs.length;
   const h = grid.samples;
-  scene.draws = fitGrove(scene.draws, instances, grid, old);
+  // In the base mesh trunks and crowns reference the same instance range.
+  const trees = new Set(scene.draws.filter((d) => d.pass === 'grove').map((d) => d.offset));
+  scene.draws = fitGrove(scene.draws, instances, grid, (d) => trees.has(d.offset), old);
   scene.barriers = scene.barriers.filter((shape) => {
     if (!('circle' in shape)) return true;
     const [x, z] = shape.circle;
