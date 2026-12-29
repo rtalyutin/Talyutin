@@ -52,8 +52,10 @@ const navigation = `<nav class="atlas-navigation" aria-label="Разделы а�
 </nav>`;
 const [action, input] = process.argv.slice(2);
 const paired = action === '--edition';
+const staging = action === '--stage';
 const update = action === '--write' || action === '--import' || paired;
 if (paired) assert.ok(input, 'Pass the web directory produced by Yaroslavl/verify.sh');
+if (staging) assert.ok(input, 'Pass a new directory for the verified pair');
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const serialize = (data) => JSON.stringify(data, null, 2) + '\n';
 const readText = (root, name) => readFile(resolve(root, name), 'utf8');
@@ -328,11 +330,9 @@ async function linkAtlas({ files, walk }) {
       name,
       /^(?:city3d-(?:land|tile|cover)-[0-9]+|city3d-(?:layout|forms|december)|profiles|centre|(?:mesh|model|city|houses|water|plan)-[a-z0-9_-]+|landmarks)\.(bin|json\.gz|webp|jpg)$/
     );
-    if (paired) {
-      const bytes = await readData(root, name);
-      assert.equal(sha(bytes), digest, name);
-      put(atlas, name, bytes);
-    }
+    const bytes = await readData(root, name);
+    assert.equal(sha(bytes), digest, name);
+    if (paired) put(atlas, name, bytes);
   }
   const css =
     (await readText(city, 'style.css')).trimEnd() +
@@ -402,7 +402,7 @@ async function linkAtlas({ files, walk }) {
     manifest.files[name] = sha(bytes);
   }
   put(atlas, 'manifest.json', serialize(manifest));
-  return { files: manifest.files, city: edition.city };
+  return { files: manifest.files, city: edition.city, assets: edition.assets, raw };
 }
 
 async function prepareChecks(map, release) {
@@ -469,7 +469,36 @@ async function prepareChecks(map, release) {
   put(outputChecks, 'manifest.json', serialize({ source: sha(JSON.stringify(config)), files }));
 }
 
-if (action && !update) throw new Error('Use --write, --import DIR, --edition DIR or no arguments to check');
+// This exports the immutable inputs of the web edition. Do not mix in
+// generated pages, local overlays or the film's differently indexed poses.
+async function stageEdition({ walk }, { assets, raw }) {
+  const dir = resolve(input);
+  await mkdir(dir);
+  async function copyFiles(root, name, hashes) {
+    const target = resolve(dir, name);
+    await mkdir(target);
+    for (const [file, digest] of Object.entries(hashes)) {
+      const bytes = await readData(root, file);
+      assert.equal(sha(bytes), digest, file);
+      await writeFile(resolve(target, file), bytes, { flag: 'wx' });
+    }
+  }
+  await copyFiles(atlas, 'yaroslavl', assets);
+  await copyFiles(
+    output,
+    'yaroslavl-walk',
+    Object.fromEntries(Object.entries(walk.files).map(([name, entry]) => [name, entry.sha256]))
+  );
+  await writeFile(resolve(dir, 'yaroslavl-walk/walk.json'), generated.get(resolve(output, 'walk.json')), {
+    flag: 'wx',
+  });
+  // The importer requires this file. Leave an interrupted export unusable.
+  await writeFile(resolve(dir, 'edition.json'), raw, { flag: 'wx' });
+  console.log('Verified edition:', walk.years.length, 'dates in', dir);
+}
+
+if (action && !update && !staging)
+  throw new Error('Use --write, --import DIR, --edition DIR, --stage DIR or no arguments to check');
 const release = await prepareWalk();
 const map = await linkAtlas(release);
 await prepareChecks(map, release);
@@ -489,6 +518,7 @@ for (const [path, bytes] of generated) {
       `Stale generated file: ${path}. Run npm run walk:build.`
     );
 }
+if (staging) await stageEdition(release, map);
 console.log(
   'Yaroslavl walk:',
   Object.keys(release.files).length,

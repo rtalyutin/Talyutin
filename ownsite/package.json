@@ -23,6 +23,7 @@
     "walk:build": "node --experimental-strip-types scripts/yaroslavl-walk.mjs --write",
     "walk:import": "node --experimental-strip-types scripts/yaroslavl-walk.mjs --import",
     "walk:edition": "node --experimental-strip-types scripts/yaroslavl-walk.mjs --edition",
+    "walk:stage": "node --experimental-strip-types scripts/yaroslavl-walk.mjs --stage",
     "walk:cards": "node scripts/studio-walk-cards.mjs && npm run walk:build",
     "walk:bench": "node --experimental-strip-types scripts/studio-walk-benchmark.mjs",
     "strelka:bench": "node --experimental-strip-types scripts/studio-strelka-benchmark.mjs",

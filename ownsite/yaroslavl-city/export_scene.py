@@ -4,17 +4,25 @@ import argparse
 import json
 from pathlib import Path
 
-import numpy as np
-from river.materials import PALETTE
-from yar import fixtures, landscape
-from yar.atlas_mesh import materials
-from yar.capture import scene_signature
-from yar.scene import CALENDAR, Scene
-
-
 def export(target: Path) -> None:
-    target.mkdir(exist_ok=True, parents=True)
+    try:
+        import numpy as np
+        from river.materials import PALETTE
+        from yar import fixtures, landscape
+        from yar.atlas_mesh import materials
+        from yar.capture import scene_signature
+        from yar.scene import CALENDAR, Scene
+    except ImportError as exc:
+        raise SystemExit(
+            f"Missing Y3D1 source dependency ({exc}). Check yar.fixtures and "
+            "yar.landscape. Use npm run walk:stage for the existing web edition."
+        ) from exc
+
+    edition = json.loads(Path(__file__).with_name("edition.json").read_bytes())
+    if list(CALENDAR) != edition["calendar"]:
+        raise SystemExit("Different Y3D1 calendar. Migrate the paired edition first.")
     scene = Scene()
+    target.mkdir(exist_ok=True, parents=True)
     # Pose columns follow Y3D1, in metres relative to the same local origin.
     poses = np.asarray([
         [p.x, p.y, p.angle, *p.scale, *p.tint, *p.roof, p.slope, *p.levels]
