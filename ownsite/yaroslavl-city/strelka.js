@@ -3,6 +3,7 @@ import { elevation, region } from '../yaroslavl-walk/src/strelka/relief.ts';
 import { rootHeight } from './grass.js';
 import { StreetLayer } from './street-light.js';
 import { footprint, streetField, surfaces } from './streets.js';
+import { limes, bankTree } from '../yaroslavl-walk/src/strelka/planting.ts';
 import { species } from './tree-model.js';
 import { activeIn, stop } from '../yaroslavl-walk/src/strelka/plan.ts';
 import { lyceumColumns } from '../yaroslavl-walk/src/strelka/lyceum.ts';
@@ -105,6 +106,7 @@ export function facade({ data, walls }) {
 export function alignAtlas(world, year, positions, surface, sites, place) {
   if (!activeIn(year)) return;
   if (surface.source) {
+    let lime = 0;
     for (let id = 1; id <= world.meta.count; id++) {
       const i = id * 16,
         x = positions[i],
@@ -114,6 +116,22 @@ export function alignAtlas(world, year, positions, surface, sites, place) {
       const row = place(id);
       const h = surface.level(x, y);
       const plant = species.has(row[0]) || row[0] === 'reed';
+      const tree =
+        row[6] === 'green-garden' && row[0] === 'garden-lime'
+          ? limes[lime++]
+          : row[0] === 'quay-lime'
+            ? bankTree(x, y)
+            : undefined;
+      if (tree) {
+        const { root, angle, width, height } = tree;
+        const diameter = 2 * species.get(row[0])[1];
+        const rise = world.forms.get(row[0]).top;
+        positions.set(
+          [...root, support(surface.level, root), angle, width / diameter, width / diameter, height / rise],
+          i
+        );
+        continue;
+      }
       if (plant ? bareBank(x, y, h) : withdraw(row[0], x, y, row[6] === 'navigation')) {
         positions[i + 11] = positions[i + 15];
       } else if (plant) {
@@ -121,6 +139,7 @@ export function alignAtlas(world, year, positions, surface, sites, place) {
         positions[i + 2] = h + Math.max(-0.21, Math.min(0.16, positions[i + 2] - original));
       }
     }
+    if (lime !== limes.length) throw new Error('В выпуске изменились посадки Демидовского сада.');
   }
   for (const key of ['usp-19', 'bell-19']) {
     const row = sites[key]?.row;

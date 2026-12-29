@@ -11,6 +11,20 @@ import { length } from '../src/strelka/outdoors.ts';
 import { shoreSections, slopeSections, station, reliefCount } from '../src/strelka/relief.ts';
 import { passages, riverTurn, ledge, gate, descent } from '../src/strelka/trails.ts';
 import { openRiver } from '../src/strelka/channel.ts';
+import { belfry } from '../src/strelka/alignment.ts';
+import {
+  gardenAt,
+  gardenFrame,
+  gardenGate,
+  gardenLength,
+  radius as halfWidth,
+  pillar,
+  fountain,
+  crossingStation,
+  avenues,
+} from '../src/strelka/parade.ts';
+import { shaft, bench, basin } from '../src/strelka/monument.ts';
+import { grove, limes } from '../src/strelka/planting.ts';
 import { decorated, stairMouth } from '../src/strelka/promenade.ts';
 import {
   atBridge,
@@ -222,4 +236,55 @@ test('I03 · every original and adopted axis lies within relief coverage with a 
         assert((groundLevel(scene.heights, x, -y) ?? -1) > 0);
       }
   }
+});
+
+test('T09, T28–30 · four stands, open gate, breaks in rail and nine connected walks', () => {
+  close(length(gardenGate, belfry), size['T28.03'], 0.00001);
+  close(length(gardenGate, gardenAt(0, gardenLength)), size['T28.01'], 0.00001);
+  close(length(gardenAt(halfWidth, 9), gardenAt(-halfWidth, 9)), size['T28.02'], 0.00001);
+  close(shaft[1] - shaft[0], size['T28.04'], 0.00001);
+  close(gardenFrame(...pillar)[0], 0, 1e-6);
+  close(gardenFrame(...fountain)[0], 0, 1e-6);
+  const a = basin(level);
+  assert.equal(a.walls.length, 2);
+  assert(gardenFrame(...bench())[0] < 0);
+  close(length(a.walls[0][0], a.walls[0][12]), size['T29.05'], 0.00001);
+  close(length(a.walls[1][1], a.walls[1][2]), size['T29.02'], 0.00001);
+  for (const [x, y] of [pillar, fountain, bench(), gardenAt(halfWidth, crossingStation - 7)])
+    assert(!ground.safe(x, -y));
+  assert.equal(limes.length, 92);
+  for (const tree of grove) {
+    assert(length(tree.root, gate) - tree.width * 0.5 > size['T09.05'] / 2);
+  }
+  for (const {
+    root: [x, y],
+  } of [...limes, ...grove])
+    assert(!ground.safe(x, -y));
+  const groups = new Set(
+    limes.map(({ root, width }) => {
+      const [u, v] = gardenFrame(...root);
+      assert(Math.abs(u) - width * 0.5 > size['T28.05'] * 0.5);
+      assert(Math.abs(v - crossingStation) - width * 0.5 > size['T28.06'] * 0.5);
+      return 2 * Number(u > 0) + Number(v > crossingStation);
+    })
+  );
+  assert.equal(groups.size, 4);
+  const { paths, crossing } = avenues();
+  for (const path of [...paths, ...crossing]) {
+    const [x, y] = path[0];
+    let foot = ground.safe(x, -y);
+    assert(foot);
+    for (let i = 1; i < path.length; i++) {
+      const [a, b] = path[i - 1],
+        [u, v] = path[i];
+      const n = Math.ceil(length(path[i - 1], path[i]) / 0.12);
+      for (let k = 1; k <= n; k++) {
+        const next = ground.move(foot, a + ((u - a) * k) / n - foot.x, -b - ((v - b) * k) / n - foot.z);
+        assert(!next.limit);
+        foot = next;
+      }
+    }
+  }
+  assert.deepEqual(routes.R01[0], gardenGate);
+  assert.deepEqual(routes.R08[0], gardenGate);
 });

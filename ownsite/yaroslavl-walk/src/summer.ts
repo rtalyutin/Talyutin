@@ -2,6 +2,7 @@ import type { Draw, Mesh, Scene } from './contract.ts';
 import { attach, structurePatch, type Patch } from './mesh-patch.ts';
 import { replacements } from './strelka/models.ts';
 import type { Binding, District } from './strelka/district.ts';
+import { plant } from './limes.ts';
 import { banks } from './riverbanks.ts';
 import { groundLevel } from './ground.ts';
 import { activeIn, type Point } from './strelka/plan.ts';
@@ -111,5 +112,6 @@ export function alignWalk(scene: Scene, mesh: Mesh, district?: District) {
         scene.barriers.push({ id, points: ring.toReversed().map(([a, b]) => [a, -b]) });
       patches.push(structurePatch(item));
     }
+  if (district) plant(scene, mesh, district);
   attach(scene, mesh, patches);
 }

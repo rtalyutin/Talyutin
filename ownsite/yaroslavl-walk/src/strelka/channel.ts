@@ -1,4 +1,5 @@
 import type { Point } from './plan.ts';
+import { bankTree, rebuildStand } from './planting.ts';
 import { clearApproaches } from './trails.ts';
 import { distance } from './field.ts';
 import lines from './lines.json' with { type: 'json' };
@@ -18,13 +19,18 @@ export function openRiver(x: number, y: number) {
 export function withdraw(key: string, x: number, y: number, vessel: boolean) {
   if (vessel) return openRiver(x, y);
   if (clearMeadow(x, y)) return true;
-  return key === 'garden-bench' && x > 710 && y < -116 && y > -420;
+  if (key === 'gallery-rail' && x >= 310 && x < 550 && y > -120 && y < 153) return true;
+  return (
+    key === 'garden-bench' && ((x > 710 && y < -116 && y > -420) || (x > 400 && x < 494 && Math.abs(y) < 67))
+  );
 }
 
 export function bareBank(x: number, y: number, floor: number) {
   return (
     floor <= 0.18 ||
     clearApproaches(x, y) ||
+    rebuildStand(x, y) ||
+    !!bankTree(x, y) ||
     clearMeadow(x, y) ||
     (x > 684 && x < 1060 && y < -497 && y > -960) ||
     (x > 706 && x - y * 0.38 > 794 && x < 1010 && y > -510 && floor < 1.6)

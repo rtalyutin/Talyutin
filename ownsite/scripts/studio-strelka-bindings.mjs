@@ -104,7 +104,10 @@ export function bindDistrict({ summer, mesh, draws, entry, tiles }, research, va
     if (!d.offset || d.pass === 'meadow') continue;
     for (let i = d.offset; i < d.offset + d.count; i++) roots.add(i);
   }
-  const instances = new Set([...roots].map((i) => [mesh.instances[i * 8], mesh.instances[i * 8 + 2]].join()));
+  const instances = new Map(
+    [...roots].map((i) => [[mesh.instances[i * 8], mesh.instances[i * 8 + 2]].join(), i])
+  );
+  let linden;
   let cursor = 0,
     navigation = 0;
   for (const placement of summer.active) {
@@ -117,7 +120,18 @@ export function bindDistrict({ summer, mesh, draws, entry, tiles }, research, va
     const inBounds =
       x >= area.west - 12 && x <= area.east + 12 && y >= area.south - 12 && y <= area.north + 12;
     if (/-(near|far)$/.test(key)) {
+      const offset = instances.get([x, z].join());
       assert(instances.delete([x, z].join()), 'Unmatched plant ' + key);
+      if (key === 'tilia-near') {
+        const runs = draws.filter((d) => d.offset > 0 && d.offset <= offset && offset < d.offset + d.count);
+        assert.deepEqual(
+          runs.map((d) => [d.pass, d.length]),
+          models.get(key).parts.map((d) => [d.pass, d.length])
+        );
+        const starts = runs.map((d) => d.start);
+        if (linden) assert.deepEqual(linden, starts);
+        linden = starts;
+      }
       if (!inBounds || key.startsWith('reed-') || known.has(id)) continue;
       if (!bareBank(x, y, elevation(values, x, y)))
         barriers.push({ id, circle: [round(x), round(z), round(0.23 * scale)] });
@@ -142,7 +156,7 @@ export function bindDistrict({ summer, mesh, draws, entry, tiles }, research, va
       retired.push([id, from, to]);
       continue;
     }
-    if (Object.hasOwn(research.anchors, key) || key.startsWith('house-')) {
+    if (Object.hasOwn(research.anchors, key) || key.startsWith('house-') || key === 'garden-basin') {
       assert(!Object.hasOwn(members, key), 'Duplicate calibrated key ' + key);
       if (research.anchors[key]) {
         const [u, v] = research.anchors[key];
@@ -156,5 +170,6 @@ export function bindDistrict({ summer, mesh, draws, entry, tiles }, research, va
   assert.equal(instances.size, 0);
   assert.equal(cursor, walls.length);
   assert.equal(navigation, 11, 'Changed moorings near the spit');
-  return { version: 3, members, retired, barriers };
+  assert.equal(linden?.length, 2);
+  return { version: 4, members, retired, barriers, linden };
 }

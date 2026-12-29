@@ -49,7 +49,11 @@ export function streetPlan(year, gardens, plan) {
     routes.push({ key, material: surfaces[surface], width, points, taper });
   }
   for (const key of gardens) {
-    if (!precincts.has(key)) continue;
+    if (
+      !precincts.has(key) ||
+      (activeIn(year) && ['green-garden', 'green-fountain', 'green-lyceum'].includes(key))
+    )
+      continue;
     for (const [type, width, points] of plan.gardens[key].ways) {
       // Only the link from the square, not every street to the south.
       if (key === 'green-ilyinsky' && points !== plan.gardens[key].ways[0][2]) continue;

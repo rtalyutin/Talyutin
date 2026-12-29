@@ -2061,13 +2061,14 @@ void main(){
       if (december) clearEventSpace(positions, place, december.clearings);
       park?.apply(positions, surface2);
       const summer = alignAtlas(this, years[index], positions, surface2, edition.sites, place);
+      const plots=summer?gardens.filter(key=>!['green-garden','green-fountain','green-lyceum'].includes(key)):gardens;
       let forest;
       if (years[index] < 2026) {
         // Use the same dated, transformed building triangles as the walk.
         // This temporary index excludes the vegetation being tested.
         const sites = new Footprints(this, { index, positions, surface: surface2, park, summer }, undefined, true);
         const identify = park ? (id) => place(park.publicId(id)) : place;
-        forest = treeStand(park ?? this, years[index], gardens, positions, surface2, identify, sites);
+        forest = treeStand(park ?? this, years[index], plots, positions, surface2, identify, sites);
       }
       return {
         forest,
@@ -2079,7 +2080,8 @@ void main(){
         gardens,
         summer,
         park,
-        gardenKey: gardens.join('/') + (park ? '/vlas-modern' : ''),
+        plots,
+        gardenKey: plots.join('/') + (park ? '/vlas-modern' : ''),
         december,
       };
     }
@@ -4172,7 +4174,7 @@ void main(){
           if (!this.lands.has(e.surface))
             this.lands.set(e.surface, heights(gl, this.world.meta, e.surface));
           if (!this.gardens.has(e.gardenKey)) {
-            this.gardens.set(e.gardenKey, gardenMaterial(gl, e.park?.plan ?? this.world.plan, e.gardens));
+            this.gardens.set(e.gardenKey, gardenMaterial(gl, e.park?.plan ?? this.world.plan, e.plots));
           }
           if (this.layers.has(e)) continue;
           // Register resources as they become owned. A failed shadow

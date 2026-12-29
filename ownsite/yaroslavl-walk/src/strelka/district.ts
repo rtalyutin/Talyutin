@@ -10,6 +10,7 @@ export interface District {
   paving: Uint8Array<ArrayBuffer>;
   members: Map<string, Binding>;
   retired: Binding[];
+  linden: number[];
   barriers: Barrier[];
 }
 
@@ -22,7 +23,8 @@ export function readDistrict(raw: ArrayBuffer): District {
     meta &&
       typeof meta === 'object' &&
       'version' in meta &&
-      meta.version === 3 &&
+      meta.version === 4 &&
+      'linden' in meta &&
       'members' in meta &&
       'retired' in meta &&
       'barriers' in meta,
@@ -62,12 +64,19 @@ export function readDistrict(raw: ArrayBuffer): District {
     requireData(start >= edge, 'пересечение интервалов Стрелки');
     edge = end;
   }
-  const { barriers } = meta;
+  const { barriers, linden } = meta;
+  requireData(
+    Array.isArray(linden) &&
+      linden.length === 2 &&
+      linden.every((n) => Number.isSafeInteger(n) && n >= 0 && n % 3 === 0) &&
+      linden[0] !== linden[1],
+    'модель липы'
+  );
   requireData(
     Array.isArray(barriers) && barriers.length < 8192 && barriers.every(validBarrier),
     'границы Стрелки'
   );
-  return { values: readRelief(raw.slice(0, end)), paving, members, retired, barriers };
+  return { values: readRelief(raw.slice(0, end)), paving, members, retired, barriers, linden };
 }
 
 const asset = 'district.bin.gz';
