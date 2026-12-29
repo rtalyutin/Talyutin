@@ -288,6 +288,7 @@ export function cityStreets(gl, programs, world, epoch, year, place) {
   city.habitat = (x, y) => {
     const i = sampleIndex(x, y);
     if (i >= 0 && field.data[4 * i + 3] > 64) return 'sealed';
+    if (pixels && x > 708 && epoch.surface.level(x, y) < 1.6) return 'sealed';
     const d = districtIndex(x, y) * 4;
     if (pixels && d >= 0 && pixels[d + 3] > 55 && pixels[d] < 84) return 'sealed';
     return street(x, y);
@@ -323,6 +324,7 @@ export function cityStreets(gl, programs, world, epoch, year, place) {
         rgb=afterDark(localPosition,n,base,shadow,0);
         if(abs(finish.a-2.)<.25)rgb=vec3(1.,.952,.797);
       }
+      if(localPosition.x>1060.&&!nocturne)rgb=distantTone(rgb,distance(localPosition,eye));
       colour=vec4(rgb,1.);
     }
    `

@@ -1,4 +1,5 @@
 import { type Field, type Terrain, extent } from './field.ts';
+import { canopy, village, distantBank, contrast, type Band } from './horizon.ts';
 import { lyceumDoor } from './lyceum.ts';
 import { chainLink, cable, bollard, hangingLight, westPortal, porticoLight } from './fixtures.ts';
 import { bunch, fallenLeaf, gravel, root, rosette, twig } from './flora.ts';
@@ -7,6 +8,8 @@ import { type Mesh, type Vec, stride, surface } from './geometry.ts';
 import { scatter, scatterLimit, tileSize, type Detail, type DetailFloor } from './scatter.ts';
 
 const models = {
+  canopy,
+  village,
   post: () => bollard(true),
   postFar: () => bollard(false),
   pole: () => hangingLight(true),
@@ -68,6 +71,13 @@ export const finishInputs = `
 in vec3 localPosition;
 in vec3 localNormal;
 in vec4 finish;
+// Only the far shore samples live east of the river in this layer.
+// Apply the photographic contrast to display values in both renderers.
+vec3 distantTone(vec3 rgb,float metres){
+  float t=mix(1.,${contrast.toFixed(3)},smoothstep(220.,470.,metres));
+  t*=1.-smoothstep(886.,1470.,metres);
+  return mix(vec3(.78,.821,.831),rgb,t);
+}
 vec3 substance(){
  vec3 p=localPosition;
  vec3 colour=finish.rgb;
@@ -177,6 +187,7 @@ export class GroundModels {
   private readonly field: Field;
   private readonly fixtures: Furniture;
   private readonly compact: boolean;
+  private readonly horizon: Band[];
   private readonly streams = new Map<Model, Stream>();
   private readonly tiles = new Map<number, { u: number; v: number; floor: DetailFloor; items: Detail[] }>();
   private readonly near = new WeakSet<object>();
@@ -192,6 +203,7 @@ export class GroundModels {
     this.field = field;
     this.fixtures = fixtures;
     this.compact = compact;
+    this.horizon = distantBank(site.level);
   }
   private push(model: Model, p: Placement, fade = 1) {
     let stream = this.streams.get(model);
@@ -306,6 +318,10 @@ export class GroundModels {
       if (d > 105) continue;
       const close = this.detailed(span, d, Math.min(this.compact ? 7 : 12, 0.02 * view.pixelsPerMetreAtOne));
       for (const link of close ? span.links : span.line) this.push(close ? 'link' : 'cable', link);
+    }
+    for (const { kind, placement } of this.horizon) {
+      const [a, b, c] = placement.point;
+      if (view.visible(a, b, c + 5, 18)) this.push(kind, placement);
     }
     this.ground(view);
     return this.flush();

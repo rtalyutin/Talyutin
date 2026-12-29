@@ -152,6 +152,8 @@ if (process.argv[1] === import.meta.filename) {
   const traces = Object.fromEntries(Object.entries(data.routes).map(([id, route]) => [id, route.points]));
   const lines = Object.fromEntries(
     [
+      'Z12-V1',
+      'Z12-I2',
       'Z04-20',
       'Z03-B1',
       'Z03-B2',

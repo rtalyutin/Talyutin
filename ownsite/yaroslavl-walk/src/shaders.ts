@@ -677,7 +677,12 @@ void main(){
   vec3 water=mix(vec3(.037,.125,.150),incoming,.115+.53*f);
 #endif
   water*=.98+.11*swell.x+.14*wind.x;
+#ifdef BAKED
+  water=mix(water,vec3(.039,.108,.125),.37);
+  water+=vec3(.38,.327,.293)*pow(sat(dot(reflected,sun)),149.);
+#else
   water+=vec3(2.9,2.36,1.77)*pow(sat(dot(reflected,sun)),299.);
+#endif
   finalColour=vec4(finishColour(air(water,ray,d)),1.);
 }`;
 
@@ -739,7 +744,9 @@ export function squareShader(detail: boolean, relit = false) {
       light.x=visibility(p,normal);
 #endif
       vec3 rgb=sq(substance())*naturalLight(normal,light);
-      finalColour=vec4(finishColour(air(rgb,normalize(delta),length(delta))),1.);
+      vec3 coat=localPosition.x>1060. ? distantTone(finishColour(rgb),length(delta)):
+        finishColour(air(rgb,normalize(delta),length(delta)));
+      finalColour=vec4(coat,1.);
     }`,
   };
 }

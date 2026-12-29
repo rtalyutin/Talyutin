@@ -12,6 +12,7 @@ import { paving, pavingBytes } from '../src/strelka/paving.ts';
 import { length } from '../src/strelka/outdoors.ts';
 import { shoreSections, slopeSections, station, reliefCount } from '../src/strelka/relief.ts';
 import { passages, riverTurn, ledge, gate, descent } from '../src/strelka/trails.ts';
+import { distantBank, contrast } from '../src/strelka/horizon.ts';
 import { openRiver } from '../src/strelka/channel.ts';
 import { belfry } from '../src/strelka/alignment.ts';
 import {
@@ -355,4 +356,47 @@ test('T33.04 · five closed dome sections and a separate north-west tent', () =>
   assert(!apex.walls.length);
   const tip = apex.data.filter((_, i) => i % 10 === 2);
   assert(Math.min(...tip) > 9 && Math.max(...tip) < size[2] && Math.max(...tip) > 26);
+});
+
+test('T36 · east bank is a distant silhouette and stays beyond the fairway', () => {
+  const bank = distantBank(level);
+  const villages = bank.filter((b) => b.kind === 'village');
+  assert(bank.length > 200 && villages.length > 0);
+  assert.deepEqual(
+    distantBank(() => null),
+    []
+  );
+  for (const {
+    placement: {
+      point: [x, y, z],
+    },
+  } of bank) {
+    assert(x > 1060 && z > 0.25);
+    close(level(x, y), z, 1e-5);
+  }
+  assert(contrast >= 0.25 && contrast <= 0.65);
+  // Angular, not cadastral, occupancy from the 16:9 control camera at the spit.
+  const half = Math.atan((16 / 9) * Math.tan(Math.PI / 6));
+  const centre = (65 * Math.PI) / 180;
+  const intervals = villages
+    .map(
+      ({
+        placement: {
+          point: [x, y],
+          size: [s],
+          yaw,
+        },
+      }) => {
+        const bearing = (side: number) =>
+          Math.atan2(x + side * s * Math.cos(yaw) - 922, y + side * s * Math.sin(yaw) + 440);
+        const a = bearing(-8),
+          b = bearing(8);
+        return [Math.max(centre - half, Math.min(a, b)), Math.min(centre + half, Math.max(a, b))];
+      }
+    )
+    .filter(([a, b]) => b > a)
+    .sort(([a], [b]) => a - b);
+  assert(intervals.every(([a], i) => i === 0 || a >= intervals[i - 1][1]));
+  const fraction = intervals.reduce((n, [a, b]) => n + b - a, 0) / (2 * half);
+  close(fraction, size['T36.03'] / 100, 0.01);
 });

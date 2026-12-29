@@ -3725,6 +3725,10 @@ void main(){
 	float fresnel=.14+.74*pow(1.-clamp(dot(viewDir,ripple),0.,1.),3.);
 	vec3 depth=mix(vec3(.34,.536,.54),vec3(.14,.343,.412),deep);
 	vec3 river=mix(depth,sky(reflect(-viewDir,ripple)),fresnel)+vec3(1.,.86,.68)*shine*.5+waves*.42;
+#ifdef HISTORICAL_FINISH
+    if(sobornaya&&world.x>150.&&world.x<1700.&&world.y<275.&&world.y> -1190.)
+      river=mix(river,vec3(.216,.337,.387),.46);
+#endif
 	river*=.72+.28*shadow;
 	vec3 rgb=mix(river,land,shoreline);
 	color=vec4(mist(rgb,world),1.);
