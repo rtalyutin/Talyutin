@@ -285,6 +285,11 @@ h1 {
   margin-top: clamp(10px, 1.6vh, 22px);
   letter-spacing: 0.012em;
 }
+/* Before the client resolves the district, the static Strelka caption
+   could misidentify an Andropova link on slow or failed script loads. */
+html:not([data-client]) .location {
+  visibility: hidden;
+}
 .location #location + span {
   color: var(--gold);
 }

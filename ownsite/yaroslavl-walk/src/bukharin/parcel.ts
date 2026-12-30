@@ -12,15 +12,19 @@ export const centre: Vec2 = [-66.652, 178.407];
 // First *display* dates, not foundation dates. See docs/yaroslavl-bukharin.md.
 export const manorFrom = 1850;
 export const shopFrom = 1905;
-export const unitedFrom = 1955;
+// Levin cites 1955. PastVu 2025687 still shows separate roofs and is
+// catalogued as 1956. Only the next atlas date switches to the survey.
+export const winterPhoto = 1956;
+export const unitedFrom = 1957;
 export function isParcel(id: number) {
   return id === bakery || id === corner;
 }
 
-export type Body = 'manor' | 'shop' | 'confectionery' | 'former';
+export type Body = 'manor' | 'bread' | 'shop' | 'confectionery' | 'former';
+export const isManor = (body: Body) => body === 'manor' || body === 'bread';
 export function bodyAt(id: number, year: number): Body | undefined {
   if (year >= unitedFrom) return;
-  if (id === corner && year >= manorFrom) return 'manor';
+  if (id === corner && year >= manorFrom) return year === winterPhoto ? 'bread' : 'manor';
   if (id !== bakery || year < shopFrom) return;
   return year < 1911 ? 'shop' : year < 1918 ? 'confectionery' : 'former';
 }

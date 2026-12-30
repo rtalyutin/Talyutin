@@ -11,7 +11,7 @@ import {
   replacedHouses,
 } from '../yaroslavl-city/city-quarters.js';
 import { bakery, corner, house, along, bodyAt, centre } from '../yaroslavl-walk/src/bukharin/parcel.ts';
-import { architecture, perimeter } from '../yaroslavl-walk/src/bukharin/architecture.ts';
+import { architecture, perimeter, shopfront } from '../yaroslavl-walk/src/bukharin/architecture.ts';
 import { parcelDates } from '../yaroslavl-walk/src/bukharin/history.ts';
 import { distance } from '../yaroslavl-walk/src/strelka/field.ts';
 import { stride, surface } from '../yaroslavl-walk/src/strelka/geometry.ts';
@@ -45,9 +45,9 @@ test('the verified predecessors split at Andropova without changing other Y3D1 r
   assert.deepEqual(data.objects[corner].slice(0, 6), [
     'merchant',
     1807,
-    1955,
+    1957,
     calendar.indexOf(1810),
-    calendar.indexOf(1950),
+    calendar.indexOf(1956),
     calendar.indexOf(1810),
   ]);
   assert.deepEqual(parcelRows, [16407, 18958]);
@@ -86,8 +86,8 @@ test('all atlas slices, comparison in either order and individual public ids', (
     const copy = poses.slice(),
       quarter = new Map();
     placeParcel(quarter, year, copy);
-    assert.equal(quarter.has(bakery), year >= 1905 && year < 1955);
-    assert.equal(quarter.has(corner), year >= 1850 && year < 1955);
+    assert.equal(quarter.has(bakery), year >= 1905 && year < 1957);
+    assert.equal(quarter.has(corner), year >= 1850 && year < 1957);
     for (const id of parcelRows) {
       const entry = quarter.get(id);
       assert.equal(copy[16 * id + 3], entry ? 0 : field(id, 2));
@@ -98,7 +98,7 @@ test('all atlas slices, comparison in either order and individual public ids', (
       assert.equal(entry.phase.model(true), entry.phase.model(true));
       assert.ok(entry.top > 5 && entry.top < (id === bakery ? 7 : 11));
     }
-    if (year >= 1955) {
+    if (year >= 1957) {
       assert.equal(localPhase(corner, year), undefined);
       assert.equal(localPhase(bakery, year).model, undefined);
       assert.equal(localPhase(bakery, year).portrait, undefined);
@@ -108,7 +108,11 @@ test('all atlas slices, comparison in either order and individual public ids', (
   assert.match(localPhase(bakery, 1911).note, /год установки.*неизвестен/i);
   assert.match(localPhase(bakery, 1918).fact, /январе 1917/);
   assert.match(localPhase(bakery, 1935).note, /1920–1930/);
-  assert.match(localPhase(bakery, 1955).note, /Левин/);
+  for (const year of [1955, 1956, 1957, 2026]) {
+    const current = localPhase(bakery, year);
+    assert.match(current.note, /Левин.*1955.*1956.*условно.*1957/);
+    assert.ok(current.sources.some(([, url]) => url.endsWith('/p/2025687')));
+  }
   assert.match(localPhase(corner, 1911).fact, /втором этаже/);
 });
 
@@ -145,7 +149,7 @@ test('two contiguous street volumes stay inside the surveyed street front and cl
 });
 
 test('both detail levels carry the right picking id, with glaze reserved for the documented shopfront', () => {
-  for (const year of [1850, 1905, 1911, 1915, 1918, 1935, 1950]) {
+  for (const year of [1850, 1905, 1911, 1915, 1918, 1935, 1950, 1955, 1956]) {
     for (const row of parcelRows) {
       const body = bodyAt(row, year);
       if (!body) continue;
@@ -173,4 +177,42 @@ test('both detail levels carry the right picking id, with glaze reserved for the
   }
   assert.deepEqual(architecture('shop'), architecture('former'));
   assert.equal(architecture('confectionery').length, architecture('former').length + 6 * stride);
+});
+test('the ceramic front stops at the plaster bays and only the 1956 corner bears the bread sign', () => {
+  const panel = architecture('confectionery');
+  const start = along(0),
+    end = along(1);
+  function offset(mesh, index) {
+    return (
+      (mesh[index] + centre[0] - start[0]) * (end[0] - start[0]) +
+      (mesh[index + 1] + centre[1] - start[1]) * (end[1] - start[1])
+    );
+  }
+  const points = [];
+  for (let i = 0; i < panel.length; i += stride) {
+    if (panel[i + 9] === surface.glaze) points.push(offset(panel, i));
+  }
+  assert.equal(points.length, 6);
+  assert.ok(Math.abs(Math.min(...points)) < 0.001);
+  assert.ok(Math.abs(Math.max(...points) - shopfront) < 0.001);
+  assert.ok(shopfront + 8 < offsetAtSeam());
+  function offsetAtSeam() {
+    const [x, y] = perimeter('shop')[1];
+    return offset([x - centre[0], y - centre[1]], 0);
+  }
+  for (const year of calendar) {
+    assert.equal(bodyAt(corner, year) === 'bread', year === 1956);
+    assert.notEqual(bodyAt(bakery, year), 'bread');
+  }
+  const plain = architecture('manor'),
+    signed = architecture('bread');
+  assert.deepEqual(perimeter('manor'), perimeter('bread'));
+  assert.deepEqual(architecture('manor', true), architecture('bread', true));
+  assert.ok(signed.length > plain.length);
+  const added = signed.length - plain.length;
+  const first = Math.floor(signed.findIndex((value, i) => value !== plain[i]) / stride) * stride;
+  assert.deepEqual(signed.subarray(first + added), plain.subarray(first));
+  for (let i = first; i < first + added; i += stride) {
+    assert.ok(offset(signed, i) > 42 && signed[i + 2] > 3.2 && signed[i + 2] < 3.85);
+  }
 });

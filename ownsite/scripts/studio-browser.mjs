@@ -274,18 +274,26 @@ test('Andropova 25/9 opens the two historic cards, a dated walk and one modern s
     await page.waitForSelector('#city[aria-busy="false"] #city-map[data-dates="' + year + '"]');
     await page.waitForSelector(ready);
   };
-  await phase(1955);
+  for (const year of [1955, 1956]) {
+    await phase(year);
+    assert.match(page.url(), /object=18958/);
+    assert.match(await page.textContent('#story-type'), /Условная реконструкция/);
+    assert.match(await page.textContent('#approximation'), /Левин.*1955.*1956.*условно.*1957/);
+    assert.ok(await page.locator('#references a[href$="/p/2025687"]').count());
+  }
+  assert.match(await page.textContent('#story-title'), /вывеской «ХЛЕБ»/);
+  await phase(1957);
   assert.match(page.url(), /object=16407/);
-  assert.match(await page.textContent('#approximation'), /Левин.*1955/);
-  assert.match(await page.textContent('#story-type'), /современному контуру.*1955/);
+  assert.match(await page.textContent('#approximation'), /Левин.*1955.*1956.*условно.*1957/);
+  assert.match(await page.textContent('#story-type'), /современному контуру.*1957/);
   assert.equal(await page.locator('.perks-tile').count(), 0);
   await phase(2026);
   assert.match(await page.innerText('.perks-tile strong'), /АРТУРЪ ПЕРКСЪ/);
   await page.click('#locate');
   await page.fill('#search', 'Андропова 25/9');
   const modern = '#rows [data-row="16407"]';
-  assert.match(await page.textContent(modern + ' small'), /перестройка около 1955 года/);
-  assert.match(await page.textContent('#rows [data-row="18958"] small'), /угол с Максимова.*XIX век/);
+  assert.match(await page.textContent(modern + ' small'), /перестройка в середине XX века/);
+  assert.match(await page.textContent('#rows [data-row="18958"] small'), /зимний снимок, 1956 по каталогу/);
   await page.click(modern);
   await page.waitForSelector(ready);
   await phase(1911);
@@ -297,6 +305,7 @@ test('Andropova 25/9 opens the two historic cards, a dated walk and one modern s
   const navigation = requests.length;
   await page.locator('#strelka-reading a.summer-return').click();
   await page.waitForSelector('body[data-mode="ready"][data-district="andropova"]');
+  assert.match(await page.textContent('#landmark'), /Булочная Бухарина/);
   await page.click('#map');
   assert.equal(await page.locator('#stops button').count(), 3);
   assert.match(await page.textContent('#directions'), /Екатерининская и Всехсвятская/);
@@ -306,7 +315,7 @@ test('Andropova 25/9 opens the two historic cards, a dated walk and one modern s
   const look = () => new URLSearchParams(new URL(page.url()).hash.slice(1)).get('look');
   const eye = look();
   assert.ok(eye);
-  for (const year of [1918, 1935, 1950, 1955, 2026]) {
+  for (const year of [1918, 1935, 1950, 1955, 1956, 1957, 2026]) {
     await page.click('#badge');
     if (await page.isVisible('#calendar')) await page.click('#calendar');
     await page.selectOption('#century', String(Math.ceil(year / 100)));

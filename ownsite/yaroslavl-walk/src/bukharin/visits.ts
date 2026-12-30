@@ -125,6 +125,9 @@ export function streetPage() {
   document.getElementById('plan')!.setAttribute('aria-label', 'План участка у бывшей булочной Бухарина');
   document.querySelector('#badge span')!.textContent = 'Андропова';
   document.querySelector('#location')!.textContent = address;
+  // The dated caption arrives with the first frame. Do not show the
+  // default Strelka landmark during loading or on a failed launch.
+  document.querySelector('#landmark')!.textContent = 'Угол с Максимова';
   const link = document.querySelector<HTMLAnchorElement>('#other-district')!;
   link.href = '/yaroslavl-walk';
   link.textContent = 'Вернуться на Стрелку';

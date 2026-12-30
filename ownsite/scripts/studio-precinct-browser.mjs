@@ -70,10 +70,10 @@ async function observe() {
     check(!(active(42584) && active(15130)), 'parish and hotel overlap');
     check(quarter.has(16350) === year >= 1785, 'manor above the former defences');
     check(active(16407) === year >= 1905, 'bakery or combined house');
-    check(active(18958) === (year >= 1807 && year < 1955), 'corner predecessor');
-    check(quarter.has(16407) === (year >= 1905 && year < 1955), 'bakery mesh');
-    check(quarter.has(18958) === (year >= 1850 && year < 1955), 'corner mesh');
-    if ([1911, 1918, 1935, 1950, 1955, 1962, 2026].includes(year)) {
+    check(active(18958) === (year >= 1807 && year < 1957), 'corner predecessor');
+    check(quarter.has(16407) === (year >= 1905 && year < 1957), 'bakery mesh');
+    check(quarter.has(18958) === (year >= 1850 && year < 1957), 'corner mesh');
+    if ([1911, 1918, 1935, 1950, 1955, 1956, 1957, 1962, 2026].includes(year)) {
       const buildings = Object.create(renderer.houses);
       const frame = camera(
         { x: -63, y: 178, distance: 85, heading: -119, tilt: 38, mode: 'map' },
@@ -91,14 +91,14 @@ async function observe() {
           0
         );
         check(
-          pieces.length > 0 && coverage === (year < 1955 ? 0 : range.end - range.start),
+          pieces.length > 0 && coverage === (year < 1957 ? 0 : range.end - range.start),
           'survey shell or tile overlap'
         );
         check(!ids.includes(18958), 'generic merchant duplicates corner');
         for (const id of [16407, 18958]) {
           const key = quarter.get(id)?.phase.model(false);
           const hits = objects.filter((o) => o.batch === buildings.facades.get(key));
-          check(hits.length === (year < 1955 ? 1 : 0), 'local batch ' + id);
+          check(hits.length === (year < 1957 ? 1 : 0), 'local batch ' + id);
         }
       }
       const walls = new Footprints(world, previous[0]);
@@ -170,6 +170,8 @@ async function observe() {
     [1948, 1950],
     [1911, 2026],
     [1950, 1955],
+    [1955, 1956],
+    [1956, 1957],
     [1970, 1975],
     [1979, 1980],
     [2025, 2026],

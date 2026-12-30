@@ -17,7 +17,7 @@ const manifest: Manifest = JSON.parse(read('walk.json').toString());
 const archive = read(streetAsset);
 const district = readStreet(JSON.parse(gunzipSync(archive).toString()));
 const years = [
-  1905, 1911, 1915, 1918, 1929, 1930, 1935, 1939, 1945, 1950, 1954, 1955, 1956, 1962, 2009, 2026,
+  1905, 1911, 1915, 1918, 1929, 1930, 1935, 1939, 1945, 1950, 1954, 1955, 1956, 1957, 1962, 2009, 2026,
 ];
 
 test('the walking sector shares the calendar, retains the direction of view and isolates each site', () => {
@@ -29,7 +29,8 @@ test('the walking sector shares the calendar, retains the direction of view and 
   assert.notDeepEqual(streetVisit(manifest, '#object=18958').view, from.view);
   assert.equal(streetChapter(1850).detail?.row, corner);
   assert.equal(streetChapter(1911, corner).detail?.row, corner);
-  assert.equal(streetChapter(1955, corner).detail?.row, bakery);
+  assert.equal(streetChapter(1956, corner).detail?.row, corner);
+  assert.equal(streetChapter(1957, corner).detail?.row, bakery);
   assert.equal(streetNames(1850), undefined);
   assert.deepEqual(streetNames(1911), ['Екатерининская', 'Всехсвятская']);
   assert.deepEqual(streetNames(1918), ['Крестьянская', 'Комитетская']);
@@ -39,7 +40,7 @@ test('the walking sector shares the calendar, retains the direction of view and 
     const { scene, mesh } = streetScene(district, year);
     const ids = scene.barriers.map((s) => s.id);
     assert.equal(new Set(ids).size, ids.length);
-    assert.equal(ids.includes(corner), year < 1955);
+    assert.equal(ids.includes(corner), year < 1957);
     assert(ids.includes(bakery) && ids.includes(15846) && ids.includes(16408));
     assert.equal(scene.draws.filter((draw) => draw.pass === 'masonry').length, ids.length);
     assert.ok(scene.byteLength < 3 * 1024 * 1024);
@@ -60,7 +61,7 @@ test('the walking sector shares the calendar, retains the direction of view and 
     }
     const shop = scene.barriers.find((s) => s.id === bakery);
     assert(shop && 'points' in shop);
-    if (year < 1955) {
+    if (year < 1957) {
       assert.deepEqual(
         shop.points,
         perimeter('shop')
@@ -69,7 +70,7 @@ test('the walking sector shares the calendar, retains the direction of view and 
       );
     } else {
       assert.equal(shop.points.length, 6);
-      assert.equal(streetChapter(year).detail?.start, 1955);
+      assert.equal(streetChapter(year).detail?.start, 1957);
     }
   }
   assert.equal(JSON.stringify(district.objects), before);
@@ -90,7 +91,7 @@ test('one continuous walk along the frontage and around Maksimova, without enter
       assert.ok(Math.hypot(next.x - u, next.z + v) < 1e-6);
       at = next;
     }
-    for (const u of [5.24, 18.47, 27, 46.6]) {
+    for (const u of [4.64, 13.36, 18, 27.42, 29, 46.72]) {
       const [x, y] = along(u, -1);
       const [a, b] = along(u, 0.65);
       const start = ground.safe(x, -y);
@@ -109,7 +110,7 @@ test('all walking dates expose at most one barrier per row and every offered sto
     const ids = scene.barriers.map((shape) => shape.id);
     assert.deepEqual(ids, [...new Set(ids)]);
     assert.ok(scene.byteLength < 4 * 1024 * 1024);
-    assert.equal(ids.includes(corner), year >= 1807 && year < 1955);
+    assert.equal(ids.includes(corner), year >= 1807 && year < 1957);
     assert.equal(ids.includes(bakery), year >= 1905);
     const stops = mapStops(manifest, scene);
     assert.equal(stops.length, year < 1850 ? 0 : year < 1905 ? 1 : 3);
@@ -124,10 +125,10 @@ test('all walking dates expose at most one barrier per row and every offered sto
   }
 });
 
-test('the 1955 courtyard projection moves only an occupied position and keeps the viewing direction', () => {
-  const prior = streetScene(district, 1950).scene;
-  const merged = streetScene(district, 1955).scene;
-  const position = { x: -80, z: -187, yaw: 1.04, pitch: 0.21 };
+test('the combined courtyard projection moves only an occupied position and keeps the viewing direction', () => {
+  const prior = streetScene(district, 1956).scene;
+  const merged = streetScene(district, 1957).scene;
+  const position = { x: -82, z: -184, yaw: 1.04, pitch: 0.21 };
   const old = arrive(prior, position);
   assert.equal(old.kind, 'kept');
   const moved = arrive(merged, old.world.pose);
