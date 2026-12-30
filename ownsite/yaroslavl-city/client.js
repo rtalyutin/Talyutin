@@ -4057,15 +4057,17 @@ void main(){
 	world=vec3(grid.xy+node*grid.z,max(0.,h));
 #ifdef HISTORICAL_FINISH
     // Match the shared vertex normals of the walk (riverbanks.ts).
-    // Only shade the upper terrace. Do not smooth the collision mesh,
-    // the waterline or the cut under the bridge.
+    // Blend over the two southern slopes and the upper Volga terrace.
+    // Keep the waterline and the cut under the bridge unsmoothed.
     bankNormal=vec4(0.);
-    if(sobornaya && h>5. && world.x>624. && world.x<844. && world.y> -308. && world.y< -23.){
+    if(sobornaya && h>.65 && world.x>414. && world.x<955. && world.y> -474. && world.y< -23.){
       ivec2 k=ivec2(node);
       float dx=texelFetch(elevation,k-ivec2(1,0),0).r-texelFetch(elevation,k+ivec2(1,0),0).r;
       float dy=texelFetch(elevation,k-ivec2(0,1),0).r-texelFetch(elevation,k+ivec2(0,1),0).r;
-      vec2 margin=min(world.xy-vec2(624.,-308.),vec2(844.,-23.)-world.xy);
-      float weight=smoothstep(0.,16.,min(margin.x,margin.y))*smoothstep(5.,12.,h);
+      vec2 margin=min(world.xy-vec2(414.,-474.),vec2(955.,-23.)-world.xy);
+      float terrace=smoothstep(624.,640.,world.x)*smoothstep(5.,12.,h);
+      float banks=max(smoothstep(744.,768.,world.x),smoothstep(224.,254.,-world.y));
+      float weight=max(terrace,banks*smoothstep(.65,3.,h))*smoothstep(0.,18.,min(margin.x,margin.y));
       bankNormal=vec4(normalize(vec3(dx,dy,2.*grid.z))*weight,weight);
     }
 #endif

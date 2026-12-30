@@ -265,6 +265,7 @@
     ],
     "modules": [
       "yaroslavl-walk/src/strelka/kotorosl.ts",
+      "yaroslavl-walk/src/strelka/kotorosl-yard.ts",
       "yaroslavl-walk/src/strelka/paving.ts",
       "yaroslavl-walk/src/strelka/trails.ts",
       "scripts/studio-strelka-heights.mjs"
@@ -274,8 +275,8 @@
       "yaroslavl-walk/spec/ensemble.ts",
       "scripts/studio-strelka-routes.mjs"
     ],
-    "walk": "Вдоль местного проезда проходят две колеи и мелкая канава. Низкая ограда у дома не перекрывает проход.",
-    "atlas": "На плане виден короткий участок с отводом воды к краю. Дорога и ограждение заканчиваются в пределах участка.",
+    "walk": "У дороги с колеями и канавой видны низкая перекладина у дома причта и отдельная светлая ограда с перекрёстными секциями напротив владения Ширяевой.",
+    "atlas": "Проезд отделён от травяного склона. Светлая ограда занимает только отрезок Z04-O1 по снимку A06_5553. Во дворы ведут земляные проезды.",
     "deviation": "Участок R03 огибает существующую липу через точку (575,548, −325,662). Дальнейший ход дороги и поздние сооружения не реконструировались.",
     "applications": {
       "01 04": "Полоса движения шириной 4,95 м и боковой водоотвод 0,45 м заданы раздельно в профиле дороги.",
@@ -819,6 +820,7 @@
     "modules": [
       "yaroslavl-walk/src/strelka/estates.ts",
       "yaroslavl-walk/src/strelka/compounds.ts",
+      "yaroslavl-walk/src/strelka/kotorosl-yard.ts",
       "yaroslavl-walk/src/strelka/square-life.ts",
       "yaroslavl-walk/src/strelka/frontage.ts"
     ],

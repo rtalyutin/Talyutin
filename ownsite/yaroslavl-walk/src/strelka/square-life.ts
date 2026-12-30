@@ -8,6 +8,7 @@ import { stadiumAt, stadiumAngle } from './medveditsa.ts';
 import { Groundwork, divided } from './outdoors.ts';
 import { Site, outdoors, palings, type Scenery, white } from './scenery.ts';
 import { Face, bays, zinc } from './frontage.ts';
+import { bankEnclosures } from './kotorosl-yard.ts';
 
 function sheds(level: Support, centre: Point, angle: number, w: number, d: number, n: number, tone: Vec) {
   const site = new Site(centre, angle, level);
@@ -287,6 +288,6 @@ export function streetScenery(year: number, level: Support) {
   const pieces: Scenery[] = [];
   if (year >= 1890 && year < 1931) pieces.push(...hollowBuildings(level));
   if (year >= 1890 && year < 1918) pieces.push(squareEdges(level), banks(level));
-  if (year === 1911) pieces.push(...courtFurnishings(level));
+  if (year === 1911) pieces.push(...courtFurnishings(level), ...bankEnclosures(level));
   return pieces;
 }

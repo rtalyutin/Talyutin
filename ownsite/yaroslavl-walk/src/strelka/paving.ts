@@ -13,6 +13,7 @@ import {
   volgaSlope,
 } from './precinct.ts';
 import { atLyceum } from './alignment.ts';
+import { bankCourts, bankGardens, gardenWalks, gateTracks } from './kotorosl-yard.ts';
 import { cityPavement, riverPavement, porticoDrive } from './rectory.ts';
 import { upperLawn, grassPlots, forecourts, courtPaths, terracePaths } from './palace-yard.ts';
 import { avenues, boundary, flankRoads, gardenAt, gardenWidth, crossWidth } from './parade.ts';
@@ -93,6 +94,9 @@ export function roads(level: Support): Way[] {
   put('promenade', promenade, size['T08.03'], 'sand');
   put('bank-stairs', [[805.3, -322.5], [811.4, -322.6], ...descentPath], size['T05.01']);
   put('terrace', bankDrive, size['T11.01'], 'track', size['T11.04']);
+  for (const path of gateTracks) put('gate-track', path, 2.42, 'track');
+  for (const path of gardenWalks) put('garden-walk', path, 1.48);
+  put('cape-link', [bankDrive.at(-1)!, [709, -388], lyceumAxis[0]], 1.55);
   put('garden-side', lyceumAxis.slice(1), size['T15.02'], 'sand');
   put('cape-path', lyceumAxis.slice(0, 2).reverse(), size['T15.02'], 'sand', 0, size['T15.03']);
   for (const path of lyceumPaths) put('garden-cross', path, size['T15.03'], 'sand');
@@ -168,13 +172,53 @@ export function paving(level: Support) {
     }
     pixels[k + 3] = Math.round(128 * a + prev * (1 - a) + dark * a);
   };
-  function patch(outline: Point[], kind: Kind, feather = 3) {
+  function patch(outline: Point[], kind: Kind, feather = 3, bank = false) {
     scan(outline, 0, (k, x, y) => {
       const d = distance(outline, x, y, true);
       if (d < 0) return;
-      shade(k, ...ink[kind], 255, clip(d / feather));
+      // The wet strip belongs to exposedBank. Follow the actual 1911
+      // relief instead of treating a map contour as the waterline.
+      const dry = bank ? clip(((level(x, y) ?? 0) - 0.65) / 1.75) : 1;
+      shade(k, ...ink[kind], 255, clip(d / feather) * dry);
     });
   }
+  // Carry turf under the finer terrace, forecourts and paths. Overlap the
+  // two banks at the cape, feathering before the edge of the RGBA sheet.
+  patch(
+    [
+      [414, -253],
+      [467, -212],
+      [521, -202],
+      [583, -215],
+      [636, -205],
+      [702, -196],
+      [769, -233],
+      [812, -312],
+      [861, -408],
+      [880, -462],
+      [826, -474],
+      [714, -474],
+      ...line('Z01-K1').slice(10, 15),
+      [416, -409],
+    ],
+    'sod',
+    15,
+    true
+  );
+  patch(
+    [
+      ...line('Z03-B1').map(([x, y]): Point => [x - 23, y]),
+      [820, -453],
+      [908, -474],
+      [955, -454],
+      ...line('Z01-V1').slice(3, 9).reverse(),
+    ],
+    'sod',
+    12,
+    true
+  );
+  for (const yard of bankCourts) patch(yard, 'court', 5);
+  for (const plot of bankGardens) patch(plot, 'green', 4);
   for (const yard of yards) patch(yard, 'court', 7);
   patch(ravineMeadow, 'sod', 7);
   patch(volgaSlope, 'green', 6);

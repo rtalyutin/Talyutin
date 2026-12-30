@@ -285,12 +285,12 @@
 
 | Проверка | Результат |
 | --- | --- |
-| Прогулка | Вдоль местного проезда проходят две колеи и мелкая канава. Низкая ограда у дома не перекрывает проход. |
-| Атлас | На плане виден короткий участок с отводом воды к краю. Дорога и ограждение заканчиваются в пределах участка. |
+| Прогулка | У дороги с колеями и канавой видны низкая перекладина у дома причта и отдельная светлая ограда с перекрёстными секциями напротив владения Ширяевой. |
+| Атлас | Проезд отделён от травяного склона. Светлая ограда занимает только отрезок Z04-O1 по снимку A06_5553. Во дворы ведут земляные проезды. |
 | Привязка и отклонения | Участок R03 огибает существующую липу через точку (575,548, −325,662). Дальнейший ход дороги и поздние сооружения не реконструировались. |
 | Объекты | `Z04-R2` · `Z04-04` |
 | Ключи и слои | `land` · `rubleny` |
-| Реализация | [kotorosl.ts](../yaroslavl-walk/src/strelka/kotorosl.ts) · [paving.ts](../yaroslavl-walk/src/strelka/paving.ts) · [trails.ts](../yaroslavl-walk/src/strelka/trails.ts) · [studio-strelka-heights.mjs](../scripts/studio-strelka-heights.mjs) |
+| Реализация | [kotorosl.ts](../yaroslavl-walk/src/strelka/kotorosl.ts) · [kotorosl-yard.ts](../yaroslavl-walk/src/strelka/kotorosl-yard.ts) · [paving.ts](../yaroslavl-walk/src/strelka/paving.ts) · [trails.ts](../yaroslavl-walk/src/strelka/trails.ts) · [studio-strelka-heights.mjs](../scripts/studio-strelka-heights.mjs) |
 | Проверки | [streets.ts](../yaroslavl-walk/spec/streets.ts) · [ensemble.ts](../yaroslavl-walk/spec/ensemble.ts) · [studio-strelka-routes.mjs](../scripts/studio-strelka-routes.mjs) |
 
 **Исследование** · Пробел · Частично · B
@@ -792,7 +792,7 @@
 | Привязка и отклонения | Архивные фасады подогнаны к свободным местам между соседями с сохранением порядка. Положение дворовых служб и оград приблизительно. Участок гимназии длиннее здания. |
 | Объекты | `Z11-L01A` · `Z11-L02A` · `Z11-L03A` · `Z11-L07B` · `Z11-L07C` · `Z11-L09` · `Z11-L09A` · `Z11-L10A` · `Z11-L11A` · `Z11-R02A` · `Z11-R02B` · `Z11-R02G` |
 | Ключи и слои | `house-w75391476` · `house-w150378420` · `house-w44900367` · `house-w141481175` · `house-w140954792` · `house-w75391480` · `house-w150378450` · `house-w140954796` · `house-w140954774` · `house-w140954769` · `house-w140954750` · `house-w140954751` |
-| Реализация | [estates.ts](../yaroslavl-walk/src/strelka/estates.ts) · [compounds.ts](../yaroslavl-walk/src/strelka/compounds.ts) · [square-life.ts](../yaroslavl-walk/src/strelka/square-life.ts) · [frontage.ts](../yaroslavl-walk/src/strelka/frontage.ts) |
+| Реализация | [estates.ts](../yaroslavl-walk/src/strelka/estates.ts) · [compounds.ts](../yaroslavl-walk/src/strelka/compounds.ts) · [kotorosl-yard.ts](../yaroslavl-walk/src/strelka/kotorosl-yard.ts) · [square-life.ts](../yaroslavl-walk/src/strelka/square-life.ts) · [frontage.ts](../yaroslavl-walk/src/strelka/frontage.ts) |
 | Проверки | [streets.ts](../yaroslavl-walk/spec/streets.ts) · [reference.ts](../yaroslavl-walk/spec/reference.ts) · [studio-strelka-parity.mjs](../scripts/studio-strelka-parity.mjs) |
 
 **Исследование** · Пробел · Частично · B

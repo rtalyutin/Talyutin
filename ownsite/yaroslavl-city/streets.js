@@ -2,6 +2,7 @@ import { approaches } from './wall-passages.js';
 import portico from '../yaroslavl-walk/src/strelka/portico.json' with { type: 'json' };
 import { northLamp } from '../yaroslavl-walk/src/strelka/alignment.ts';
 import { activeIn } from '../yaroslavl-walk/src/strelka/plan.ts';
+import { yardLanterns } from '../yaroslavl-walk/src/strelka/kotorosl-yard.ts';
 
 // Local east/north metres, with the same half-open dates as Y3D1.
 // Source keys and the limits of each reconstruction are in docs/yaroslavl-streets.md.
@@ -118,6 +119,7 @@ export function streetPlan(year, gardens, plan) {
     posts.push([...portico.lamp, 'lantern']);
     if (activeIn(year)) posts.push([...northLamp, 'lantern']);
   }
+  if (activeIn(year)) for (const [x, y] of yardLanterns) posts.push([x, y, 'lantern']);
   if (year >= 1909 && year < 1918) {
     // Typological placements. A post in a photograph need not be a streetlight.
     posts.push(

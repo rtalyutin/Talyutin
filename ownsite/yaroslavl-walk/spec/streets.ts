@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { level, assembled, district } from './kit/district.ts';
 import { replacements } from '../src/strelka/models.ts';
 import { project } from '../src/strelka/structures.ts';
-import { length, side, add, along } from '../src/strelka/outdoors.ts';
+import { length, side, add, along, divided } from '../src/strelka/outdoors.ts';
+import { yardLanterns } from '../src/strelka/kotorosl-yard.ts';
 import { atNicholas, posts, lodging } from '../src/strelka/kotorosl.ts';
-import { roads, bankDrive } from '../src/strelka/paving.ts';
+import { roads, bankDrive, districtIndex } from '../src/strelka/paving.ts';
 import { stride, surface } from '../src/strelka/geometry.ts';
 import {
   landlords,
@@ -134,5 +135,58 @@ test('T10–11 · western house, low rail and crossfall to the Kotorosl gutter',
     const grade = (100 * (at(1) - at(-1))) / road.width;
     assert(Math.abs(grade - size['T11.05']) < 0.1, 'crossfall ' + grade);
     assert(Math.abs(at(0) - size['T10.08']) < 0.01);
+  }
+});
+
+test('1911 · turf reaches both river slopes and stops before the wet shore', () => {
+  for (const [x, y] of [
+    [580, -360],
+    [675, -410],
+    [853, -265],
+    [880, -339],
+  ]) {
+    const k = districtIndex(x, y) * 4;
+    assert(level(x, y) > 2.4);
+    assert(district.paving[k] >= 165 && district.paving[k + 3] >= 125, `bare bank at ${x}, ${y}`);
+    assert.equal(district.paving[k + 2], 255);
+  }
+  for (const [x, y] of [
+    [561, -428],
+    [888, -221],
+  ]) {
+    assert(level(x, y) < 0);
+    assert.equal(district.paving[districtIndex(x, y) * 4 + 3], 0);
+  }
+});
+
+test('1911 · the Kotorosl plots have separate entrances, boundaries and garden turf', () => {
+  for (const { name, points } of roads(level)) {
+    if (name !== 'gate-track' && name !== 'garden-walk' && name !== 'cape-link') continue;
+    for (const p of divided(points, 0.25)) assert(passage(p), `${name} blocked at ${p}`);
+  }
+  for (const p of yardLanterns) assert(!passage(p), `missing lantern at ${p}`);
+  for (const p of [
+    [551.92, -325.64],
+    [590, -316],
+    [670, -328],
+  ] as const) {
+    assert(!passage(p), `missing fence at ${p}`);
+  }
+  for (const p of [
+    [550.3, -283.42],
+    [627.04, -297.17],
+    [565, -323],
+    [664, -345],
+  ] as const) {
+    assert(passage(p), `blocked entrance at ${p}`);
+  }
+  const garden = 4 * districtIndex(595, -320);
+  assert(district.paving[garden] > 170 && district.paving[garden + 3] >= 125);
+  for (const [x, y] of [
+    [550.3, -283.42],
+    [627.04, -297.17],
+  ]) {
+    const k = 4 * districtIndex(x, y);
+    assert(district.paving[k + 1] > 135 && district.paving[k + 3] >= 125, `unmarked gate at ${x}, ${y}`);
   }
 });

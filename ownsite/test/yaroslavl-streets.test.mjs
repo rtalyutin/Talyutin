@@ -48,13 +48,21 @@ test('street coverage uses the actual dated garden lines and the July 1918 break
 test('street pages are bounded, continuous at negative grid boundaries and stable across neighbouring slices', () => {
   const a = field(1911),
     b = field(1915);
-  // 1911 alone uses the rebuilt garden paths and opposite lyceum light.
+  // Only 1911 has the rebuilt paths, opposite portico light and five gate lights.
   // Compare binary arrays directly. Formatting a diff of millions of
   // individual channels can exhaust the CI runner on a single failure.
   assert.equal(Buffer.compare(field(1910).data, b.data), 0);
   assert.notEqual(Buffer.compare(a.data, b.data), 0);
   assert.equal(Buffer.compare(a.data, field(1911).data), 0);
-  assert.equal(a.lights.length, b.lights.length + 1);
+  assert.equal(a.lights.length, b.lights.length + 6);
+  const atGates = ({ lights }) => lights.filter(({ x, y }) => x > 500 && x < 675 && y < -300);
+  assert.deepEqual(atGates(b), []);
+  assert.equal(atGates(a).length, 5);
+  for (const { type, z, row } of atGates(a)) {
+    assert.equal(type, 'lantern');
+    assert.equal(z, 21.45);
+    assert(row >= 32 && row < a.side);
+  }
   assert(!scene(1911).routes.some((r) => ['green-garden', 'green-fountain', 'green-lyceum'].includes(r.key)));
   assert(scene(1915).routes.some((r) => r.key === 'green-lyceum'));
   assert.ok(a.data.length < 4 * 1024 * 1024);

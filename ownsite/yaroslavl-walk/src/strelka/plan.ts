@@ -73,6 +73,14 @@ function zone(id: string, cover: Cover, evidence: Evidence, points: Point[], wid
   return { id, cover, ...interval, ...evidence, priority: priority[cover], points, width };
 }
 
+// The same footpath crosses the seam between the square and the bank.
+export const lodgeWalk: Point[] = [
+  [666, -309],
+  [662, -319],
+  [661, -330],
+  [664, -337],
+];
+
 // The first ring clips all the other polygons and corridors. Anchors are the
 // courtyard path, high bank, ends of the lyceum, survey houses and orchard.
 export const boundary = zone('sobornaya', 'square', survey, [
@@ -195,6 +203,22 @@ export const zones: Zone[] = [
     [729, -352],
     [719, -357],
   ]),
+  zone(
+    'belfry-walk',
+    'foot',
+    path,
+    [
+      [641, -285],
+      [643, -301],
+      [659, -307],
+      [666, -309],
+      [678, -309],
+      [684, -305],
+      [687.4, -302.8],
+    ],
+    1.92
+  ),
+  zone('lodge-turn', 'foot', path, lodgeWalk, 1.68),
   zone(
     'through',
     'foot',
