@@ -12,6 +12,7 @@
 - [Симуляция «Песни двух рифов» и фильм на /simworld](docs/simworld.md)
 - [Атлас Переславля на /pereslavl](docs/pereslavl.md)
 - [Историческая 3D-карта Ярославля на /yaroslavl](docs/yaroslavl.md)
+- [Площадь Волкова, Власьевский сад и обе гостиницы](docs/yaroslavl-volkov.md)
 - [Укрепления Ярославля 1010–2026, реестр и проверка](docs/yaroslavl-walls.md)
 - [Прогулка по Стрелке на /yaroslavl-walk](docs/yaroslavl-walk.md)
 - [Стрелка в 1911 году, 12 зон и две камеры](docs/strelka-1911.md) · [36 решений](docs/strelka-1911-results.md) · [253 размера](docs/strelka-1911-dimensions.md) · [Маршруты](docs/strelka-1911-routes.md)

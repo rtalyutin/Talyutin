@@ -49,6 +49,19 @@ async function observe() {
       check(!previous[0].park || previous[0].park.publicId(id) === id, 'garden alias ' + id);
     }
     check(!active(3237) && !active(32363), 'duplicate Semion tower or monastery wall');
+    // The survey dates originally put the hotel in 1957 and its modern neighbour in 1822.
+    for (const [id, from, until] of [
+      [15130, 1937, 2027],
+      [45509, 1890, 1973],
+      [45510, 1973, 2027],
+      [45511, 1834, 1980],
+    ]) {
+      const expected = from <= year && year < until;
+      check(active(id) === expected && quarter.has(id) === expected, 'Volkov square ' + id);
+      check(!previous[0].park || previous[0].park.publicId(id) === id, 'Volkov alias ' + id);
+    }
+    check(active(16271) === year >= 2020, 'Volkov Plaza');
+    check(!(active(42584) && active(15130)), 'parish and hotel overlap');
     check(quarter.has(16350) === year >= 1785, 'manor above the former defences');
     if (year >= 1778 && year < 1823) {
       check(surface.bankBase?.grade === 'hollow', 'earthworks without valley');
@@ -106,7 +119,11 @@ async function observe() {
     [1830, 1790],
     [1910, 1911],
     [1911, 1915],
+    [1935, 1937],
+    [1944, 1945],
     [1948, 1950],
+    [1970, 1975],
+    [1979, 1980],
     [2025, 2026],
   ]) {
     const sequence = pair.map((y) => years.indexOf(y));

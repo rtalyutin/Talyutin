@@ -62,9 +62,9 @@ test('winter additions stay on the street side, clear of the entrance', () => {
 test('dated park copies preserve public ids, original paths and adjacent buildings', () => {
   const key = 'green-vlas-new';
   const base = structuredClone(plan.gardens[key]);
-  assert.equal(vlasLayout(2017, [key], world, place), undefined);
+  assert.equal(vlasLayout(2011, [key], world, place), undefined);
   assert.equal(vlasLayout(2026, [], world, place), undefined);
-  for (const year of [2020, 2025, 2026]) {
+  for (const year of [2012, 2017, 2020, 2025, 2026]) {
     const park = vlasLayout(year, [key], world, place);
     const positions = new Float32Array((park.count + 1) * 16);
     for (let i = 1; i <= count; i++) positions[16 * i + 11] = objects[i][1];

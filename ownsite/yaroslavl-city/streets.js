@@ -417,6 +417,22 @@ export function streetField(world, epoch, year, place, pendant) {
     const material = type === 'gravel' ? surfaces.sand : surfaces[type];
     if (material) routes.push({key:'uprava-yard', material, width, points, taper: Math.min(width, 2)});
   }
+  if (epoch.square?.streets.length) {
+    // Blend the tram approach through the wide, kerb-free cobbled apron.
+    for (const x of [-346, -333, -320, -307, -294])
+      routes.push({
+        key: 'volkov', material: surfaces.square, width: 15,
+        points: [[x, 112], [x - 3, 146], [x, 186]], taper: 13,
+      });
+    const [main, apron] = epoch.square.streets;
+    routes.push({ key: 'volkov', material: surfaces.street, width: 11.6, points: main, taper: 9 });
+    routes.push({ key: 'volkov', material: surfaces.square, width: 11.6, points: apron, taper: 6 });
+    if (year >= 1909 && year < 1918)
+      posts.push([-349, 68, 'arc'], [-351, 128, 'arc'], [-353, 176, 'arc'], [-310, 182, 'arc']);
+  }
+  if (epoch.park && year < 1935)
+    for (const [type, width, points] of epoch.plan.gardens['green-vlas'].ways)
+      routes.push({ key: 'green-vlas', material: surfaces[type], width, points, taper: 0.6 });
   const lights = posts.map(([x, y, type]) => ({
     x,
     y,

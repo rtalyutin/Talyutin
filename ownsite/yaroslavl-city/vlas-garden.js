@@ -1,3 +1,5 @@
+import { gardenStart, monumentStart } from './volkov-history.js';
+
 // Local metres. DK project site plan registered on Sobinova, Volkov Square
 // and the surveyed north facade. These are schematic paths, not a tree census.
 const key = 'green-vlas-new';
@@ -132,8 +134,60 @@ export const garden = {
   ],
 };
 
-function clearOfPaths(x, y) {
-  for (const [, width, line] of garden.ways)
+export const basin = [-427, 162];
+export const corners = [
+  [-478, 132],
+  [-472, 202],
+  [-381, 191],
+  [-384, 128],
+];
+function earlyGarden(memorial) {
+  const way = memorial ? 'asphalt' : 'sand';
+  const [sw, nw, ne, se] = corners;
+  const plots = [
+    ['turf', corners],
+    [
+      way,
+      Array.from({ length: 36 }, (_, i) => [
+        basin[0] + 8.4 * Math.cos((i * Math.PI) / 18),
+        basin[1] + 8.4 * Math.sin((i * Math.PI) / 18),
+      ]),
+    ],
+  ];
+  const ways = [
+    [way, 3.8, [nw, basin, se]],
+    [way, 3.8, [sw, basin, ne]],
+    [
+      way,
+      2.4,
+      [
+        [-474, 136],
+        [-469, 198],
+        [-385, 188],
+        [-388, 132],
+        [-474, 136],
+      ],
+    ],
+    [way, 3.3, [[-486, 166], basin, [-398, 166], [-378, 166]]],
+    [way, 2.7, [[-420, 129], [-419, 141], basin, [-424, 196]]],
+  ];
+  if (memorial)
+    plots.push([
+      'paving',
+      [
+        [-401, 156],
+        [-382, 154],
+        [-380, 178],
+        [-400, 177],
+      ],
+    ]);
+  return { plots, ways };
+}
+export const alleys = earlyGarden(false);
+export const forecourt = earlyGarden(true);
+
+function clearOfPaths(x, y, layout = garden) {
+  for (const [, width, line] of layout.ways)
     for (let i = 1; i < line.length; i++) {
       const [a, b] = line[i - 1],
         dx = line[i][0] - a,
@@ -141,6 +195,11 @@ function clearOfPaths(x, y) {
       const t = Math.min(1, Math.max(0, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy)));
       if (Math.hypot(x - a - dx * t, y - b - dy * t) < width / 2 + 0.68) return false;
     }
+  if (layout !== garden)
+    return (
+      Math.hypot(x - basin[0], y - basin[1]) > 9.6 &&
+      !(layout === forecourt && x >= -402 && y > 152 && y < 180)
+    );
   return (x + 409) ** 2 + (y - 162) ** 2 > 65 && !(x >= -399 && y > 155 && y < 177);
 }
 
@@ -196,8 +255,36 @@ const planting = [
   [-385, 179],
 ].filter(([x, y]) => clearOfPaths(x, y));
 
+// Flank the four walks. Never put a trunk on a crossing, the basin's
+// circular path or the later paved forecourt.
+function rowsAlongPaths(layout) {
+  const firs = [],
+    limes = [];
+  for (const [x, y] of corners) {
+    const dx = x - basin[0],
+      dy = y - basin[1],
+      length = Math.hypot(dx, dy);
+    for (const side of [-1, 1])
+      for (let d = 13; d < length - 7; d += 7.7) {
+        const u = basin[0] + (dx * d - side * dy * 4.4) / length,
+          v = basin[1] + (dy * d + side * dx * 4.4) / length;
+        if (clearOfPaths(u, v, layout)) firs.push([u, v]);
+      }
+  }
+  for (const [x, y] of planting) {
+    if (x < -471 || x > -386 || y < 137 || y > 195 || !clearOfPaths(x, y, layout)) continue;
+    if (firs.every(([u, v]) => Math.hypot(x - u, y - v) > 5.6)) limes.push([x, y]);
+  }
+  return { firs, limes };
+}
+const originalTrees = rowsAlongPaths(alleys),
+  laterTrees = rowsAlongPaths(forecourt);
+
 export function vlasLayout(year, gardens, world, place) {
-  if (year < 2020 || !gardens.includes(key)) return;
+  const modern = year >= 2012,
+    keyName = modern ? key : 'green-vlas';
+  if (year < gardenStart || !gardens.includes(keyName)) return;
+  const layout = modern ? garden : year < monumentStart ? alleys : forecourt;
   const { plan, meta, groups, count = meta.count } = world;
   const sources = [],
     edits = [],
@@ -205,7 +292,7 @@ export function vlasLayout(year, gardens, world, place) {
   function arrange(model, sites) {
     const group = groups.find((g) => g.key === model);
     if (!group) return;
-    const original = group.rows.filter((id) => place(id)[6] === key);
+    const original = group.rows.filter((id) => place(id)[6] === keyName);
     if (!original.length) return;
     const added = [];
     for (const [i, [x, y, yaw]] of sites.entries()) {
@@ -219,27 +306,33 @@ export function vlasLayout(year, gardens, world, place) {
     }
     if (added.length) copies.set(model, added);
   }
-  arrange('garden-lime', planting);
-  arrange('garden-spruce', [
-    [-462, 187],
-    [-452, 181],
-    [-440, 177],
-  ]);
-  arrange('park-seat', [
-    [-467, 167.2, 0],
-    [-430, 160.4, Math.PI],
-    [-449, 166.8, 0],
-    [-423, 165, 0],
-    [-460, 161.6, Math.PI],
-  ]);
-  arrange('park-light', [
-    [-470, 162],
-    [-434, 166.1],
-    [-453, 161.7],
-    [-433, 159.7],
-    [-406, 169],
-    [-449, 137],
-  ]);
+  if (!modern) {
+    const { limes, firs } = layout === alleys ? originalTrees : laterTrees;
+    arrange('garden-lime', limes);
+    arrange('garden-spruce', firs);
+  } else {
+    arrange('garden-lime', planting);
+    arrange('garden-spruce', [
+      [-462, 187],
+      [-452, 181],
+      [-440, 177],
+    ]);
+    arrange('park-seat', [
+      [-467, 167.2, 0],
+      [-430, 160.4, Math.PI],
+      [-449, 166.8, 0],
+      [-423, 165, 0],
+      [-460, 161.6, Math.PI],
+    ]);
+    arrange('park-light', [
+      [-470, 162],
+      [-434, 166.1],
+      [-453, 161.7],
+      [-433, 159.7],
+      [-406, 169],
+      [-449, 137],
+    ]);
+  }
   // Three scattered stems sit on the new paths or the edge of the plaza.
   // Limit corrections to the known instances inside this garden.
   for (const [id, model, x, y] of [
@@ -252,7 +345,7 @@ export function vlasLayout(year, gardens, world, place) {
   return {
     count: count + sources.length,
     publicId: (id) => (id > count ? sources[id - count - 1] : id),
-    plan: { ...plan, gardens: { ...plan.gardens, [key]: garden } },
+    plan: { ...plan, gardens: { ...plan.gardens, [keyName]: layout } },
     groups: groups.map((g) => (copies.has(g.key) ? { ...g, rows: g.rows.concat(copies.get(g.key)) } : g)),
     apply(p, surface) {
       for (const { id, x, y, yaw, source } of edits) {
@@ -261,6 +354,12 @@ export function vlasLayout(year, gardens, world, place) {
         p[i] = x;
         p[i + 1] = y;
         p[i + 2] = surface.level(x, y);
+        if (!modern && place(source)[6] === keyName) {
+          const growth = Math.min(1, 0.44 + (year - gardenStart) * 0.024);
+          // Copies inherit the source scale, so set it from the site and date once.
+          const scale = growth * (0.89 + 0.12 * Math.sin(x * 5.2 + y));
+          p[i + 4] = p[i + 5] = p[i + 6] = scale;
+        }
         if (yaw !== undefined) p[i + 3] = yaw;
         else if (id !== source) p[i + 3] += (id * 2.39996) % (Math.PI * 2);
       }

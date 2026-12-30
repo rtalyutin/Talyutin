@@ -8,6 +8,7 @@ import { calendarHash, wallHistory } from '../yaroslavl-city/wall-history.js';
 import { renderUpdates } from './studio-updates.mjs';
 import { renderOrders } from './studio-orders.mjs';
 import { registerQuarter } from '../yaroslavl-city/uprava-quarter.js';
+import { registerVolkov } from '../yaroslavl-city/volkov-history.js';
 import { registerWartime } from '../yaroslavl-city/wartime.js';
 import { additionalSources, reviewSources } from '../yaroslavl-walk/src/strelka/plan.ts';
 import { register } from './studio-strelka-research.mjs';
@@ -353,6 +354,7 @@ async function linkAtlas({ files, walk, descriptor }) {
   registerQuarter(profiles);
   registerWartime(profiles, edition);
   const walls = wallHistory(profiles, edition);
+  registerVolkov(walls.index, edition);
   const stops = Object.keys(walk.gardens ?? {}).sort();
   assert.deepEqual(
     stops,

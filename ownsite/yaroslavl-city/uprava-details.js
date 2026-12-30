@@ -405,5 +405,5 @@ export function details(face) {
     box(-2.83, 2.83, -0.5, 0.5, 4.67, 4.78, [88, 102, 105, 7]);
     box(-0.18, 0.18, -0.43, 0.43, 4.1, 4.53, band);
   }
-  return { tree, fence, shed, beds, arch };
+  return { tree, fence, shed, beds, arch, frame };
 }

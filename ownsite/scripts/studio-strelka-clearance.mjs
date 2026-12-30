@@ -143,7 +143,7 @@ export function cityObstacles(streets, place, radius) {
       if (x > 152 && x < 1100 && y > -985 && y < 315) map.stem(x, y, 0.23 * p[i + 4]);
       continue;
     }
-    const form = epoch.summer?.get(row[0]) ?? world.forms.get(row[0]);
+    const form = epoch.quarter.get(id) ?? epoch.summer?.get(row[0]) ?? world.forms.get(row[0]);
     for (const ring of form.addition?.walls ?? []) map.polygon(ring, row[0]);
     if (form.walls) {
       for (const ring of form.walls) map.polygon(ring, row[0]);

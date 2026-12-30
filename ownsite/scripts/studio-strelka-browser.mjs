@@ -454,3 +454,42 @@ test(
     assert.deepEqual(errors, []);
   }
 );
+
+test('Volkov square links the dated monument, fountain, hotel and parish', { timeout: 240000 }, async (t) => {
+  const { origin, open, press, errors } = await start(t, false);
+  const page = await open();
+  const ready = async (year, title) => {
+    await city(page, year);
+    await page.waitForSelector('#story[open] #city-focus:enabled');
+    assert.match(await page.textContent('#story-title'), title);
+    assert.ok(await page.locator('#references a[href*="volkovteatr.ru"]').count());
+  };
+  await page.goto(origin + '/yaroslavl#object=45510&year=1973&labels=0&camera=-366,128,305,-34,36,0');
+  await ready(1975, /Памятник Фёдору Волкову/);
+  assert.match(await page.textContent('#duration'), /10 августа 1973/);
+  await press(page, '#related-links button:has-text("Мальчики")');
+  await ready(1970, /Мальчики с рыбой/);
+  await press(page, '#following');
+  await ready(1975, /Мальчики с рыбой/);
+  assert.match(await page.textContent('#visibility'), /уже нет/);
+  await press(page, '#phases button:text-is("1890")');
+  await ready(1890, /Фонтан с Вакхом/);
+  await press(page, '#related-links button:has-text("Строительство гостиницы")');
+  await ready(1937, /Строительство гостиницы/);
+  await press(page, '#phases button:text-is("1941")');
+  await ready(1941, /Эвакогоспиталь № 3016/);
+  await press(page, '#phases button:text-is("1945")');
+  await ready(1945, /Гостиница «Ярославль»/);
+  await press(page, '#related-links button:has-text("1932")');
+  await ready(1932, /Влас|Троиц/);
+  assert.match(await page.textContent('#fact'), /1933/);
+  await press(page, '#city-focus');
+  await press(page, '#city-search');
+  await page.fill('#search', 'Мальчики с рыбой');
+  await page.waitForSelector('#rows [data-row="45509"]');
+  await page.fill('#search', 'Деловой центр Ярославль');
+  await page.waitForSelector('#rows [data-row="15130"]');
+  assert.equal(await page.locator('#rows [data-row="15130"]').count(), 1);
+  await page.close();
+  assert.deepEqual(errors, []);
+});
