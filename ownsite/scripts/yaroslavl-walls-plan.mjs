@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stoneBank } from '../yaroslavl-city/wall-history.js';
+import { greenGate, nicholasGate, precincts } from '../yaroslavl-city/wall-precincts.js';
 import plans from '../docs/yaroslavl-walls-plan.json' with { type: 'json' };
 
 const distance = ([x, y], [a, b]) => Math.hypot(x - a, y - b);
@@ -68,10 +69,11 @@ function overlay(plan, transform, image) {
     [698, 2.8, 'Волжская'],
     [-39.4, -264.9, 'Угличская'],
   ];
+  if (early) gates.push([...greenGate, 'Зелейная'], [...nicholasGate, 'Никольская (?)']);
   const labels = gates.map(([e, n, name]) => {
     const [x, y] = scene([e, n]);
     return `<circle cx="${x}" cy="${y}" r="5" fill="#192a4a"/>
-      <text x="${x + 10}" y="${y - 10}" fill="#192a4a">${name}</text>`;
+      <text x="${x + 10}" y="${y - (e === greenGate[0] ? 29 : 10)}" fill="#192a4a">${name}</text>`;
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="990" viewBox="0 0 900 990">
     <rect width="900" height="990" fill="#faf8ef"/>
@@ -96,6 +98,19 @@ for (const [id, plan] of Object.entries(plans)) {
   const transform = register(plan);
   console.log(`${plan.filename} · наибольшая невязка ${transform.residual.toFixed(1)} м`);
   if (id === 'xviii') {
+    const chapel = precincts
+      .find((p) => p.site === 'metropolitan')
+      .parts.find((part) => part.kind === 'leonty');
+    // Only the west end of the twenty-sazhen stretch has a labelled mark.
+    // The other end is explicitly an inference, not another control point.
+    for (const [label, pixel, point] of [
+      ['Зелейные ворота № 42', [2553, 2273], greenGate],
+      ['Церковь Леонтия № 6', [2823, 2096], chapel.points[0]],
+    ]) {
+      const offset = distance(transform.fromPixel(pixel), point);
+      assert.ok(offset <= plan.maxResidualMetres, label);
+      console.log(label + ' · расстояние до знака ' + offset.toFixed(1) + ' м');
+    }
     const errors = checkBank(plan, transform);
     console.log('Расстояния от знаков до вершин вала в метрах', errors.map((v) => v.toFixed(1)).join(', '));
   }

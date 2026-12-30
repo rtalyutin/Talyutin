@@ -25,7 +25,7 @@ export function buildHabitat(world, epoch, year, place, covers, bounds, streetHa
   const [west, south, w, h] = bounds;
   const g = sheet(bounds),
     effects = sheet(bounds);
-  const { forms, meta } = world;
+  const { forms, meta, count = meta.count } = world;
   const plan=epoch.plan ?? world.plan;
   const p = epoch.positions;
   function trace(points) {
@@ -54,7 +54,7 @@ export function buildHabitat(world, epoch, year, place, covers, bounds, streetHa
       g.stroke();
     }
   const boxes = new Map();
-  for (let id = 1; id <= meta.count; id++) {
+  for (let id = 1; id <= count; id++) {
     const i = id * 16;
     if (year < p[i + 11] || year >= p[i + 15] || (epoch.summer && epoch.forest?.omitted.has(id))) continue;
     const x = p[i],

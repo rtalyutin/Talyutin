@@ -317,15 +317,16 @@ import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.j
   function includeSurvey(extra, houses) {
     if (!edition.city || edition.count + extra.length !== edition.city.count)
       throw new Error('Unregistered city extension');
-    if (indexData.objects.length === edition.city.count + 1) return;
+    const imported = indexData.objects.length - walls.derivedCount;
+    if (imported === edition.city.count + 1) return;
     if (
-      indexData.objects.length !== edition.count + 1 ||
+      imported !== edition.count + 1 ||
       Object.keys(houses).some((key) => Object.hasOwn(indexData.houses, key))
     )
       throw new Error('Conflicting city extension');
     indexData = {
       ...indexData,
-      objects: indexData.objects.concat(extra),
+      objects: indexData.objects.slice(0, imported).concat(extra, indexData.objects.slice(imported)),
       houses: { ...indexData.houses, ...houses },
     };
   }
@@ -1041,7 +1042,7 @@ void main(){
         : wartimeFacts(id, years[index]) ?? facts(item2);
     const study = studyFor(id, index);
     const parish = study === sobinovaPortrait;
-    const category = phase || wartimeRow(id) || edition.sites[model]
+    const category = wall ? wall.line : phase || wartimeRow(id) || edition.sites[model]
       ? 'Архитектура и памятники'
       : item2[6] === 'survey'
         ? 'По контуру карты'
@@ -1739,6 +1740,15 @@ void main(){
         for (const row of wartimeIds) include(row);
         if (addressMatch) include(addressMatch);
         if (tokens.length) {
+          // A single result per named structure, even when it has dozens of bays.
+          for (const stop of walls.stops) {
+            const byName = new Map();
+            for (const id of stop.ids) {
+              const { name } = walls.records.get(id);
+              if (!byName.has(name) || (present(id, years[index]) && !present(byName.get(name), years[index]))) byName.set(name, id);
+            }
+            for (const id of byName.values()) include(id);
+          }
           const seen = new Set();
           for (const [phase, ids] of gardenObjects()) {
             for (const id of ids) {
@@ -2152,11 +2162,15 @@ void main(){
           Object.keys(overview).every((key) => models.has(key))
       );
       includeSurvey(plan2.extra, plan2.houses);
+      // The imported columns retain their Y3D1 stride. Derived public rows
+      // follow that range, before temporary garden instances.
+      this.count = indexData.objects.length - 1;
       for (const group of this.groups) group.rows = group.rows.filter(id => !walls.records.has(id));
       this.groups.push(...wallForms.values());
       for (const key of ['uglich-gate', 'volga-gate']) this.shelters.set(key, shelteredGate(this.forms.get(key), key));
     }
     meta;
+    count;
     plan;
     fields;
     base;
@@ -2212,7 +2226,7 @@ void main(){
         elevation = this.meta.eras.indexOf(era) + 13;
       const gardens = activeGardens(years[index]);
       const park = vlasLayout(years[index], gardens, this, place);
-      const positions = new Float32Array(Math.ceil(((park?.count ?? n) + 1) / 256) * 4096);
+      const positions = new Float32Array(Math.ceil(((park?.count ?? this.count) + 1) / 256) * 4096);
       for (let i = 0; i < n; i++) {
         const id = i + 1,
           row = place(id);
@@ -2791,9 +2805,28 @@ void main(){
       element('wall-heading').textContent = 'Укрепления · ' + year;
       element('wall-reading').textContent = wallsReading(year);
       element('wall-places').open = false;
-      sources(element('wall-sources'), year < 1218 ? ['engovatova', 'dig'] :
+      const wallJumps = element('wall-jumps');
+      wallJumps.replaceChildren();
+      const references = year < 1218 ? ['engovatova', 'dig'] :
         year < 1658 ? ['fort', 'wall', 'spasHistory', 'fires'] :
-        year < 1823 ? ['view1731', 'plan18', 'fires', 'gates'] : ['plan11', 'spasHistory', 'museum']);
+        year < 1823 ? ['view1731', 'plan18', 'fires', 'gates'] : ['plan11', 'spasHistory', 'museum'];
+      for (const {site, ids, refs} of walls.stops) {
+        const id = ids.find((row) => present(row, year));
+        if (!id) continue;
+        const jump = make('button', walls.records.get(id).name);
+        jump.dataset.wall = site;
+        jump.append(icon('right'));
+        jump.onclick = () => {
+          if (!ready || years[chosen[active]] !== year) return;
+          stop();
+          dialog('city-spots').close();
+          const [x,y,distance,heading,tilt] = walls.records.get(id).camera;
+          go({ ...initial, x,y,distance,heading,tilt });
+        };
+        wallJumps.append(jump);
+        references.push(...refs);
+      }
+      sources(element('wall-sources'), references);
       element('winter-places').hidden = year !== season;
       element('winter-notes').open = false;
       describeWinter(year === season ? winterLocation(screen.view, screen.layout) : undefined);
@@ -3651,7 +3684,7 @@ void main(){
     list(epoch2, frame, height, shadow, moving2 = false) {
       const { positions } = epoch2,
         year = years[epoch2.index];
-      const ids = new Float32Array(epoch2.park?.count ?? this.world.meta.count);
+      const ids = new Float32Array(epoch2.park?.count ?? this.world.count);
       let n = 0;
       const objects = [];
       const focal = height / (frame.vertical * 2);
@@ -5025,7 +5058,7 @@ void main(){
       }
       const p = epoch2.positions,
         year = years[epoch2.index];
-      for (let id = 1; id <= (epoch2.park?.count ?? world2.meta.count); id++) {
+      for (let id = 1; id <= (epoch2.park?.count ?? world2.count); id++) {
         const i = id * 16;
         if (year < p[i + 11] || year >= p[i + 15]) continue;
         const row = place(epoch2.park?.publicId(id) ?? id);
@@ -5596,7 +5629,7 @@ void main(){
         describeWinter(winterDetails[id - winterPick - 1][0]);
         element('winter-selection').querySelector('button').focus({ preventScroll: true });
       }
-    } else if (id > 0 && world && id <= world.meta.count) {
+    } else if (id > 0 && world && id <= world.count) {
       void openStory(id, index);
     } else {
       screen.selected = 0;
@@ -5701,7 +5734,7 @@ void main(){
       renderer = new CityRenderer(canvas, gl, loaded, base, redraw, details);
       base = undefined;
       const id = Number(state.get('focus') ?? state.get('selected'));
-      const selected = Number.isSafeInteger(id) && id > 0 && id <= meta.count ? id : 0;
+      const selected = Number.isSafeInteger(id) && id > 0 && id <= loaded.count ? id : 0;
       return await show(request({ selected, focus: state.has('focus') }), pixels && { compact, pixels });
     } catch (error) {
       if (stamp === generation && !ctl.signal.aborted) {
@@ -5919,7 +5952,7 @@ void main(){
     const obj = state.get('object') ?? hash;
     const id = Object.hasOwn(edition.sites, obj) ? edition.sites[obj].row : Number(obj);
     if (Object.hasOwn(edition.essays, obj)) await openEssay(obj);
-    else if (Number.isInteger(id) && id > 0 && id <= edition.city.count) {
+    else if (Number.isInteger(id) && id > 0 && id <= world.count) {
       await openStory(id, years.includes(year) ? nearest(year) : chosen[active], !years.includes(year));
     }
   }

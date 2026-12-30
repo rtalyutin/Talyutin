@@ -32,6 +32,22 @@ async function observe() {
     const { fortifications, quarter } = previous[0];
     check(fortifications.models.has(3239) === (year >= 1665 && year < 1785), 'Volga tower');
     check(fortifications.models.has(14351) === year >= 1580, 'shared masonry');
+    // Check public links through the same prepared poses the GPU and walk use.
+    for (const [id, from, until, kind] of [
+      [45359, 1700, 1778, 'ravine'],
+      [45365, 1660, 1711, 'masonry'],
+      [45367, 1690, 1795, 'estate'],
+      [45400, 1690, 1809, 'leonty'],
+      [45429, 1834, 1933, 'parish-gate'],
+      [45434, 1766, 1818, 'enclosure'],
+      [45460, 1818, 2027, 'kazan-arch'],
+      [45508, 1818, 2027, 'kazan-tower'],
+    ]) {
+      const expected = year >= from && year < until;
+      check(active(id) === expected && fortifications.models.has(id) === expected, 'wall pose ' + id);
+      check(Boolean(fortifications.rows.get('wall/' + kind)?.includes(id)) === expected, 'wall batch ' + id);
+      check(!previous[0].park || previous[0].park.publicId(id) === id, 'garden alias ' + id);
+    }
     check(!active(3237) && !active(32363), 'duplicate Semion tower or monastery wall');
     check(quarter.has(16350) === year >= 1785, 'manor above the former defences');
     if (year >= 1778 && year < 1823) {
@@ -80,6 +96,11 @@ async function observe() {
   // Opposite sides of the comparison can be in one imported terrain era.
   // Change their order and revisit each through the reuse path.
   for (const pair of [
+    [1695, 1700],
+    [1775, 1778],
+    [1817, 1818],
+    [1833, 1835],
+    [1932, 1933],
     [1778, 1785],
     [1790, 1830],
     [1830, 1790],

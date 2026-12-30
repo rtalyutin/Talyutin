@@ -198,7 +198,7 @@ const planting = [
 
 export function vlasLayout(year, gardens, world, place) {
   if (year < 2020 || !gardens.includes(key)) return;
-  const { plan, meta, groups } = world;
+  const { plan, meta, groups, count = meta.count } = world;
   const sources = [],
     edits = [],
     copies = new Map();
@@ -212,7 +212,7 @@ export function vlasLayout(year, gardens, world, place) {
       const source = original[i % original.length];
       let id = source;
       if (i >= original.length) {
-        id = meta.count + sources.push(source);
+        id = count + sources.push(source);
         added.push(id);
       }
       edits.push({ id, x, y, yaw, source });
@@ -250,8 +250,8 @@ export function vlasLayout(year, gardens, world, place) {
     if (id <= meta.count && place(id)[0] === model) edits.push({ id, source: id, x, y });
   }
   return {
-    count: meta.count + sources.length,
-    publicId: (id) => (id > meta.count ? sources[id - meta.count - 1] : id),
+    count: count + sources.length,
+    publicId: (id) => (id > count ? sources[id - count - 1] : id),
     plan: { ...plan, gardens: { ...plan.gardens, [key]: garden } },
     groups: groups.map((g) => (copies.has(g.key) ? { ...g, rows: g.rows.concat(copies.get(g.key)) } : g)),
     apply(p, surface) {

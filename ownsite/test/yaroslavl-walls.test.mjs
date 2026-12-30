@@ -24,17 +24,20 @@ const profiles = JSON.parse(gunzipSync(bytes));
 const history = wallHistory(profiles, edition);
 const library = wallLibrary();
 const kind = (id, year) => phaseAt(history.records.get(id), year)?.kind;
-const slots = () => new Float32Array((edition.count + 1) * 16);
+const slots = () => new Float32Array(history.index.objects.length * 16);
 const visible = (p, id, y) => p[16 * id + 11] <= y && y < p[16 * id + 15];
 const range = (start, end) => Array.from({ length: end - start + 1 }, (_, i) => start + i);
 
 test('the 312-date profile binding fails closed on drift, including a moved slot', () => {
   assert.equal(sha(bytes), profileHash);
   assert.equal(sha(JSON.stringify(edition.calendar)), calendarHash);
-  assert.equal(history.records.size, 1355);
+  assert.equal([...history.records.keys()].filter((id) => id <= edition.count).length, 1355);
+  assert.equal(history.records.size, 1355 + history.index.objects.length - profiles.objects.length);
   assert.equal(history.index.redirects, profiles.redirects);
   assert.equal(history.index.groups, profiles.groups);
-  assert.equal(history.index.gaps, profiles.gaps);
+  for (const [id, dates] of Object.entries(profiles.gaps)) assert.deepEqual(history.index.gaps[id], dates);
+  assert.equal(profiles.gaps[40305], undefined);
+  assert.deepEqual(history.index.gaps[40305], [1690, 1809]);
   const objects = profiles.objects.slice();
   objects[14351] = objects[14350];
   assert.throws(() => wallHistory({ ...profiles, objects }, edition), /14351/);
@@ -94,7 +97,9 @@ test('each date has the same objects in the profile, draw lists, picking and col
     assert.equal(ids.has(14687), year >= 1536 && year < 1658);
     assert.equal(ids.has(14351), year >= 1580);
     assert.equal(ids.has(32418), year >= 1230 && year < 1580);
-    if (year >= 1823) for (const id of ids) assert.equal(history.index.objects[id][6], 'cloister');
+    if (year >= 1823)
+      for (const id of ids)
+        assert.equal(history.index.objects[id][6], id > edition.count ? 'precinct' : 'cloister');
   }
 });
 
@@ -220,14 +225,42 @@ test('the named gate capsules preserve all original masonry below the eaves', ()
 });
 
 test('foundations remain embedded across dated bank, ravine and moat grids', async () => {
-  const { meta, earthworks, natural, quays, height } = await import('../scripts/yaroslavl-walls-relief.mjs');
+  const { meta, natural, surveyAt, height } = await import('../scripts/yaroslavl-walls-relief.mjs');
   const { wallTerrain } = await import('../yaroslavl-city/wall-terrain.js');
   const grades = [
-    1010, 1230, 1516, 1536, 1550, 1570, 1635, 1655, 1658, 1668, 1735, 1768, 1778, 1785, 1790, 1795, 1803,
-    1804, 1810, 1817, 1821, 1823,
+    1010,
+    1230,
+    1516,
+    1536,
+    1550,
+    1570,
+    1635,
+    1655,
+    1658,
+    1668,
+    1700,
+    1735,
+    1768,
+    1778,
+    1785,
+    1790,
+    1795,
+    1803,
+    1804,
+    1810,
+    1817,
+    1818,
+    1821,
+    1823,
+    1835,
+    1911,
+    1932,
+    1933,
+    2026,
+    ...edition.city.eras,
   ];
-  for (const year of grades) {
-    const source = year < 1536 ? natural : year < 1785 ? earthworks : quays;
+  for (const year of new Set(grades)) {
+    const source = surveyAt(year);
     const values = wallTerrain(meta, source, year, natural) ?? source.values;
     const level = (x, y) => height(values, x, y);
     const positions = slots();
@@ -246,4 +279,54 @@ test('foundations remain embedded across dated bank, ravine and moat grids', asy
         }
     }
   }
+});
+function atSite(site, year, kind) {
+  return [...history.records.values()].filter((r) => {
+    const p = phaseAt(r, year);
+    return r.site === site && p && (!kind || p.kind === kind);
+  });
+}
+
+test('the inventory links the two gate piers with twenty sazhen at the mouth of the ravine', () => {
+  const segments = atSite('ravine', 1735);
+  assert.ok(segments.length > 1);
+  const gates = [3244, 14549].map((id) => history.records.get(id));
+  assert.deepEqual(segments[0].span.a, gates[0].point);
+  assert.deepEqual(segments.at(-1).span.b, gates[1].point);
+  const length = segments.reduce((sum, r) => sum + bay(r).length, 0);
+  assert.ok(Math.abs(length - 20 * 2.1336) < 0.01);
+  for (const r of segments) {
+    assert.equal(kind(r.id, 1735), 'ravine');
+    assert.match(r.note, /материал/i);
+    assert.ok(r.refs.includes('inventory'));
+  }
+  for (const year of edition.calendar) {
+    if (!atSite('ravine', year).length) continue;
+    for (const gate of gates) {
+      assert.ok(kind(gate.id, year).endsWith('gate'));
+      assert.ok(Math.abs(Math.sin(gate.yaw - segments[0].span.yaw)) < 1e-8);
+    }
+  }
+});
+
+test('enclosures follow their own attestations and stop independently of the city rampart', () => {
+  const count = (site, year, kind) => atSite(site, year, kind).length;
+  assert.equal(count('metropolitan', 1689), 0);
+  assert.ok(count('metropolitan', 1735, 'estate') > 0);
+  assert.ok(count('metropolitan', 1790, 'estate') > 0);
+  assert.equal(count('metropolitan', 1795, 'estate'), 0);
+  assert.equal(count('metropolitan', 1805, 'leonty'), 1);
+  assert.equal(count('metropolitan', 1810), 0);
+  assert.equal(count('kazan', 1765), 0);
+  assert.ok(count('kazan', 1768, 'enclosure') > 0);
+  assert.equal(count('kazan', 1817, 'kazan-tower'), 0);
+  assert.equal(count('kazan', 1818, 'kazan-tower'), 4);
+  assert.equal(count('kazan', 1911, 'kazan-tower'), 4);
+  assert.equal(count('kazan', 2026, 'kazan-tower'), 2);
+  assert.equal(count('kazan', 2026, 'kazan-gate'), 1);
+  assert.equal(count('kazan', 2026, 'kazan-arch'), 1);
+  assert.equal(count('vlasParish', 1833), 0);
+  assert.equal(count('vlasParish', 1835, 'round-turret'), 4);
+  assert.equal(count('vlasParish', 1932, 'round-turret'), 4);
+  assert.equal(count('vlasParish', 1933), 0);
 });

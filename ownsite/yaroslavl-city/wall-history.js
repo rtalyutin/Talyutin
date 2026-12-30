@@ -1,3 +1,5 @@
+import { endOfBishopWall, greenGate, nicholasGate, precincts } from './wall-precincts.js';
+
 // Coordinates are metres east and north in the Y3D1 frame. Closed paths run clockwise.
 // Public slots belong to the paired 312-date edition, not to the Python film.
 export const profileHash = '9a98b2405d1f0ae00c15868abc13b2a4bbf764225fa852f311cbdd09d7fc84f8';
@@ -97,6 +99,42 @@ const ramp =
 const cloister =
   'Каменная ограда возводилась в 1550–1580 годах и усиливалась в XVII веке. Очерёдность отдельных прясел и их высота условны.';
 export const wallSources = {
+  trefoleva: [
+    'Предмет охраны · Южная стена с воротами',
+    'https://ru-monuments.toolforge.org/get_info.php?id=761811357560055',
+  ],
+  pokrovPhoto: [
+    'Восточная стена у Покровской церкви · фотография',
+    'https://commons.wikimedia.org/wiki/File:Восточная_стена_с_воротами_у_Покровской_церкви_Казанского_монастыря.jpg',
+  ],
+  inventory: [
+    'Описание города Ярославля начала XVIII века · с. 50',
+    'https://books.google.com/books?id=eAwFAAAAYAAJ&pg=RA2-PA50',
+  ],
+  townStudy: [
+    'Э. Д. Добровольская, Б. В. Гнедовский · Ярославль. Тутаев',
+    'https://coollib.com/b/257622-ella-dmitrievna-dobrovolskaya-yaroslavl-tutaev/read',
+  ],
+  bishops: [
+    'И. В. Иванова · Митрополичьи палаты',
+    'https://yarwiki.ru/article/2076/mitropolichi-palaty-v-yaroslavle',
+  ],
+  novikov: [
+    'С. Е. Новиков · Реконструкция Власьевских ворот',
+    'https://www.yarwiki.ru/uploaded/f/d/fddc796ca1e14f6dc8d7652f2e7ca551-1000.jpg',
+  ],
+  parishPhoto: [
+    'Ограда Власьевской церкви · историческая фотография',
+    'https://yarwiki.ru/uploaded/7/d/7dca9b0abf8160e843f7c659e0370d6e-1000.jpg',
+  ],
+  kazanWalls: [
+    'А. В. Григорьев, А. И. Шемякин · Казанский женский монастырь',
+    'https://yarwiki.ru/article/132/monastyr-kazanskij-zhenskij-v-yaroslavle',
+  ],
+  kazanRegister: [
+    'Казанский монастырь · перечень объектов культурного наследия',
+    'https://ru-monuments.toolforge.org/get_info.php?id=761821357560005',
+  ],
   view1731: [
     'А. Ростовцев · Панорама Ярославля, 1731',
     'https://commons.wikimedia.org/wiki/File:Yaroslavl,_1731.jpg',
@@ -111,6 +149,18 @@ export const wallSources = {
   ],
 };
 export const constructions = {
+  'kazan-arch': 'Арочный въезд с калиткой',
+  'kazan-gate': 'Прямоугольный въезд в монастырской стене',
+  'kazan-wall': 'Каменная ограда с арочными нишами',
+  'kazan-tower': 'Двухэтажная угловая башня монастыря',
+  estate: 'Каменная ограда с проёмами под двускатной кровлей',
+  'estate-gate': 'Каменные въездные ворота с аркой',
+  leonty: 'Одноглавая домовая церковь',
+  enclosure: 'Каменная монастырская ограда',
+  parish: 'Каменная ограда с решёткой',
+  'parish-gate': 'Каменные арочные ворота',
+  ravine: 'Короткая городская стена с неизвестным материалом',
+  'round-turret': 'Угловая башенка ограды',
   early: 'Деревянные клети с засыпкой и частоколом',
   logs: 'Рубленая стена с боевым ходом',
   timber: 'Деревянная ограда',
@@ -174,6 +224,8 @@ export function wallHistory(profiles, edition) {
   const years = edition.calendar;
   verify(
     edition.assets['profiles.bin'] === profileHash &&
+      profiles.objects.length === edition.count + 1 &&
+      edition.city.count === edition.count &&
       years.length === 312 &&
       years[0] === 1010 &&
       years.at(-1) === 2026,
@@ -187,7 +239,8 @@ export function wallHistory(profiles, edition) {
     const row = objects[id];
     verify(
       row?.[0] === model &&
-        row[6] === (line === spas ? 'cloister' : 'defence') &&
+        row[6] ===
+          (line === spas ? 'cloister' : placement?.site && line !== outer ? 'precinct' : 'defence') &&
         !records.has(id) &&
         !profiles.gaps[id],
       id
@@ -435,13 +488,16 @@ export function wallHistory(profiles, edition) {
     tower(
       id,
       outer,
-      town,
-      i,
-      [...land, 'view1731'],
-      conjecture + ' ' + after,
+      gate ? [greenGate] : town,
+      gate ? 0 : i,
+      gate ? [...land, 'inventory'] : [...land, 'view1731'],
+      gate
+        ? 'Зелейные ворота привязаны к знаку № 42 на плане XVIII века. В описи они названы Зеленными. Положение проезда и размеры условны.'
+        : conjecture + ' ' + after,
       towerPhases(start, end, gate),
       gate ? 'Подзеленские ворота' : 'Башня у Которосли',
-      'angle_tower'
+      'angle_tower',
+      gate ? 0 : undefined
     );
   for (const id of [14548, 41739, 41740, 41741, 41742, 41743])
     add(
@@ -462,13 +518,16 @@ export function wallHistory(profiles, edition) {
     tower(
       id,
       fort,
-      kremlin,
-      i,
-      [...inner, 'view1731'],
-      'На Которосли различимы три башни. Даты работ и положение на бровке условны. ' + after,
+      gate ? [nicholasGate] : kremlin,
+      gate ? 0 : i,
+      gate ? [...inner, 'inventory', 'plan18'] : [...inner, 'view1731'],
+      gate
+        ? 'Положение предложено по длине прясла от Зелейных ворот. В описи начала XVIII века между воротами указано двадцать саженей стены. Направление и ширина проезда условны.'
+        : 'На Которосли различимы три башни. Даты работ и положение на бровке условны. ' + after,
       towerPhases(start, end, gate),
       gate ? 'Никольские ворота' : 'Береговая башня',
-      gate ? 'gate' : 'tower'
+      gate ? 'gate' : 'tower',
+      gate ? 0 : undefined
     );
   }
   // The two enclosures have different subdivisions. Switch whole faces,
@@ -565,7 +624,95 @@ export function wallHistory(profiles, edition) {
   }
   for (const [id, row] of objects.entries())
     if (row && ['defence', 'cloister'].includes(row[6]) && row[0] !== 'court') verify(records.has(id), id);
-  return { records, spans, byRow, index: { ...profiles, objects } };
+  // New rows follow the immutable Y3D1 catalogue. Never borrow a retired
+  // public number, including one whose geometry is currently hidden.
+  const stops = [];
+  for (const { site, line, name, note, refs, camera, parts } of precincts) {
+    const first = objects.length;
+    const origin = line === outer ? 'defence' : 'precinct';
+    for (const part of parts) {
+      const { kind, start, end, scale = 1 } = part;
+      const append = (point, placement) => {
+        const id = objects.length;
+        const model = kind === 'leonty' ? 'leonty' : placement.span ? 'curtain' : 'angle_tower';
+        objects.push([model, start, end, 0, 0, 0, origin, '', '', ...point]);
+        add(
+          id,
+          model,
+          line,
+          part.name ?? name,
+          refs,
+          part.note ?? note,
+          [phase(start, end, kind, '', scale)],
+          { site, camera: part.camera ?? camera, ...placement }
+        );
+        return id;
+      };
+      for (const [a, b, count, left = 0, right = 0] of part.runs ?? []) {
+        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        verify(
+          Number.isInteger(count) &&
+            count > 0 &&
+            length / count > Math.max(left, right) &&
+            length > left + right,
+          site
+        );
+        const span = {
+          id: site + '-' + objects.length,
+          a,
+          b,
+          line,
+          length,
+          yaw: direction(a, b) + Math.PI,
+          ids: [],
+        };
+        spans.set(span.id, span);
+        for (let j = 0; j < count; j++) {
+          const point = mix(a, b, (j + 0.5) / count);
+          span.ids.push(append(point, { span, j, count, left, right }));
+        }
+      }
+      for (const point of part.points ?? []) append(point, { point, yaw: part.yaw ?? 0 });
+    }
+    const ids = Array.from({ length: objects.length - first }, (_, i) => first + i);
+    stops.push({ site, refs, ids });
+  }
+  // These two board panels of the later garden cut across the east wall.
+  for (const id of [44079, 44080]) {
+    const row = objects[id];
+    verify(row[0] === 'yard-boards' && row[6] === 'green-regular' && row[1] === 1778, id);
+    const start = endOfBishopWall;
+    const first = years.findIndex((y) => y >= start);
+    const next = row.slice();
+    next[1] = start;
+    next[3] = first;
+    next[5] = Math.max(first, row[5]);
+    objects[id] = next;
+  }
+  // A tree can clear the footprint at ground level and still grow through
+  // a roof or vault. Retain the imported scatter outside the conflicting phase.
+  const gaps = { ...profiles.gaps };
+  for (const [id, model, start, end] of [
+    [34628, 'tilia', 1663, 1810],
+    [41350, 'tilia', 1663, 1810],
+    [2657, 'alder', 1665, 1780],
+    [9556, 'birch', 1663, 1810],
+    [9100, 'birch', 1665, 1788],
+    [9898, 'birch', 1700, 1778],
+    [40305, 'tilia', 1690, 1809],
+    [34831, 'tilia', 1659, 1823],
+  ]) {
+    verify(objects[id][0] === model && objects[id][6] === 'grove' && !gaps[id], id);
+    gaps[id] = [start, end];
+  }
+  return {
+    records,
+    spans,
+    byRow,
+    stops,
+    derivedCount: objects.length - profiles.objects.length,
+    index: { ...profiles, objects, gaps },
+  };
 }
 
 export function wallsReading(year) {
@@ -576,10 +723,36 @@ export function wallsReading(year) {
   if (year < 1658)
     return 'Рубленые стены посада опираются на вал. Ограда монастыря постепенно становится каменной. Прясло между Угличской и Михайловской башнями защищает также Земляной город.';
   if (year < 1711)
-    return 'После пожара 1658 года на валу постепенно появляются каменные башни. Укрепления Рубленого города остаются незавершёнными. Сведения о восстановлении деревянных стен расходятся.';
-  if (year < 1768)
-    return 'В 1711 году сгорели деревянные верхи и мосты. На панораме 1731 года у Волги видно открытое пространство. Восстановление сплошной стены источники не подтверждают. Даты разборки отдельных башен приблизительны.';
-  if (year < 1823)
-    return 'Новые улицы ориентированы на ворота. План 1778 года вводили постепенно. Вал и ров сохранялись у отдельных башен и после начала перепланировки.';
-  return 'Городской вал исчез. Найдите Власьевскую и Волжскую башни, затем сравните их с сохранившейся оградой Спасского монастыря. Южную стену у Которосли понизили в начале XIX века.';
+    return (
+      'После пожара 1658 года на валу постепенно появляются каменные башни.' +
+      (year >= 1660
+        ? ' Короткие стены по сторонам Власьевских ворот показаны по реконструкции С. Е. Новикова. Их материал и длина неизвестны.'
+        : '') +
+      (year >= 1690 ? ' Каменная ограда окружает двор митрополита у Успенского собора.' : '') +
+      (year >= 1700
+        ? ' У Которосли показаны двадцать саженей стены, упомянутые в описи начала XVIII века.'
+        : '')
+    );
+  if (year < 1778)
+    return (
+      'После пожара 1711 года башни лишились деревянных верхов. У Волги оставлен открытый вал. В описи начала века указаны двадцать саженей стены у Которосли, около 43 м. Материал и срок её сохранности неизвестны. Каменная ограда у палат окружала только двор митрополита.' +
+      (year >= 1766 ? ' В 1766 году каменной стеной обнесли Казанский монастырь.' : '')
+    );
+  const bank =
+    year < 1823
+      ? 'По мере перепланировки города вал и ров постепенно исчезают.'
+      : 'Власьевская и Волжская башни остались после срытия городского вала. Южную стену Спасского монастыря понизили в начале XIX века.';
+  const kazan =
+    year < 1818
+      ? ' Контур первой каменной ограды Казанского монастыря условен.'
+      : year < 1918
+        ? ' В 1818 году Казанский монастырь получил новую стену с четырьмя башнями и тремя воротами.'
+        : ' На Первомайской и Трефолева сохранились участки стен Казанского монастыря. Срок утраты других участков точно не установлен.';
+  return (
+    bank +
+    kazan +
+    (year >= 1834 && year < 1933
+      ? ' У Власьевской церкви видны четыре круглые башенки и решётка на каменном цоколе.'
+      : '')
+  );
 }

@@ -328,11 +328,11 @@ function reserveRing(page, ring, height) {
   }
 }
 
-function maskBuildings({ meta, forms }, epoch, year, place, atlas, lights) {
+function maskBuildings({ meta, forms, count = meta.count }, epoch, year, place, atlas, lights) {
   const p = epoch.positions,
     cache = new Map();
   if (!atlas.pages.length) return;
-  for (let id = 1; id <= meta.count; id++) {
+  for (let id = 1; id <= count; id++) {
     const i = id * 16;
     if (year < p[i + 11] || year >= p[i + 15] || (epoch.summer && epoch.forest?.omitted.has(id))) continue;
     const x = p[i],

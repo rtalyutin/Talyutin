@@ -1,3 +1,5 @@
+import { leontyChurch } from './wall-chapel.js';
+
 // Nominal dimensions of the reconstruction modules, in metres. The caller fits
 // each bay to the dated plan. X follows the wall, -Y faces out and Z is up.
 const footing = -1.6;
@@ -22,7 +24,11 @@ const render = paint(0xc9beaa, 3);
 const plinth = paint(0xb7ae9c, 3);
 const copper = paint(0x415e54, 2);
 const tin = paint(0x656e6e, 9);
+const iron = paint(0x434644, 9);
 const recess = paint(0x30271f, 0);
+const roofBoards = [0x877460, 0x806d59, 0x7d6956, 0x897561, 0x806d59, 0x82705e, 0x7c6958].map((c) =>
+  paint(c, 2)
+);
 
 class Mesh {
   vertices = [];
@@ -265,6 +271,420 @@ function stoneWall(m, coarse, low) {
   }
 }
 
+// One closed roof with long boards running down both slopes. Keep the fascia,
+// ridge and supports inside the bay, even when it is stretched along a curve.
+function boardRoof(m, coarse, half, eave, ridge) {
+  if (coarse) {
+    m.gable(shingle, 0, half, eave, ridge);
+    return;
+  }
+  const section = (x) => [
+    [x, -half, eave],
+    [x, half, eave],
+    [x, half, eave + 0.1],
+    [x, 0, ridge - 0.06],
+    [x, -half, eave + 0.1],
+  ];
+  const a = section(-4),
+    b = section(4);
+  m.face(shake, a.slice().reverse());
+  m.face(shake, b);
+  m.face(oak, [a[0], a[1], b[1], b[0]]);
+  m.face(beam, [a[1], a[2], b[2], b[1]]);
+  m.face(beam, [a[4], a[0], b[0], b[4]]);
+  let left = a;
+  for (let i = 0; i < 24; i++) {
+    const right = section((i + 1) / 3 - 4);
+    for (const j of [2, 3]) {
+      m.face(roofBoards[(i + 2 * j) % roofBoards.length], [left[j], left[j + 1], right[j + 1], right[j]]);
+    }
+    left = right;
+  }
+  m.gable(shake, 0, 0.16, ridge - 0.18, ridge);
+}
+
+function estateWall(m, coarse) {
+  const half = 0.58,
+    sill = 3.06,
+    head = 3.99,
+    eave = 4.46;
+  m.box(lime, -4, 4, -half, half, coarse ? footing : 0.45, coarse ? sill : 2.92);
+  m.box(lime, -4, 4, -half, half, head, coarse ? eave : 4.12);
+  // Both levels retain actual openings. Only the vertical faces of the piers
+  // are visible between the continuous sill and the underside of the lintel.
+  const pier = (x, X) => {
+    const ring = (z) => [
+      [x, -half, z],
+      [X, -half, z],
+      [X, half, z],
+      [x, half, z],
+    ];
+    m.sides(lime, ring(sill), ring(head));
+  };
+  let left = -4;
+  for (const x of [-8 / 3, 0, 8 / 3]) {
+    pier(left, x - 0.36);
+    left = x + 0.36;
+    if (coarse) continue;
+    for (const sign of sides) {
+      const shoulder = (y) => {
+        const corner = x + sign * 0.36;
+        const points = [
+          [corner, y, head - 0.22],
+          [corner, y, head],
+          [x + sign * 0.14, y, head],
+        ];
+        return sign < 0 ? points : points.reverse();
+      };
+      m.solid(lime, shoulder(-half), shoulder(half));
+      const u = x + sign * 0.46;
+      m.box(trim, u - 0.08, u + 0.08, -0.64, 0.64, sill, head + 0.06);
+    }
+  }
+  pier(left, 4);
+  if (!coarse) {
+    m.box(plinth, -4, 4, -0.65, 0.65, footing, 0.34);
+    m.box(render, -4, 4, -0.69, 0.69, 0.34, 0.45);
+    m.box(trim, -4, 4, -0.69, 0.69, 2.92, sill);
+    m.box(render, -4, 4, -0.63, 0.63, 4.12, 4.23);
+    m.box(trim, -4, 4, -0.73, 0.73, 4.23, eave);
+    for (let x = -3; x <= 3; x += 2) m.box(oak, x - 0.08, x + 0.08, -0.93, 0.93, 4.29, eave);
+  }
+  boardRoof(m, coarse, 1, eave, 5.2);
+}
+
+function enclosure(m, coarse) {
+  m.box(lime, -4, 4, -0.28, 0.28, coarse ? 0.31 : 0.39, coarse ? 2.24 : 2.11);
+  m.box(plinth, -4, 4, -0.36, 0.36, footing, 0.31);
+  for (const x of [-2, 2]) {
+    m.box(trim, x - 0.22, x + 0.22, -0.41, 0.41, -0.4, 2.24);
+    if (!coarse) {
+      m.box(render, x - 0.28, x + 0.28, -0.47, 0.47, -0.44, 0.39);
+      m.box(trim, x - 0.3, x + 0.3, -0.48, 0.48, 2.02, 2.24);
+    }
+  }
+  if (!coarse) {
+    m.box(render, -4, 4, -0.34, 0.34, 2.11, 2.24);
+    m.box(trim, -4, 4, -0.39, 0.39, 0.31, 0.39);
+  }
+  m.box(trim, -4, 4, -0.5, 0.5, 2.24, 2.39);
+  m.gable(tin, 0, 0.6, 2.39, 2.6);
+}
+
+// Square piers at a four metre pitch, a high rendered base and open ironwork.
+// The centre-to-centre spacing continues across the joints between bays.
+function parishFence(m, coarse) {
+  m.box(render, -4, 4, -0.23, 0.23, footing, coarse ? 0.97 : 0.83);
+  for (const x of [-2, 2]) {
+    if (coarse) {
+      m.box(lime, x - 0.36, x + 0.36, -0.44, 0.44, 0.97, 2.6, tin);
+      continue;
+    }
+    m.box(trim, x - 0.36, x + 0.36, -0.36, 0.36, 0.94, 1.12);
+    m.box(lime, x - 0.28, x + 0.28, -0.28, 0.28, 1.12, 2.27);
+    m.box(render, x - 0.33, x + 0.33, -0.33, 0.33, 2.27, 2.36);
+    m.box(trim, x - 0.4, x + 0.4, -0.4, 0.4, 2.36, 2.49);
+    const r = 0.44;
+    m.solid(
+      tin,
+      [
+        [x - r, -r, 2.49],
+        [x + r, -r, 2.49],
+        [x + r, r, 2.49],
+        [x - r, r, 2.49],
+      ],
+      [[x, 0, 2.6]]
+    );
+  }
+  m.box(iron, -4, 4, -0.045, 0.045, 2.12, 2.19);
+  if (coarse) {
+    // At distance a two-sided upright represents a group of narrow bars.
+    for (const x of [-3.375, -0.625, 0.625, 3.375]) {
+      const slat = [
+        [x - 0.045, 0, 0.97],
+        [x + 0.045, 0, 0.97],
+        [x + 0.045, 0, 2.29],
+        [x - 0.045, 0, 2.29],
+      ];
+      m.face(iron, slat);
+      m.face(iron, slat.reverse());
+    }
+    return;
+  }
+  m.box(plinth, -4, 4, -0.29, 0.29, 0.83, 0.97);
+  m.box(iron, -4, 4, -0.04, 0.04, 1.13, 1.19);
+  m.box(iron, -4, 4, -0.04, 0.04, 1.76, 1.8);
+  for (let i = 0; i < 32; i++) {
+    const x = (i + 0.5) / 4 - 4;
+    if (Math.abs(Math.abs(x) - 2) < 0.3) continue;
+    const shaft = (z) => [
+      [x - 0.025, 0, z],
+      [x, -0.025, z],
+      [x + 0.025, 0, z],
+      [x, 0.025, z],
+    ];
+    const top = shaft(2.28);
+    m.sides(iron, shaft(0.97), top);
+    m.sides(iron, top, [[x, 0, 2.39]]);
+  }
+  // Diamonds in the top rail are open in the centre.
+  const bar = (x, z) => [
+    [x, -0.017, z - 0.018],
+    [x, 0.017, z - 0.018],
+    [x, 0.017, z + 0.018],
+    [x, -0.017, z + 0.018],
+  ];
+  for (const x of [-3.5, -0.5, 0.5, 3.5]) {
+    for (const z of [1.78, 2.15]) {
+      m.sides(iron, bar(x - 0.375, 1.96), bar(x, z));
+      m.sides(iron, bar(x, z), bar(x + 0.375, 1.96));
+    }
+  }
+}
+
+// Keep the full four metre passage through plinths, pilasters and imposts.
+// The vault, moulded archivolt and flashing follow the same spring line.
+function parishGate(m, coarse) {
+  for (const sign of sides) {
+    const pier = (color, start, end, half, z, top) =>
+      m.box(color, sign < 0 ? -end : start, sign < 0 ? -start : end, -half, half, z, top);
+    if (coarse) {
+      pier(lime, 2, 4, 0.9, footing, 4.6);
+      continue;
+    }
+    pier(plinth, 2, 4, 0.81, footing, 0.69);
+    pier(lime, 2, 4, 0.57, 0.69, 4.12);
+    for (const x of [2.4, 3.6]) {
+      pier(trim, x - 0.24, x + 0.24, 0.78, 0.69, 0.94);
+      pier(trim, x - 0.18, x + 0.18, 0.71, 0.94, 3.9);
+      pier(render, x - 0.25, x + 0.25, 0.78, 3.9, 4.12);
+    }
+    pier(trim, 2, 4, 0.82, 4.12, 4.36);
+    pier(render, 2, 4, 0.85, 4.36, 4.43);
+    pier(trim, 2, 4, 0.9, 4.43, 4.6);
+    pier(lime, 2.94, 3.89, 0.56, 4.6, 4.88);
+    pier(tin, 2.96, 3.94, 0.65, 4.88, 4.98);
+  }
+  const arch = (color, inner, outer, half) => {
+    const steps = coarse ? 4 : 16;
+    const section = (i) => {
+      const angle = (i * Math.PI) / steps;
+      const point = (r, y) => [-r * Math.cos(angle), y, 4.6 + r * Math.sin(angle)];
+      return [point(inner, -half), point(inner, half), point(outer, half), point(outer, -half)];
+    };
+    for (let i = 0; i < steps; i++) m.sides(color, section(i), section(i + 1));
+  };
+  if (coarse) arch(lime, 2, 3, 0.73);
+  else {
+    arch(trim, 2, 2.21, 0.72);
+    arch(lime, 2.21, 2.74, 0.58);
+    arch(trim, 2.74, 2.91, 0.71);
+    arch(tin, 2.91, 3, 0.8);
+  }
+}
+
+// The street face of the Kazan enclosure retains the brick relief beneath a
+// light wash. The two blind axes differ from both types of working entrance.
+const washed = paint(0xede4d1, 8);
+const inset = paint(0xd0c3ac, 8);
+const socle = paint(0xb39988, 8);
+
+function kazanArch(m, coarse, x, r, spring, half, top, blind) {
+  const steps = coarse ? 3 : 12;
+  const arc = (i, radius, y) => {
+    const a = (i * Math.PI) / steps;
+    return [x - radius * Math.cos(a), y, spring + radius * Math.sin(a)];
+  };
+  for (let i = 0; i < steps; i++) {
+    const left = arc(i, r, -half),
+      right = arc(i + 1, r, -half);
+    const face = (a, b) => [a, b, [b[0], b[1], top], [a[0], a[1], top]];
+    const back = blind ? -0.48 : half;
+    const c = arc(i, r, back),
+      d = arc(i + 1, r, back);
+    m.face(washed, face(left, right));
+    if (!blind) m.face(washed, face(c, d).reverse());
+    m.face(inset, [left, c, d, right]);
+    if (!coarse) {
+      const rim = (y) => [arc(i, r, y), arc(i, r + 0.31, y), arc(i + 1, r + 0.31, y), arc(i + 1, r, y)];
+      m.solid(i % 2 ? lime : trim, rim(-half - 0.09), rim(-half));
+    }
+  }
+}
+
+function kazanWall(m, coarse, kind) {
+  const arch = kind === 'kazan-arch',
+    solid = kind === 'kazan-wall';
+  const eave = 5.39,
+    top = arch && coarse ? eave : 4.96;
+  const piers = arch
+    ? [
+        [-4, -3.15],
+        [0.45, 2],
+        [3.3, 4],
+      ]
+    : solid
+      ? [[-4, 4]]
+      : [
+          [-4, -2.65],
+          [2.65, 4],
+        ];
+  for (const [a, b] of piers) {
+    if (arch && coarse) {
+      // The gable closes the upper face and the lower face is buried.
+      const ring = (z) => [
+        [a, -0.55, z],
+        [b, -0.55, z],
+        [b, 0.55, z],
+        [a, 0.55, z],
+      ];
+      m.sides(washed, ring(footing), ring(top));
+      continue;
+    }
+    if (!coarse || solid) m.box(socle, a, b, -0.68, 0.68, footing, 0.95);
+    const half = solid ? 0.48 : 0.55;
+    m.box(
+      solid && !coarse ? inset : washed,
+      a,
+      b,
+      -half,
+      half,
+      coarse && !solid ? footing : 0.95,
+      solid || arch ? top : 4.6
+    );
+  }
+  if (arch) {
+    kazanArch(m, coarse, -1.35, 1.8, 2.77, 0.55, top, false);
+    kazanArch(m, coarse, 2.65, 0.65, 1.99, 0.55, top, false);
+  } else if (solid) {
+    for (const x of [-2, 2]) {
+      if (coarse) {
+        const panel = [
+          [x - 1.42, -0.49, 0.95],
+          [x + 1.42, -0.49, 0.95],
+          [x + 1.42, -0.49, 2.72],
+          [x + 1, -0.49, 3.71],
+          [x, -0.49, 4.14],
+          [x - 1, -0.49, 3.71],
+          [x - 1.42, -0.49, 2.72],
+        ];
+        m.face(render, panel);
+        continue;
+      }
+      kazanArch(m, false, x, 1.42, 2.72, 0.61, top, true);
+      const roundel = Array.from({ length: 12 }, (_, i) => [
+        x + 0.24 * Math.cos((i * Math.PI) / 6),
+        -0.49,
+        3.52 + 0.24 * Math.sin((i * Math.PI) / 6),
+      ]);
+      m.face(socle, roundel);
+    }
+    if (!coarse)
+      for (const [a, b] of [
+        [-4, -3.42],
+        [-0.58, 0.58],
+        [3.42, 4],
+      ]) {
+        m.box(washed, a, b, -0.61, -0.48, 0.95, top);
+        for (let k = 0; k < 8; k++) m.box(lime, a, b, -0.69, -0.61, 0.97 + k * 0.49, 1.4 + k * 0.49);
+      }
+  } else m.box(washed, -4, 4, -0.55, 0.55, 4.6, top);
+  if (top < eave) m.box(lime, -4, 4, -0.71, 0.71, top, eave);
+  if (!coarse) m.box(trim, -4, 4, -0.78, 0.78, 5.25, 5.36);
+  m.gable(tin, 0, 0.9, eave, 5.7);
+}
+
+function kazanTower(m, coarse) {
+  const rim = (r, z) => {
+    const d = r - 0.42;
+    return [
+      [-d, -r, z],
+      [d, -r, z],
+      [r, -d, z],
+      [r, d, z],
+      [d, r, z],
+      [-d, r, z],
+      [-r, d, z],
+      [-r, -d, z],
+    ];
+  };
+  m.solid(plinth, rim(2.6, footing), rim(2.6, 0.93));
+  m.solid(washed, rim(2.5, 0.93), rim(2.5, 9.21));
+  m.solid(trim, rim(2.67, 9.21), rim(2.67, 9.67));
+  m.solid(tin, rim(2.9, 9.67), rim(0.7, 10.7));
+  if (!coarse) {
+    m.solid(render, rim(2.57, 4.84), rim(2.57, 5.03));
+    m.solid(lime, rim(2.62, 8.97), rim(2.62, 9.2));
+  }
+  for (const x of [-1.22, 0, 1.22]) {
+    facades(m, inset, x, 0.44, 2.49, 0.04, 1.65, 4.22);
+    facades(m, inset, x, 0.46, 2.49, 0.04, 5.92, 7.88);
+    if (!coarse) {
+      facades(m, render, x, 0.4, 2.49, 0.05, 7.86, 8.15);
+      facades(m, render, x, 0.27, 2.49, 0.05, 8.15, 8.29);
+      facades(m, trim, x, 0.48, 2.5, 0.11, 5.82, 5.96);
+    }
+  }
+}
+
+// The fabric along the ravine is unresolved. Use unpatterned surfaces and
+// a supported weather cover without firing apertures or a particular bond.
+function ravineWall(m, coarse) {
+  const base = paint(0x877963, 0),
+    body = paint(0xb4a58c, 0);
+  m.box(body, -4, 4, -0.72, 0.72, 0.43, 3.76);
+  m.box(base, -4, 4, -0.81, 0.81, footing, 0.43);
+  m.box(oak, -4, 4, -0.85, 0.85, 3.76, coarse ? 3.96 : 3.83);
+  if (!coarse) {
+    for (const x of [-3, -1, 1, 3]) m.box(beam, x - 0.1, x + 0.1, -1.11, 1.11, 3.67, 3.96);
+    m.box(beam, -4, 4, -0.9, 0.9, 3.83, 3.96);
+  }
+  boardRoof(m, coarse, 1.2, 3.96, 4.6);
+}
+
+// A slender ornamental corner turret. Revolve a continuous profile so the
+// mouldings, flared skirt and ball finial share rims without internal caps.
+function roundTurret(m, coarse) {
+  const count = coarse ? 8 : 16;
+  const ring = (r, z) =>
+    Array.from({ length: count }, (_, i) => {
+      const angle = (2 * Math.PI * i) / count;
+      return [r * Math.cos(angle), r * Math.sin(angle), z];
+    });
+  let previous = ring(1.15, footing);
+  m.face(plinth, previous.slice().reverse());
+  const band = (color, radius, z) => {
+    const next = radius ? ring(radius, z) : [[0, 0, z]];
+    m.sides(color, previous, next);
+    previous = next;
+  };
+  band(plinth, 1.15, 0.38);
+  band(trim, 1.05, 0.51);
+  if (!coarse) {
+    band(lime, 1.05, 2.48);
+    band(trim, 1.12, 2.52);
+    band(trim, 1.12, 2.63);
+    band(render, 1.05, 2.68);
+  }
+  band(lime, 1.05, 3.27);
+  if (!coarse) {
+    band(trim, 1.13, 3.34);
+    band(render, 1.13, 3.45);
+  }
+  band(trim, 1.24, 3.55);
+  band(trim, 1.24, 3.69);
+  band(tin, 1.4, 3.72);
+  if (!coarse) band(copper, 1.4, 3.8);
+  band(copper, 0.91, 4.01);
+  band(copper, 0.16, 5.03);
+  if (!coarse) {
+    band(tin, 0.1, 5.17);
+    band(tin, 0.18, 5.31);
+    band(tin, 0.12, 5.44);
+  }
+  band(tin, 0, 5.5);
+}
+
 // A square tower has identical defensive galleries on all four elevations.
 // The lower gate piers, by contrast, must never bridge the road along Y.
 function facades(m, color, x, halfWidth, depth, projection, z, top) {
@@ -379,6 +799,33 @@ function stoneTower(m, coarse, tall, gate) {
   } else m.hip(tin, 4.5, 9.91, 0, 11);
 }
 
+// A shallow vaulted portal in the bishop's enclosure. The arch leaves
+// room for the incoming garden path even after fitting the opening to the plot.
+function estateGate(m, coarse) {
+  for (const [a, b] of [
+    [-4, -2.36],
+    [2.36, 4],
+  ]) {
+    m.box(lime, a, b, -1.03, 1.03, footing, 3.15);
+    if (!coarse) {
+      m.box(plinth, a, b, -1.12, 1.12, -0.2, 0.53);
+      m.box(trim, a, b, -1.17, 1.17, 2.95, 3.17);
+    }
+  }
+  const n = coarse ? 6 : 14;
+  for (let i = 0; i < n; i++) {
+    const section = (y) => {
+      const arch = (k) => [-2.36 * Math.cos((Math.PI * k) / n), y, 3.15 + 1.55 * Math.sin((Math.PI * k) / n)];
+      const a = arch(i),
+        b = arch(i + 1);
+      return [a, [a[0], y, 5.1], [b[0], y, 5.1], b];
+    };
+    m.solid(lime, section(-1.03), section(1.03));
+  }
+  m.box(trim, -4, 4, -1.2, 1.2, 5.07, 5.29);
+  m.gable(shake, 0, 1.39, 5.29, 6.12);
+}
+
 export function wallModel(kind, coarse = false) {
   const m = new Mesh();
   switch (kind) {
@@ -397,6 +844,38 @@ export function wallModel(kind, coarse = false) {
     case 'masonry':
     case 'low-masonry':
       stoneWall(m, coarse, kind === 'low-masonry');
+      break;
+    case 'leonty':
+      leontyChurch(m, coarse, { lime, trim, render, plinth, oak, recess, copper, tin });
+      break;
+    case 'estate-gate':
+      estateGate(m, coarse);
+      break;
+    case 'estate':
+      estateWall(m, coarse);
+      break;
+    case 'enclosure':
+      enclosure(m, coarse);
+      break;
+    case 'parish':
+      parishFence(m, coarse);
+      break;
+    case 'parish-gate':
+      parishGate(m, coarse);
+      break;
+    case 'kazan-wall':
+    case 'kazan-gate':
+    case 'kazan-arch':
+      kazanWall(m, coarse, kind);
+      break;
+    case 'kazan-tower':
+      kazanTower(m, coarse);
+      break;
+    case 'ravine':
+      ravineWall(m, coarse);
+      break;
+    case 'round-turret':
+      roundTurret(m, coarse);
       break;
     case 'watch':
     case 'gate':
