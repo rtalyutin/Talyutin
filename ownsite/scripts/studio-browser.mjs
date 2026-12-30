@@ -253,7 +253,7 @@ test('Yaroslavl keeps a direct walk link in the top bar on desktop and mobile', 
 test('Andropova 25/9 opens the two historic cards, a dated walk and one modern survey', async (t) => {
   const { page, requests } = await citySession(t, {
     viewport: { width: 900, height: 600 },
-    deviceScaleFactor: 0.65,
+    deviceScaleFactor: 0.5,
   });
   page.setDefaultTimeout(60000);
   await page.goto(origin + '/yaroslavl#object=16407&year=1911');
@@ -281,6 +281,13 @@ test('Andropova 25/9 opens the two historic cards, a dated walk and one modern s
   assert.equal(await page.locator('.perks-tile').count(), 0);
   await phase(2026);
   assert.match(await page.innerText('.perks-tile strong'), /АРТУРЪ ПЕРКСЪ/);
+  await page.click('#locate');
+  await page.fill('#search', 'Андропова 25/9');
+  const modern = '#rows [data-row="16407"]';
+  assert.match(await page.textContent(modern + ' small'), /перестройка около 1955 года/);
+  assert.match(await page.textContent('#rows [data-row="18958"] small'), /угол с Максимова.*XIX век/);
+  await page.click(modern);
+  await page.waitForSelector(ready);
   await phase(1911);
   assert.equal(await page.locator('.perks-tile').count(), 0);
   assert(!requests.some(({ url }) => url.includes('andropova.json.gz')));
@@ -908,7 +915,9 @@ for (const mobile of [false, true]) {
 }
 
 test('Yaroslavl keeps shared camera comparison and model links in 3D', async (t) => {
-  const { page, requests } = await citySession(t);
+  // Render both sides of the curtain and the separate model in software.
+  // Keep the 1440 × 900 layout and the same interaction deadlines.
+  const { page, requests } = await citySession(t, { deviceScaleFactor: 0.5 });
   page.setDefaultTimeout(40000);
   await page.goto(origin + '/yaroslavl#compare=1911,1962&view=curtain');
   const scene = page.locator('#city-map');

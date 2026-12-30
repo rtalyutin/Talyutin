@@ -1713,7 +1713,11 @@ void main(){
     const phase = localSteps(id) || walls.sites.has(id) ? localView(id, at) : undefined;
     const parcel = parcelNote(p[0], years[at]);
     const title = phase?.title ?? parcel?.title ?? (study === sobinovaPortrait ? sobinovaTitle : study === plazaPortrait ? plazaTitle : label(p));
-    const period = wartimePeriod(id) ?? yearsOf(p);
+    // These two rows outlive individual buildings. In particular, the
+    // merged house must never inherit the shop's 1905 display date.
+    const period = isParcel(id)
+      ? phase?.duration ?? 'Участок будущей булочной'
+      : wartimePeriod(id) ?? yearsOf(p);
     const row = card(phase || walls.records.has(id) || wartimeRow(id) ? '' : p[0], title, parcel ? `Лето 1911 года · № ${id}` : `${period} · № ${id}`, id);
     row.dataset.row = String(id);
     row.onclick = () => void openStory(id, at, true);
