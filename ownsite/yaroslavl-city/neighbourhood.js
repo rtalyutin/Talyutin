@@ -1,3 +1,4 @@
+import { spasskyDetails } from './spassky-details.js';
 import { rootHeight } from './grass.js';
 import { species } from './tree-model.js';
 import { activeIn } from '../yaroslavl-walk/src/strelka/plan.ts';
@@ -193,9 +194,10 @@ export function setOut(world, year, positions, surface, place) {
 // by the pick buffer for ground. Never alias it to an unrelated public id.
 export function sceneryFor(year, level) {
   const pieces = [...streetScenery(year, level), ...gardenFurniture(year, level), ...stadium(year, level)];
-  if (!pieces.length) return;
   const barriers = [];
   const parts = [];
+  spasskyDetails(year, level, parts, barriers);
+  if (!parts.length && !pieces.length) return;
   for (const item of pieces) {
     const { data, radius } = facade(item);
     const [x, y] = item.centre,

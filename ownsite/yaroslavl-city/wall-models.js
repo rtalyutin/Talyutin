@@ -6,7 +6,7 @@ const footing = -1.6;
 const sides = [-1, 1];
 
 // sRGB and the material numbers consumed by the city shader.
-function paint(rgb, material) {
+export function paint(rgb, material) {
   return (rgb >>> 16) | (rgb & 0xff00) | ((rgb & 255) << 16) | (material << 24);
 }
 
@@ -30,7 +30,7 @@ const roofBoards = [0x877460, 0x806d59, 0x7d6956, 0x897561, 0x806d59, 0x82705e, 
   paint(c, 2)
 );
 
-class Mesh {
+export class Mesh {
   vertices = [];
 
   // The points of each convex face run counterclockwise as seen from outside.
@@ -241,12 +241,21 @@ function niche(m, x) {
   m.solid(render, ring(1.34), ring(1.41));
 }
 
-function stoneWall(m, coarse, low) {
+function stoneWall(m, coarse, low, passage = false) {
   const half = low ? 0.68 : 1.38;
-  m.box(lime, -4, 4, -half, half, footing, low ? 2.62 : 3.74);
+  const piers = passage
+    ? [
+        [-4, -1.05],
+        [1.05, 4],
+      ]
+    : [[-4, 4]];
+  for (const [a, b] of piers) {
+    m.box(lime, a, b, -half, half, footing, low ? 2.62 : 3.74);
+    if (!coarse) m.box(plinth, Math.max(-3.99, a), Math.min(3.99, b), -half - 0.07, half + 0.07, -0.5, 0.32);
+  }
+  if (passage) masonryArch(m, coarse, 0, 1.05, 2.31, half, 3.74, false);
   if (!coarse) {
-    m.box(plinth, -3.99, 3.99, -half - 0.07, half + 0.07, -0.5, 0.32);
-    for (const x of [-2.7, 0, 2.7]) {
+    for (const x of passage ? [-2.7, 2.7] : [-2.7, 0, 2.7]) {
       if (!low) niche(m, x);
       m.box(trim, x - 0.18, x + 0.18, -half - 0.16, -half + 0.03, 0.25, low ? 2.52 : 3.78);
     }
@@ -489,27 +498,83 @@ const washed = paint(0xede4d1, 8);
 const inset = paint(0xd0c3ac, 8);
 const socle = paint(0xb39988, 8);
 
-function kazanArch(m, coarse, x, r, spring, half, top, blind) {
+function masonryArch(m, coarse, x, r, spring, half, top, blind, back = half, rise = 0) {
+  if (blind) back = -0.48;
   const steps = coarse ? 3 : 12;
   const arc = (i, radius, y) => {
     const a = (i * Math.PI) / steps;
-    return [x - radius * Math.cos(a), y, spring + radius * Math.sin(a)];
+    return [x - radius * Math.cos(a), y, spring + radius * Math.sin(a) + (rise * (y + half)) / (half + back)];
   };
   for (let i = 0; i < steps; i++) {
     const left = arc(i, r, -half),
       right = arc(i + 1, r, -half);
     const face = (a, b) => [a, b, [b[0], b[1], top], [a[0], a[1], top]];
-    const back = blind ? -0.48 : half;
     const c = arc(i, r, back),
       d = arc(i + 1, r, back);
     m.face(washed, face(left, right));
     if (!blind) m.face(washed, face(c, d).reverse());
-    m.face(inset, [left, c, d, right]);
+    // The walking index checks the lowest point of each triangle. A
+    // single long vault face would block the uphill end of the Water Gate.
+    const count = rise ? 4 : 1;
+    const edge = (k) => -half + ((half + back) * k) / count;
+    for (let k = 0; k < count; k++) {
+      const a = edge(k),
+        b = edge(k + 1);
+      m.face(inset, [arc(i, r, a), arc(i, r, b), arc(i + 1, r, b), arc(i + 1, r, a)]);
+    }
     if (!coarse) {
       const rim = (y) => [arc(i, r, y), arc(i, r + 0.31, y), arc(i + 1, r + 0.31, y), arc(i + 1, r, y)];
       m.solid(i % 2 ? lime : trim, rim(-half - 0.09), rim(-half));
     }
   }
+}
+
+// The Y3D1 bank gains four metres between the two mouths. The barrel
+// follows that rise, while the cornice closes the full depth at one level.
+// The nominal 8 m bay stretches to 12.13 m along this part of the wall.
+function waterGate(m, coarse) {
+  const x = 3.12,
+    y = -1.6,
+    back = 10.6,
+    top = 9.34,
+    r = 1.24;
+  for (const side of sides) {
+    const pier = (color, l, h, near, far, base, cap, cover = color) =>
+      m.box(color, side > 0 ? l : -h, side > 0 ? h : -l, near, far, base, cap, cover);
+    pier(lime, r, x, y, back, footing, top);
+    pier(lime, x, 4, -0.83, 0.83, footing, 3, tin);
+    if (coarse) continue;
+    pier(plinth, r, x, y - 0.06, y, -1, 0.49);
+    pier(trim, r, r + 0.25, y - 0.13, y, 0.45, 3.35);
+    pier(trim, x - 0.28, x, y - 0.13, y, 0, top);
+    for (const u of [0.55, 3.9, 7.25]) {
+      const base = 1.28 + u * 0.36;
+      pier(render, x, x + 0.02, u - 1.14, u + 1.14, base, base + 2.35);
+      for (const d of [-0.57, 0.57])
+        pier(inset, x + 0.02, x + 0.05, u + d - 0.18, u + d + 0.18, base, base + 1.15);
+    }
+    for (const u of [0.8, 2.35]) {
+      pier(render, u - 0.26, u + 0.26, y - 0.04, y, 6.19, 7.7);
+      pier(recess, u - 0.09, u + 0.09, y - 0.09, y, 6.39, 7.35);
+    }
+  }
+  masonryArch(m, coarse, 0, r, 3.35, -y, top, false, back, 4.42);
+  if (!coarse) m.box(trim, -3.22, 3.22, y - 0.16, back + 0.16, 9.1, top);
+  m.solid(
+    copper,
+    [
+      [-3.29, y - 0.3, top],
+      [3.29, y - 0.3, top],
+      [3.29, back + 0.3, top],
+      [-3.29, back + 0.3, top],
+    ],
+    [
+      [-0.08, 2, 10.43],
+      [0.08, 2, 10.43],
+      [0.08, 7, 10.43],
+      [-0.08, 7, 10.43],
+    ]
+  );
 }
 
 function kazanWall(m, coarse, kind) {
@@ -554,8 +619,8 @@ function kazanWall(m, coarse, kind) {
     );
   }
   if (arch) {
-    kazanArch(m, coarse, -1.35, 1.8, 2.77, 0.55, top, false);
-    kazanArch(m, coarse, 2.65, 0.65, 1.99, 0.55, top, false);
+    masonryArch(m, coarse, -1.35, 1.8, 2.77, 0.55, top, false);
+    masonryArch(m, coarse, 2.65, 0.65, 1.99, 0.55, top, false);
   } else if (solid) {
     for (const x of [-2, 2]) {
       if (coarse) {
@@ -571,7 +636,7 @@ function kazanWall(m, coarse, kind) {
         m.face(render, panel);
         continue;
       }
-      kazanArch(m, false, x, 1.42, 2.72, 0.61, top, true);
+      masonryArch(m, false, x, 1.42, 2.72, 0.61, top, true);
       const roundel = Array.from({ length: 12 }, (_, i) => [
         x + 0.24 * Math.cos((i * Math.PI) / 6),
         -0.49,
@@ -841,9 +906,13 @@ export function wallModel(kind, coarse = false) {
     case 'remnant':
       remnant(m, coarse);
       break;
+    case 'water-arch':
+      waterGate(m, coarse);
+      break;
+    case 'museum-arch':
     case 'masonry':
     case 'low-masonry':
-      stoneWall(m, coarse, kind === 'low-masonry');
+      stoneWall(m, coarse, kind === 'low-masonry', kind === 'museum-arch');
       break;
     case 'leonty':
       leontyChurch(m, coarse, { lime, trim, render, plinth, oak, recess, copper, tin });

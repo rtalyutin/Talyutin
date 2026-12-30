@@ -26,6 +26,8 @@
 | remnant | Остатки сгоревшей деревянной стены | 8 × 2.4 × 1.1 |
 | masonry | Каменная стена с галереей | 8 × 3.8 × 7.2 |
 | low-masonry | Пониженная каменная ограда | 8 × 2 × 3 |
+| museum-arch | Проход под галереей к музейному двору | 8 × 3.8 × 7.2 |
+| water-arch | Водяные ворота со сводчатым проездом к Которосли | 8 × 12.8 × 10.43 |
 | watch | Глухая деревянная башня | 9 × 9 × 15 |
 | gate | Деревянные ворота | 9 × 9 × 16 |
 | stone-watch | Каменная башня с деревянным шатром | 9 × 9 × 19 |
@@ -225,10 +227,12 @@
 | Спасский монастырь · Деревянная ограда | 32470–32474 | -108, -489 → -149, -478 | timber 1230–1545 | spasHistory, museum, plan18, plan11 |
 | Спасский монастырь · Каменная ограда | 14328–14339 | -149, -478 → -155, -332 | masonry 1555–2026 | spasHistory, museum, plan18, plan11 |
 | Спасский монастырь · Каменная ограда | 14340–14346 | -155, -332 → -72, -302 | masonry 1565–2026 | spasHistory, museum, plan18, plan11 |
-| Спасский монастырь · Каменная ограда | 14347–14349 | -72, -302 → -39, -265 | masonry 1565–2026 | spasHistory, museum, plan18, plan11 |
+| Спасский монастырь · Участок у входа с Богоявленской площади | 14347 | -72, -302 → -39, -265 | masonry 1565–1957 → museum-arch 1960–2026 (1959) | spasHistory, museum, plan18, plan11, spasskyGuide, museumHistory, museumEntrance |
+| Спасский монастырь · Каменная ограда | 14348–14349 | -72, -302 → -39, -265 | masonry 1565–2026 | spasHistory, museum, plan18, plan11 |
 | Спасский монастырь · Каменная ограда | 14350 | -72, -302 → -39, -265 | masonry 1565–1630 → masonry 1635–1780 → masonry 1785–2026 | spasHistory, museum, plan18, plan11 |
 | Спасский монастырь · Общее прясло от Угличской до Михайловской башни | 14351–14363 | -39, -265 → 92, -356 | masonry 1580–2026 | spasHistory, museum, plan18, plan11 |
-| Спасский монастырь · Ограда вдоль Которосли | 14364–14371 | -15, -465 → -109, -489 | masonry 1550–1805 → low-masonry 1810–2026 | spasHistory, museum, plan18, plan11 |
+| Спасский монастырь · Ограда вдоль Которосли | 14364–14370 | -15, -465 → -109, -489 | masonry 1550–1805 → low-masonry 1810–2026 | spasHistory, museum, plan18, plan11 |
+| Спасский монастырь · Водяные ворота у Которосли | 14371 | -15, -465 → -109, -489 | masonry 1550–1621 → water-arch 1623–2026 | spasHistory, museum, plan18, plan11, spasskyGuide, waterGateRegister, waterGate |
 | Спасский монастырь · Ограда вдоль Которосли | 14372–14374 | -109, -489 → -149, -483 | masonry 1550–1805 → low-masonry 1810–2026 | spasHistory, museum, plan18, plan11 |
 | Спасский монастырь · Ограда вдоль Которосли | 14375 | -149, -483 → -154, -476 | Исключено из показа | spasHistory, museum, plan18, plan11 |
 | Спасский монастырь · Ограда вдоль Которосли | 14376–14378 | 93, -356 → 72, -387 | masonry 1570–1805 → low-masonry 1810–2026 | spasHistory, museum, plan18, plan11 |
@@ -426,6 +430,11 @@
 - spasHistory · [С. Е. Блажевская. Спасо-Преображенский монастырь · Яркипедия](<https://yarwiki.ru/article/133/monastyr-spaso-preobrazhenskij-v-yaroslavle>)
 - museum · [Спасо-Преображенский монастырь · Википедия](<https://ru.wikipedia.org/wiki/Спасо-Преображенский_монастырь_(Ярославль)>)
 - plan11 · [План города 1911 года · издание А. Я. Разроднова](<https://commons.wikimedia.org/wiki/File:Plan_of_Yaroslavl,_1911.jpg>)
+- spasskyGuide · [Ярославский музей-заповедник · схема ансамбля и входы](<https://yarkremlin.ru/upload/medialibrary/4f8/4f81292790366cdd173833b73c0eee7e.pdf>)
+- museumHistory · [Ярославский музей-заповедник · история музея](<https://yarkremlin.ru/museum/history/>)
+- museumEntrance · [Пешеходный подход к входу · OpenStreetMap](<https://www.openstreetmap.org/way/45013535>)
+- waterGateRegister · [ЕГРОКН · Водяные ворота](<https://ru-monuments.toolforge.org/get_info.php?id=762110003750176>)
+- waterGate · [Контур Водяных ворот · OpenStreetMap](<https://www.openstreetmap.org/way/617223486>)
 - inventory · [Описание города Ярославля начала XVIII века · с. 50](<https://books.google.com/books?id=eAwFAAAAYAAJ&pg=RA2-PA50>)
 - townStudy · [Э. Д. Добровольская, Б. В. Гнедовский · Ярославль. Тутаев](<https://coollib.com/b/257622-ella-dmitrievna-dobrovolskaya-yaroslavl-tutaev/read>)
 - novikov · [С. Е. Новиков · Реконструкция Власьевских ворот](<https://www.yarwiki.ru/uploaded/f/d/fddc796ca1e14f6dc8d7652f2e7ca551-1000.jpg>)

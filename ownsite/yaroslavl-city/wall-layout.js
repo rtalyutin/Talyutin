@@ -72,7 +72,7 @@ export function placeWalls(history, library, positions, year, surface) {
     if (!rows.has(group.key)) rows.set(group.key, []);
     rows.get(group.key).push(id);
     models.set(id, group.form);
-    if (phase.kind.endsWith('gate') || phase.kind === 'kazan-arch') gates.add(id);
+    if (phase.kind.endsWith('gate') || phase.kind.endsWith('-arch')) gates.add(id);
     positions.set(fitWall(record, phase, surface.level), id * 16);
   }
   return { rows, models, gates };

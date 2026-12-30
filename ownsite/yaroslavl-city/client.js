@@ -1,5 +1,7 @@
 'use strict';
-import { wallHistory, phaseAt, constructions, wallSources, wallsReading } from './wall-history.js';
+import { cityHistory, placeSpassky, replacedBuildings, siteAt, squareTitle } from './spassky.js';
+import { spasskyPlan } from './spassky-plan.js';
+import { phaseAt, constructions, wallSources, wallsReading } from './wall-history.js';
 import { alignBank, placeWalls, wallLibrary } from './wall-layout.js';
 import { bridgeFloor, decks, passageModels } from './wall-passages.js';
 import { shelteredGate } from './wall-models.js';
@@ -47,7 +49,7 @@ import { vlasLayout } from './vlas-garden.js';
 import { houseRow, wingRow, yard, placeUprava, upravaTitle } from './uprava.js';
 import { registerQuarter, quarterForms } from './uprava-quarter.js';
 import { localRows, localSteps, localPhase, localSearch, neighbours, replacedHouses } from './city-quarters.js';
-import { gardenHistory, registerVolkov, placeVolkov, volkovRows, volkovTitle, hotelRow, volkovAdded, parishRow } from './volkov-history.js';
+import { gardenHistory, placeVolkov, volkovRows, volkovTitle, hotelRow, parishRow } from './volkov-history.js';
 import { squarePlan, squareMesh } from './volkov-square.js';
 import { gardenLayout, gardenMesh } from './uprava-garden.js';
 import {
@@ -276,8 +278,8 @@ import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.j
           }
           registerQuarter(p);
           registerWartime(p, edition);
-          walls = wallHistory(p, edition);
-          indexData = registerVolkov(walls.index, edition);
+          walls = cityHistory(p, edition);
+          indexData = walls.index;
           return indexData;
         })
         .catch((e) => {
@@ -319,7 +321,7 @@ import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.j
   function includeSurvey(extra, houses) {
     if (!edition.city || edition.count + extra.length !== edition.city.count)
       throw new Error('Unregistered city extension');
-    const imported = indexData.objects.length - walls.derivedCount - volkovAdded;
+    const imported = indexData.objects.length - walls.derivedCount;
     if (imported === edition.city.count + 1) return;
     if (
       imported !== edition.count + 1 ||
@@ -982,6 +984,8 @@ void main(){
     return formPortrait(form, key === 'tikhon-house' ? -67 : angle);
   }
   function localView(id, index) {
+    const local = walls.sites.get(id);
+    if (local) return siteAt(local, years[index]);
     const steps = localSteps(id);
     if (!steps) return;
     const phase = localPhase(id, years[mapIndex(place(id), index)]);
@@ -1009,7 +1013,8 @@ void main(){
     links(edition.related[model] ?? []);
     if (phase || id === parishRow) {
       element('related').hidden = false;
-      for (const other of id === parishRow ? [hotelRow] : neighbours(id)) {
+      const related = walls.sites.has(id) ? walls.sites.keys() : id === parishRow ? [hotelRow] : neighbours(id);
+      for (const other of related) {
         if (other === id) continue;
         const obj = place(other);
         const first = mapIndex(obj, index);
@@ -1044,17 +1049,18 @@ void main(){
         : wartimeFacts(id, years[index]) ?? facts(item2);
     const study = studyFor(id, index);
     const parish = study === sobinovaPortrait;
-    const category = wall ? wall.line : phase || wartimeRow(id) || edition.sites[model]
+    const area = phase?.area === epiphanySquare ? squareTitle(years[index]) : phase?.area;
+    const category = area ?? (wall ? wall.line : phase || wartimeRow(id) || edition.sites[model]
       ? 'Архитектура и памятники'
       : item2[6] === 'survey'
         ? 'По контуру карты'
-        : (edition.landscape[item2[6]]?.[2] ?? originNotes[item2[6]][0]);
+        : (edition.landscape[item2[6]]?.[2] ?? originNotes[item2[6]][0]));
     element('story-type').textContent = activeIn(years[index]) ? category : `${category} · № ${id}`;
     element('story-title').textContent = phase?.title ?? (parish ? sobinovaTitle : study === plazaPortrait ? plazaTitle : label(item2));
     storyLinks(id, index, model, phase);
     element('fact').textContent = fact;
     element('approximation').textContent = notes;
-    element('duration').textContent = phase
+    element('duration').textContent = phase && !walls.sites.has(id)
       ? phase.duration ?? `Советская, 19, корп. 3 · ${id === wingRow ? 'до 1908 года' : 'построен в 1908 году'}`
       : wartimePeriod(id) ?? `В модели ${yearsOf(item2)}`;
     element('dimensions').textContent = info ? `Габариты модели ${info.size.map(num).join(' × ')} м.` : '';
@@ -1140,7 +1146,8 @@ void main(){
     const phases = element('phases');
     phases.replaceChildren();
     const related = variants(id);
-    const steps = localSteps(id);
+    const site = walls.sites.get(id);
+    const steps = site?.early ? [site.early, site] : localSteps(id);
     phases.hidden = (steps ?? related).length < 2 && id !== archRow;
     if (id === archRow) {
       for (const year of [1941, 1944, 1950, 2026]) {
@@ -1150,7 +1157,7 @@ void main(){
         btn.onclick = () => void tell(years.indexOf(year), id);
         phases.append(btn);
       }
-    } else if (phase) {
+    } else if (phase && steps) {
       for (const step of steps) {
         const start = years.findIndex(year => year >= step.start);
         const btn = make('button', String(years[start]));
@@ -1226,7 +1233,7 @@ void main(){
       const wall = walls.records.get(id);
       if (shownId !== id || id === archRow || shownSummer !== activeIn(date) || inspector.study !== studyFor(id, index) ||
           (wall && phaseAt(wall, years[storyIndex]) !== phaseAt(wall, date))) describe(id, index);
-      else if (localSteps(id) && storyIndex !== index)
+      else if ((localSteps(id) || walls.sites.has(id)) && storyIndex !== index)
         storyLinks(id, index, place(id)[0], localView(id, index));
       element('order-action').hidden = hidden || !relative || !reconstructionKey(edition, indexData, id);
       inspecting = id;
@@ -1519,6 +1526,7 @@ void main(){
     ],
   };
   var label = (p) =>
+    walls.titles.get(p[0]) ??
     volkovTitle(p[0]) ??
     upravaTitle(p) ??
     walls.byRow.get(p)?.name ??
@@ -1654,6 +1662,8 @@ void main(){
         p[0],
         p[8],
         localSearch(id),
+        walls.sites.get(id)?.area,
+        walls.sites.get(id)?.aliases,
         originNotes[p[6]]?.[0],
         edition.landscape[p[6]]?.[2],
         aliases[p[0]],
@@ -1688,7 +1698,7 @@ void main(){
     }
     const p = place(id);
     const study = studyFor(id, at);
-    const phase = localSteps(id) ? localView(id, at) : undefined;
+    const phase = localSteps(id) || walls.sites.has(id) ? localView(id, at) : undefined;
     const parcel = parcelNote(p[0], years[at]);
     const title = phase?.title ?? parcel?.title ?? (study === sobinovaPortrait ? sobinovaTitle : study === plazaPortrait ? plazaTitle : label(p));
     const period = wartimePeriod(id) ?? yearsOf(p);
@@ -1747,6 +1757,7 @@ void main(){
       if (currentFilter === 'sites' && !number) {
         for (const { row } of Object.values(edition.sites)) include(row);
         for (const row of localRows) include(row);
+        for (const {key, id} of walls.sites.values()) if (!edition.sites[key]) include(id);
         for (const row of wartimeIds) include(row);
         if (addressMatch) include(addressMatch);
         if (tokens.length) {
@@ -1776,7 +1787,7 @@ void main(){
         for (let id = 1; id < data.objects.length; id++) include(id);
         const priority = (id) => {
           const p = place(id);
-          return edition.sites[p[0]] || localSteps(id) ? 0 : p[6] === 'survey' ? 1 : p[6] === 'grove' ? 3 : 2;
+          return edition.sites[p[0]] || localSteps(id) || walls.sites.has(id) ? 0 : p[6] === 'survey' ? 1 : p[6] === 'grove' ? 3 : 2;
         };
         found.sort((a, b) => {
           const rank = priority(a);
@@ -2095,7 +2106,7 @@ void main(){
   function joinForms(items, rows, far = false) {
     // Remove the superseded shells from both detail levels. Keep the
     // original tile membership for validation of the streamed input.
-    rows = rows.filter(id => !replacedHouses.has(id));
+    rows = rows.filter(id => !replacedHouses.has(id) && !replacedBuildings.has(id));
     const source = (form) => far && form?.distant ? form.distant : form?.data;
     const count = rows.reduce((n, id) => n + (source(items.get(place(id)[0]))?.length ?? 0) / 4, 0);
     const data = new Float32Array(count * 5);
@@ -2175,8 +2186,14 @@ void main(){
       // The imported columns retain their Y3D1 stride. Derived public rows
       // follow that range, before temporary garden instances.
       this.count = indexData.objects.length - 1;
-      for (const group of this.groups) group.rows = group.rows.filter(id => !walls.records.has(id));
+      for (const group of this.groups)
+        group.rows = group.rows.filter(id => !walls.records.has(id) && !walls.sites.has(id));
+      this.groups = this.groups.filter(group => group.rows.length);
       this.groups.push(...wallForms.values());
+      for (const { id, key, form } of walls.sites.values()) {
+        this.forms.set(key, form);
+        this.groups.push({ key, form, rows: [id], bespoke: true });
+      }
       for (const key of ['uglich-gate', 'volga-gate']) this.shelters.set(key, shelteredGate(this.forms.get(key), key));
     }
     meta;
@@ -2275,8 +2292,10 @@ void main(){
       const summer = alignAtlas(this, years[index], positions, surface2, edition.sites, place);
       const uprava = placeUprava(years[index], positions);
       const wartime = wartimePlots(years[index], positions);
-      const models = summer ?? setOut(this, years[index], positions, surface2, place);
-      const {plan,plots}=landUse(years[index],park?.plan ?? this.plan,gardens);
+      const models = summer ?? setOut(this, years[index], positions, surface2, place) ?? new Map();
+      placeSpassky(walls.sites, years[index], positions, surface2.level, models);
+      const districtPlan = landUse(years[index], park?.plan ?? this.plan, gardens);
+      const { plan, plots } = spasskyPlan(years[index], districtPlan);
       const scenery=sceneryFor(years[index],surface2.level);
       const quarter = quarterForms(years[index], positions, uprava);
       placeVolkov(quarter, years[index], positions, surface2.level);
@@ -2675,6 +2694,7 @@ void main(){
 
   // city-panel
   var sides2 = ['a', 'b'];
+  const epiphanySquare = 'Богоявленская площадь';
   var stops = [
     ['Весь исторический центр', 40, 180, 3020, -12, 64],
     ['Стрелка', 799, -580, 832, -36, 43],
@@ -2683,6 +2703,7 @@ void main(){
     ['Общая стена монастыря и города', 26, -310, 195, -148, 32],
     ['Рубленый город', 628, -224, 510, -47, 42],
     ['Спасо-Преображенский монастырь', -38, -383, 415, -21, 48],
+    [epiphanySquare, -150, -300, 234, -24, 48],
     ['Советская площадь', 213, 180, 408, 38, 43],
     ['Площадь Волкова', -366, 128, 305, -34, 36],
     ['Переправа через Которосль', -217, -543, 571, 53, 34],
@@ -2778,8 +2799,10 @@ void main(){
     }
     sources(element('winter-sources'), chapter(season)[3]);
     sources(element('sobornaya-sources'), reviewSources);
+    const squareName = document.createTextNode(epiphanySquare);
     for (const [name, x, y, distance, heading, tilt] of stops) {
-      const btn = make('button', name);
+      const btn = make('button');
+      btn.append(name === epiphanySquare ? squareName : name);
       btn.prepend(icon('place'));
       btn.append(icon('right'));
       btn.onclick = () => {
@@ -2790,6 +2813,9 @@ void main(){
     }
     button('city-places').onclick = () => {
       const year = years[chosen[active]];
+      const historicalName = year < 1778 ? epiphanySquare : squareTitle(year);
+      squareName.textContent = historicalName === epiphanySquare
+        ? epiphanySquare : historicalName + ' (Богоявленская)';
       const precinct = element('precinct-places');
       const stops = precinctStops(year);
       precinct.hidden = !stops.length;
@@ -3085,8 +3111,11 @@ void main(){
         }
         entries.push([parishRow, 'Власьевский приход']);
       }
+      for (const { id, key } of walls.sites.values()) {
+        if (key === 'nativity-virgin' || key === 'yaroslav-wise') entries.push([id, squareTitle(year)]);
+      }
       if (selected) {
-        const full = localPhase(selected, year)?.title ?? entries.find(([id]) => id === selected)?.[1] ?? parcelNote(place(selected)[0],year)?.title ?? label(place(selected));
+        const full = localView(selected, epoch2.index)?.title ?? entries.find(([id]) => id === selected)?.[1] ?? parcelNote(place(selected)[0],year)?.title ?? label(place(selected));
         entries.unshift([selected, full.length > 27 ? `${full.slice(0, 26)}…` : full]);
       }
       for (const [id, title] of entries) {
@@ -3127,6 +3156,7 @@ void main(){
     for (const { id, selected, index, side, title, x, y } of visible2) {
       const key = `${side}-${id}`;
       const node = existing.get(key) ?? make('button', title);
+      if (node.textContent !== title) node.textContent = title;
       node.dataset.pin = key;
       node.dataset.row = String(id);
       node.style.left = `${Math.round(x)}px`;
@@ -3853,7 +3883,7 @@ void main(){
           if (pixels < (moving2 ? (plant ? 2.4 : 1.7) : 0.7)) continue;
           if (
             !shadow &&
-            !group.wall && !dormant && !local?.complete &&
+            !group.wall && !group.bespoke && !dormant && !local?.complete &&
             (important ? pixels > 45 : plant ? d < 29 && high.length < 4 :
               dwelling ? pixels >= 16 && d < 580 : pixels > 90 && d < 105)
           ) {

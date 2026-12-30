@@ -493,3 +493,42 @@ test('Volkov square links the dated monument, fountain, hotel and parish', { tim
   await page.close();
   assert.deepEqual(errors, []);
 });
+
+test(
+  'Epiphany square links the lost church and the monument across the atlas calendar',
+  { timeout: 240000 },
+  async (t) => {
+    const { origin, open, press, errors } = await start(t, false);
+    const atlas = await open();
+    await atlas.goto(origin + '/yaroslavl#year=1911&labels=0&camera=-40,-379,300,-38,46,0');
+    await city(atlas, 1911);
+    await press(atlas, '#city-places');
+    await atlas.locator('#city-stops button').filter({ hasText: 'Богоявленская площадь' }).click();
+    await atlas.waitForSelector('#city-map[data-view="-150,-300,234,-24,48,0"]');
+    await press(atlas, '#city-search');
+    await atlas.fill('#search', 'Рождества Богородицы');
+    await press(atlas, '#rows [data-row="45512"]');
+    await atlas.waitForSelector('#story[open]');
+    assert.equal(await atlas.textContent('#story-title'), 'Церковь Рождества Богородицы');
+    assert.match(await atlas.textContent('#fact'), /1929.+1930/);
+    assert.ok(await atlas.locator('#references a[href*="yarwiki.ru/article/159/"]').count());
+    await atlas
+      .locator('#related-links button')
+      .filter({ hasText: 'Памятник Ярославу Мудрому · 1995' })
+      .click();
+    await atlas.locator('#story-title').getByText('Памятник Ярославу Мудрому').waitFor();
+    assert.match(await atlas.textContent('#fact'), /23 октября 1993/);
+    await press(atlas, '#city-focus');
+    await city(atlas, 1995);
+    await atlas.goto(origin + '/yaroslavl#year=1516&object=16387');
+    await atlas.locator('#story-title').getByText('Трапезная палата с Крестовой церковью').waitFor();
+    await atlas.locator('#phases button').last().click();
+    await atlas.locator('#story-title').getByText('Трапезная палата и настоятельские покои').waitFor();
+    await atlas.goto(origin + '/yaroslavl#year=2025&object=16567');
+    await atlas.locator('#story-title').getByText('Водяные ворота у Которосли').waitFor();
+    await atlas.goto(origin + '/yaroslavl#compare=1911,2025&view=side&camera=-150,-300,234,-24,48,0');
+    await city(atlas, '1911,2025');
+    await atlas.close();
+    assert.deepEqual(errors, []);
+  }
+);

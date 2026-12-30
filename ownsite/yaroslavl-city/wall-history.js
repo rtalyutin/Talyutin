@@ -99,6 +99,17 @@ const ramp =
 const cloister =
   'Каменная ограда возводилась в 1550–1580 годах и усиливалась в XVII веке. Очерёдность отдельных прясел и их высота условны.';
 export const wallSources = {
+  spasskyGuide: [
+    'Ярославский музей-заповедник · схема ансамбля и входы',
+    'https://yarkremlin.ru/upload/medialibrary/4f8/4f81292790366cdd173833b73c0eee7e.pdf',
+  ],
+  museumHistory: ['Ярославский музей-заповедник · история музея', 'https://yarkremlin.ru/museum/history/'],
+  waterGateRegister: [
+    'ЕГРОКН · Водяные ворота',
+    'https://ru-monuments.toolforge.org/get_info.php?id=762110003750176',
+  ],
+  waterGate: ['Контур Водяных ворот · OpenStreetMap', 'https://www.openstreetmap.org/way/617223486'],
+  museumEntrance: ['Пешеходный подход к входу · OpenStreetMap', 'https://www.openstreetmap.org/way/45013535'],
   trefoleva: [
     'Предмет охраны · Южная стена с воротами',
     'https://ru-monuments.toolforge.org/get_info.php?id=761811357560055',
@@ -167,6 +178,8 @@ export const constructions = {
   remnant: 'Остатки сгоревшей деревянной стены',
   masonry: 'Каменная стена с галереей',
   'low-masonry': 'Пониженная каменная ограда',
+  'museum-arch': 'Проход под галереей к музейному двору',
+  'water-arch': 'Водяные ворота со сводчатым проездом к Которосли',
   watch: 'Глухая деревянная башня',
   gate: 'Деревянные ворота',
   'stone-watch': 'Каменная башня с деревянным шатром',
@@ -290,9 +303,9 @@ export function wallHistory(profiles, edition) {
       for (let j = 0; j < count; j++, id++) {
         const [x, y] = mix(a, b, (j + 0.5) / count);
         verify(Math.hypot(objects[id][9] - x, objects[id][10] - y) < 0.09, id);
-        const [name, note, phases, left = 0, right = 0] = select(i, id, j, count);
+        const [name, note, phases, left = 0, right = 0, sources = refs] = select(i, id, j, count);
         span.ids.push(id);
-        add(id, model, line, name, refs, note, phases, { span, j, count, left, right });
+        add(id, model, line, name, sources, note, phases, { span, j, count, left, right });
       }
     }
     verify(id === lastId + 1, firstId);
@@ -548,6 +561,40 @@ export function wallHistory(profiles, edition) {
     const south = id >= 14364,
       shared = id >= 14351 && id <= 14363;
     const start = south ? (id < 14376 ? 1550 : 1570) : built[i];
+    if (id === 14347)
+      return [
+        'Участок у входа с Богоявленской площади',
+        'Вход на схеме музея расположен в изгибе стены западнее Угличской башни. Ширина прохода и вид арки условны.',
+        [
+          phase(start, 1959, 'masonry'),
+          phase(
+            1959,
+            2027,
+            'museum-arch',
+            'Начало показа связано с размещением музея-заповедника в ансамбле. Точная дата устройства входа неизвестна.'
+          ),
+        ],
+        0,
+        0,
+        [...stone, 'spasskyGuide', 'museumHistory', 'museumEntrance'],
+      ];
+    if (id === 14371)
+      return [
+        'Водяные ворота у Которосли',
+        'Ворота относятся к первой трети XVII века. 1623 год выбран условно, по времени постройки Богородицкой башни. Контур совмещён с осью стены, форма свода и кровли приблизительна.',
+        [
+          phase(start, 1623, 'masonry'),
+          phase(
+            1623,
+            2027,
+            'water-arch',
+            'Проезд открыт в реконструкции. Для посещения музея служат другие входы.'
+          ),
+        ],
+        0,
+        0,
+        [...stone, 'spasskyGuide', 'waterGateRegister', 'waterGate'],
+      ];
     const phases =
       id === 14350
         ? [
