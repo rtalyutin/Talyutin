@@ -52,6 +52,45 @@ def reduced(raw, divisions):
     return raw[:4] + struct.pack("<I", len(parts)) + raw[8:32] + b"".join(parts)
 
 
+def bind_actors_quarter(plan, split, sources):
+    """Validate all nine survey bindings before changing any date or house card."""
+    registry = json.loads(Path(__file__).with_name("wartime.json").read_bytes())
+    actors = registry["actors"]
+    sites = {"house-" + site["osm"]: site for site in actors}
+    if registry["version"] != 1 or len(actors) != 9 or len(sites) != 9:
+        raise ValueError("Invalid Actors' Quarter register")
+
+    # These references belong to the city edition and may be absent from the book.
+    missing = {"actorsNine", "actorsPeriod"} - sources.keys()
+    additions = {}
+    if missing:
+        published = json.loads(Path(__file__).with_name("edition.json").read_bytes())["sources"]
+        additions = {key: published[key] for key in sorted(missing)}
+    changes = []
+    for row_id, row in enumerate(plan["extra"], start=split + 1):
+        key = row[0]
+        site = sites.get(key)
+        if site is None:
+            continue
+        house = plan["houses"].get(key)
+        if (row_id != site["id"] or len(row) < 9 or row[8] != site["osm"] or row[6] != "survey" or row[7]
+                or row[1] not in (site["previous"], site["first"]) or row[2] != 2027
+                or not isinstance(house, list) or len(house) < 8
+                or (site["source"] not in sources and site["source"] not in additions)):
+            raise ValueError(f"Changed Actors' Quarter binding for {key}")
+        title = site["address"] + " · Актёрский квартал"
+        changes.append((row, house, title, site["first"], site["source"]))
+    if len(changes) != len(sites):
+        raise ValueError("Missing Actors' Quarter survey house")
+
+    for row, house, title, first, source in changes:
+        row[1] = first
+        house[0] = title
+        house[4] = source != "actorsPeriod"
+        house[7] = source
+    sources.update(additions)
+
+
 def combine(base, book, scene_dir, out):
     before, data = read_atlas(base), read_atlas(book)
     scene = json.loads((scene_dir / "scene.json").read_bytes())
@@ -74,6 +113,8 @@ def combine(base, book, scene_dir, out):
     extra = plan["extra"]
     if split + len(extra) != city["count"] or set(plan["houses"]) & set(profiles["houses"]):
         raise ValueError("Conflicting survey")
+    bind_actors_quarter(plan, split, data["sources"])
+
     # The survey already owns [42592, 43838]. Only shift the new suffix.
     def address(row):
         return row if row <= split else row + len(extra)

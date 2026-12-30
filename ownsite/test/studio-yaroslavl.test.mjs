@@ -168,8 +168,8 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
   assert.doesNotMatch(html, /id="(timelapse|picture-a|picture-b|city-exit)"/);
   assert.deepEqual(data.survey, { after: 42591, count: 1247 });
   assert.equal(data.sites['demidov-law'].row, 43840);
-  assert.equal(data.timeline.length, 120);
-  assert.equal(Object.keys(data.sources).length, 204);
+  assert.equal(data.timeline.length, 122);
+  assert.equal(Object.keys(data.sources).length, 216);
   assert.match(data.sources.sobor67[1], /^https:\/\/yarkremlin\.ru\/upload\/landing\/.+\/67_1x_1x\.jpg$/);
   assert.match(data.sources.sobor68[1], /^https:\/\/yarkremlin\.ru\/upload\/landing\/.+\/68_1x_1x\.jpg$/);
   assert.equal(

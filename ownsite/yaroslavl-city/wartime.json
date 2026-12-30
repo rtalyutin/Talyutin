@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "arch": {
+    "id": 15071, "osm": "r1453596", "previous": 1969, "first": 1937,
+    "title": "Дом с аркой · проспект Шмидта, 11",
+    "damage": ["1943-06-09", "1943-06-10"], "destroyedPercent": 42,
+    "fire": ["1943-06-20", "1943-06-21"], "restored": null,
+    "sources": ["arch11", "mpvo35", "mpvo44"]
+  },
+  "clearings": [
+    [257, "alder", -781, 1727.5, 1950],
+    [11825, "birch", -766.8, 1738, 1969],
+    [30207, "spruce", -761.2, 1724.1, 1969],
+    [30711, "spruce", -810.3, 1703.6, 1969],
+    [40703, "tilia", -802.7, 1686.8, 1969]
+  ],
+  "actors": [
+    {"id": 43568, "osm": "w150170724", "previous": 1949, "address": "Чайковского, 10", "first": 1950, "source": "actorsPeriod"},
+    {"id": 43567, "osm": "w150170725", "previous": 1898, "address": "Чайковского, 10а", "first": 1950, "source": "actorsPeriod"},
+    {"id": 43565, "osm": "w150170726", "previous": 1924, "address": "Чайковского, 12", "first": 1948, "source": "actors12"},
+    {"id": 43460, "osm": "w150170727", "previous": 1802, "address": "Чайковского, 12а", "first": 1949, "source": "actorsQuarter"},
+    {"id": 43564, "osm": "w150170729", "previous": 1940, "address": "Чайковского, 14", "first": 1950, "source": "actorsPeriod"},
+    {"id": 43566, "osm": "w150170730", "previous": 1940, "address": "Чайковского, 14а", "first": 1949, "source": "actorsQuarter"},
+    {"id": 43569, "osm": "w150170732", "previous": 1840, "address": "Чайковского, 16", "first": 1950, "source": "actorsPeriod"},
+    {"id": 43579, "osm": "w150170728", "previous": 2010, "address": "Салтыкова-Щедрина, 13", "first": 1950, "source": "actorsPeriod"},
+    {"id": 43426, "osm": "w150170731", "previous": 1912, "address": "Салтыкова-Щедрина, 15", "first": 1950, "source": "actorsPeriod"}
+  ]
+}
