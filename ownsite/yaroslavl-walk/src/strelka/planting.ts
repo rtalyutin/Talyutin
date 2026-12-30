@@ -62,8 +62,55 @@ export const grove: Tree[] = source.map((_, i) => ({
   angle: i * 1.21,
   group: 0,
 }));
+// Preserve the catalogue's quay trees on the verge beside R04. The old
+// registration put several trunks on the promenade or across a doorway.
+// Both the walk's grove and the atlas resolve the same source positions.
+const terrace: [Point, Point][] = [
+  [
+    [705, -74],
+    [714.88, -83],
+  ],
+  [
+    [718, -98],
+    [728.15, -106.51],
+  ],
+  [
+    [735, -132],
+    [732.57, -128.05],
+  ],
+  [
+    [743, -146],
+    [745.67, -153.94],
+  ],
+  [
+    [752, -159],
+    [749.62, -161.14],
+  ],
+  [
+    [760, -172],
+    [755.2, -173.35],
+  ],
+  [
+    [774, -195],
+    [766.64, -198.33],
+  ],
+  [
+    [780, -207],
+    [768.44, -209.89],
+  ],
+];
+for (const [i, [original, root]] of terrace.entries()) {
+  source.push(original);
+  grove.push({
+    root,
+    width: crown * (0.92 + 0.094 * Math.cos(i * 3.48)),
+    height: size['T09.01'] * (0.97 + 0.084 * Math.sin(i * 2.15)),
+    angle: 1.858 * i,
+    group: 0,
+  });
+}
 export function bankTree(x: number, y: number) {
-  if (x < 810 || x > 825 || y < -380 || y > -310) return;
+  if (x < 704 || x > 825 || y < -380 || y > -73) return;
   return grove[source.findIndex(([a, b]) => Math.abs(x - a) < 0.02 && Math.abs(y - b) < 0.02)];
 }
 export function rebuildStand(x: number, y: number) {

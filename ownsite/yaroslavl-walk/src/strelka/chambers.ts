@@ -1,11 +1,19 @@
 import type { Support } from './alignment.ts';
 import { Face, House, bays, biscuit, verdigris } from './frontage.ts';
 import { shade } from './geometry.ts';
-import { type Registration, paint } from './structures.ts';
+import { type Registration, paint, project } from './structures.ts';
 import size from './dimensions.json' with { type: 'json' };
 
 const { chalk, plaster, stone } = paint;
 export const palace: Registration = { key: 'chambers', source: [734.6, -184.6], triangles: 13896 };
+const orientation = 0.5375614;
+export const atPalace = project(palace.source, orientation);
+export const northWing = { x: 2.58, width: 16.171, depth: 3.588 } as const;
+export const palaceDoors = {
+  west: atPalace(-size['T19.01'] / 2, 0),
+  south: atPalace(0, -size['T19.02'] / 2),
+  north: atPalace(northWing.x, size['T19.02'] / 2 + northWing.depth),
+};
 const first = size['T19.04'];
 const second = first + size['T19.05'];
 const cornice = second + size['T19.06'];
@@ -42,7 +50,7 @@ function elevation(face: Face, width: number, axes: number[], front = false, ent
 }
 
 export function councilHouse(level: Support) {
-  const h = new House(palace, level, 0.5375614);
+  const h = new House(palace, level, orientation);
   const w = size['T19.01'],
     d = size['T19.02'];
   const south = h.body(0, 0, w, d, cornice, biscuit);
@@ -54,9 +62,7 @@ export function councilHouse(level: Support) {
   for (const x of [-7.512, 5.984]) h.chimney(x, 1.853, size['T19.07'] - 0.146);
   // Z07-02 touches the long north wall on D03. Retain the narrow return
   // without the external covered flight visible in the later photograph.
-  const x = 2.58,
-    width = 16.171,
-    depth = 3.588;
+  const { x, width, depth } = northWing;
   const north = new Face(h.m, [0, d * 0.5], Math.PI);
   for (const a of [-15.441, -12.075, 7.752, 10.743, 13.754, 16.372]) {
     north.window(a, 1.55, 1.102, 1.046, 'plain');

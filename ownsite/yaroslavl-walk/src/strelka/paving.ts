@@ -13,8 +13,8 @@ import {
   volgaSlope,
 } from './precinct.ts';
 import { atLyceum } from './alignment.ts';
-import { atTikhon } from './tikhon.ts';
-import { cityPavement, riverPavement } from './rectory.ts';
+import { cityPavement, riverPavement, porticoDrive } from './rectory.ts';
+import { upperLawn, grassPlots, forecourts, courtPaths, terracePaths } from './palace-yard.ts';
 import { avenues, boundary, flankRoads, gardenAt, gardenWidth, crossWidth } from './parade.ts';
 import { gate, kotoroslBend, line, passages, promenade, ravine } from './trails.ts';
 import size from './dimensions.json' with { type: 'json' };
@@ -85,18 +85,9 @@ export function roads(level: Support): Way[] {
     drain?: number,
     taper?: number
   ) => ways.push({ name, points, width, kind, drain, taper });
-  put(
-    'west-portico',
-    [
-      atTikhon(-24.084, 15.21),
-      atTikhon(-26.369, 5.331),
-      atTikhon(-26.421, -5.063),
-      atTikhon(-22.957, -13.328),
-      atTikhon(-22.706, -32.761),
-    ],
-    4.49,
-    'track'
-  );
+  put('west-portico', porticoDrive, 4.49, 'track');
+  for (const path of courtPaths) put('court-path', path, 1.4);
+  for (const path of terracePaths) put('bank-link', path, 1.68, 'sand');
   for (const points of [cityPavement, riverPavement])
     put('pavement', points, size['T24.03'], 'sand', size['T24.05']);
   put('promenade', promenade, size['T08.03'], 'sand');
@@ -193,6 +184,9 @@ export function paving(level: Support) {
     'court',
     12
   );
+  patch(upperLawn, 'sod', 10);
+  for (const plot of grassPlots) patch(plot, 'green', 4);
+  for (const plot of forecourts) patch(plot, 'court', 5);
   patch(eastVerge, 'sod', 9);
   patch(cathedralGrass, 'green', 5);
   patch(

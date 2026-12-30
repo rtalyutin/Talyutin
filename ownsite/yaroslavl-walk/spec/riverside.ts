@@ -16,7 +16,7 @@ import {
   boundaryU,
   rearDepth,
 } from '../src/strelka/rectory.ts';
-import { roads } from '../src/strelka/paving.ts';
+import { roads, districtIndex } from '../src/strelka/paving.ts';
 import { radius } from '../src/ground.ts';
 import { length, add, side, along } from '../src/strelka/outdoors.ts';
 import { belfry } from '../src/strelka/alignment.ts';
@@ -252,4 +252,68 @@ test('T24 · walk beside both elevations without entering the yard', () => {
   assert.equal(stop.limit, 'wall');
   assert(byTikhon(stop.x, -stop.z)[0] < boundaryU);
   assert(!Object.hasOwn(size, 'T24.04'));
+});
+
+// Samples outside the 40 cm cathedral sheet must be present in both
+// clients, even if the underlying city colour tile contains an older road.
+test('Z07–Z08 · the orchard, gates and three palace entrances have continuous ground cover', () => {
+  const tile = (point: Point) => {
+    const k = districtIndex(...point) * 4;
+    assert(k >= 0);
+    return district.paving.subarray(k, k + 4);
+  };
+  for (const point of [
+    [741.9, -196.8],
+    [727.7, -168],
+    [718, -194.5],
+    atJohn(...entrance),
+    [705, -155],
+    atTikhon(-72, -29),
+    atTikhon(22, -30),
+  ] as Point[]) {
+    assert(tile(point)[3] >= 120, 'blank base tile at ' + point);
+  }
+  assert(tile(atTikhon(23.5, -28))[0] > 135, 'grass on the inner bank');
+  assert(tile(atJohn(...entrance))[0] < 70, 'path through the opening');
+  for (const path of roads(level).filter((r) => r.name === 'promenade')) {
+    for (const p of path.points.slice(4, 9)) assert(tile(p)[0] < 70, 'keep the river walk');
+  }
+});
+test('Z08 · the pavement does not pitch towards the river before the edge of the terrace', () => {
+  let low = Infinity,
+    high = -Infinity;
+  for (let v = -37; v <= 11; v += 0.5) {
+    const z = level(...atTikhon(19.45, v));
+    low = Math.min(low, z);
+    high = Math.max(high, z);
+  }
+  assert(high - low < 0.26, 'ripple along the gutter ' + (high - low));
+});
+
+test('Z07–Z08 · every approach clears the fences and tree trunks up to its doorstep', () => {
+  const links = roads(level).filter(({ name }) => name === 'court-path' || name === 'bank-link');
+  assert.equal(links.filter(({ name }) => name === 'bank-link').length, 2);
+  assert(links.some(({ points }) => points.some((p) => length(p, atJohn(...entrance)) < 0.01)));
+  for (const { points, width, name } of links) {
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1],
+        b = points[i];
+      const n = Math.ceil(length(a, b) / 0.25);
+      for (let j = 0; j <= n; j++) {
+        const point = along(a, b, j / n);
+        // The last texels meet the actual wall. A pedestrian's centre
+        // stops short by the plinth projection and body clearance.
+        if (length(point, points[0]) < 0.75 || length(point, points.at(-1)!) < 0.75) continue;
+        for (const offset of [-width / 2, 0, width / 2]) {
+          const p = add(point, side(a, b, offset));
+          assert(open(p), name + ' blocked at ' + p);
+        }
+        if (j > 0) {
+          const prev = along(a, b, (j - 1) / n);
+          const slope = Math.abs(level(...point) - level(...prev)) / length(point, prev);
+          assert(slope < 0.3, name + ' abrupt change at ' + point);
+        }
+      }
+    }
+  }
 });

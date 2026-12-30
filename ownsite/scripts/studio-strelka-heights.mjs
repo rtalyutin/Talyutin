@@ -157,7 +157,21 @@ function bankProfiles(contours) {
     const d = Math.abs(toCrest);
     const volga = Math.max(smooth(676, 827, x) * smooth(-500, -411, y), smooth(-409, -342, y));
     const level = mix(terrace, crest, volga);
-    if (toCrest >= 0) return mix(level, old, smooth(3, 22, d));
+    if (toCrest >= 0) {
+      const current = mix(level, old, smooth(3, 22, d));
+      if (x < 659 || x > 766 || y < -171 || y > -25 || d > 45) return current;
+      // The pavement belongs to the parish terrace, not the bank.
+      // Grade a single continuous verge to the promenade. Applying the
+      // foundation last here used to press a rectangular ledge into it.
+      const [u, v] = byTikhon(x, y);
+      const weight = smooth(-70, -42, v) * smooth(30, 16, v) * smooth(1, 12, u);
+      if (!weight) return current;
+      const run = Math.max(0, u - 20.3);
+      const remaining = Math.max(0, d - 3.55);
+      const t = run / Math.max(0.01, run + remaining);
+      const grade = mix(parcel.grade, crest, mix(t, t * t * (3 - 2 * t), 0.44));
+      return mix(current, grade, weight);
+    }
     const toe = distance(foot, x, y);
     const shelf = distance(shelfRing, x, y, true) > 0;
     const near = level + (shore - level) * fraction(0, Math.max(1, d + toe - halfShelf), d);
@@ -236,7 +250,7 @@ export function coastline({ contours, routes }) {
           Math.abs(u - parcel.u) - parcel.d / 2,
           Math.abs(v - parcel.v) - parcel.w / 2
         );
-        h = mix(h, parcel.grade, smooth(11.9, 3.22, outside));
+        h = mix(h, parcel.grade, smooth(5.5, 1.65, outside));
       }
       if (x > 749 && y > -37 && y < 18) {
         // Narrow last approach. Do not equate the east end of R06 to the

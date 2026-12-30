@@ -163,6 +163,13 @@ function fences(house: House, level: Support) {
   house.gate(x + span / 2, w / 2 - 0.252, span, 2.294);
 }
 
+export const porticoDrive: Point[] = [
+  atTikhon(-24.084, 15.21),
+  atTikhon(-26.369, 5.331),
+  atTikhon(-26.421, -5.063),
+  atTikhon(-22.957, -13.328),
+  atTikhon(-22.706, -32.761),
+];
 // The two façades face opposite ways. Keep a continuous walk on each
 // side. Direction sets the low, street-facing edge of the gutter.
 export const cityPavement: Point[] = [

@@ -242,7 +242,7 @@ export function detailedPipelines(gl, Pipeline, sources, palette, compact) {
   }
   try {
     objects = new Pipeline(gl, vertex, prefix(objectFragment), pending);
-    land = new Pipeline(gl, landVertex, prefix(landFragment), pending);
+    land = new Pipeline(gl, prefix(landVertex), prefix(landFragment), pending);
     gl.flush();
   } catch (error) {
     dispose();
