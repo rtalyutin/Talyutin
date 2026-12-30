@@ -288,7 +288,7 @@ export function atlasSite(world, epoch, year, place) {
       sy = p[k + 5];
     const row = place(id),
       key = row[0];
-    const form = epoch.summer?.get(key) ?? forms.get(key);
+    const form = epoch.fortifications?.models.get(id) ?? epoch.summer?.get(key) ?? forms.get(key);
     if (!form || row[6] === 'navigation' || key === 'reed') continue;
     const r = form.radius * Math.max(sx, sy) + 5;
     if (x + r < west || y + r < south || x - r > west + width || y - r > south + height) continue;

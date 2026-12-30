@@ -1,3 +1,4 @@
+import { approaches } from './wall-passages.js';
 import portico from '../yaroslavl-walk/src/strelka/portico.json' with { type: 'json' };
 import { northLamp } from '../yaroslavl-walk/src/strelka/alignment.ts';
 import { activeIn } from '../yaroslavl-walk/src/strelka/plan.ts';
@@ -47,6 +48,9 @@ export function streetPlan(year, gardens, plan) {
   if (year >= 1930) return result;
   function route(key, surface, width, points, taper = 0) {
     routes.push({ key, material: surfaces[surface], width, points, taper });
+  }
+  for (const [from, to, key, width, points] of approaches) {
+    if (year >= from && year < to) route(key, 'earth', width, points, 3);
   }
   for (const key of gardens) {
     if (
@@ -335,7 +339,7 @@ function maskBuildings({ meta, forms }, epoch, year, place, atlas, lights) {
       y = p[i + 1];
     const row = place(id),
       key = row[0],
-      form = epoch.quarter?.get(id) ?? (epoch.models ?? epoch.summer)?.get(key) ?? forms.get(key);
+      form = epoch.fortifications?.models.get(id) ?? epoch.quarter?.get(id) ?? (epoch.models ?? epoch.summer)?.get(key) ?? forms.get(key);
     if (!form || row[6] === 'navigation' || key === 'reed') continue;
     // [К] Reuse the dated boulevard objects, including their own Z and scale.
     if (key === 'park-light' && x >= -300 && x <= -210 && y >= 280 && y <= 510) {
@@ -355,11 +359,11 @@ function maskBuildings({ meta, forms }, epoch, year, place, atlas, lights) {
         for (const ring of form.addition?.walls ?? []) reserveRing(page, ring, height);
         continue;
       }
-      if (!cache.has(key)) {
+      if (!cache.has(form)) {
         const tree =
           ['tree', 'garden', 'grove', 'avenue'].includes(row[6]) ||
           ['garden-lime', 'orchard-apple', 'garden-spruce'].includes(key);
-        cache.set(key, tree ? [[-0.24, -0.24, 0.24, 0.24]] : footprint(form));
+        cache.set(form, tree ? [[-0.24, -0.24, 0.24, 0.24]] : footprint(form));
       }
       reserve(
         page,
@@ -369,7 +373,7 @@ function maskBuildings({ meta, forms }, epoch, year, place, atlas, lights) {
         Math.sin(p[i + 3]),
         sx,
         sy,
-        cache.get(key),
+        cache.get(form),
         form.top * p[i + 6] > 1.8 ? 2 : 1
       );
     }

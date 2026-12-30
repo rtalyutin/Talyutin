@@ -61,7 +61,7 @@ export function buildHabitat(world, epoch, year, place, covers, bounds, streetHa
       y = p[i + 1];
     const row = place(id),
       key = row[0],
-      form = (epoch.models ?? epoch.summer)?.get(key) ?? forms.get(key);
+      form = epoch.fortifications?.models.get(id) ?? epoch.quarter?.get(id) ?? (epoch.models ?? epoch.summer)?.get(key) ?? forms.get(key);
     if (!form || row[6] === 'navigation' || key === 'reed') continue;
     const radius = form.radius * Math.max(p[i + 4], p[i + 5]) + 6;
     if (x + radius < west || x - radius > west + w || y + radius < south || y - radius > south + h) continue;
@@ -94,7 +94,7 @@ export function buildHabitat(world, epoch, year, place, covers, bounds, streetHa
       continue;
     }
     // Conservative oriented bounds include low stairs and bridge decks.
-    if (!boxes.has(key)) {
+    if (!boxes.has(form)) {
       let l = Infinity,
         b = Infinity,
         r = -Infinity,
@@ -106,9 +106,9 @@ export function buildHabitat(world, epoch, year, place, covers, bounds, streetHa
         r = Math.max(r, a[j]);
         t = Math.max(t, a[j + 1]);
       }
-      boxes.set(key, [l, b, r - l, t - b]);
+      boxes.set(form, [l, b, r - l, t - b]);
     }
-    const [l, b, width, height] = boxes.get(key);
+    const [l, b, width, height] = boxes.get(form);
     // A long railing can wrap around a whole garden. Rasterize the
     // projection of its mesh instead of reserving its whole bounding box.
     if (width * p[i + 4] > 80 || height * p[i + 5] > 80) {

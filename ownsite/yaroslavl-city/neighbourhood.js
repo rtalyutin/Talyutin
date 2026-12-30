@@ -61,11 +61,19 @@ export function valleySurface(meta, source, grade) {
       values[index] = valleyHeight(grade === 'bowl' ? 'stadium' : 'hollow', x, y, values[index]);
     }
   }
-  const level = (x, y) =>
-    x < west - cell || x > east + cell || y < south - cell || y > north + cell
-      ? source.level(x, y)
-      : rootHeight(meta, values, x, y);
+  const level = valleyLevel(meta, values, source.level);
   return { era: source.era, baseGrid: source, grade, values, level };
+}
+
+// The ravine uses the triangles of the rendered mesh even when another
+// dated overlay changes the ground on the other side of town.
+export function valleyLevel(meta, values, fallback) {
+  const { west, east, south, north } = valleyBounds;
+  const { cell } = meta;
+  return (x, y) =>
+    x < west - cell || x > east + cell || y < south - cell || y > north + cell
+      ? fallback(x, y)
+      : rootHeight(meta, values, x, y);
 }
 
 const replacedPlots = new Set(['green-garden', 'green-fountain', 'green-peace', 'green-restored']);

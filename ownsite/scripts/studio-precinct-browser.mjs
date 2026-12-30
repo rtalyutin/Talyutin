@@ -29,6 +29,17 @@ async function observe() {
     };
     check(Boolean(summer) === (year === 1911), 'summer district');
     check(Boolean(surface.source) === (year === 1911), 'special grid');
+    const { fortifications, quarter } = previous[0];
+    check(fortifications.models.has(3239) === (year >= 1665 && year < 1785), 'Volga tower');
+    check(fortifications.models.has(14351) === year >= 1580, 'shared masonry');
+    check(!active(3237) && !active(32363), 'duplicate Semion tower or monastery wall');
+    check(quarter.has(16350) === year >= 1785, 'manor above the former defences');
+    if (year >= 1778 && year < 1823) {
+      check(surface.bankBase?.grade === 'hollow', 'earthworks without valley');
+      check(surface.bankBase?.baseGrid === surface.baseGrid, 'different original grids');
+      for (let x = 390.51; x < 600; x += 11)
+        check(surface.level(x, -214.22) === surface.bankBase?.level(x, -214.22), 'valley interpolation');
+    }
     check(limes.length === (year >= 1885 ? 92 : 0), 'lime count ' + limes.length);
     check(Boolean(models?.has('garden-basin')) === (year >= 1900 && year < 1918), 'bird fountain');
     check(Boolean(models?.has('pillar-1829')) === (year >= 1829 && year < 1931), 'original pillar');
@@ -69,6 +80,9 @@ async function observe() {
   // Opposite sides of the comparison can be in one imported terrain era.
   // Change their order and revisit each through the reuse path.
   for (const pair of [
+    [1778, 1785],
+    [1790, 1830],
+    [1830, 1790],
     [1910, 1911],
     [1911, 1915],
     [1948, 1950],
@@ -76,6 +90,12 @@ async function observe() {
   ]) {
     const sequence = pair.map((y) => years.indexOf(y));
     const both = await world.prepare(sequence, previous, controller.signal);
+    if (pair.includes(1790)) {
+      const bank = both[pair.indexOf(1790)].surface;
+      const cleared = both[pair.indexOf(1830)].surface;
+      if (bank.level(-250, 357) <= cleared.level(-250, 357) + 1 || cleared.walkLevel)
+        errors.push([pair, 'earthworks or bridge leaked between dates']);
+    }
     const before = await Promise.all(both.map((e) => hash(e.positions)));
     const flipped = await world.prepare(sequence.toReversed(), both, controller.signal);
     for (const [i, e] of both.entries()) {

@@ -483,6 +483,49 @@ test('Yaroslavl releases a failed shader batch or shadow target and retries the 
   assert.deepEqual(await cityCamera(page), start);
 });
 
+test('Yaroslavl uses dated fortress geometry for bookmarks, roof loss and the Vlas arch', async (t) => {
+  const { page, requests } = await citySession(t, {
+    viewport: { width: 900, height: 600 },
+    deviceScaleFactor: 0.65,
+  });
+  page.setDefaultTimeout(45000);
+  await page.goto(origin + '/yaroslavl#object=3239&year=1735&labels=0&camera=106,824,90,-30,39,0');
+  await page.waitForSelector('#story[open] #city-focus:enabled');
+  assert.match(await page.textContent('#story-type'), /Земляной город/);
+  assert.match(await page.textContent('#story-title'), /Башня на валу у Волги/);
+  assert.match(await page.textContent('#fact'), /низкой кровлей/);
+  assert.ok(await page.locator('#references a[href*="1731"]').count());
+  await page.click('#phases button:text-is("1665")');
+  await page.waitForSelector('#city-map[data-dates="1665"]');
+  await page.waitForFunction(() => document.getElementById('fact').textContent.includes('шатром'));
+  await page.click('#last');
+  await page.waitForSelector('#city-map[data-dates="1780"]');
+  await page.click('#following');
+  await page.waitForSelector('#city-map[data-dates="1785"]');
+  await page.waitForSelector('#model-area[hidden]', { state: 'attached' });
+  assert.ok(!requests.some(({ url }) => new URL(url).pathname.includes('/mesh-wall/')));
+
+  const start = [-308.08, 37.26, 60, 70.6, 0, 1];
+  await page.goto(origin + '/yaroslavl#year=1735&labels=0&camera=' + start.join(','));
+  await page.waitForSelector('#city[aria-busy="false"] #city-map[data-dates="1735"][data-view^="-308.08,"]');
+  await page.focus('#city-map');
+  // Travel 24.6 m through the arch and under the church canopy beyond it.
+  await page.evaluate(() => {
+    const target = document.getElementById('city-map');
+    const key = { key: 'w', code: 'KeyW', bubbles: true, cancelable: true };
+    for (let i = 0; i < 212; i++) {
+      target.dispatchEvent(new KeyboardEvent('keydown', key));
+      target.dispatchEvent(new KeyboardEvent('keyup', key));
+      window.dispatchEvent(new Event('blur'));
+    }
+  });
+  await page.waitForFunction(
+    () => Number(document.getElementById('city-map').dataset.view.split(',')[0]) > -285
+  );
+  const [x, y] = await cityCamera(page);
+  assert.ok(Math.abs(Math.hypot(x - start[0], y - start[1]) - 24.6) < 0.04);
+});
+
 test('Yaroslavl blocks the road at the chain in 1911 and opens it after a date change', async (t) => {
   const { page } = await citySession(t, { viewport: { width: 800, height: 600 } });
   page.setDefaultTimeout(45000);

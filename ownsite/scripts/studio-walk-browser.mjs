@@ -101,8 +101,10 @@ test(
       },
     });
     const html = await readFile('public/yaroslavl-walk/index.html', 'utf8');
-    const descriptor = html.match(/<meta name="strelka-1911" content="[a-f0-9]{64}\.\d+"\s*\/>/)?.[0];
-    assert(descriptor);
+    const district = await readFile('public/yaroslavl-walk/district.bin.gz');
+    const digest = createHash('sha256').update(district).digest('hex');
+    const descriptor = `<meta name="strelka-1911" content="${digest}.${district.byteLength}">`;
+    assert.ok(html.includes(descriptor), 'Missing or stale 1911 district descriptor');
     await page.route('**/compare.html', (route) =>
       route.fulfill({
         contentType: 'text/html',
@@ -912,7 +914,10 @@ test(
         await page.route('**/' + client + '?*', (r) => r.fulfill({ status, body: 'Unavailable' }));
         await page.goto(url, { waitUntil: 'domcontentloaded' });
         await page.locator('#launch-help[data-problem="SCRIPT_ERROR"] a').click();
-        assert.match(await page.locator('#incident').innerText(), /SCRIPT_ERROR/);
+        // Navigation can commit before check.js has decoded the incident.
+        const message = page.locator('#incident');
+        await message.waitFor({ state: 'visible' });
+        assert.match(await message.innerText(), /SCRIPT_ERROR/);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
         await page.close();
       }

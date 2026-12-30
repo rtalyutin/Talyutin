@@ -1,3 +1,4 @@
+import { semyonExit } from './wall-passages.js';
 import { buildingStages } from './uprava-quarter.js';
 import { details } from './uprava-details.js';
 
@@ -243,7 +244,9 @@ export function gardenLayout(year) {
     // The two street verges continue beyond the gate. There is no through
     // driveway across the courtyard.
     const paving = flats ? 'asphalt' : year >= 1900 ? 'gravel' : 'earth';
-    way(paving, 10.6, [-64, 700], [-44, 674], [-25, 647], [-9, 624], [11, 595]);
+    const cornerRoad = [-64, 700];
+    if (year < 1821) way(paving, 3.4, semyonExit, cornerRoad);
+    way(paving, 10.6, cornerRoad, [-44, 674], [-25, 647], [-9, 624], [11, 595]);
     way(flats ? 'paving' : 'sand', 2.15, [-64.2, 693], [-46, 670], [-28, 645.6], [5, 596]);
     if (avenue) {
       way(paving, 7.6, [-142, 567], [-120, 615], [-99, 660], [-87, 687]);

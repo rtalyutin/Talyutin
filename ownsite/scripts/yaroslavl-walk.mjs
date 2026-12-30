@@ -4,6 +4,7 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { build } from 'esbuild';
+import { calendarHash, wallHistory } from '../yaroslavl-city/wall-history.js';
 import { renderUpdates } from './studio-updates.mjs';
 import { renderOrders } from './studio-orders.mjs';
 import { registerQuarter } from '../yaroslavl-city/uprava-quarter.js';
@@ -346,6 +347,10 @@ async function linkAtlas({ files, walk, descriptor }) {
   assert.equal(edition.world, walk.world, 'Different city layouts');
   assert.equal(edition.catalogue, walk.catalogue, 'Different model libraries');
   assert.deepEqual(edition.calendar, walk.years, 'Different calendars');
+  assert.equal(sha(JSON.stringify(edition.calendar)), calendarHash, 'Unreviewed fortification calendar');
+  const profiles = JSON.parse(gunzipSync(await readData(root, 'profiles.bin')));
+  registerQuarter(profiles);
+  const walls = wallHistory(profiles, edition);
   const stops = Object.keys(walk.gardens ?? {}).sort();
   assert.deepEqual(
     stops,
@@ -392,8 +397,7 @@ async function linkAtlas({ files, walk, descriptor }) {
     '{{PREVIEW}}',
     files['preview.webp'].slice(0, 16)
   );
-  const scene = { edition, walk, profiles: JSON.parse(gunzipSync(await readData(root, 'profiles.bin'))) };
-  registerQuarter(scene.profiles);
+  const scene = { edition, walk, profiles: walls.index };
   const changes = JSON.parse(await readText(city, 'updates.json'));
   const { history, roadmap } = renderUpdates(changes, scene);
   const { queue, published } = renderOrders(

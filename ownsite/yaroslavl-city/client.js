@@ -1,4 +1,9 @@
 'use strict';
+import { wallHistory, phaseAt, constructions, wallSources, wallsReading } from './wall-history.js';
+import { alignBank, placeWalls, wallLibrary } from './wall-layout.js';
+import { bridgeFloor, decks, passageModels } from './wall-passages.js';
+import { shelteredGate } from './wall-models.js';
+import { wallTerrain } from './wall-terrain.js';
 import { bake, detailedPipelines, materialGLSL } from './materials.js';
 import { Trees, treeStand } from './trees.js';
 import { species } from './tree-model.js';
@@ -13,7 +18,7 @@ import { activeIn } from '../yaroslavl-walk/src/strelka/plan.ts';
 import { readSight } from '../yaroslavl-walk/src/strelka/visits.ts';
 import { belfryHeight } from '../yaroslavl-walk/src/strelka/alignment.ts';
 import { listSights, openReading, portrait as formPortrait, publicView, sightNote } from './strelka-places.js';
-import { gradeFor, valleySurface, landUse, setOut, sceneryFor } from './neighbourhood.js';
+import { gradeFor, valleySurface, valleyLevel, landUse, setOut, sceneryFor } from './neighbourhood.js';
 import { parcelNote, precinctStops } from './precinct-places.js';
 import { alignAtlas, cityStreets, districtSurface } from './strelka.js';
 import { distance as ringDistance } from '../yaroslavl-walk/src/strelka/field.ts';
@@ -99,7 +104,7 @@ import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.j
   function sources(target2, ids) {
     target2.replaceChildren();
     for (const id of new Set(ids)) {
-      const [name, url] = edition.sources[id];
+      const [name, url] = edition.sources[id] ?? wallSources[id];
       link(target2, name, url);
     }
   }
@@ -249,6 +254,9 @@ import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.j
     return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw));
   }
   var indexData;
+  let walls;
+  const wallForms = wallLibrary();
+  const wallStudies = new Map(Array.from(wallForms, ([kind, group]) => [kind, () => formPortrait(group.study, 43)]));
   var bookPending;
   function loadProfiles() {
     if (!bookPending) {
@@ -262,8 +270,9 @@ import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.j
               throw new Error('Inconsistent replacement');
           }
           registerQuarter(p);
-          indexData = p;
-          return p;
+          walls = wallHistory(p, edition);
+          indexData = walls.index;
+          return indexData;
         })
         .catch((e) => {
           bookPending = void 0;
@@ -947,6 +956,7 @@ void main(){
       ]);
       showStory();
       address(objectURL());
+      element('model-area').hidden = false;
       void inspector.set(key);
     } catch {
       if (picking !== action) return;
@@ -973,6 +983,9 @@ void main(){
   function studyFor(id, index) {
     const phase = yardPhase(id, index);
     if (phase) return phase.portrait;
+    if (years[index] >= 1711 && world?.shelters.has(place(id)[0])) return gateStudy;
+    const wall = walls.records.get(id);
+    if (wall) return wallStudies.get(phaseAt(wall, years[index])?.kind);
     if (activeIn(years[index])) {
       const key = place(id)[0];
       const form = summerForm(key);
@@ -999,6 +1012,9 @@ void main(){
       }
     }
   }
+  function gateStudy(key) {
+    return formPortrait(world.shelters.get(key), 43);
+  }
   function describe(id, index) {
     essayKey = '';
     button('city-focus').hidden = !edition.city;
@@ -1009,7 +1025,14 @@ void main(){
     const model = item2[0];
     const phase = yardPhase(id, index);
     const info = !phase && edition.models[model];
-    const [fact, notes, refs] = phase ? [phase.fact, phase.note, []] : facts(item2);
+    const wall = walls.records.get(id);
+    const wallPhase = phaseAt(wall, years[index]);
+    const [fact, notes, refs] = phase
+      ? [phase.fact, phase.note, []]
+      : wall
+        ? [wallPhase ? constructions[wallPhase.kind] + '.' : 'В выбранном году этот участок не показан.',
+           [wall.note, wallPhase?.reason].filter(Boolean).join(' '), wall.refs]
+        : facts(item2);
     const study = studyFor(id, index);
     const parish = study === sobinovaPortrait;
     const category = phase || edition.sites[model]
@@ -1026,6 +1049,22 @@ void main(){
       ? phase.duration ?? `Советская, 19, корп. 3 · ${id === wingRow ? 'до 1908 года' : 'построен в 1908 году'}`
       : `В модели ${yearsOf(item2)}`;
     element('dimensions').textContent = info ? `Габариты модели ${info.size.map(num).join(' × ')} м.` : '';
+    if (model === 'vlas') element('fact').textContent +=
+      ' В 1924 году с западной стены башни сняли образ Спасителя. В 2015 году новую икону установили на восточном фасаде соседней церкви.';
+    if (study === gateStudy) {
+      element('approximation').textContent = 'После пожара 1711 года прежний деревянный верх не показан. Вид и срок службы низкой кровли предположительны.';
+      element('dimensions').textContent = 'Высота в реконструкции около ' + num(world.shelters.get(model).top) + ' м.';
+    }
+    if (wall) {
+      element('story-type').textContent = wall.line + ' · № ' + id;
+      element('story-title').textContent = wall.name;
+      element('duration').textContent = wallPhase
+        ? 'Показ этого состояния в атласе · ' + (wallPhase.first === wallPhase.last ? wallPhase.first : wallPhase.first + '–' + wallPhase.last)
+        : wall.phases.length ? 'В модели ' + yearsOf(item2) : 'Прежняя версия исключена из реконструкции';
+      element('dimensions').textContent = wallPhase
+        ? 'Высота в реконструкции около ' + num(wallForms.get(wallPhase.kind).form.top * wallPhase.scale) + ' м.'
+        : '';
+    }
     const summer = activeIn(years[index]);
     const missing = renderer?.epochs.find(e => e.index === index)?.surface.issues?.missing;
     const sight = !missing?.has(model) && publicView(model, years[index]);
@@ -1047,7 +1086,7 @@ void main(){
       }
     }
     const target2 = element('references');
-    sources(target2, refs);
+    sources(target2, study === gateStudy ? [...refs, 'fires', 'view1731'] : refs);
     if (phase) for (const [name, url] of phase.sources) link(target2, name, url);
     const parcel = !missing?.has(model) && parcelNote(model, years[index]);
     if (parcel) {
@@ -1108,6 +1147,16 @@ void main(){
         phases.append(btn);
       }
     }
+    if (wall && wall.phases.length > 1) {
+      phases.hidden = false;
+      for (const state of wall.phases) {
+        const btn = make('button', String(state.first));
+        setLabel(btn, constructions[state.kind] + ' · ' + state.first);
+        pressed(btn, state === wallPhase);
+        btn.onclick = () => void tell(years.indexOf(state.first));
+        phases.append(btn);
+      }
+    }
     const first = button('first'),
       last = button('last');
     const [from, to] = mapPeriod(item2);
@@ -1119,7 +1168,11 @@ void main(){
     last.onclick = () => void tell(to);
     shownId = id;
     shownSummer = summer;
-    void inspector.set(model, study, id);
+    element('model-area').hidden = !!wall && !wallPhase;
+    if (wall && !wallPhase) {
+      inspector.close();
+      inspector.study = undefined;
+    } else void inspector.set(model, study, id);
   }
   function scrub(i) {
     slider(historyBar, i);
@@ -1143,12 +1196,14 @@ void main(){
       if (token !== storyEpoch || !story.open) return;
       if (!ok) throw new Error('Cannot display this date');
       const hidden = omitted(id, index);
-      button('city-focus').disabled = hidden;
+      const retired = walls.records.get(id)?.phases.length === 0;
+      button('city-focus').disabled = hidden || retired;
       const target2 = mapIndex(place(id), index);
       element('city-focus-label').textContent =
         target2 === index ? 'Показать на 3D-карте' : `Показать на 3D-карте · ${years[target2]} год`;
-      if (shownId !== id || shownSummer !== activeIn(date) || inspector.study !== studyFor(id, index))
-        describe(id, index);
+      const wall = walls.records.get(id);
+      if (shownId !== id || shownSummer !== activeIn(date) || inspector.study !== studyFor(id, index) ||
+          (wall && phaseAt(wall, years[storyIndex]) !== phaseAt(wall, date))) describe(id, index);
       else if (quarterSteps(id) && storyIndex !== index)
         storyLinks(id, index, place(id)[0], yardPhase(id, index));
       element('order-action').hidden = hidden || !relative || !reconstructionKey(edition, indexData, id);
@@ -1157,7 +1212,8 @@ void main(){
       setLabel(button('share'), 'Скопировать ссылку');
       element('share-state').textContent = '';
       address(objectURL());
-      if (hidden) element('visibility').textContent = 'В летнем виде 1911 года этот объект не показан.';
+      if (retired) element('visibility').textContent = 'Прежняя запись сохранена для старых ссылок.';
+      else if (hidden) element('visibility').textContent = 'В летнем виде 1911 года этот объект не показан.';
       else if (relative) element('visibility').textContent = `${date} год · объект на 3D-карте`;
       else {
         const group = variants(id);
@@ -1440,9 +1496,10 @@ void main(){
   };
   var label = (p) =>
     upravaTitle(p) ??
+    walls.byRow.get(p)?.name ??
     indexData.houses[p[0]]?.[0] ??
     (p[6] === 'lyceum' ? 'Демидовский лицей' : (edition.models[p[0]]?.name ?? 'Объект'));
-  var yearsOf = (p) => (p[2] > 2026 ? `с ${p[1]} года` : `${p[1]}–${p[2] - 1}`);
+  var yearsOf = (p) => p[1] === p[2] ? 'Исключено из реконструкции' : (p[2] > 2026 ? `с ${p[1]} года` : `${p[1]}–${p[2] - 1}`);
   var normalize = (text2) =>
     text2
       .toLocaleLowerCase('ru')
@@ -1566,6 +1623,8 @@ void main(){
       [
         label(p),
         id === wingRow ? 'мезонин флигель' : id === houseRow ? 'дом жилой городской управы управа' : '',
+        walls.byRow.get(p)?.line,
+        walls.byRow.get(p)?.phases.map(state => constructions[state.kind]).join(' '),
         p[0],
         p[8],
         quarterSearch(id),
@@ -1606,7 +1665,7 @@ void main(){
     const phase = quarterSteps(id) ? yardPhase(id, mapIndex(p, at)) : undefined;
     const parcel = parcelNote(p[0], years[at]);
     const title = phase?.title ?? parcel?.title ?? (study === sobinovaPortrait ? sobinovaTitle : study === plazaPortrait ? plazaTitle : label(p));
-    const row = card(phase ? '' : p[0], title, parcel ? `Лето 1911 года · № ${id}` : `${yearsOf(p)} · № ${id}`, id);
+    const row = card(phase || walls.records.has(id) ? '' : p[0], title, parcel ? `Лето 1911 года · № ${id}` : `${yearsOf(p)} · № ${id}`, id);
     row.dataset.row = String(id);
     row.onclick = () => void openStory(id, at, true);
     return row;
@@ -1646,7 +1705,7 @@ void main(){
           id = data.redirects[id];
         }
         const p = data.objects[id];
-        if (!p) return;
+        if (!p || (!number && walls.records.get(id)?.phases.length === 0)) return;
         if (currentFilter === 'frame' && !inFrame(id, index)) return;
         if (number && id !== (data.redirects[number] ?? number)) return;
         if (!number && tokens.length) {
@@ -1794,7 +1853,8 @@ void main(){
     const range = orbit ? view.distance : 0;
     const x = view.x - range * forward[0],
       y = view.y - range * forward[1];
-    const floor = onFoot(view) && view.tier === 'deck' ? Math.max(span.top,surface2.level(view.x, view.y)) : Math.max(0, surface2.level(view.x, view.y));
+    const floorAt = onFoot(view) ? surface2.walkLevel ?? surface2.level : surface2.level;
+    const floor = Math.max(onFoot(view) && view.tier === 'deck' ? span.top : 0, floorAt(view.x, view.y));
     const z = orbit
       ? Math.max(floor + Math.min(11, range * 0.09) + range * sin, surface2.level(x, y) + 2)
       : floor + (onFoot(view) ? 1.72 : view.distance);
@@ -1935,6 +1995,10 @@ void main(){
       requireData(v >= -100 && v <= 300);
       values[i] = v;
     }
+    return heightField(meta, era, values);
+  }
+  function heightField(meta, era, values) {
+    const [width, height] = meta.grid;
     const level = (x, y) => {
       const u = (x - meta.origin[0]) / meta.cell,
         v = (y - meta.origin[1]) / meta.cell;
@@ -2071,6 +2135,9 @@ void main(){
           Object.keys(overview).every((key) => models.has(key))
       );
       includeSurvey(plan2.extra, plan2.houses);
+      for (const group of this.groups) group.rows = group.rows.filter(id => !walls.records.has(id));
+      this.groups.push(...wallForms.values());
+      for (const key of ['uglich-gate', 'volga-gate']) this.shelters.set(key, shelteredGate(this.forms.get(key), key));
     }
     meta;
     plan;
@@ -2078,6 +2145,7 @@ void main(){
     base;
     groups = [];
     summerRows = new Map();
+    shelters = new Map();
     forms = /* @__PURE__ */ new Map();
     tiles;
     palette = /* @__PURE__ */ new Map();
@@ -2154,6 +2222,13 @@ void main(){
         positions[id * 16] = x;
         positions[id * 16 + 1] = y;
       }
+      alignBank(positions, place, years[index], surface2);
+      const fortifications = placeWalls(walls, wallForms, positions, years[index], surface2);
+      const walkLevel = bridgeFloor(edition.sites, positions, years[index], surface2.level);
+      if (walkLevel !== surface2.level) surface2 = { ...surface2, walkLevel, bankBase: surface2.bankBase ?? surface2 };
+      if (years[index] >= 1711) {
+        for (const [key, form] of this.shelters) fortifications.models.set(edition.sites[key].row, form);
+      }
       if (december) clearEventSpace(positions, place, december.clearings);
       park?.apply(positions, surface2);
       const summer = alignAtlas(this, years[index], positions, surface2, edition.sites, place);
@@ -2167,7 +2242,7 @@ void main(){
       if (years[index] < 2026) {
         // Use the same dated, transformed building triangles as the walk.
         // This temporary index excludes the vegetation being tested.
-        const sites = new Footprints(this, { index, positions, surface: surface2, park, summer, models, scenery, quarter, court }, undefined, true);
+        const sites = new Footprints(this, { index, positions, surface: surface2, park, summer, models, scenery, quarter, court, fortifications }, undefined, true);
         const identify = park ? (id) => place(park.publicId(id)) : place;
         forest = treeStand({plan,groups:park?.groups ?? this.groups}, years[index], plots, positions, surface2, identify, sites);
       }
@@ -2175,6 +2250,7 @@ void main(){
         forest,
         quarter,
         court,
+        fortifications,
         index,
         surface: surface2,
         covers: [from, to],
@@ -2193,11 +2269,20 @@ void main(){
     }
     async prepare(indices, current, signal) {
       const land2 = /* @__PURE__ */ new Map([[this.base.era, Promise.resolve(this.base)]]);
-      const reliefs=new Map();
-      for (const {surface} of current) {
-        land2.set(surface.era,Promise.resolve(surface.source ?? surface.baseGrid ?? surface));
-        if(surface.grade)reliefs.set(surface.era+'/'+surface.grade,surface);
+      const reliefs = new Map();
+      for (const { surface } of current) {
+        // Only the original grid and the valley grade are shared between
+        // years. Ditch, abutments and the walking surface are date-specific.
+        const terrain = surface.bankBase ?? surface;
+        land2.set(surface.era, Promise.resolve(terrain.source ?? terrain.baseGrid ?? terrain));
+        if (terrain.grade) reliefs.set(surface.era + '/' + terrain.grade, terrain);
+        if (surface.natural) land2.set(1010, Promise.resolve(surface.natural));
       }
+      const getLand = (era) => {
+        if (!land2.has(era)) land2.set(era, inflate(`city3d-land-${era}.bin`, signal)
+          .then(raw => ground(this.meta, era, raw, this.base)));
+        return land2.get(era);
+      };
       const stages = /* @__PURE__ */ new Map();
       for (const index of new Set(indices)) {
         const old = current.find((s) => s.index === index);
@@ -2206,22 +2291,24 @@ void main(){
           continue;
         }
         const era = this.plan.dates[index][0];
-        const field =
-          land2.get(era) ??
-          inflate(`city3d-land-${era}.bin`, signal).then((raw) => ground(this.meta, era, raw, this.base));
-        land2.set(era, field);
+        const field = getLand(era);
+        const natural = years[index] >= 1658 && years[index] < 1785 ? getLand(1010) : undefined;
         const winter =
           years[index] === season ? inflate('city3d-december.bin', signal).then(readDecember) : undefined;
         stages.set(
           index,
-          Promise.all([field, winter, activeIn(years[index]) ? district(signal) : undefined]).then(([grid, december, samples]) => {
+          Promise.all([field, winter, activeIn(years[index]) ? district(signal) : undefined, natural]).then(([grid, december, samples, base]) => {
             signal.throwIfAborted();
             if (!samples) {
-              const grade=gradeFor(years[index]);
-              if(!grade)return this.epoch(index,grid,december);
-              const key=era+'/'+grade;
-              if(!reliefs.has(key))reliefs.set(key,valleySurface(this.meta,grid,grade));
-              return this.epoch(index,reliefs.get(key),december);
+              const grade = gradeFor(years[index]);
+              const key = era + '/' + grade;
+              if (grade && !reliefs.has(key)) reliefs.set(key, valleySurface(this.meta, grid, grade));
+              const terrain = grade ? reliefs.get(key) : grid;
+              const values = wallTerrain(this.meta, terrain, years[index], base);
+              if (!values) return this.epoch(index, terrain, december);
+              const field = heightField(this.meta, era, values);
+              if (grade) field.level = valleyLevel(this.meta, values, field.level);
+              return this.epoch(index, { ...terrain, ...field, bankBase: terrain, natural: base }, december);
             }
             const surface = districtSurface(this.meta, grid, samples.values, samples.paving);
             surface.foundations = samples.foundations;
@@ -2545,6 +2632,9 @@ void main(){
   var stops = [
     ['Весь исторический центр', 40, 180, 3020, -12, 64],
     ['Стрелка', 799, -580, 832, -36, 43],
+    ['Вал у Волги', 106, 824, 90, -30, 39],
+    ['Власьевские ворота', -300.3, 40, 130, 103, 30],
+    ['Общая стена монастыря и города', 26, -310, 195, -148, 32],
     ['Рубленый город', 628, -224, 510, -47, 42],
     ['Спасо-Преображенский монастырь', -38, -383, 415, -21, 48],
     ['Советская площадь', 213, 180, 408, 38, 43],
@@ -2679,6 +2769,12 @@ void main(){
         for (const [name,url] of links) link(refs,name,url);
         reading.append(make('h4',title),make('p',text),refs);
       }
+      element('wall-heading').textContent = 'Укрепления · ' + year;
+      element('wall-reading').textContent = wallsReading(year);
+      element('wall-places').open = false;
+      sources(element('wall-sources'), year < 1218 ? ['engovatova', 'dig'] :
+        year < 1658 ? ['fort', 'wall', 'spasHistory', 'fires'] :
+        year < 1823 ? ['view1731', 'plan18', 'fires', 'gates'] : ['plan11', 'spasHistory', 'museum']);
       element('winter-places').hidden = year !== season;
       element('winter-notes').open = false;
       describeWinter(year === season ? winterLocation(screen.view, screen.layout) : undefined);
@@ -3632,6 +3728,8 @@ void main(){
       }
       for (const group of epoch2.park?.groups ?? this.world.groups) {
         const { key, form: form2, plant } = group;
+        const rows = group.wall ? epoch2.fortifications.rows.get(key) : group.rows;
+        if (!rows?.length) continue;
         if (epoch2.forest && species.has(key)) continue;
         const dormant = epoch2.december && shedsLeaves(key);
         if (dormant && !this.bare.has(key)) {
@@ -3642,7 +3740,8 @@ void main(){
             )
           );
         }
-        const local = epoch2.models?.get(key);
+        const local = epoch2.models?.get(key) ??
+          (year >= 1711 ? this.world.shelters.get(key) : undefined);
         // A custom footprint may still use the unchanged cathedral shell.
         // Each 1911 replacement has a unique, verified placement.
         const custom = local && local.data !== form2.data;
@@ -3662,7 +3761,7 @@ void main(){
         const name = `mesh-${key}.bin`;
         const important = Object.hasOwn(edition.sites, key);
         const dwelling = key === 'merchant' || key === 'gable' || key === 'sloboda';
-        for (const row of group.rows) {
+        for (const row of rows) {
           const p = row * 16;
           const radius = (local ?? form2).radius * Math.max(positions[p + 4], positions[p + 5], positions[p + 6]);
           const d = distance(row, radius);
@@ -3672,7 +3771,7 @@ void main(){
           if (pixels < (moving2 ? (plant ? 2.4 : 1.7) : 0.7)) continue;
           if (
             !shadow &&
-            !dormant && !local?.complete &&
+            !group.wall && !dormant && !local?.complete &&
             (important ? pixels > 45 : plant ? d < 29 && high.length < 4 :
               dwelling ? pixels >= 16 && d < 580 : pixels > 90 && d < 105)
           ) {
@@ -3682,7 +3781,7 @@ void main(){
               continue;
             }
           }
-          if (overview && pixels > (dormant ? 52 : plant ? 18 : important ? 12 : 9) * (moving2 ? 2 : 1))
+          if (overview && pixels > (group.wall ? 46 : dormant ? 52 : plant ? 18 : important ? 12 : 9) * (moving2 ? 2 : 1))
             medium.push(row);
           else ids[n++] = row;
         }
@@ -4711,6 +4810,10 @@ void main(){
         ? {
             ...primary,
             level: (x, y) => Math.max(primary.level(x, y), second.level(x, y)),
+            walkLevel: (x, y) => Math.max(
+              (primary.walkLevel ?? primary.level)(x, y),
+              (second.walkLevel ?? second.level)(x, y)
+            ),
           }
         : primary;
     }
@@ -4830,7 +4933,7 @@ void main(){
       y = ay + t * dy;
     return x * x + y * y < margin * margin;
   }
-  function inside(form2, p, o, dx, dy, height) {
+  function inside(form2, p, o, dx, dy, height, passage) {
     // Includes non-solid architecture (steps on the bank, windows and
     // overhangs). Its silhouette in plan is not a collision volume.
     if (form2.addition?.walls.some(ring=>ringDistance(ring,dx+p[o],dy+p[o+1],true)>-clearance)) return true;
@@ -4856,6 +4959,7 @@ void main(){
         cy = a[j + 9] * sy - y;
       if (Math.max(ay, by, cy) < -clearance || Math.min(ay, by, cy) > clearance) continue;
       if (Math.max(a[j + 2], a[j + 6], a[j + 10]) * sz + x * p[o + 7] < height + 0.22) continue;
+      if (passage && Math.min(a[j + 2], a[j + 6], a[j + 10]) * sz + x * p[o + 7] > height + 1.86) continue;
       const a1 = ax * by - bx * ay,
         a2 = bx * cy - cx * by,
         a3 = cx * ay - ax * cy;
@@ -4871,12 +4975,13 @@ void main(){
     return false;
   }
   function sceneForm(world, epoch, id, key) {
-    return epoch.quarter.get(id) ?? epoch.models?.get(key) ?? world.forms.get(key);
+    return epoch.fortifications.models.get(id) ?? epoch.quarter.get(id) ?? epoch.models?.get(key) ?? world.forms.get(key);
   }
   var Footprints = class {
     constructor(world2, epoch2, posts, solidsOnly = false) {
       this.world = world2;
       this.epoch = epoch2;
+      this.solidsOnly = solidsOnly;
       const barriers = epoch2.december?.barriers ?? posts ?? [];
       for (const edge of barriers.concat(epoch2.scenery?.barriers ?? [], epoch2.court?.barriers ?? [])) {
         const [x, y, u, v, r] = edge;
@@ -4935,7 +5040,7 @@ void main(){
     }
     free(x, y, sight, from = 'highest') {
       const surface2 = this.epoch.surface;
-      const terrain = surface2.level(x, y);
+      const terrain = (surface2.walkLevel ?? surface2.level)(x, y);
       const tier = this.epoch.summer?.has('volga-stone') ? bearingSurface(x, y, terrain, clearance, 1.86, from) : 'ground';
       const h = tier === 'deck' ? span.top : terrain;
       if (h <= 0.18 || tier === 'wall') return false;
@@ -4954,7 +5059,18 @@ void main(){
           continue;
         }
         const form2 = sceneForm(this.world, this.epoch, id, row[0]);
-        if (form2 && inside(form2, p, i, dx, dy, h - p[i + 2])) return false;
+        if (decks.has(row[0])) {
+          // The deck and its end boards support the walker. Keep the
+          // parapets solid and keep trees off the deck.
+          const c = Math.cos(p[i + 3]), s = Math.sin(p[i + 3]);
+          if (Math.abs(dx * c + dy * s) <= decks.get(row[0]) + clearance &&
+              Math.abs(dy * c - dx * s) < 1.65) {
+            if (this.solidsOnly) return false;
+            continue;
+          }
+        }
+        const passage = this.epoch.fortifications.gates.has(id) || passageModels.has(row[0]);
+        if (form2 && inside(form2, p, i, dx, dy, h - p[i + 2], passage)) return false;
       }
       return true;
     }
@@ -4985,7 +5101,7 @@ void main(){
       return 'ground';
     }
     floor(epoch,x,y,tier){
-      return tier==='deck'&&epoch.summer?.has('volga-stone')?span.top:epoch.surface.level(x,y);
+      return tier==='deck'&&epoch.summer?.has('volga-stone')?span.top:(epoch.surface.walkLevel ?? epoch.surface.level)(x,y);
     }
     // When the pivot is on a roof, prefer a clear approach looking back at
     // the building. A nearest-point search alone would put the eye at its wall.

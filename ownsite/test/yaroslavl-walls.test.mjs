@@ -1,0 +1,249 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
+import {
+  wallHistory,
+  phaseAt,
+  wallSources,
+  calendarHash,
+  profileHash,
+  wallsReading,
+} from '../yaroslavl-city/wall-history.js';
+import { bay, placeWalls, wallLibrary } from '../yaroslavl-city/wall-layout.js';
+import { bridgeFloor } from '../yaroslavl-city/wall-passages.js';
+import { shelteredGate } from '../yaroslavl-city/wall-models.js';
+import { binary, geometry } from '../yaroslavl-walk/src/strelka/yar.ts';
+
+const load = (name) => readFileSync(new URL('../' + name, import.meta.url));
+const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
+const edition = JSON.parse(load('yaroslavl-city/edition.json'));
+const bytes = load('public/yaroslavl/profiles.bin');
+const profiles = JSON.parse(gunzipSync(bytes));
+const history = wallHistory(profiles, edition);
+const library = wallLibrary();
+const kind = (id, year) => phaseAt(history.records.get(id), year)?.kind;
+const slots = () => new Float32Array((edition.count + 1) * 16);
+const visible = (p, id, y) => p[16 * id + 11] <= y && y < p[16 * id + 15];
+const range = (start, end) => Array.from({ length: end - start + 1 }, (_, i) => start + i);
+
+test('the 312-date profile binding fails closed on drift, including a moved slot', () => {
+  assert.equal(sha(bytes), profileHash);
+  assert.equal(sha(JSON.stringify(edition.calendar)), calendarHash);
+  assert.equal(history.records.size, 1355);
+  assert.equal(history.index.redirects, profiles.redirects);
+  assert.equal(history.index.groups, profiles.groups);
+  assert.equal(history.index.gaps, profiles.gaps);
+  const objects = profiles.objects.slice();
+  objects[14351] = objects[14350];
+  assert.throws(() => wallHistory({ ...profiles, objects }, edition), /14351/);
+  assert.throws(
+    () => wallHistory(profiles, { ...edition, calendar: edition.calendar.filter((y) => y !== 1919) }),
+    /Y3D1/
+  );
+  for (const r of history.records.values()) {
+    for (const key of r.refs) assert.ok(edition.sources[key] ?? wallSources[key], key);
+    assert.equal(history.byRow.get(history.index.objects[r.id]), r);
+    for (const p of r.phases) {
+      assert.equal(
+        p.first,
+        edition.calendar.find((y) => y >= p.start)
+      );
+      assert.equal(
+        p.last,
+        edition.calendar.findLast((y) => y < p.end)
+      );
+    }
+  }
+});
+
+test('each date has the same objects in the profile, draw lists, picking and collision meshes', () => {
+  const positions = slots();
+  const level = (x, y) => 20 + 0.013 * x - 0.004 * y;
+  for (const year of edition.calendar) {
+    const frame = placeWalls(history, library, positions, year, { level });
+    const drawn = Array.from(frame.rows.values()).flat();
+    const ids = new Set(drawn);
+    const centres = new Set();
+    assert.equal(ids.size, drawn.length);
+    assert.equal(frame.models.size, drawn.length);
+    assert.ok(wallsReading(year).length);
+    for (const [id, r] of history.records) {
+      const [, start, end] = history.index.objects[id];
+      const expected = start <= year && year < end;
+      assert.equal(ids.has(id), expected);
+      assert.equal(visible(positions, id, year), expected);
+      if (!expected) continue;
+      assert.ok(!profiles.redirects[id]);
+      const p = phaseAt(r, year);
+      assert.equal(frame.models.get(id), library.get(p.kind).form);
+      const off = id * 16;
+      const [x, y, z, angle, sx, sy, sz, k] = positions.subarray(off, off + 8);
+      assert.ok(sx > 0 && sy > 0 && sz > 0);
+      const centre = x + ',' + y;
+      assert.ok(!centres.has(centre), year + ' ' + id);
+      centres.add(centre);
+      for (const dx of [-4 * sx, 4 * sx]) {
+        const h = level(x + dx * Math.cos(angle), y + dx * Math.sin(angle));
+        if (r.span) assert.ok(Math.abs(z + dx * k + 0.06 - h) < 0.00001);
+      }
+    }
+    assert.equal(ids.has(31756), year < 1218);
+    assert.equal(ids.has(14553), year >= 1218 && year < 1658);
+    assert.equal(ids.has(14687), year >= 1536 && year < 1658);
+    assert.equal(ids.has(14351), year >= 1580);
+    assert.equal(ids.has(32418), year >= 1230 && year < 1580);
+    if (year >= 1823) for (const id of ids) assert.equal(history.index.objects[id][6], 'cloister');
+  }
+});
+
+test('control view and old links have no blanket stockade, monastery corner copies or double curtains', () => {
+  const original = profiles.objects.flatMap((p, i) =>
+    p && !profiles.redirects[i] && p[6] === 'defence' && p[0] === 'stockade' && p[1] <= 1735 && 1735 < p[2]
+      ? [i]
+      : []
+  );
+  assert.equal(original.length, 455);
+  assert.equal(original.filter((id) => id >= 32363).length, 20);
+  for (const id of original) assert.equal(kind(id, 1735), undefined);
+  for (const id of [...range(31825, 31873), ...range(32270, 32319)]) {
+    assert.ok(profiles.redirects[id]);
+    assert.ok(history.index.objects[profiles.redirects[id]][2] <= 1658);
+    assert.equal(kind(id, 1659), undefined);
+  }
+  for (const year of [1730, 1735, 1740]) {
+    assert.equal(kind(3239, year), 'stone-cap');
+    assert.equal(kind(32150, year), undefined);
+    assert.equal(kind(32151, year), undefined);
+    assert.ok(range(14351, 14363).every((id) => kind(id, year) === 'masonry'));
+    assert.ok(range(32363, 32382).every((id) => !kind(id, year)));
+    assert.equal(
+      Array.from(history.records.values()).filter(
+        (r) => r.line === 'Земляной город' && kind(r.id, year) === 'stone-cap'
+      ).length,
+      12
+    );
+  }
+  assert.deepEqual(profiles.objects[3239].slice(9), [169, 830]);
+  assert.deepEqual(history.index.objects[3239].slice(9), [106, 824]);
+});
+
+test('damage, repairs, lost roofs, named gates, bridges and late enclosure have independent clocks', () => {
+  for (const [id, y, before, after] of [
+    [14553, 1221, 'logs', 'remnant'],
+    [14553, 1224, 'remnant', 'logs'],
+    [14565, 1238, 'logs', 'remnant'],
+    [14649, 1501, 'logs', 'remnant'],
+    [14364, 1550, undefined, 'masonry'],
+    [14351, 1580, undefined, 'masonry'],
+    [3246, 1623, 'stone-cap', undefined],
+    [3247, 1635, 'stone-cap', undefined],
+    [41730, 1658, 'watch', undefined],
+    [3239, 1665, undefined, 'stone-watch'],
+    [14549, 1711, 'stone-watch-gate', 'stone-gate'],
+    [3239, 1711, 'stone-watch', 'stone-cap'],
+    [3235, 1758, 'stone-cap', undefined],
+    [3248, 1803, 'stone-gate', undefined],
+    [3249, 1804, 'stone-cap', undefined],
+    [14386, 1810, 'masonry', 'low-masonry'],
+    [3244, 1810, 'stone-gate', undefined],
+  ]) {
+    assert.equal(kind(id, y - 1), before);
+    assert.equal(kind(id, y), after);
+  }
+  for (const year of [1918, 1919, 1957, 1960, 2010, 2014, 2026]) {
+    assert.equal(kind(14386, year), 'low-masonry');
+    assert.equal(kind(14351, year), 'masonry');
+  }
+  for (const [key, from, to] of [
+    ['vlas-1711', 1711, 1790],
+    ['vlas-turn', 1659, 1790],
+    ['vlas-1790', 1790, 1823],
+    ['vlas-1823', 1823, 1884],
+    ['vlas', 1884, 2027],
+    ['frol-later', 1715, 1817],
+    ['semyon-1711', 1711, 1821],
+    ['volga-gate', 1669, 1831],
+    ['volga-1831', 1831, 1848],
+    ['volga', 1848, 2027],
+  ]) {
+    const id = edition.sites[key].row;
+    assert.equal(history.index.objects[id], profiles.objects[id]);
+    assert.deepEqual(profiles.objects[id].slice(1, 3), [from, to]);
+  }
+});
+
+test('adjacent bays meet on the same axis with no overlapping lengths', () => {
+  for (const span of history.spans.values()) {
+    let last;
+    for (const id of span.ids) {
+      const r = history.records.get(id);
+      const b = bay(r);
+      const x = 0.5 * b.length * Math.cos(b.yaw),
+        y = 0.5 * b.length * Math.sin(b.yaw);
+      if (last) assert.ok(Math.hypot(last[0] - b.point[0] - x, last[1] - b.point[1] - y) < 1e-8);
+      last = [b.point[0] - x, b.point[1] - y];
+    }
+  }
+});
+
+test('the walk uses the bridge deck over the ditch only during the dated crossing', () => {
+  const p = slots(),
+    off = edition.sites['vlas-turn'].row * 16;
+  p[off + 2] = 19;
+  p[off + 11] = 1659;
+  p[off + 15] = 1790;
+  const ground = () => 15;
+  const walk = bridgeFloor(edition.sites, p, 1735, ground);
+  assert.equal(walk(0, 0), 19);
+  assert.equal(walk(0, 3.8), 15);
+  assert.equal(bridgeFloor(edition.sites, p, 1790, ground), ground);
+});
+
+test('the named gate capsules preserve all original masonry below the eaves', () => {
+  const { base } = JSON.parse(gunzipSync(load('public/yaroslavl/city3d-forms.bin')));
+  for (const key of ['uglich-gate', 'volga-gate']) {
+    const { count, origin, size, parts } = geometry(binary(base[key]));
+    const data = new Float32Array(count * 4);
+    let cursor = 0;
+    for (const { points } of parts)
+      for (let i = 0; i < points.length; i += 3) {
+        for (let j = 0; j < 3; j++) data[cursor++] = origin[j] + (size[j] * points[i + j]) / 65535;
+        cursor++;
+      }
+    const cap = shelteredGate({ data }, key);
+    assert.ok(cap.top < size[2] - 2);
+    const basePoints = (a) => Array.from(a.filter((_, i) => i % 4 !== 3 && a[i - (i % 4) + 2] < 12));
+    assert.deepEqual(basePoints(cap.data), basePoints(data));
+  }
+});
+
+test('foundations remain embedded across dated bank, ravine and moat grids', async () => {
+  const { meta, earthworks, natural, quays, height } = await import('../scripts/yaroslavl-walls-relief.mjs');
+  const { wallTerrain } = await import('../yaroslavl-city/wall-terrain.js');
+  const grades = [
+    1010, 1230, 1516, 1536, 1550, 1570, 1635, 1655, 1658, 1668, 1735, 1768, 1778, 1785, 1790, 1795, 1803,
+    1804, 1810, 1817, 1821, 1823,
+  ];
+  for (const year of grades) {
+    const source = year < 1536 ? natural : year < 1785 ? earthworks : quays;
+    const values = wallTerrain(meta, source, year, natural) ?? source.values;
+    const level = (x, y) => height(values, x, y);
+    const positions = slots();
+    const { models } = placeWalls(history, library, positions, year, { level });
+    for (const [id, form] of models) {
+      const [x, y, z, phi, sx, sy, sz, k] = positions.subarray(id * 16, id * 16 + 8);
+      const c = Math.cos(phi),
+        s = Math.sin(phi);
+      const r = history.records.get(id);
+      // Sample across and along the full model including the corner bays.
+      const halfWidth = r.span ? 1.9 : 4.5;
+      for (const u of [-4, -2, 0, 2, 4])
+        for (const v of [-halfWidth, 0, halfWidth]) {
+          const ground = level(x + u * sx * c - v * sy * s, y + u * sx * s + v * sy * c);
+          assert.ok(z + u * sx * k + form.bottom * sz <= ground, year + ' above ground at ' + id);
+        }
+    }
+  }
+});
