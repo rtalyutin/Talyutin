@@ -14,7 +14,10 @@ export async function inspectCalendar(base, inspect) {
   assert.equal(code.split(at).length, 2);
   const compiled = await build({
     stdin: {
-      contents: code.replace(at, 'globalThis.historyTest=()=>({world,years,place}); ' + at),
+      contents: code.replace(
+        at,
+        'globalThis.historyTest=()=>({world,years,place,renderer,camera,Footprints}); ' + at
+      ),
       resolveDir: dir,
     },
     bundle: true,

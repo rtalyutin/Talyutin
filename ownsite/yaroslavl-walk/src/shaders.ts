@@ -1,4 +1,5 @@
 import { gardenFragment, gardenLight, gardenVertex } from './garden-light.ts';
+import { glazeGLSL, walkGlaze } from './bukharin/glaze.ts';
 import { channelGLSL } from './strelka/channel.ts';
 import { groundGLSL, surveyGLSL } from './strelka/material.ts';
 import { placementGLSL, finishGLSL, finishInputs } from './strelka/render.ts';
@@ -71,7 +72,8 @@ vec3 lightSpace(vec3 p){
 #ifdef BAKED
   vec3 q=p-vec3(620.,18.,196.);
 #else
-  vec3 q=p-vec3(786.,20.,272.);
+  vec2 pivot=lightRect.xy+.5*lightRect.zw;
+  vec3 q=p-vec3(pivot.x,20.,pivot.y);
 #endif
   vec3 r=normalize(vec3(sun.z,0.,-sun.x));
   vec3 up=cross(sun,r);
@@ -289,7 +291,7 @@ vec3 landLight(vec2 xz){
 }
 `;
 
-const stone = `
+const stone = `${glazeGLSL}
 #if defined(DETAIL) && defined(DATED)
 uniform float soot;
 #endif
@@ -399,6 +401,7 @@ void main(){
   float shine=max(dot(norm,halfVector),0.);
   vec3 reflection=reflect(ray,norm);
   float fresnel=pow(1.-sat(dot(-ray,norm)),4.);
+  if(kind==${walkGlaze})pigment=glazedFacing(vec3(local.x,-local.z,local.y),pigment,dot(-ray,norm),pow(shine,65.)*light.x);
   vec3 base=sq(pigment);
   vec3 color=base*naturalLight(norm,light)+.025*warmth*light.r*pow(shine,13.);
 #ifdef DETAIL

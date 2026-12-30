@@ -1,6 +1,8 @@
 import { calendar } from './calendar.ts';
 import { featured, type Manifest, type Year, years } from './contract.ts';
+import { streetChapter, streetNotes } from './bukharin/visits.ts';
 import { chapterFor } from './history.ts';
+import { bakery, corner } from './bukharin/parcel.ts';
 
 export function find<T extends Element = HTMLElement>(selector: string): T {
   const node = document.querySelector<T>(selector);
@@ -30,7 +32,7 @@ interface Actions {
   resume: () => void;
 }
 
-export function picker(actions: Actions) {
+export function picker(actions: Actions, andropova = false) {
   const dialog = find<HTMLDialogElement>('#eras');
   const stop = find<HTMLButtonElement>('#stop');
   const label = find('#awaiting');
@@ -38,7 +40,11 @@ export function picker(actions: Actions) {
   const badge = find<HTMLButtonElement>('#badge');
   const buttons = years.map((year) => find<HTMLButtonElement>(`.era[data-year="${year}"]`));
   let current: Year = years[0];
-  const dates = calendar(dialog, select);
+  const row =
+    andropova && Number(new URLSearchParams(location.hash.slice(1)).get('object')) === corner
+      ? corner
+      : bakery;
+  const dates = calendar(dialog, select, andropova ? (year) => streetChapter(year, row).title : undefined);
   let release: Manifest;
   function configure(manifest: Manifest) {
     release = manifest;
@@ -48,10 +54,11 @@ export function picker(actions: Actions) {
   function update(year: Year) {
     current = year;
     dates.update(year);
-    const chapter = chapterFor(release, year);
+    const chapter = andropova ? streetChapter(year, row) : chapterFor(release, year);
+    if (andropova) streetNotes(find('#street-notes'), year, row);
     find('.date span').textContent = `${year} год`;
     find('.year').textContent = String(year);
-    badge.setAttribute('aria-label', `Стрелка, ${year} год. Сменить год`);
+    badge.setAttribute('aria-label', `${andropova ? 'Андропова' : 'Стрелка'}, ${year} год. Сменить год`);
     find('#landmark').textContent = chapter.landmark;
     find('#chapter').textContent = chapter.story;
     find('#directions').textContent = chapter.route;
@@ -67,7 +74,9 @@ export function picker(actions: Actions) {
       button.toggleAttribute('data-pending', years[index] === target);
     label.textContent = target
       ? `Загружается ${target} год${percent ? ` · ${percent}%` : '…'}`
-      : 'Выберите год, чтобы увидеть, как изменилась Стрелка.';
+      : andropova
+        ? 'Сравните виды улицы с одной точки.'
+        : 'Выберите год, чтобы увидеть, как изменилась Стрелка.';
   }
   function show() {
     if (dialog.open || !actions.available()) return;

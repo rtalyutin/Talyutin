@@ -56,11 +56,15 @@ export async function fetchDetail(key: UltraFile, signal: AbortSignal) {
   return checked(raw, info, key);
 }
 
-export async function loadUltra(year: number, signal: AbortSignal): Promise<UltraAssets> {
+export async function loadUltra(
+  year: number,
+  signal: AbortSignal,
+  garden = year === 1911
+): Promise<UltraAssets> {
   const local = new AbortController();
   const task = AbortSignal.any([signal, local.signal]);
   const maps: ImageBitmap[] = [];
-  const names = [...surfaceMaps, ...(year === 1911 ? gardenMaps : []), 'ultra-sky.webp'] as const;
+  const names = [...surfaceMaps, ...(garden ? gardenMaps : []), 'ultra-sky.webp'] as const;
   async function loadImage(key: (typeof names)[number], unit: number) {
     const blob = new Blob([await fetchDetail(key, task)], { type: 'image/webp' });
     const image = await createImageBitmap(blob, {
@@ -77,7 +81,7 @@ export async function loadUltra(year: number, signal: AbortSignal): Promise<Ultr
   }
   const result: UltraAssets = { maps };
   async function loadModel() {
-    if (year === 1911) {
+    if (garden) {
       const raw = await fetchDetail(geometry, task);
       const buffer = await expand(raw, 12 * 1024 * 1024);
       task.throwIfAborted();

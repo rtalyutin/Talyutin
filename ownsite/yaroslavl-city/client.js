@@ -26,6 +26,7 @@ import { alignAtlas, cityStreets, districtSurface } from './strelka.js';
 import { distance as ringDistance } from '../yaroslavl-walk/src/strelka/field.ts';
 import { channelGLSL } from '../yaroslavl-walk/src/strelka/channel.ts';
 import { groundGLSL } from '../yaroslavl-walk/src/strelka/material.ts';
+import { atlasGlaze, glazeGLSL } from '../yaroslavl-walk/src/bukharin/glaze.ts';
 import { streetGLSL } from './street-materials.js';
 import { reviewSources } from '../yaroslavl-walk/src/strelka/plan.ts';
 import { reconstructionKey } from './reconstruction.js';
@@ -47,6 +48,9 @@ import {
 import { plazaRow, plazaKey, plazaTitle, plazaMatch, plazaPortrait, plazaMesh, plazaFinish } from './volkov-plaza.js';
 import { vlasLayout } from './vlas-garden.js';
 import { houseRow, wingRow, yard, placeUprava, upravaTitle } from './uprava.js';
+import { bakery, corner, isParcel, house as bakeryHouse } from '../yaroslavl-walk/src/bukharin/parcel.ts';
+import { parcelDates } from '../yaroslavl-walk/src/bukharin/history.ts';
+import { registerParcel, otherBody, placeParcel, parcelNote as readParcel, parcelRows } from './bukharin.js';
 import { registerQuarter, quarterForms } from './uprava-quarter.js';
 import { localRows, localSteps, localPhase, localSearch, neighbours, replacedHouses } from './city-quarters.js';
 import { gardenHistory, placeVolkov, volkovRows, volkovTitle, hotelRow, parishRow } from './volkov-history.js';
@@ -277,6 +281,7 @@ import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.j
               throw new Error('Inconsistent replacement');
           }
           registerQuarter(p);
+          registerParcel(p, edition);
           registerWartime(p, edition);
           walls = cityHistory(p, edition);
           indexData = walls.index;
@@ -316,6 +321,7 @@ import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.j
   }
   function variantAt(id, index) {
     if (!id) return;
+    if (isParcel(id) && !inFrame(id, index) && inFrame(otherBody(id), index)) return otherBody(id);
     return variants(indexData.redirects[id] ?? id).find((row) => inFrame(row, index));
   }
   function includeSurvey(extra, houses) {
@@ -989,6 +995,7 @@ void main(){
     const steps = localSteps(id);
     if (!steps) return;
     const phase = localPhase(id, years[mapIndex(place(id), index)]);
+    if (isParcel(id)) return phase;
     return phase?.row === id ? phase : steps.find(p => p.row === id);
   }
   function studyFor(id, index) {
@@ -1055,7 +1062,9 @@ void main(){
       : item2[6] === 'survey'
         ? 'По контуру карты'
         : (edition.landscape[item2[6]]?.[2] ?? originNotes[item2[6]][0]));
-    element('story-type').textContent = activeIn(years[index]) ? category : `${category} · № ${id}`;
+    element('story-type').textContent = isParcel(id) && phase
+      ? (phase.model ? 'Условная реконструкция' : 'По современному контуру') + ' · ' + years[index] + ' год'
+      : activeIn(years[index]) ? category : `${category} · № ${id}`;
     element('story-title').textContent = phase?.title ?? (parish ? sobinovaTitle : study === plazaPortrait ? plazaTitle : label(item2));
     storyLinks(id, index, model, phase);
     element('fact').textContent = fact;
@@ -1088,6 +1097,7 @@ void main(){
     const missing = renderer?.epochs.find(e => e.index === index)?.surface.issues?.missing;
     const sight = !missing?.has(model) && publicView(model, years[index]);
     sightNote(element('strelka-reading'), sight, onFoot(screen.view) ? screen.view : undefined);
+    readParcel(element('strelka-reading'), id, years[index]);
     if (summer && !missing?.has(model) && (study === summerPortrait || replacements.has(model))) {
       // The catalogue dimensions and floor counts describe a different phase.
       element('dimensions').textContent = '';
@@ -1149,10 +1159,11 @@ void main(){
     const site = walls.sites.get(id);
     const steps = site?.early ? [site.early, site] : localSteps(id);
     phases.hidden = (steps ?? related).length < 2 && id !== archRow;
-    if (id === archRow) {
-      for (const year of [1941, 1944, 1950, 2026]) {
+    if (isParcel(id) || id === archRow) {
+      phases.hidden = false;
+      for (const year of isParcel(id) ? parcelDates : [1941, 1944, 1950, 2026]) {
         const btn = make('button', String(year));
-        setLabel(btn, label(item2) + ' · ' + year);
+        setLabel(btn, (phase?.title ?? label(item2)) + ' · ' + year);
         pressed(btn, years[index] === year);
         btn.onclick = () => void tell(years.indexOf(year), id);
         phases.append(btn);
@@ -1231,7 +1242,7 @@ void main(){
       element('city-focus-label').textContent =
         target2 === index ? 'Показать на 3D-карте' : `Показать на 3D-карте · ${years[target2]} год`;
       const wall = walls.records.get(id);
-      if (shownId !== id || id === archRow || shownSummer !== activeIn(date) || inspector.study !== studyFor(id, index) ||
+      if (shownId !== id || id === archRow || (isParcel(id) && storyIndex !== index) || shownSummer !== activeIn(date) || inspector.study !== studyFor(id, index) ||
           (wall && phaseAt(wall, years[storyIndex]) !== phaseAt(wall, date))) describe(id, index);
       else if ((localSteps(id) || walls.sites.has(id)) && storyIndex !== index)
         storyLinks(id, index, place(id)[0], localView(id, index));
@@ -1527,6 +1538,7 @@ void main(){
   };
   var label = (p) =>
     walls.titles.get(p[0]) ??
+    (p[0] === bakeryHouse ? 'Булочная Бухарина' : undefined) ??
     volkovTitle(p[0]) ??
     upravaTitle(p) ??
     walls.byRow.get(p)?.name ??
@@ -2117,7 +2129,7 @@ void main(){
       requireData(item2);
       // Welding changes the vertices, but preserves this index interval in both
       // the survey shell and the streamed tile. No duplicate tile or new public id.
-      if (wartimeRow(id) || (id === sobinovaRow && model === sobinovaKey) || (id === plazaRow && model === plazaKey) || replacements.has(model)) {
+      if (id === bakery || wartimeRow(id) || (id === sobinovaRow && model === sobinovaKey) || (id === plazaRow && model === plazaKey) || replacements.has(model)) {
         (data.facades ??= []).push({ id, start: p / 5, end: p / 5 + item2.length / 4 });
       }
       for (let j = 0; j < item2.length; j += 4) {
@@ -2299,6 +2311,7 @@ void main(){
       const scenery=sceneryFor(years[index],surface2.level);
       const quarter = quarterForms(years[index], positions, uprava);
       placeVolkov(quarter, years[index], positions, surface2.level);
+      placeParcel(quarter, years[index], positions);
       const square = squarePlan(years[index], positions);
       const court = gardenLayout(years[index]);
       let forest;
@@ -3086,7 +3099,8 @@ void main(){
       const selected = variantAt(display2.selected, epoch2.index);
       const entries = landmarks.map(([key, title]) => [edition.sites[key]?.row, title]);
       if (view.distance < 540) {
-        for (const id of volkovRows) {
+        const nearby = epoch2.quarter.has(corner) ? [...volkovRows, ...parcelRows] : volkovRows;
+        for (const id of nearby) {
           const phase = localPhase(id, year);
           if (phase) entries.push([id, phase.title]);
         }
@@ -3106,7 +3120,8 @@ void main(){
         const i = id * 16;
         if (epoch2.summer && (year < p[i+11] || year >= p[i+15])) continue;
         const top = (sceneForm(world2, epoch2, id, row[0])?.top ?? 0) * p[i + 6];
-        const at = project(frame, p[i], p[i + 1], p[i + 2] + top);
+        const anchor = epoch2.quarter.get(id)?.phase.anchor;
+        const at = project(frame, anchor?.[0] ?? p[i], anchor?.[1] ?? p[i + 1], p[i + 2] + top);
         if (at.depth < 60) continue;
         const x = at.x * (layout2 === 'side' ? w * 0.5 : w) + (layout2 === 'side' ? left : 0);
         const y = at.y * h;
@@ -3793,8 +3808,15 @@ void main(){
         let offset = 0;
         // The shell and the streamed tile can contain both facades. Preserve
         // all intervening indices, including for comparison and picking.
-        if ((year >= 2020 || epoch2.summer || epoch2.wartime.size) && batch.facades) {
+        if ((year >= 2020 || epoch2.summer || epoch2.wartime.size || epoch2.quarter.has(bakery)) && batch.facades) {
           for (const { id, start, end } of batch.facades) {
+            // The dated pair was drawn above. Skip the same interval on
+            // both the coarse shell and the streamed, welded survey tile.
+            if (id === bakery && epoch2.quarter.has(id)) {
+              if (start > offset) objects.push({ batch, start: offset, length: start - offset });
+              offset = end;
+              continue;
+            }
             const model = place(id)[0];
             const local = epoch2.summer?.get(model);
             const replacement = epoch2.wartime.get(id);
@@ -3855,6 +3877,7 @@ void main(){
         const important = Object.hasOwn(edition.sites, key);
         const dwelling = key === 'merchant' || key === 'gable' || key === 'sloboda';
         for (const row of rows) {
+          if (row === corner && epoch2.quarter.has(row)) continue;
           const p = row * 16;
           const radius = (local ?? form2).radius * Math.max(positions[p + 4], positions[p + 5], positions[p + 6]);
           const d = distance(row, radius);
@@ -4290,7 +4313,7 @@ void main(){
 	gl_Position=project(world);
 }
 `;
-  var objectFragment = `${header + lens + air + lighting + winterLighting + sobinovaFinish + plazaFinish}
+  var objectFragment = `${header + lens + air + lighting + winterLighting + sobinovaFinish + plazaFinish + glazeGLSL}
 uniform bool picking;
 uniform int selected;
 #ifdef HISTORICAL_FINISH
@@ -4413,6 +4436,8 @@ void main(){
 			base+=.06*(pane.y-.5)+.07*(hash(vec2(float(number),.41))-.5);
 			base=mix(base,vec3(.84,.80,.71),border*detail);
 		}
+	}else if(kind==${atlasGlaze} && number==${bakery}){
+		base=glazedFacing(world,base,dot(n,v),pow(shine,65.)*lit);
 	}else if(detail>.001){
 		float grain=hash(floor(st*vec2(53.,63.)))-.5;
 		base*=1.+grain*detail*.082;
@@ -5536,8 +5561,8 @@ void main(){
       {
         x: e.positions[i],
         y: e.positions[i + 1],
-        distance: clamp((radius * 3.25) / Math.min(1, Math.max(0.5, aspect)), 55, 1200),
-        heading: e.quarter.get(id)?.phase.heading ?? (e.quarter.has(id) ? 168 : -30),
+        distance: clamp((isParcel(id) ? 85 : radius * 3.25) / Math.min(1, Math.max(0.5, aspect)), 55, 1200),
+        heading: isParcel(id) ? -119 : e.quarter.get(id)?.phase.heading ?? (e.quarter.has(id) ? 168 : -30),
         tilt: 39,
         mode: 'map',
       },
@@ -5951,7 +5976,10 @@ void main(){
       state.set('camera',[sight.x,sight.y,60,sight.heading,sight.tilt,1].join(','));
     }
     let year = Number(state.get('year'));
-    if (localSteps(Number(state.get('object'))) && year >= years[0]) {
+    if (isParcel(Number(state.get('object')))) {
+      if (!state.has('camera')) state.set('camera','-63,178,85,-119,38,0');
+      if (year >= years[0]) year = years.findLast(date => date <= year);
+    } else if (localSteps(Number(state.get('object'))) && year >= years[0]) {
       year = years.find(date => date >= year) ?? year;
     }
     if (!state.has('year') && Object.hasOwn(edition.december, state.get('winter'))) year = season;

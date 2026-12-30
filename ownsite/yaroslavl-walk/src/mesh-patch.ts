@@ -1,5 +1,6 @@
 import type { Box, Draw, Mesh, Scene } from './contract.ts';
 import { stride, surface } from './strelka/geometry.ts';
+import { walkGlaze } from './bukharin/glaze.ts';
 import type { Profiles } from './strelka/motion.ts';
 import type { Structure } from './strelka/structures.ts';
 
@@ -85,7 +86,17 @@ export function structurePatch(
         normals[v * 4 + 2] = Math.round(-127 * dy);
         const kind = data[k + 9];
         normals[v * 4 + 3] =
-          kind === surface.iron ? 4 : kind === surface.wood ? 7 : kind === surface.glass ? 6 : 1;
+          kind === surface.iron
+            ? 4
+            : kind === surface.sheet
+              ? 5
+              : kind === surface.wood
+                ? 7
+                : kind === surface.glass
+                  ? 6
+                  : kind === surface.glaze
+                    ? walkGlaze
+                    : 1;
         for (let j = 0; j < 3; j++) {
           paint[v * 4 + j] = Math.min(255, Math.round(255 * data[k + 6 + j]));
           box[j] = Math.min(box[j], xyz[v * 3 + j]);
@@ -102,12 +113,25 @@ export function structurePatch(
 // Convert YAR1 directly to the shared YW01 buffer, including face normals.
 // Avoid staging a second 10-float array for each of the seven detailed groups.
 export function skylinePatch({ centre, angle, floor, key, data }: Landmark): Patch {
-  const { origin, size, parts, count } = geometry(data);
+  return surveyPatch({ centre, angle, floor }, geometry(data), undefined, key);
+}
+
+export function surveyPatch(
+  {
+    centre,
+    angle,
+    floor,
+    scale = [1, 1, 1],
+  }: Pick<Landmark, 'centre' | 'angle' | 'floor'> & { scale?: number[] },
+  { origin, size, parts, count }: ReturnType<typeof geometry>,
+  paints?: Record<number, number>,
+  key?: Landmark['key']
+): Patch {
   const c = Math.cos(angle),
     s = Math.sin(angle);
   const kx = size[0] / 65535,
     ky = size[1] / 65535,
-    kz = (skyline[key] ?? size[2]) / 65535;
+    kz = ((key && skyline[key]) ?? size[2]) / 65535;
   return {
     key,
     vertices: count,
@@ -119,11 +143,11 @@ export function skylinePatch({ centre, angle, floor, key, data }: Landmark): Pat
         for (let i = 0; i < points.length; i += 9) {
           const j = v * 3;
           for (let d = i; d < i + 9; d += 3) {
-            const a = origin[0] + points[d] * kx,
-              b = origin[1] + points[d + 1] * ky;
+            const a = (origin[0] + points[d] * kx) * scale[0],
+              b = (origin[1] + points[d + 1] * ky) * scale[1];
             const k = v * 3;
             xyz[k] = centre[0] + a * c - b * s;
-            xyz[k + 1] = floor + points[d + 2] * kz;
+            xyz[k + 1] = floor + ((key ? 0 : origin[2]) + points[d + 2] * kz) * scale[2];
             xyz[k + 2] = -centre[1] - a * s - b * c;
             for (let axis = 0; axis < 3; axis++) {
               paint[v * 4 + axis] = (rgbm >>> (axis * 8)) & 255;
@@ -148,7 +172,7 @@ export function skylinePatch({ centre, angle, floor, key, data }: Landmark): Pat
             normals[i * 4] = Math.round(nx * gain);
             normals[i * 4 + 1] = Math.round(ny * gain);
             normals[i * 4 + 2] = Math.round(nz * gain);
-            normals[i * 4 + 3] = rgbm >>> 24 > 0 ? 4 : 1;
+            normals[i * 4 + 3] = paints?.[rgbm] ?? (rgbm >>> 24 > 0 ? 4 : 1);
           }
         }
       }

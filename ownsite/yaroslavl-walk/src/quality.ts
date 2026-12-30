@@ -85,7 +85,11 @@ export function qualityControl(button: HTMLButtonElement, actions: QualityAction
               job.frameSettled = resolve;
             })
           : undefined;
-        const assets = await loadUltra(session.world.year, signal).finally(() => ready);
+        const assets = await loadUltra(
+          session.world.year,
+          signal,
+          session.scene.andropova ? false : undefined
+        ).finally(() => ready);
         try {
           // Let the browser present the entrance and handle a cancellation
           // even if all five textures arrived before the standard frame.

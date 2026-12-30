@@ -78,7 +78,7 @@ export function initialPosition(
 }
 
 /** A single graphics context and shared maps belong to one validated edition of the entire walk. */
-export function sessions(device: WalkDevice, manifest: Manifest) {
+export function sessions(device: WalkDevice, manifest: Manifest, andropova = false) {
   const bank: TextureBank = new Map();
   const cache = new LayerCache();
   const { canvas: view, slow } = device;
@@ -90,11 +90,20 @@ export function sessions(device: WalkDevice, manifest: Manifest) {
     place: (scene: Scene, square: Square | undefined) => { world: World; message: string; restored?: boolean }
   ): Promise<Prepared<Session> & { restored?: boolean }> {
     signal.throwIfAborted();
-    const staged = activeIn(year) && !bank.size ? firstFrame(device) : undefined;
+    const staged = !andropova && activeIn(year) && !bank.size ? firstFrame(device) : undefined;
     let draw: WalkRenderer | undefined;
     let data: Awaited<ReturnType<typeof loadEpoch>> | undefined;
     try {
-      data = await loadEpoch(manifest, year, signal, progress, (key) => bank.has(key), cache, staged?.upload);
+      data = await loadEpoch(
+        manifest,
+        year,
+        signal,
+        progress,
+        (key) => bank.has(key),
+        cache,
+        staged?.upload,
+        andropova
+      );
       signal.throwIfAborted();
       const { world, message, restored } = place(data.scene, data.square);
       progress(87);

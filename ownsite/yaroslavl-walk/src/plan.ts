@@ -1,5 +1,7 @@
 import { type Pose, radians } from './camera.ts';
 import { featured, isYear, type Manifest, type Scene, type Year } from './contract.ts';
+import { streetStops, streetNames } from './bukharin/visits.ts';
+import { bakery, corner, shopFrom, manorFrom, unitedFrom } from './bukharin/parcel.ts';
 import { groundLevel, shoreGuard } from './ground.ts';
 import { caption, chapters } from './history.ts';
 import { activeIn, interval } from './strelka/plan.ts';
@@ -61,7 +63,8 @@ export function strelkaVisit(hash: string) {
 
 // Match the three pre-existing sites by key. Unidentified land and water get
 // viewpoints, never an invented historical building or a selectable parcel.
-export function mapStops(manifest: Manifest, scene: Scene) {
+export function mapStops(manifest: Manifest, scene: Scene): Stop[] {
+  if (scene.andropova) return streetStops(scene.year);
   const stops = stopsFor(manifest, scene.year);
   if (!scene.heights.district || !activeIn(scene.year)) return stops;
   const points = sights
@@ -237,7 +240,13 @@ export function drawPlan(
     } else {
       for (const [u, v] of barrier.points) g.lineTo(x(u), y(v));
       g.closePath();
-      g.fillStyle = '#775034';
+      g.fillStyle = scene.andropova
+        ? barrier.id === bakery
+          ? '#ad5226'
+          : barrier.id === corner
+            ? '#176861'
+            : '#977e67'
+        : '#775034';
     }
     g.fill();
   }
@@ -258,6 +267,41 @@ export function drawPlan(
     g.fillStyle = '#2a362c';
     g.fillText(title, x(u), y(v));
   };
+  if (scene.andropova) {
+    const names = streetNames(scene.year);
+    const caption = (
+      name: string,
+      east: number,
+      north: number,
+      angle: number,
+      width: number,
+      onHouse = false
+    ) => {
+      g.save();
+      g.translate(x(east), y(-north));
+      g.rotate(angle * radians);
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = '600 32px Golos, sans-serif';
+      if (!onHouse) {
+        g.lineWidth = 6;
+        g.strokeStyle = '#f1ddb3';
+        g.strokeText(name, 0, 0, width * size);
+      }
+      g.fillStyle = onHouse ? '#fffaf0' : '#523e29';
+      g.fillText(name, 0, 0, width * size);
+      g.restore();
+    };
+    if (names) {
+      caption(names[0], -53.7, 195, 55, 30);
+      caption(names[1], -82.6, 201.6, -23, 24);
+    }
+    if (scene.year >= unitedFrom) caption('Дом 25/9', -65, 179, 55, 36, true);
+    else {
+      if (scene.year >= shopFrom) caption('Булочная', -57.2, 168.1, 55, 24, true);
+      if (scene.year >= manorFrom) caption('Особняк', -71.7, 187.4, 55, 18, true);
+    }
+  }
   const features = scene.place;
   if (district) {
     label('Которосль', 512, 404, 'center');
@@ -270,7 +314,7 @@ export function drawPlan(
     if (features.belfry) label('Колокольня', features.belfry.x - 9, features.belfry.z + 16, 'right');
     if (features.chambers) label('Палаты', 740, 220, 'center');
   }
-  if (!district) label('Волга', 940, 219, 'right');
+  if (!district && !scene.andropova) label('Волга', 940, 219, 'right');
   g.fillStyle = '#453d2f';
   g.beginPath();
   g.moveTo(65, 49);

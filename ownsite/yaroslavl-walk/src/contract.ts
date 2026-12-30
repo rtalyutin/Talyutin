@@ -49,6 +49,7 @@ export interface Draw {
   box: Box;
 }
 export interface Scene {
+  andropova?: true;
   paving?: Uint8Array<ArrayBuffer>;
   issues?: import('./strelka/anchors.ts').AnchorIssues;
   version: 1;
