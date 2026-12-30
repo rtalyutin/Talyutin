@@ -1,5 +1,7 @@
 # Ярославль с 1010 по 2026 год
 
+[Единый каталог исторических источников (93 позиции)](yaroslavl-sources.md)
+
 [Укрепления по эпохам, планы и проверка](yaroslavl-walls.md) · [Богоявленская площадь и Спасский монастырь](yaroslavl-spassky.md)
 
 [Открыть 3D-карту](https://talyutin.ru/yaroslavl) · [Лицейский сад в 1911 году](https://talyutin.ru/yaroslavl#garden=green-lyceum&year=1911) · [Сравнить 1911 и 1962 годы](https://talyutin.ru/yaroslavl#compare=1911,1962&view=curtain) · [План развития](https://talyutin.ru/yaroslavl#roadmap)
