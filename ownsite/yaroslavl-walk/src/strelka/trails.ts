@@ -14,6 +14,21 @@ export const descent: readonly Point[][] = [
   [gate, [818.075, -322.592], [818.944, -322.899], [819.488, -323.69], [823.82, -338.14]],
   [[864.13, -389.6], ledge],
 ];
+// P05 and M23 only show the two flights. Continue their bearings with
+// a conjectural footpath on the slope, keeping the steps on the flights.
+export const descentPath: Point[] = [
+  ...descent[0],
+  [825.4, -342.6],
+  [828.6, -347.5],
+  [833.1, -352.6],
+  [838.2, -357.3],
+  [843.7, -362.1],
+  [849.1, -367.2],
+  [854.2, -372.9],
+  [858.5, -378.4],
+  [861.8, -384.4],
+  ...descent[1],
+];
 
 const axis = (key: keyof typeof traces) => points(traces[key]);
 export const promenade = axis('R04');
@@ -92,7 +107,7 @@ export function clearApproaches(x: number, y: number) {
   if (y < -300 && y > -432 && x > 680 && distance(terrace, x, y) < 1.9) return true;
   if (x > 671 && x < 907 && y < -24 && y > -442) {
     if (distance(promenade, x, y) < size['T08.03'] / 2 + 0.53) return true;
-    if (x > 795 && y < -301 && descent.some((p) => distance(p, x, y) < (size['T09.03'] + size['T09.05']) / 2))
+    if (x > 795 && y < -301 && distance(descentPath, x, y) < (size['T09.03'] + size['T09.05']) / 2)
       return true;
   }
   return x > 545 && x < 813 && y < 11 && y > -107 && distance(ravine, x, y) < (x < 721 ? 4.7 : 1.75);

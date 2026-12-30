@@ -135,12 +135,12 @@
 
 | Проверка | Результат |
 | --- | --- |
-| Прогулка | Из проёма ограды можно сойти на склон, пройти по свободной земле и выйти на площадку у полки. |
-| Атлас | Две раздельные светлые части читаются с реки. Нижний конец на обеих фотографических осях смещается влево. |
-| Привязка и отклонения | Верх и полка привязаны к согласованным кромкам. Между видимыми частями оставлен грунт. Ступени условны, высоту шага задаёт рельеф. |
+| Прогулка | От проёма в ограде к площадке на полке ведут два коротких лестничных марша. Между ними по склону идёт грунтовая тропа. |
+| Атлас | С высоты виден весь ход тропы. С реки различимы две светлые кромки лестницы. На обоих снимках нижний конец смещён влево. |
+| Привязка и отклонения | Верх и полка привязаны к согласованным кромкам. Изгиб тропы между маршами и рисунок ступеней условны. Высоту шага задаёт рельеф. |
 | Объекты | `Z02-L1` · `Z02-S1` · `Z02-S2` · `Z02-L2` |
 | Ключи и слои | `volga-rail` · `land` |
-| Реализация | [promenade.ts](../yaroslavl-walk/src/strelka/promenade.ts) · [trails.ts](../yaroslavl-walk/src/strelka/trails.ts) · [studio-strelka-heights.mjs](../scripts/studio-strelka-heights.mjs) |
+| Реализация | [promenade.ts](../yaroslavl-walk/src/strelka/promenade.ts) · [trails.ts](../yaroslavl-walk/src/strelka/trails.ts) · [paving.ts](../yaroslavl-walk/src/strelka/paving.ts) · [studio-strelka-heights.mjs](../scripts/studio-strelka-heights.mjs) |
 | Проверки | [district.ts](../yaroslavl-walk/spec/district.ts) · [reference.ts](../yaroslavl-walk/spec/reference.ts) · [motion.ts](../yaroslavl-walk/spec/motion.ts) · [studio-strelka-routes.mjs](../scripts/studio-strelka-routes.mjs) |
 
 **Исследование** · Пробел · Диапазон · C

@@ -16,7 +16,7 @@ import { atLyceum } from './alignment.ts';
 import { cityPavement, riverPavement, porticoDrive } from './rectory.ts';
 import { upperLawn, grassPlots, forecourts, courtPaths, terracePaths } from './palace-yard.ts';
 import { avenues, boundary, flankRoads, gardenAt, gardenWidth, crossWidth } from './parade.ts';
-import { gate, kotoroslBend, line, passages, promenade, ravine } from './trails.ts';
+import { descentPath, kotoroslBend, line, passages, promenade, ravine } from './trails.ts';
 import size from './dimensions.json' with { type: 'json' };
 
 // One RGBA texture. Keep the existing 40 cm square at full precision,
@@ -91,7 +91,7 @@ export function roads(level: Support): Way[] {
   for (const points of [cityPavement, riverPavement])
     put('pavement', points, size['T24.03'], 'sand', size['T24.05']);
   put('promenade', promenade, size['T08.03'], 'sand');
-  put('bank-stairs', [[805.3, -322.5], [811.4, -322.6], gate], size['T05.01']);
+  put('bank-stairs', [[805.3, -322.5], [811.4, -322.6], ...descentPath], size['T05.01']);
   put('terrace', bankDrive, size['T11.01'], 'track', size['T11.04']);
   put('garden-side', lyceumAxis.slice(1), size['T15.02'], 'sand');
   put('cape-path', lyceumAxis.slice(0, 2).reverse(), size['T15.02'], 'sand', 0, size['T15.03']);

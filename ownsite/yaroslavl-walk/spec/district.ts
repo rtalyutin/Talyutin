@@ -13,9 +13,17 @@ import { scatter, tileSize } from '../src/strelka/scatter.ts';
 import { groundGLSL } from '../src/strelka/material.ts';
 import { distance } from '../src/strelka/field.ts';
 import { paving, pavingBytes, districtIndex } from '../src/strelka/paving.ts';
-import { length } from '../src/strelka/outdoors.ts';
+import { divided, length } from '../src/strelka/outdoors.ts';
 import { shoreSections, slopeSections, station, reliefCount } from '../src/strelka/relief.ts';
-import { passages, riverTurn, ledge, gate, descent } from '../src/strelka/trails.ts';
+import {
+  passages,
+  riverTurn,
+  ledge,
+  gate,
+  descent,
+  descentPath,
+  clearApproaches,
+} from '../src/strelka/trails.ts';
 import { distantBank, contrast } from '../src/strelka/horizon.ts';
 import { openRiver, floodplain } from '../src/strelka/channel.ts';
 import { belfry } from '../src/strelka/alignment.ts';
@@ -159,13 +167,24 @@ test('T05 and T08 · the path heads left on both photographs and passes the two 
   }
   for (const [x, n] of stairMouth) assert(!ground.safe(x, -n));
   assert(ground.safe(gate[0], -gate[1]));
-  for (const [i, p] of descent.flat().entries()) {
-    const q = descent.flat()[i - 1];
-    if (!q) continue;
-    for (let n = 0; n <= 250; n++)
-      assert(ground.safe(q[0] + ((p[0] - q[0]) * n) / 250, -q[1] - ((p[1] - q[1]) * n) / 250));
+  for (const [x, y] of divided(descentPath, 0.1)) assert(ground.safe(x, -y));
+});
+
+test('T05 · a continuous footpath joins the flights without wheel ruts', () => {
+  const [upper, lower] = descent;
+  assert.deepEqual(descentPath.slice(0, upper.length), upper);
+  assert.deepEqual(descentPath.slice(-lower.length), lower);
+  const chord = [upper.at(-1)!, lower[0]];
+  const bends = descentPath.slice(upper.length, -lower.length);
+  assert(bends.some(([x, y]) => distance(chord, x, y) > size['T05.01']));
+  for (const [x, y] of divided(descentPath, 0.1)) {
+    const k = districtIndex(x, y) * 4;
+    assert(district.paving[k + 3] > 120 && district.paving[k] < 84, `missing footpath at ${x}, ${y}`);
+    assert.equal(district.paving[k + 2], 255);
+    assert(clearApproaches(x, y));
   }
 });
+
 test('T25 and T26 · arch, armory and deck exclude the correct body at the same EN position', () => {
   close(span.end - span.start, size['T26.01'], 1e-8);
   close(span.clear * 2, size['T26.04'], 1e-8);

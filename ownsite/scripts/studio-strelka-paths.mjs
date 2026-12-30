@@ -5,7 +5,7 @@ import { boundaryU } from '../yaroslavl-walk/src/strelka/rectory.ts';
 import { atLyceum } from '../yaroslavl-walk/src/strelka/alignment.ts';
 import { rows } from '../yaroslavl-walk/src/strelka/plan.ts';
 import original from '../yaroslavl-walk/src/strelka/traces.json' with { type: 'json' };
-import { descent } from '../yaroslavl-walk/src/strelka/trails.ts';
+import { descentPath } from '../yaroslavl-walk/src/strelka/trails.ts';
 
 function combined(routes, keys) {
   const points = [...routes[keys[0]]];
@@ -23,7 +23,7 @@ const connections = [
 ];
 export const tip = [
   [806, -325],
-  ...descent.flat(),
+  ...descentPath,
   [873, -404],
   [901, -464],
   [909, -580],
