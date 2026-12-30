@@ -2757,12 +2757,6 @@ void main(){
     info.append(btn, make('p', place.note));
   }
   function setupPanel(go, split2) {
-    const tours = element('winter-tours');
-    const names = {
-      square: 'Каток', kirova: 'Кирова', deputatskaya: 'Депутатская',
-      nakhimsona: 'Нахимсона', andropova: 'Андропова', maksimova: 'Максимова',
-      pereulok: 'Переулок', chapel: 'У часовни',
-    };
     const visit = (key) => () => {
       if (years[chosen[active]] !== season) return;
       stop();
@@ -2772,12 +2766,8 @@ void main(){
     };
     for (const [key, place] of Object.entries(edition.december)) {
       if (place.parent) continue;
-      const quick = make('button', names[key]);
-      quick.dataset.winter = key;
-      setLabel(quick, names[key] + ' · ' + place.title + ' · декабрь 2026 года');
-      quick.onclick = visit(key);
-      tours.append(quick);
       const full = make('button', place.title);
+      full.dataset.winter = key;
       full.append(icon('right'));
       full.onclick = visit(key);
       const section = make('section');
@@ -2996,20 +2986,11 @@ void main(){
     button('city-prev').disabled = target2 <= 0;
     button('city-next').disabled = target2 >= latest;
     const [, title, note] = chapter(years[target2]);
-    element('winter-tours').hidden = years[target2] !== season || years[chosen[active2]] !== season;
     element('city-era').textContent = title;
     setLabel(button('city-dates'), `Ключевые даты · ${title}. ${note}`);
   }
   function panelPose(display2, renderer2) {
     const { view, layout: layout2, split: split2 } = display2;
-    if (!element('winter-tours').hidden) {
-      const location = winterLocation(view, layout2);
-      const current = edition.december[location]?.parent ?? location;
-      for (const btn of element('winter-tours').querySelectorAll('button')) {
-        if (btn.dataset.winter === current) btn.setAttribute('aria-current', 'location');
-        else btn.removeAttribute('aria-current');
-      }
-    }
     const needle = button('city-north').querySelector('svg');
     if (needle) needle.style.transform = `rotate(${-view.heading}deg)`;
     const orbit = view.mode === 'map',
@@ -5426,7 +5407,7 @@ void main(){
   }
   function interactive(on) {
     for (const item2 of city.querySelectorAll(
-      '.city-bar .tabs,#city-search,.city-time,.city-corners,#city-stick,#city-seam,#winter-tours'
+      '.city-bar .tabs,#city-search,.city-time,.city-corners,#city-stick,#city-seam'
     )) {
       item2.inert = !on;
     }
