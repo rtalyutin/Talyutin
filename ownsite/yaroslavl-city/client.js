@@ -39,9 +39,11 @@ import {
 } from './sobinova.js';
 import { plazaRow, plazaKey, plazaTitle, plazaMatch, plazaPortrait, plazaMesh, plazaFinish } from './volkov-plaza.js';
 import { vlasLayout } from './vlas-garden.js';
+import { houseRow, wingRow, yard, placeUprava, upravaTitle } from './uprava.js';
 import {
-  houseRow, wingRow, yard, registerUprava, placeUprava, upravaAt, upravaPhases, upravaTitle,
-} from './uprava.js';
+  registerQuarter, quarterRows, quarterSteps, quarterForms, quarterPhase, quarterSearch, surveyRows,
+} from './uprava-quarter.js';
+import { gardenLayout, gardenMesh } from './uprava-garden.js';
 import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.js';
 
 (() => {
@@ -259,7 +261,7 @@ import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.j
             if (!p.objects[Number(old)] || !p.objects[id] || p.redirects[id])
               throw new Error('Inconsistent replacement');
           }
-          registerUprava(p);
+          registerQuarter(p);
           indexData = p;
           return p;
         })
@@ -963,9 +965,10 @@ void main(){
     return formPortrait(form, key === 'tikhon-house' ? -67 : angle);
   }
   function yardPhase(id, index) {
-    if (id !== houseRow && id !== wingRow) return;
-    const phase = upravaAt(years[index]);
-    return phase?.row === id ? phase : upravaPhases.find(p => p.row === id);
+    const steps = quarterSteps(id);
+    if (!steps) return;
+    const phase = quarterPhase(id, years[index]);
+    return phase?.row === id ? phase : steps.find(p => p.row === id);
   }
   function studyFor(id, index) {
     const phase = yardPhase(id, index);
@@ -979,6 +982,22 @@ void main(){
     if (years[index] >= 2020 && id === plazaRow && place(id)[0] === plazaKey) return plazaPortrait;
     if (years[index] >= 2020 && id === sobinovaRow && place(id)[0] === sobinovaKey) return sobinovaPortrait;
     if (years[index] < 2026 && species.has(place(id)[0])) return treePortrait;
+  }
+  function storyLinks(id, index, model, phase) {
+    links(edition.related[model] ?? []);
+    if (phase) {
+      element('related').hidden = false;
+      for (const other of quarterRows) {
+        if (other === id) continue;
+        const obj = place(other);
+        const first = mapIndex(obj, index);
+        const view = yardPhase(other, first);
+        const btn = make('button', view.title + ' · ' + years[first]);
+        btn.append(icon('right'));
+        btn.onclick = () => void openStory(other, first);
+        element('related-links').append(btn);
+      }
+    }
   }
   function describe(id, index) {
     essayKey = '';
@@ -1000,11 +1019,11 @@ void main(){
         : (edition.landscape[item2[6]]?.[2] ?? originNotes[item2[6]][0]);
     element('story-type').textContent = activeIn(years[index]) ? category : `${category} · № ${id}`;
     element('story-title').textContent = phase?.title ?? (parish ? sobinovaTitle : study === plazaPortrait ? plazaTitle : label(item2));
-    links(edition.related[model] ?? []);
+    storyLinks(id, index, model, phase);
     element('fact').textContent = fact;
     element('approximation').textContent = notes;
     element('duration').textContent = phase
-      ? `Советская, 19, корп. 3 · ${id === wingRow ? 'до 1908 года' : 'построен в 1908 году'}`
+      ? phase.duration ?? `Советская, 19, корп. 3 · ${id === wingRow ? 'до 1908 года' : 'построен в 1908 году'}`
       : `В модели ${yearsOf(item2)}`;
     element('dimensions').textContent = info ? `Габариты модели ${info.size.map(num).join(' × ')} м.` : '';
     const summer = activeIn(years[index]);
@@ -1068,9 +1087,10 @@ void main(){
     const phases = element('phases');
     phases.replaceChildren();
     const related = variants(id);
-    phases.hidden = related.length < 2;
+    const steps = quarterSteps(id);
+    phases.hidden = (steps ?? related).length < 2;
     if (phase) {
-      for (const step of upravaPhases) {
+      for (const step of steps) {
         const start = years.findIndex(year => year >= step.start);
         const btn = make('button', String(years[start]));
         setLabel(btn, `${step.title} · ${years[start]}`);
@@ -1127,7 +1147,10 @@ void main(){
       const target2 = mapIndex(place(id), index);
       element('city-focus-label').textContent =
         target2 === index ? 'Показать на 3D-карте' : `Показать на 3D-карте · ${years[target2]} год`;
-      if (shownId !== id || shownSummer !== activeIn(date) || inspector.study !== studyFor(id, index)) describe(id, index);
+      if (shownId !== id || shownSummer !== activeIn(date) || inspector.study !== studyFor(id, index))
+        describe(id, index);
+      else if (quarterSteps(id) && storyIndex !== index)
+        storyLinks(id, index, place(id)[0], yardPhase(id, index));
       element('order-action').hidden = hidden || !relative || !reconstructionKey(edition, indexData, id);
       inspecting = id;
       storyIndex = index;
@@ -1545,6 +1568,7 @@ void main(){
         id === wingRow ? 'мезонин флигель' : id === houseRow ? 'дом жилой городской управы управа' : '',
         p[0],
         p[8],
+        quarterSearch(id),
         originNotes[p[6]]?.[0],
         edition.landscape[p[6]]?.[2],
         aliases[p[0]],
@@ -1579,7 +1603,7 @@ void main(){
     }
     const p = place(id);
     const study = studyFor(id, at);
-    const phase = p[7] === yard ? yardPhase(id, mapIndex(p, at)) : undefined;
+    const phase = quarterSteps(id) ? yardPhase(id, mapIndex(p, at)) : undefined;
     const parcel = parcelNote(p[0], years[at]);
     const title = phase?.title ?? parcel?.title ?? (study === sobinovaPortrait ? sobinovaTitle : study === plazaPortrait ? plazaTitle : label(p));
     const row = card(phase ? '' : p[0], title, parcel ? `Лето 1911 года · № ${id}` : `${yearsOf(p)} · № ${id}`, id);
@@ -1636,7 +1660,7 @@ void main(){
       const byDate = (a, b) => place(a)[1] - place(b)[1];
       if (currentFilter === 'sites' && !number) {
         for (const { row } of Object.values(edition.sites)) include(row);
-        for (const row of data.groups[yard]) include(row);
+        for (const row of quarterRows) include(row);
         if (addressMatch) include(addressMatch);
         if (tokens.length) {
           const seen = new Set();
@@ -1656,7 +1680,7 @@ void main(){
         for (let id = 1; id < data.objects.length; id++) include(id);
         const priority = (id) => {
           const p = place(id);
-          return edition.sites[p[0]] || p[7] === yard ? 0 : p[6] === 'survey' ? 1 : p[6] === 'grove' ? 3 : 2;
+          return edition.sites[p[0]] || quarterSteps(id) ? 0 : p[6] === 'survey' ? 1 : p[6] === 'grove' ? 3 : 2;
         };
         found.sort((a, b) => {
           const rank = priority(a);
@@ -1968,8 +1992,9 @@ void main(){
     return { data, radius, top: origin[2] + size[2], bottom: origin[2] };
   }
   function joinForms(items, rows, far = false) {
-    // Both the low-resolution shell and the streamed tile contain the old house.
-    if (rows.includes(houseRow)) rows = rows.filter(id => id !== houseRow);
+    // Remove the superseded shells from both detail levels. Keep the
+    // original tile membership for validation of the streamed input.
+    rows = rows.filter(id => !surveyRows.has(id));
     const source = (form) => far && form?.distant ? form.distant : form?.data;
     const count = rows.reduce((n, id) => n + (source(items.get(place(id)[0]))?.length ?? 0) / 4, 0);
     const data = new Float32Array(count * 5);
@@ -2136,17 +2161,20 @@ void main(){
       const models = summer ?? setOut(this, years[index], positions, surface2, place);
       const {plan,plots}=landUse(years[index],park?.plan ?? this.plan,gardens);
       const scenery=sceneryFor(years[index],surface2.level);
+      const quarter = quarterForms(years[index], positions, uprava);
+      const court = gardenLayout(years[index]);
       let forest;
       if (years[index] < 2026) {
         // Use the same dated, transformed building triangles as the walk.
         // This temporary index excludes the vegetation being tested.
-        const sites = new Footprints(this, { index, positions, surface: surface2, park, summer, models, scenery, uprava }, undefined, true);
+        const sites = new Footprints(this, { index, positions, surface: surface2, park, summer, models, scenery, quarter, court }, undefined, true);
         const identify = park ? (id) => place(park.publicId(id)) : place;
         forest = treeStand({plan,groups:park?.groups ?? this.groups}, years[index], plots, positions, surface2, identify, sites);
       }
       return {
         forest,
-        uprava,
+        quarter,
+        court,
         index,
         surface: surface2,
         covers: [from, to],
@@ -2159,7 +2187,7 @@ void main(){
         scenery,
         park,
         plots,
-        gardenKey: plots.join('/') + (park ? '/vlas-modern' : ''),
+        gardenKey: plots.join('/') + (park ? '/vlas-modern' : '') + (court ? '/court-' + court.key : ''),
         december,
       };
     }
@@ -2664,7 +2692,10 @@ void main(){
         canvas.focus({ preventScroll:true });
       }, epoch?.surface.issues?.missing);
       const places = element('street-places');
-      const visits = renderer?.layers.get(epoch)?.street?.visits ?? [];
+      const visits = [
+        ...(epoch?.court?.visits ?? []),
+        ...(renderer?.layers.get(epoch)?.street?.visits ?? []),
+      ];
       element('sobornaya-notes').hidden = !visits.some(([key]) => key === 'sobornaya');
       places.hidden = !visits.length;
       places.querySelector('details').open = false;
@@ -2886,7 +2917,7 @@ void main(){
       const selected = variantAt(display2.selected, epoch2.index);
       const entries = landmarks.map(([key, title]) => [edition.sites[key]?.row, title]);
       if (selected) {
-        const full = entries.find(([id]) => id === selected)?.[1] ?? parcelNote(place(selected)[0],year)?.title ?? label(place(selected));
+        const full = quarterPhase(selected, year)?.title ?? entries.find(([id]) => id === selected)?.[1] ?? parcelNote(place(selected)[0],year)?.title ?? label(place(selected));
         entries.unshift([selected, full.length > 27 ? `${full.slice(0, 26)}…` : full]);
       }
       for (const [id, title] of entries) {
@@ -3536,11 +3567,27 @@ void main(){
         return depth(frame, x, y, z, radius);
       };
       // One batch per dated model, shared by colour, depth and picking passes.
-      const plot = epoch2.uprava;
-      if (plot && Number.isFinite(distance(plot.phase.row, plot.radius))) {
-        const phase = plot.phase;
-        if (!this.facades.has(phase)) this.facades.set(phase, new Batch(this.gl, phase.build()));
-        objects.push({ batch: this.facades.get(phase) });
+      for (const { phase, radius } of epoch2.quarter.values()) {
+        if (!Number.isFinite(distance(phase.row, radius))) continue;
+        const i = phase.row * 16;
+        const far = Math.hypot(frame.eye[0] - positions[i], frame.eye[1] - positions[i + 1],
+          frame.eye[2] - positions[i + 2]) > 380 + radius;
+        const key = phase.model ? phase.model(far) : phase;
+        if (!this.facades.has(key)) {
+          this.facades.set(key, new Batch(this.gl, key.data ?? phase.build()));
+        }
+        objects.push({ batch: this.facades.get(key) });
+      }
+      const court = epoch2.court;
+      if (court && (shadow
+        ? Math.hypot(shadow.pivot[0]+75, shadow.pivot[1]-631) < 1.42*shadow.span+211
+        : Number.isFinite(depth(frame, -75, 631, 23, 121)))) {
+        if (!court.stand) court.stand = new Batch(this.gl, gardenMesh(court, epoch2.surface.level, false));
+        objects.push({ batch: court.stand });
+        if (Math.hypot(frame.eye[0] + 75, frame.eye[1] - 631, frame.eye[2] - 17) < 310) {
+          if (!court.detail) court.detail = new Batch(this.gl, gardenMesh(court, epoch2.surface.level, true));
+          objects.push({ batch: court.detail });
+        }
       }
       for (const part of this.streets) {
         let best = Infinity;
@@ -4211,7 +4258,7 @@ void main(){
   // Local east/north metres. Only the terrain material is rasterized.
   // Mesh positions, camera, light and relief are shared by both epochs.
   const gardenBounds = [-512, -768, 1408, 1536];
-  function gardenMaterial(gl, plan, keys) {
+  function gardenMaterial(gl, plan, keys, court) {
     const [west, south, width, height] = gardenBounds;
     const sheet = make('canvas');
     const scale = 1.25;
@@ -4226,15 +4273,17 @@ void main(){
       for (const [x, y] of points) ctx.lineTo(x, y);
     }
     const color = (key) => 'rgb(' + plan.surfaces[key].join(',') + ')';
-    for (const key of keys) {
-      for (const [material, points] of plan.gardens[key].plots) {
+    const gardens = keys.map(key => plan.gardens[key]);
+    if (court) gardens.push(court);
+    for (const garden of gardens) {
+      for (const [material, points] of garden.plots) {
         trace(points);
         ctx.fillStyle = color(material);
         ctx.fill();
       }
     }
-    for (const key of keys) {
-      for (const [material, breadth, points] of plan.gardens[key].ways) {
+    for (const garden of gardens) {
+      for (const [material, breadth, points] of garden.ways) {
         trace(points);
         ctx.lineWidth = breadth;
         ctx.strokeStyle = color(material);
@@ -4397,7 +4446,7 @@ void main(){
           if (!this.lands.has(e.surface))
             this.lands.set(e.surface, heights(gl, this.world.meta, e.surface));
           if (!this.gardens.has(e.gardenKey)) {
-            this.gardens.set(e.gardenKey, gardenMaterial(gl,e.plan,e.plots));
+            this.gardens.set(e.gardenKey, gardenMaterial(gl, e.plan, e.plots, e.court));
           }
           if (this.layers.has(e)) continue;
           // Register resources as they become owned. A failed shadow
@@ -4435,6 +4484,8 @@ void main(){
       }
       for (const [e, layer] of this.layers) {
         if (keep.includes(e)) continue;
+        e.court?.detail?.dispose();
+        e.court?.stand?.dispose();
         layer.december?.dispose();
         if (layer.poses) this.gl.deleteTexture(layer.poses);
         layer.grass?.dispose();
@@ -4798,15 +4849,14 @@ void main(){
     return false;
   }
   function sceneForm(world, epoch, id, key) {
-    if (epoch.uprava?.phase.row === id) return epoch.uprava;
-    return epoch.models?.get(key) ?? world.forms.get(key);
+    return epoch.quarter.get(id) ?? epoch.models?.get(key) ?? world.forms.get(key);
   }
   var Footprints = class {
     constructor(world2, epoch2, posts, solidsOnly = false) {
       this.world = world2;
       this.epoch = epoch2;
-      const barriers=epoch2.december?.barriers ?? posts ?? [];
-      for (const edge of epoch2.scenery ? barriers.concat(epoch2.scenery.barriers) : barriers) {
+      const barriers = epoch2.december?.barriers ?? posts ?? [];
+      for (const edge of barriers.concat(epoch2.scenery?.barriers ?? [], epoch2.court?.barriers ?? [])) {
         const [x, y, u, v, r] = edge;
         const pad = clearance + r;
         for (
@@ -5252,7 +5302,7 @@ void main(){
         x: e.positions[i],
         y: e.positions[i + 1],
         distance: clamp((radius * 3.25) / Math.min(1, Math.max(0.5, aspect)), 55, 1200),
-        heading: e.uprava?.phase.row === id ? 168 : -30,
+        heading: e.quarter.get(id)?.phase.heading ?? (e.quarter.has(id) ? 168 : -30),
         tilt: 39,
         mode: 'map',
       },
@@ -5666,7 +5716,7 @@ void main(){
       state.set('camera',[sight.x,sight.y,60,sight.heading,sight.tilt,1].join(','));
     }
     let year = Number(state.get('year'));
-    if ([houseRow, wingRow].includes(Number(state.get('object'))) && upravaAt(year)) {
+    if (quarterSteps(Number(state.get('object'))) && year >= years[0]) {
       year = years.find(date => date >= year) ?? year;
     }
     if (!state.has('year') && Object.hasOwn(edition.december, state.get('winter'))) year = season;

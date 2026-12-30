@@ -335,7 +335,7 @@ function maskBuildings({ meta, forms }, epoch, year, place, atlas, lights) {
       y = p[i + 1];
     const row = place(id),
       key = row[0],
-      form = (epoch.models ?? epoch.summer)?.get(key) ?? forms.get(key);
+      form = epoch.quarter?.get(id) ?? (epoch.models ?? epoch.summer)?.get(key) ?? forms.get(key);
     if (!form || row[6] === 'navigation' || key === 'reed') continue;
     // [К] Reuse the dated boulevard objects, including their own Z and scale.
     if (key === 'park-light' && x >= -300 && x <= -210 && y >= 280 && y <= 510) {
@@ -407,6 +407,12 @@ export function streetField(world, epoch, year, place, pendant) {
     ? epoch.gardens.filter((key) => key !== 'green-lyceum')
     : epoch.gardens;
   const { routes, posts } = streetPlan(year, gardens, epoch.plan ?? world.plan);
+  // Blend the dirt and gravel approaches into the same local street field
+  // as the boulevard. Later asphalt and paving come from the ground plan.
+  for (const [type, width, points] of epoch.court?.earthWays ?? []) {
+    const material = type === 'gravel' ? surfaces.sand : surfaces[type];
+    if (material) routes.push({key:'uprava-yard', material, width, points, taper: Math.min(width, 2)});
+  }
   const lights = posts.map(([x, y, type]) => ({
     x,
     y,

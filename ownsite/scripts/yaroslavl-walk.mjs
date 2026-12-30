@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 import { renderUpdates } from './studio-updates.mjs';
 import { renderOrders } from './studio-orders.mjs';
-import { registerUprava } from '../yaroslavl-city/uprava.js';
+import { registerQuarter } from '../yaroslavl-city/uprava-quarter.js';
 import { additionalSources, reviewSources } from '../yaroslavl-walk/src/strelka/plan.ts';
 import { register } from './studio-strelka-research.mjs';
 import { ledger } from './studio-strelka-ledger.mjs';
@@ -393,7 +393,7 @@ async function linkAtlas({ files, walk, descriptor }) {
     files['preview.webp'].slice(0, 16)
   );
   const scene = { edition, walk, profiles: JSON.parse(gunzipSync(await readData(root, 'profiles.bin'))) };
-  registerUprava(scene.profiles);
+  registerQuarter(scene.profiles);
   const changes = JSON.parse(await readText(city, 'updates.json'));
   const { history, roadmap } = renderUpdates(changes, scene);
   const { queue, published } = renderOrders(
