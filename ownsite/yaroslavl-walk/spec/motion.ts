@@ -101,7 +101,10 @@ test('Near and distant masonry share support, material range and finials', () =>
     assert.equal(summit, d.box[4], level.key);
   }
   assert.deepEqual(seen, new Set(district.levels.keys()));
-  assert.equal(seen.size, 28);
+  assert.equal(seen.size, 55);
+  for (const key of ['house-w140954792', 'house-w75391480', 'house-w150378450', 'house-w140954796']) {
+    assert(seen.has(key), key);
+  }
 });
 
 test('Detail indices reject a missing tail, a repeated owner and a vertex outside the full mesh', () => {

@@ -1,4 +1,5 @@
 import type { Point } from './plan.ts';
+import { bareHollow } from './medveditsa.ts';
 import { bankTree, rebuildStand } from './planting.ts';
 import { clearApproaches } from './trails.ts';
 import { distance } from './field.ts';
@@ -24,6 +25,9 @@ export function openRiver(x: number, y: number) {
 export function withdraw(key: string, x: number, y: number, vessel: boolean) {
   if (vessel) return openRiver(x, y);
   if (clearMeadow(x, y)) return true;
+  // Until 1932 the imported atlas uses a generic merchant's house in
+  // front of w140954796. In this view the whole parcel has a single mesh.
+  if (key === 'merchant' && Math.hypot(x - 374.92691, y + 186.39825) < 0.02) return true;
   if (key === 'gallery-rail' && x >= 310 && x < 550 && y > -120 && y < 153) return true;
   return (
     key === 'garden-bench' && ((x > 710 && y < -116 && y > -420) || (x > 400 && x < 494 && Math.abs(y) < 67))
@@ -36,6 +40,7 @@ export function bareBank(x: number, y: number, floor: number) {
     // One inherited lime intersects the narrow parapet on Z03-B1.
     (Math.abs(x - 793) < 0.03 && Math.abs(y + 234) < 0.03) ||
     clearApproaches(x, y) ||
+    bareHollow(x, y) ||
     rebuildStand(x, y) ||
     !!bankTree(x, y) ||
     clearMeadow(x, y) ||

@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { resolve } from 'node:path';
+import { inspectCalendar } from './studio-strelka-calendar.mjs';
+
+// This function runs inside the local production entry point. Inspect the
+// renderer input after growth, layout overrides, collision and tree filters.
+async function observe() {
+  const { world, years, place } = globalThis.historyTest();
+  const controller = new AbortController();
+  const seen = new Set(),
+    errors = [];
+  const snapshots = {};
+  let previous = [];
+  const canopy = world.groups
+    .find(({ key }) => key === 'garden-lime')
+    .rows.filter((id) => place(id)[6] === 'green-garden');
+  const hash = async (bytes) => new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex();
+  const nothingMoved = await hash(world.fields),
+    terrain = await hash(world.base.values);
+  let rows;
+  for (const [index, year] of years.entries()) {
+    previous = await world.prepare([index], previous, controller.signal);
+    const [{ positions, models, surface, summer, forest, scenery, plots }] = previous;
+    const active = (id) => positions[id * 16 + 11] <= year && year < positions[id * 16 + 15];
+    const limes = canopy.filter((id) => active(id) && !forest?.omitted.has(id));
+    const check = (condition, text) => {
+      if (!condition) errors.push([year, text]);
+    };
+    check(Boolean(summer) === (year === 1911), 'summer district');
+    check(Boolean(surface.source) === (year === 1911), 'special grid');
+    check(limes.length === (year >= 1885 ? 92 : 0), 'lime count ' + limes.length);
+    check(Boolean(models?.has('garden-basin')) === (year >= 1900 && year < 1918), 'bird fountain');
+    check(Boolean(models?.has('pillar-1829')) === (year >= 1829 && year < 1931), 'original pillar');
+    check(Boolean(models?.has('demidov')) === year >= 2005, 'restored pillar');
+    check(!plots.some((k) => k === 'green-garden' || k === 'green-fountain'), 'duplicate garden');
+    check(positions.every(Number.isFinite), 'invalid pose');
+    if (limes.length) {
+      const xy = limes.map((id) => [positions[id * 16], positions[id * 16 + 1]]);
+      check(new Set(xy.map(String)).size === 92, 'duplicate tree');
+      for (const id of limes) {
+        const i = id * 16;
+        check(
+          positions[i + 6] > 0 &&
+            Math.abs(surface.level(positions[i], positions[i + 1]) - positions[i + 2]) < 0.32,
+          'lime ' + id
+        );
+      }
+      if (year < 1919) {
+        rows ??= JSON.stringify(xy);
+        check(JSON.stringify(xy) === rows, 'moved early garden');
+      }
+    }
+    const centre = surface.level(455.099, -214.481);
+    if (year < 1778) check(!surface.baseGrid && !scenery, 'pre-plan overlay');
+    else if (year < 1950) check(centre < 11.4, 'unlevelled hollow');
+    else check(Math.abs(centre - 11.72) < 0.06, 'playing field');
+    const stadium = scenery?.parts.filter((p) => Math.hypot(p.x - 455.099, p.y + 214.481) < 0.01) ?? [];
+    check(stadium.length === (year >= 1950 ? 1 : 0), 'stadium count');
+    if ([1885, 1910, 1911, 1915, 1918, 1919, 1931, 1948, 1950, 1962, 1990, 2020, 2025, 2026].includes(year))
+      snapshots[year] = [
+        limes.length,
+        surface.grade ?? null,
+        scenery?.parts.length ?? 0,
+        stadium[0]?.data.length ?? 0,
+      ];
+    seen.add(year);
+  }
+  // Opposite sides of the comparison can be in one imported terrain era.
+  // Change their order and revisit each through the reuse path.
+  for (const pair of [
+    [1910, 1911],
+    [1911, 1915],
+    [1948, 1950],
+    [2025, 2026],
+  ]) {
+    const sequence = pair.map((y) => years.indexOf(y));
+    const both = await world.prepare(sequence, previous, controller.signal);
+    const before = await Promise.all(both.map((e) => hash(e.positions)));
+    const flipped = await world.prepare(sequence.toReversed(), both, controller.signal);
+    for (const [i, e] of both.entries()) {
+      if (e !== flipped[1 - i] || (await hash(e.positions)) !== before[i])
+        errors.push([pair[i], 'comparison mutation']);
+    }
+    if (both[0].positions.buffer === both[1].positions.buffer) errors.push([pair, 'shared poses']);
+    previous = flipped;
+  }
+  if ((await hash(world.fields)) !== nothingMoved || (await hash(world.base.values)) !== terrain)
+    errors.push(['source', 'source arrays changed']);
+  return { dates: seen.size, errors, snapshots };
+}
+
+test(
+  'Both ravines and the garden follow the full atlas calendar, including comparisons',
+  { timeout: 300000 },
+  async () => {
+    const { dates, errors, snapshots } = await inspectCalendar(resolve(import.meta.dirname, '..'), observe);
+    assert.equal(dates, 312);
+    assert.deepEqual(errors, []);
+    assert.equal(new Set([1950, 1990, 2020, 2025, 2026].map((year) => snapshots[year][3])).size, 5);
+    assert.equal(snapshots[1885][0], snapshots[1911][0]);
+    assert.equal(snapshots[1910][2], snapshots[1915][2]);
+    assert(snapshots[1919][2] > snapshots[1918][2]);
+  }
+);

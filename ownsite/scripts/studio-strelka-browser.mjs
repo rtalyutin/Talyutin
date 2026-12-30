@@ -417,3 +417,40 @@ test(
     assert.deepEqual(errors, []);
   }
 );
+
+test(
+  'Precinct stops and evidence follow the chosen side and open the dated street view',
+  { timeout: 240000 },
+  async (t) => {
+    const { origin, open, press, errors } = await start(t, false);
+    const atlas = await open();
+    await atlas.goto(origin + '/yaroslavl#year=1911&labels=0&camera=581,-173,438,-38,37,0');
+    await city(atlas, 1911);
+    await press(atlas, '#city-places');
+    assert.equal(await atlas.locator('[data-precinct]').count(), 6);
+    assert.match(await atlas.textContent('[data-precinct="postal"]'), /Спасонагородская/);
+    assert.match(await atlas.textContent('[data-precinct="medveditsa"]'), /Медведицкий овраг/);
+    await press(atlas, '#precinct-notes summary');
+    assert(await atlas.isVisible('#precinct-notes a[href*="/details/475/"]'));
+    await press(atlas, '[data-precinct="postal"]');
+    await atlas.waitForSelector('#city-map[data-view="386,-184,161,-38,31,0"]');
+    await press(atlas, '#city-search');
+    await press(atlas, '#filters [data-filter="frame"]');
+    await atlas.fill('#search', 'дом причта');
+    await press(atlas, '#rows [data-row="15695"]');
+    await atlas.waitForSelector('#story[open]');
+    assert.match(await atlas.textContent('#story-title'), /Дом причта/);
+    assert.match(await atlas.textContent('#fact'), /1907.+пять окон/);
+    await atlas.keyboard.press('Escape');
+    await jump(atlas, 2026, press);
+    await city(atlas, 2026);
+    await press(atlas, '#city-places');
+    assert.equal(await atlas.locator('[data-precinct="postal"]').count(), 0);
+    assert.match(await atlas.textContent('[data-precinct="medveditsa"]'), /Спартаковец/);
+    assert.match(await atlas.textContent('#precinct-notes'), /24 сентября 2026 года/);
+    await press(atlas, '[data-precinct="medveditsa"]');
+    await atlas.waitForSelector('#city-map[data-view="455,-214,181,-38,41,0"]');
+    await atlas.close();
+    assert.deepEqual(errors, []);
+  }
+);

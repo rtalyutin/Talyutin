@@ -39,7 +39,7 @@ export function readDistrict(raw: ArrayBuffer): District {
     meta &&
       typeof meta === 'object' &&
       'version' in meta &&
-      meta.version === 11 &&
+      (meta.version === 11 || meta.version === 12) &&
       'levels' in meta &&
       'distantLime' in meta &&
       'foundations' in meta &&
@@ -109,7 +109,7 @@ export function readDistrict(raw: ArrayBuffer): District {
     'контуры оснований'
   );
   const { levels, offset } = readProfiles(meta.levels, raw, models);
-  const skyline = readSkyline(meta.skyline, raw, offset);
+  const skyline = readSkyline(meta.skyline, raw, offset, meta.version);
   const owners = new Map<number, string>();
   for (const key of calibrated) {
     const binding = members.get(key);

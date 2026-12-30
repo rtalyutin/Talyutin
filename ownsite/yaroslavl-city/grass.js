@@ -25,7 +25,8 @@ export function buildHabitat(world, epoch, year, place, covers, bounds, streetHa
   const [west, south, w, h] = bounds;
   const g = sheet(bounds),
     effects = sheet(bounds);
-  const { plan, forms, meta } = world;
+  const { forms, meta } = world;
+  const plan=epoch.plan ?? world.plan;
   const p = epoch.positions;
   function trace(points) {
     g.beginPath();
@@ -60,7 +61,7 @@ export function buildHabitat(world, epoch, year, place, covers, bounds, streetHa
       y = p[i + 1];
     const row = place(id),
       key = row[0],
-      form = epoch.summer?.get(key) ?? forms.get(key);
+      form = (epoch.models ?? epoch.summer)?.get(key) ?? forms.get(key);
     if (!form || row[6] === 'navigation' || key === 'reed') continue;
     const radius = form.radius * Math.max(p[i + 4], p[i + 5]) + 6;
     if (x + radius < west || x - radius > west + w || y + radius < south || y - radius > south + h) continue;

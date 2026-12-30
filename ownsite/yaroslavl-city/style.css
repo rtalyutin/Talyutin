@@ -3214,6 +3214,18 @@
 #city-help #credits { margin-block: 1.5rem; }
 #city-help #credits .strelka-walk { margin: 0 0 1.5rem; }
 
+#precinct-places { margin-bottom: 20px; }
+#precinct-jumps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr));
+  column-gap: 14px;
+}
+#city-options #precinct-jumps button { padding: 8px 0; gap: 6px; font-size: 15px; }
+#precinct-jumps svg { flex: none; width: 16px; }
+#precinct-notes { margin-top: 12px; font-size: 14px; }
+#precinct-notes summary { cursor: pointer; color: var(--green); }
+#precinct-notes h4 { margin: 14px 0 4px; font-size: 1rem; }
+#precinct-notes .links { display: grid; gap: 6px; margin-top: 7px; }
 #garden-heading { margin: 20px 0 6px; }
 #garden-stops section { border-bottom: 1px solid var(--edge); padding-bottom: 10px; }
 #garden-stops button { border: none; }

@@ -335,7 +335,7 @@ function maskBuildings({ meta, forms }, epoch, year, place, atlas, lights) {
       y = p[i + 1];
     const row = place(id),
       key = row[0],
-      form = epoch.summer?.get(key) ?? forms.get(key);
+      form = (epoch.models ?? epoch.summer)?.get(key) ?? forms.get(key);
     if (!form || row[6] === 'navigation' || key === 'reed') continue;
     // [К] Reuse the dated boulevard objects, including their own Z and scale.
     if (key === 'park-light' && x >= -300 && x <= -210 && y >= 280 && y <= 510) {
@@ -406,7 +406,7 @@ export function streetField(world, epoch, year, place, pendant) {
   const gardens = epoch.surface.issues?.missing.has('demidov-law')
     ? epoch.gardens.filter((key) => key !== 'green-lyceum')
     : epoch.gardens;
-  const { routes, posts } = streetPlan(year, gardens, world.plan);
+  const { routes, posts } = streetPlan(year, gardens, epoch.plan ?? world.plan);
   const lights = posts.map(([x, y, type]) => ({
     x,
     y,

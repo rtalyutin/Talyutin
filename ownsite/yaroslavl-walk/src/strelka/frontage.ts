@@ -179,9 +179,21 @@ export class House {
   }
   ridge(x: number, y: number, w: number, d: number, eaves: number, rise: number, c: Vec, stacks: number) {
     hip(this.m, [x, y, eaves + 0.071], w + 0.764, d + 0.746, rise - 0.071, c);
-    if (stacks)
-      for (const u of bays(stacks, Math.min(w / stacks, w * 0.52), x))
-        this.chimney(u, y + d * 0.17, eaves + rise);
+    const span = Math.max(w, d);
+    for (const u of bays(stacks, Math.min(span / Math.max(stacks, 1), span * 0.52)))
+      this.chimney(x + (w >= d ? u : w * 0.14), y + (w >= d ? d * 0.14 : u), eaves + rise);
+  }
+  yard(x: number, y: number, width: number, rows: number[], n: number, door?: number) {
+    const back = new Face(this.m, [x, y], Math.PI);
+    for (const [i, u] of bays(n, width / (n + 0.385)).entries()) {
+      if (i === door) back.door(u, 0.092, 1.457, 2.38);
+      for (const [j, z] of rows.entries()) {
+        if (i === door && !j) continue;
+        back.window(u, z, j === 0 ? 1.023 : 1.101, j === 0 ? 1.537 : 1.804, 'plain');
+      }
+    }
+    if (rows.length > 1) back.trim(0, (rows[1] + rows[0]) * 0.5, width + 0.064, 0.128, 0.116, plaster);
+    return back;
   }
   chimney(x: number, y: number, z: number) {
     this.m.box([x, y, z - 0.524], [0.742, 0.638, 2.489], shade(stone, 0.91));

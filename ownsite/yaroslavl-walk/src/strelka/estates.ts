@@ -12,7 +12,8 @@ export const landlords = {
   razumov: { key: 'house-w150378420', source: [607.425, -256.055], triangles: 300 },
   tolga: { key: 'house-w44900367', source: [556.84387, -208.57095], triangles: 219 },
   opposite: { key: 'house-w141481175', source: [553.01355, -35.00261], triangles: 254 },
-  post: { key: 'house-w150378418', source: [311.96594, -155.28989], triangles: 302 },
+  post: { key: 'house-w140954792', source: [403.592, -157.337], triangles: 344 },
+  andropova: { key: 'house-w150378418', source: [311.96594, -155.28989], triangles: 302 },
   gymnasium: { key: 'house-w140954750', source: [335.98712, -101.49194], triangles: 268 },
   smoliny: { key: 'house-w140954751', source: [296.78543, -124.60674], triangles: 204 },
 } satisfies Record<string, Registration>;
@@ -121,23 +122,23 @@ function razumov(level: Support) {
   const centre = -side * 0.5,
     front = -d / 2;
   const f = house.body(centre, 0, w, d, h, ochre);
-  house.body(w / 2, 1.324, side, d - 2.648, h - 1.132, shade(ochre, 0.917)).door(w / 2, 0.095, 1.347, 2.616);
+  house.body(w / 2, 1.324, side, d - 2.648, h - 1.132, shade(ochre, 0.917)).door(0, 0.095, 1.347, 2.616);
   house.ridge(w / 2, 1.324, side, d - 2.648, h - 1.132, 0.961, zinc, 0);
-  f.trim(centre, 4.737, w + 0.082, 0.246, 0.235, chalk);
-  f.trim(centre, 8.981, w + 0.208, 0.162, 0.213, chalk);
+  f.trim(0, 4.737, w + 0.082, 0.246, 0.235, chalk);
+  f.trim(0, 8.981, w + 0.208, 0.162, 0.213, chalk);
   for (const dx of [-w * 0.5 + 0.26, -6.018, 6.018, w * 0.5 - 0.26]) {
-    f.trim(centre + dx, 4.837, 0.411, 7.915, 0.172, plaster);
-    for (const z of [1.029, 4.55, 5.033, 8.764]) f.trim(centre + dx, z, 0.548, 0.224, 0.183, chalk);
+    f.trim(dx, 4.837, 0.411, 7.915, 0.172, plaster);
+    for (const z of [1.029, 4.55, 5.033, 8.764]) f.trim(dx, z, 0.548, 0.224, 0.183, chalk);
   }
-  for (const [i, dx] of razBays.entries()) {
-    const x = centre + dx;
+  for (const [i, x] of razBays.entries()) {
     f.window(x, 2.719, 1.164, 1.964, 'plain');
     f.window(x, 6.957, 1.324, i === 4 ? 3.415 : 2.516, i >= 2 && i <= 6 ? 'arched' : 'square');
     if (i !== 4) f.trim(x, 5.293, 1.289, 0.264, 0.058, shade(ochre, 0.949));
   }
   house.returns(centre, 0, w, d, [2.697, 6.962], 5);
   house.ridge(centre, 0, w, d, h, 3.179, zinc, 3);
-  f.pediment(centre, h - 0.118, 8.62, 1.676, shade(ochre, 0.959));
+  house.yard(centre, d / 2, w, [2.697, 6.962], 8, 1);
+  f.pediment(0, h - 0.118, 8.62, 1.676, shade(ochre, 0.959));
   balcony(house, centre, front, 4.91);
   house.gate(whole / 2 + 1.862, front + 3.173, 3.529, 2.27);
   return house.finish();
@@ -204,17 +205,31 @@ function tolga(level: Support) {
     gardenAngle + Math.PI * 0.5 + 0.187,
     gardenAt(-34.05, -103.58)
   );
-  const f = corner(house, 0, 0, w + r, d, 7.56, r, 7, coral);
+  const f = corner(house, 0, 0, w + r, d, 7.56, r, 7, shade(plaster, 1.016));
   f.trim(-r / 2, 3.888, w, 0.176, 0.162, plaster);
   for (const x of bays(8, w / 8.13, -r / 2)) {
     f.window(x, 2.299, 1.091, 1.633, 'plain');
     f.window(x, 5.683, 1.167, 1.905);
   }
   const short = new Face(house.m, [(w + r) * 0.5, r * 0.5], Math.PI * 0.5);
-  for (const x of bays(2, 2.849)) for (const z of [2.28, 5.68]) short.window(x, z, 1.22, 1.769, 'plain');
+  // ГАЯО АВД П1-1190. Three axes on the straight part of the end
+  // wall and one on the rounded return facing the garden gate.
+  for (const x of bays(3, 2.027)) for (const z of [2.28, 5.68]) short.window(x, z, 1.01, 1.769, 'plain');
+  const cornerBay = new Face(
+    house.m,
+    [(w - r) / 2 + r * Math.SQRT1_2, r - d / 2 - r * Math.SQRT1_2],
+    Math.PI / 4
+  );
+  for (const z of [2.28, 5.68]) cornerBay.window(0, z, 0.923, 1.751, 'plain');
+  f.pediment(-r / 2, 7.413, 8.314, 1.593, plaster);
+  f.panel(-r / 2, 0.132, 8.024, 0.512, 0.416, paint.panes);
+  const end = new Face(house.m, [-(w + r) / 2, 0], -Math.PI / 2);
+  for (const x of bays(4, 2.025)) for (const z of [2.28, 5.68]) end.window(x, z, 1.032, 1.769, 'plain');
   const wing = w * 0.5 - 2.27;
   house.body(wing, d * 0.5 + 2.768, 6.574, 5.536, 6.715, biscuit);
   house.ridge(wing, d * 0.5 + 2.768, 6.574, 5.536, 6.715, 1.584, zinc, 0);
+  house.yard(wing, d / 2 + 5.536, 6.574, [2.09, 5.115], 2, 0);
+  house.yard(-3.514, d / 2, w - 5.095, [2.28, 5.68], 6, 1);
   house.chimney(-4.68, 0.7, 9.471);
   house.gate(-(w + r) * 0.5 - 2.127, -d * 0.5 + 0.118, 3.88, 2.145);
   return house.finish();
@@ -308,11 +323,60 @@ function opposite(level: Support) {
   return house.finish();
 }
 
+// The site plan of 1906 shows a long parish house on the building line
+// and a separate, smaller service wing against the back of the parcel.
+// The laundry presents its long side to the yard (ГАЯО 509/1/3533/33).
 function post(level: Support) {
-  const w = size['T31.10'],
+  const w = size['T31.10'];
+  const house = new House(landlords.post, level, gardenAngle - 0.063, gardenAt(-123.14, 32.36));
+  const brick: Vec = [0.705, 0.358, 0.261];
+  const trim = shade(brick, 1.24);
+  const front = house.body(0, -3.96, w, 21.5, 8.52, brick);
+  for (const z of [0.88, 4.35, 4.56, 7.99]) front.trim(0, z, w + 0.21, 0.134, 0.18, trim);
+  for (const x of bays(5, 2.742)) {
+    front.window(x, 2.654, 1.23, 1.99, 'arched');
+    front.window(x, 6.39, 1.31, 2.11, 'arched');
+    front.trim(x, 4.023, 1.82, 0.095, 0.173, trim);
+    for (const dx of [-0.833, 0.833]) front.trim(x + dx, 6.35, 0.122, 2.37, 0.134, trim);
+  }
+  for (const sign of [-1, 1]) {
+    const x = sign * (w / 2 - 0.224);
+    for (let i = 0; i < 16; i++) front.trim(x, 1.042 + i * 0.434, 0.48, 0.358, 0.16, trim);
+  }
+  for (const x of bays(29, 0.496)) front.trim(x, 7.806, 0.216, 0.224, 0.18, trim);
+  house.returns(0, -3.96, w, 21.5, [2.66, 6.386], 7);
+  house.ridge(0, -3.96, w, 21.5, 8.52, 2.49, paint.tin, 3);
+  house.body(-1.16, 10.68, w - 2.32, 7.88, 8.08, shade(brick, 0.96));
+  house.returns(-1.16, 10.68, w - 2.32, 7.88, [2.59, 6.217], 2);
+  house.ridge(-1.16, 10.68, w - 2.32, 7.88, 8.08, 2.05, paint.tin, 1);
+  new Face(house.m, [-w / 2, 10.34], -Math.PI / 2).door(0, 0.1, 1.403, 2.53);
+  house.gate(-w / 2 - 2.136, -14.42, 3.98, 2.27);
+
+  // The footprint comes from the inset at its own scale. The rejected
+  // survey match Z11-L07C is on the other side of the block.
+  const x = 4.77,
+    y = 40.41;
+  house.body(x, y, 6.33, 9.17, 6.93, shade(biscuit, 1.03));
+  const face = new Face(house.m, [x - 3.165, y], -Math.PI / 2);
+  for (const u of [-2.633, 0.04, 2.713]) {
+    face.window(u, 1.921, 1.002, 1.499, 'plain');
+    face.window(u, 5.133, 1.014, 1.542, 'plain');
+  }
+  new Face(house.m, [x, y - 4.585]).door(-1.206, 0.08, 1.163, 2.29);
+  house.ridge(x, y, 6.33, 9.17, 6.93, 1.545, zinc, 1);
+  return house.finish();
+}
+
+function andropova(level: Support) {
+  const w = 14.6,
     d = 22.538,
     h = 7.943;
-  const house = new House(landlords.post, level, gardenAngle - Math.PI / 2 - 0.116, gardenAt(-192.58, 89.48));
+  const house = new House(
+    landlords.andropova,
+    level,
+    gardenAngle - Math.PI / 2 - 0.116,
+    gardenAt(-192.58, 89.48)
+  );
   const f = house.body(0, 0, w, d, h, biscuit);
   for (const x of bays(5, w / 5.45)) {
     f.window(x, 2.348, 1.134, 1.817, 'plain');
@@ -347,13 +411,14 @@ function gymnasium(level: Support) {
     const width = s < 0 ? 7.77 : 8.03;
     const x = s * (w - width) * 0.5;
     const outer = house.body(x, -d / 2 - 1.144, width, 2.304, h + 0.496, shade(ochre, 0.983));
-    for (const u of bays(3, width / 3.15, x)) {
+    for (const u of bays(3, width / 3.15)) {
       outer.window(u, 3.513, 1.387, 2.121);
       outer.window(u, 7.307, 1.373, 2.594, 'arched');
     }
     house.ridge(x, -d / 2 - 1.144, width, 2.304, h + 0.496, 0.792, zinc, 0);
   }
   house.returns(0, 0, w, d, [3.546, 7.119], 4);
+  house.yard(0, d / 2, w, [3.546, 7.119], 12, 5);
   house.ridge(0, 0, w, d, h, 2.873, zinc, 3);
   house.gate(-w / 2 - 1.933, -d / 2 - 0.101, 3.662, 2.187);
   return house.finish();
@@ -382,10 +447,13 @@ function smoliny(level: Support): Structure {
   const x = -(w + width) * 0.5 - separation,
     y = -(d + cut - depth) * 0.5;
   const other = house.body(x, y, width, depth, 7.718, plaster);
-  for (const u of bays(7, width / 7.42, x)) {
+  for (const u of bays(7, width / 7.42)) {
     other.window(u, 2.276, 1.189, 1.794, 'plain');
     other.window(u, 5.737, 1.232, 1.947);
   }
+  house.yard(0, (d + cut) / 2, w, [2.219, 5.799], 6, 1);
+  house.yard(x, y + depth / 2, width, [2.276, 5.737], 7, 5);
+  house.returns(x, y, width, depth, [2.276, 5.737], 3);
   house.ridge(x, y, width, depth, 7.718, 2.149, verdigris, 2);
   return house.finish();
 }
@@ -396,6 +464,7 @@ export const estates = new Map<string, (level: Support) => Structure>([
   [landlords.tolga.key, tolga],
   [landlords.opposite.key, opposite],
   [landlords.post.key, post],
+  [landlords.andropova.key, andropova],
   [landlords.gymnasium.key, gymnasium],
   [landlords.smoliny.key, smoliny],
 ]);

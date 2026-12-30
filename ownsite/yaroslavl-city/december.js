@@ -1,5 +1,7 @@
 // Procedural geometry from Yaroslavl/yar/winter.py. The independent layer
 // leaves all public building numbers and historical garden intervals intact.
+import { stadiumAngle, stadiumCentre } from '../yaroslavl-walk/src/strelka/medveditsa.ts';
+
 export const season = 2026;
 
 const leafless = new Set([
@@ -234,8 +236,22 @@ vec3 roadLight(vec2 p){
   vec2 uv=(p-vec2(${district[0]}.,${district[1]}.))/vec2(${district[2]}.,${district[3]}.);
   return texture(streets,clamp(uv,vec2(.004),vec2(.996))).rgb;
 }
+// The floodlights illuminate the playing surface and the lower banks.
+// The edge of the light must rotate with the surveyed long axis.
+vec2 sportsFrame(vec2 p){
+  vec2 axis=vec2(${Math.cos(stadiumAngle)},${Math.sin(stadiumAngle)});
+  vec2 d=p-vec2(${stadiumCentre.join(',')});
+  return abs(vec2(dot(d,axis),dot(d,vec2(-axis.y,axis.x))));
+}
+float floodlights(vec2 p){
+  vec2 local=sportsFrame(p);
+  vec2 corner=max(vec2(0.),local-vec2(46.5,10.5));
+  float falloff=1.-smoothstep(11.,34.,length(corner));
+  float lamps=length(vec2(min(abs(local.x-38.),abs(local.x-14.)),local.y-19.));
+  return falloff*(.6+.35*(1.-smoothstep(0.,19.,lamps)));
+}
 vec3 spill(vec2 p){
-  return min(vec3(1.),localLight(p).rgb+roadLight(p)*.83);
+  return min(vec3(1.),localLight(p).rgb+roadLight(p)*.83+floodlights(p)*vec3(.69,.78,.9));
 }
 uniform vec4 cinemaAxis, merchantAxis, walkExtents, musicAxis, laneAxis;
 uniform vec2 musicExtent, laneExtent, globes[3];
@@ -349,7 +365,7 @@ vec3 squareStone(vec3 rgb,vec2 p,vec2 q,float dist,bool lane){
 }
 vec3 snow(vec3 p,vec3 paint,float shadow,float dist){
   vec4 station=localLight(p.xy);
-  vec3 light=min(vec3(1.04),station.rgb+roadLight(p.xy));
+  vec3 light=min(vec3(1.04),station.rgb+roadLight(p.xy)+floodlights(p.xy)*vec3(.72,.89,1.08));
   float patches=.0;
   if(!moving&&dist<210.){
     patches=(noiseAt(p.xy*.73)-.5)*.064+(noiseAt(p.xy*4.05)-.5)*.058+

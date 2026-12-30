@@ -13,6 +13,8 @@ import { activeIn } from '../yaroslavl-walk/src/strelka/plan.ts';
 import { readSight } from '../yaroslavl-walk/src/strelka/visits.ts';
 import { belfryHeight } from '../yaroslavl-walk/src/strelka/alignment.ts';
 import { listSights, openReading, portrait as formPortrait, publicView, sightNote } from './strelka-places.js';
+import { gradeFor, valleySurface, landUse, setOut, sceneryFor } from './neighbourhood.js';
+import { parcelNote, precinctStops } from './precinct-places.js';
 import { alignAtlas, cityStreets, districtSurface } from './strelka.js';
 import { distance as ringDistance } from '../yaroslavl-walk/src/strelka/field.ts';
 import { channelGLSL } from '../yaroslavl-walk/src/strelka/channel.ts';
@@ -1028,6 +1030,16 @@ void main(){
     const target2 = element('references');
     sources(target2, refs);
     if (phase) for (const [name, url] of phase.sources) link(target2, name, url);
+    const parcel = !missing?.has(model) && parcelNote(model, years[index]);
+    if (parcel) {
+      element('story-type').textContent = 'Соборная площадь и окрестности · лето 1911 года';
+      element('story-title').textContent = parcel.title;
+      element('fact').textContent = parcel.text;
+      element('duration').textContent = '';
+      element('dimensions').textContent = '';
+      element('approximation').textContent = 'Контур и дворовые постройки восстановлены приближённо. Цвета и размеры отдельных деталей условны.';
+      for (const [title,url] of parcel.links) link(target2,title,url);
+    }
     if (item2[8]) {
       const type = { n: 'node', r: 'relation', w: 'way' }[item2[8][0]];
       if (type)
@@ -1568,8 +1580,9 @@ void main(){
     const p = place(id);
     const study = studyFor(id, at);
     const phase = p[7] === yard ? yardPhase(id, mapIndex(p, at)) : undefined;
-    const title = phase?.title ?? (study === sobinovaPortrait ? sobinovaTitle : study === plazaPortrait ? plazaTitle : label(p));
-    const row = card(phase ? '' : p[0], title, `${yearsOf(p)} · № ${id}`, id);
+    const parcel = parcelNote(p[0], years[at]);
+    const title = phase?.title ?? parcel?.title ?? (study === sobinovaPortrait ? sobinovaTitle : study === plazaPortrait ? plazaTitle : label(p));
+    const row = card(phase ? '' : p[0], title, parcel ? `Лето 1911 года · № ${id}` : `${yearsOf(p)} · № ${id}`, id);
     row.dataset.row = String(id);
     row.onclick = () => void openStory(id, at, true);
     return row;
@@ -1613,7 +1626,8 @@ void main(){
         if (currentFilter === 'frame' && !inFrame(id, index)) return;
         if (number && id !== (data.redirects[number] ?? number)) return;
         if (!number && tokens.length) {
-          const haystack = corpus(id, p);
+          const parcel = parcelNote(p[0], years[index]);
+          const haystack = corpus(id, p) + (parcel ? ' ' + normalize(parcel.title + ' ' + parcel.text) : '');
           if (!matches(haystack) && id !== addressMatch) return;
         }
         found.push(id);
@@ -2119,14 +2133,16 @@ void main(){
       park?.apply(positions, surface2);
       const summer = alignAtlas(this, years[index], positions, surface2, edition.sites, place);
       const uprava = placeUprava(years[index], positions);
-      const plots=summer?gardens.filter(key=>!['green-garden','green-fountain','green-lyceum'].includes(key)):gardens;
+      const models = summer ?? setOut(this, years[index], positions, surface2, place);
+      const {plan,plots}=landUse(years[index],park?.plan ?? this.plan,gardens);
+      const scenery=sceneryFor(years[index],surface2.level);
       let forest;
       if (years[index] < 2026) {
         // Use the same dated, transformed building triangles as the walk.
         // This temporary index excludes the vegetation being tested.
-        const sites = new Footprints(this, { index, positions, surface: surface2, park, summer, uprava }, undefined, true);
+        const sites = new Footprints(this, { index, positions, surface: surface2, park, summer, models, scenery, uprava }, undefined, true);
         const identify = park ? (id) => place(park.publicId(id)) : place;
-        forest = treeStand(park ?? this, years[index], plots, positions, surface2, identify, sites);
+        forest = treeStand({plan,groups:park?.groups ?? this.groups}, years[index], plots, positions, surface2, identify, sites);
       }
       return {
         forest,
@@ -2138,6 +2154,9 @@ void main(){
         positions,
         gardens,
         summer,
+        models,
+        plan,
+        scenery,
         park,
         plots,
         gardenKey: plots.join('/') + (park ? '/vlas-modern' : ''),
@@ -2146,7 +2165,11 @@ void main(){
     }
     async prepare(indices, current, signal) {
       const land2 = /* @__PURE__ */ new Map([[this.base.era, Promise.resolve(this.base)]]);
-      for (const { surface } of current) land2.set(surface.era, Promise.resolve(surface.source ?? surface));
+      const reliefs=new Map();
+      for (const {surface} of current) {
+        land2.set(surface.era,Promise.resolve(surface.source ?? surface.baseGrid ?? surface));
+        if(surface.grade)reliefs.set(surface.era+'/'+surface.grade,surface);
+      }
       const stages = /* @__PURE__ */ new Map();
       for (const index of new Set(indices)) {
         const old = current.find((s) => s.index === index);
@@ -2165,7 +2188,13 @@ void main(){
           index,
           Promise.all([field, winter, activeIn(years[index]) ? district(signal) : undefined]).then(([grid, december, samples]) => {
             signal.throwIfAborted();
-            if (!samples) return this.epoch(index, grid, december);
+            if (!samples) {
+              const grade=gradeFor(years[index]);
+              if(!grade)return this.epoch(index,grid,december);
+              const key=era+'/'+grade;
+              if(!reliefs.has(key))reliefs.set(key,valleySurface(this.meta,grid,grade));
+              return this.epoch(index,reliefs.get(key),december);
+            }
             const surface = districtSurface(this.meta, grid, samples.values, samples.paving);
             surface.foundations = samples.foundations;
             surface.levels = samples.levels;
@@ -2597,6 +2626,31 @@ void main(){
     }
     button('city-places').onclick = () => {
       const year = years[chosen[active]];
+      const precinct = element('precinct-places');
+      const stops = precinctStops(year);
+      precinct.hidden = !stops.length;
+      const jumps = element('precinct-jumps');
+      const reading = element('precinct-notes');
+      element('precinct-heading').textContent = (year<1885?'У Стрелки · ':'От сада до Стрелки · ') + year;
+      jumps.replaceChildren();
+      reading.open = false;
+      reading.replaceChildren(make('summary','История мест и источники'));
+      for (const {key, title, text, camera, links} of stops) {
+        const btn = make('button',title);
+        btn.dataset.precinct = key;
+        btn.append(icon('right'));
+        btn.onclick = () => {
+          if (!dialog('city-spots').open || !ready || years[chosen[active]] !== year) return;
+          stop();
+          dialog('city-spots').close();
+          go(readView(camera.join(','),edition.city));
+          canvas.focus({preventScroll:true});
+        };
+        jumps.append(btn);
+        const refs = make('div', undefined, 'links');
+        for (const [name,url] of links) link(refs,name,url);
+        reading.append(make('h4',title),make('p',text),refs);
+      }
       element('winter-places').hidden = year !== season;
       element('winter-notes').open = false;
       describeWinter(year === season ? winterLocation(screen.view, screen.layout) : undefined);
@@ -2832,7 +2886,7 @@ void main(){
       const selected = variantAt(display2.selected, epoch2.index);
       const entries = landmarks.map(([key, title]) => [edition.sites[key]?.row, title]);
       if (selected) {
-        const full = entries.find(([id]) => id === selected)?.[1] ?? label(place(selected));
+        const full = entries.find(([id]) => id === selected)?.[1] ?? parcelNote(place(selected)[0],year)?.title ?? label(place(selected));
         entries.unshift([selected, full.length > 27 ? `${full.slice(0, 26)}…` : full]);
       }
       for (const [id, title] of entries) {
@@ -3003,6 +3057,8 @@ void main(){
         gpu[i + 12 + j] = Math.sqrt(rows[i + 12 + j]);
       }
     }
+    // Row zero represents terrain fixtures, already in world space.
+    gpu.set([0,0,0,0,1,1,1,0,1,1,1,1,1,1,1,0]);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1024, rows.length / 4096, 0, gl.RGBA, gl.FLOAT, gpu);
     return t;
   }
@@ -3146,6 +3202,44 @@ void main(){
       this.gl.deleteBuffer(this.elements);
     }
   };
+  // One epoch-owned buffer for the reservoir of small site fixtures.
+  // Culling stays per piece in both passes. A change of year releases
+  // exactly the same resource when staging succeeds or rolls back.
+  class SceneryBatch {
+    constructor(gl, pieces) {
+      this.gl=gl;
+      const vertices = new Float32Array(pieces.reduce((n,p)=>n+p.data.length/4,0)*5);
+      const words=new Uint32Array(vertices.buffer);
+      this.ranges=[];
+      let cursor=0;
+      for(const {data,x,y,z,radius} of pieces){
+        const source=new Uint32Array(data.buffer,data.byteOffset,data.length);
+        this.ranges.push({start:cursor/5,count:data.length/4,x,y,z,radius});
+        for(let i=0;i<source.length;i+=4){
+          words[cursor++]=source[i];
+          words[cursor++]=source[i+1];
+          words[cursor++]=source[i+2];
+          words[cursor++]=source[i+3];
+          cursor++;
+        }
+      }
+      this.batch=new Batch(gl,vertices);
+    }
+    draw(frame,shadow) {
+      const {gl,batch}=this;
+      const bytes=batch.indexType===gl.UNSIGNED_SHORT?2:4;
+      gl.bindVertexArray(batch.vao);
+      for(const {x,y,z,radius,count,start} of this.ranges){
+        if(shadow) {
+          const extent=1.42*shadow.span+radius+90;
+          if(Math.abs(x-shadow.pivot[0])>extent||Math.abs(y-shadow.pivot[1])>extent)continue;
+        }else if(!Number.isFinite(depth(frame,x,y,z,radius)))continue;
+        gl.drawElements(gl.TRIANGLES,count,batch.indexType,bytes*start);
+      }
+      gl.bindVertexArray(null);
+    }
+    dispose(){this.batch.dispose();}
+  }
   function coordinates(length, centre2, altitude, density) {
     const axis = [];
     const start2 = Math.min(length - 1, Math.max(0, Math.round(centre2)));
@@ -3457,7 +3551,9 @@ void main(){
         if (!Number.isFinite(best) || (street && best > 1400)) continue;
         const detail =
           !shadow && best < focal * (moving2 ? 0.36 : 1.1)
-            ? this.ask(part.name, (focal * 15) / best)
+            // One survey tile restores a whole block of windows. Score
+            // it against a group of facades, not a single small house.
+            ? this.ask(part.name, (focal * 111) / best)
             : void 0;
         const batch = detail || part.batch;
         let offset = 0;
@@ -3499,13 +3595,13 @@ void main(){
             )
           );
         }
-        const local = epoch2.summer?.get(key);
+        const local = epoch2.models?.get(key);
         // A custom footprint may still use the unchanged cathedral shell.
         // Each 1911 replacement has a unique, verified placement.
         const custom = local && local.data !== form2.data;
         const far = custom && group.rows.length === 1 && distant(key, group.rows[0]);
         const coarse = far && local.distant;
-        const family = coarse ? key + '/far' : key;
+        const family = (local?.variant ?? key) + (coarse ? '/far' : '');
         if (custom && !this.facades.has(family)) {
           this.facades.set(family, new Batch(this.gl, coarse || local.data, this.instances));
         }
@@ -3518,6 +3614,7 @@ void main(){
         const first = n;
         const name = `mesh-${key}.bin`;
         const important = Object.hasOwn(edition.sites, key);
+        const dwelling = key === 'merchant' || key === 'gable' || key === 'sloboda';
         for (const row of group.rows) {
           const p = row * 16;
           const radius = (local ?? form2).radius * Math.max(positions[p + 4], positions[p + 5], positions[p + 6]);
@@ -3529,9 +3626,10 @@ void main(){
           if (
             !shadow &&
             !dormant && !local?.complete &&
-            (important ? pixels > 45 : plant ? d < 29 && high.length < 4 : pixels > 90 && d < 105)
+            (important ? pixels > 45 : plant ? d < 29 && high.length < 4 :
+              dwelling ? pixels >= 16 && d < 580 : pixels > 90 && d < 105)
           ) {
-            detail = this.ask(name, important ? pixels * 3 : plant ? 30 / d : pixels * 0.14);
+            detail = this.ask(name, important ? pixels * 3 : plant ? 30 / d : dwelling ? pixels * 3.8 : pixels * 0.14);
             if (detail && !moving2) {
               high.push(row);
               continue;
@@ -3999,6 +4097,12 @@ void main(){
 #endif
   if(december){
     vec3 rgb=nightBuilding(world,local,n,v,tint,kind,number,lit,pane,landmark>0);
+    if(number==0 && all(lessThan(sportsFrame(world.xy),vec2(81.,46.)))){
+      float beam=floodlights(world.xy);
+      vec3 light=mix(vec3(.318,.383,.481),vec3(1.,1.04,1.1),min(1.,1.29*beam));
+      rgb=tint*light*(.68+.26*max(0.,n.z)+.118*lit);
+      if(kind==5)rgb=tint.r>.88?vec3(1.42,1.5,1.54):vec3(.66,.407,.193)*(.77+.21*n.x);
+    }
     if(number==${edition.sites.nevsky.row}||number==${edition.sites.sretenie.row})
       rgb=brickLighting(rgb,world,local,n,tint,kind,lit,number==${edition.sites.nevsky.row});
     if(number==${sobinovaRow})rgb=parishFinish(rgb,local,n,v,kind);
@@ -4293,7 +4397,7 @@ void main(){
           if (!this.lands.has(e.surface))
             this.lands.set(e.surface, heights(gl, this.world.meta, e.surface));
           if (!this.gardens.has(e.gardenKey)) {
-            this.gardens.set(e.gardenKey, gardenMaterial(gl, e.park?.plan ?? this.world.plan, e.plots));
+            this.gardens.set(e.gardenKey, gardenMaterial(gl,e.plan,e.plots));
           }
           if (this.layers.has(e)) continue;
           // Register resources as they become owned. A failed shadow
@@ -4306,6 +4410,7 @@ void main(){
             });
           if (years[e.index] < 2026)
             layer.street = cityStreets(gl, this.streetPrograms, this.world, e, years[e.index], place);
+          if(e.scenery) layer.scenery = new SceneryBatch(gl,e.scenery.parts);
           layer.poses = poses(gl, e.positions, e.index);
           layer.shadows = new Target(gl, 1536, true);
         }
@@ -4333,6 +4438,7 @@ void main(){
         layer.december?.dispose();
         if (layer.poses) this.gl.deleteTexture(layer.poses);
         layer.grass?.dispose();
+        layer.scenery?.dispose();
         layer.street?.dispose();
         layer.shadows?.dispose();
         this.layers.delete(e);
@@ -4404,6 +4510,7 @@ void main(){
       this.base.depths.use(frame, pivot, span);
       this.base.depths.sampler('poses', 0, target2.poses);
       this.houses.draw(this.houses.list(epoch2, frame, target2.shadows.size, { span, pivot }));
+      target2.scenery?.draw(frame,{span,pivot});
       if (epoch2.forest) this.trees.draw(epoch2.forest, frame, target2, depth, { shadow: true });
       target2.street?.draw(frame, target2, true);
     }
@@ -4463,13 +4570,14 @@ void main(){
       objects.sampler('poses', 0, layer.poses);
       objects.sampler('shade', 3, layer.shadows.depth);
       gl.uniform1i(objects.at('picking'), Number(picking2));
-      gl.uniform1i(objects.at('selected'), variantAt(display2.selected, epoch2.index) ?? 0);
+      gl.uniform1i(objects.at('selected'), variantAt(display2.selected, epoch2.index) || -1);
       if (!picking2 && !this.lists.has(epoch2)) {
         this.lists.set(epoch2, this.houses.list(epoch2, frame, this.canvas.height, void 0, moving2));
       }
       const list = this.lists.get(epoch2);
       requireData(list);
       this.houses.draw(list);
+      layer.scenery?.draw(frame);
       if (epoch2.forest) {
         const breeze = this.trees.draw(epoch2.forest, frame, layer, depth, {
           picking: picking2,
@@ -4691,13 +4799,14 @@ void main(){
   }
   function sceneForm(world, epoch, id, key) {
     if (epoch.uprava?.phase.row === id) return epoch.uprava;
-    return epoch.summer?.get(key) ?? world.forms.get(key);
+    return epoch.models?.get(key) ?? world.forms.get(key);
   }
   var Footprints = class {
     constructor(world2, epoch2, posts, solidsOnly = false) {
       this.world = world2;
       this.epoch = epoch2;
-      for (const edge of epoch2.december?.barriers ?? posts ?? []) {
+      const barriers=epoch2.december?.barriers ?? posts ?? [];
+      for (const edge of epoch2.scenery ? barriers.concat(epoch2.scenery.barriers) : barriers) {
         const [x, y, u, v, r] = edge;
         const pad = clearance + r;
         for (

@@ -58,7 +58,7 @@ export function attach(scene: Scene, mesh: Mesh, patches: Patch[], profiles: Pro
 }
 
 export function structurePatch(
-  key: string,
+  key: string | undefined,
   { centre, angle, floor, data }: Pick<Structure, 'centre' | 'angle' | 'floor' | 'data'>
 ): Patch {
   const count = data.length / stride;

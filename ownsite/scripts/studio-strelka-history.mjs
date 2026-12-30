@@ -6,8 +6,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
-import { build } from 'esbuild';
-import { chromium } from 'playwright';
+import { inspectCalendar } from './studio-strelka-calendar.mjs';
 import { activeIn } from '../yaroslavl-walk/src/strelka/plan.ts';
 
 const [previous, output, ...extra] = process.argv.slice(2);
@@ -50,52 +49,6 @@ async function inspect() {
   }
   return observations;
 }
-async function city(base) {
-  const dir = resolve(base, 'yaroslavl-city');
-  const code = await readFile(resolve(dir, 'client.js'), 'utf8');
-  const at = 'function land(mode, arriving = false) {';
-  assert.equal(code.split(at).length, 2);
-  const compiled = await build({
-    stdin: {
-      contents: code.replace(at, 'globalThis.historyTest=()=>({world,years}); ' + at),
-      resolveDir: dir,
-    },
-    bundle: true,
-    write: false,
-    target: 'es2022',
-    minify: true,
-    charset: 'utf8',
-    legalComments: 'none',
-  });
-  const errors = [];
-  const { startLocalStudio } = await import(pathToFileURL(resolve(base, 'scripts/studio-fixture.mjs')));
-  const server = await startLocalStudio();
-  let browser;
-  try {
-    browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
-    const page = await browser.newPage({ viewport: { width: 720, height: 480 }, reducedMotion: 'reduce' });
-    page.on('pageerror', (err) => errors.push(err.message));
-    page.on('response', (r) => {
-      if (r.status() >= 400) errors.push([r.status(), r.url()]);
-    });
-    await page.route(/\/yaroslavl\/atlas\.js\?v=/, (r) =>
-      r.fulfill({
-        status: 200,
-        contentType: 'text/javascript; charset=utf-8',
-        body: compiled.outputFiles[0].text,
-      })
-    );
-    await page.goto(server.origin + '/yaroslavl#year=1910&labels=0&camera=702,-286,217,0,80,0');
-    await page.waitForSelector('#city-map[data-dates="1910"]', { timeout: 85000 });
-    const observed = await page.evaluate(inspect);
-    assert.deepEqual(errors, []);
-    return observed;
-  } finally {
-    await browser?.close();
-    await server.close();
-  }
-}
-
 async function observe(base) {
   const area = resolve(base, 'public/yaroslavl-walk');
   const walk = await load(resolve(area, 'walk.json'));
@@ -114,7 +67,7 @@ async function observe(base) {
   const plans = new Map();
   const history = {};
   console.log(base, '·', walk.years.length, 'дат. Сверяю обе сцены.');
-  const atlas = await city(base);
+  const atlas = await inspectCalendar(base, inspect);
   for (const year of walk.years) {
     if (activeIn(year)) continue;
     const entry = walk.calendar[year];

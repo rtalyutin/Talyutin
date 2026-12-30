@@ -111,6 +111,15 @@ export function realSchool(level: Support, phase: SchoolPhase = 'work') {
   house.body(x, y, width, depth, 8.147, shade(biscuit, 0.967));
   const side = new Face(m, [x - width * 0.5, y], -Math.PI / 2);
   for (const u of bays(7, 2.773)) for (const z of [2.242, 5.98]) side.window(u, z, 1.193, 1.919, 'plain');
+  const inner = new Face(m, [x + width * 0.5, y], Math.PI / 2);
+  for (const [i, u] of bays(6, 3.124).entries()) {
+    if (i === 1) inner.door(u, 0.103, 1.522, 2.528);
+    else inner.window(u, 2.242, 1.121, 1.811, 'plain');
+    inner.window(u, 5.98, 1.164, 1.882, 'plain');
+  }
+  house.yard(x, y + depth / 2, width, [2.242, 5.98], 5, 2);
+  const clear = w - width - 1.236;
+  house.yard((width + 1.236) / 2, d / 2, clear, steps, 28, 12);
   house.ridge(x, y, width, depth, 8.147, 2.613, verdigris, 1);
   return house.finish();
 }

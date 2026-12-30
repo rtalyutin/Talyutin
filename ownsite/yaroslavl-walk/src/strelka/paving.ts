@@ -1,6 +1,17 @@
 import type { Point } from './plan.ts';
 import { distance, rows } from './field.ts';
 import type { Support } from './alignment.ts';
+import {
+  bottomPath,
+  cathedralGrass,
+  eastVerge,
+  sideDrives,
+  yards,
+  servicePaths,
+  wornPaths,
+  ravineMeadow,
+  volgaSlope,
+} from './precinct.ts';
 import { atLyceum } from './alignment.ts';
 import { atTikhon } from './tikhon.ts';
 import { cityPavement, riverPavement } from './rectory.ts';
@@ -99,7 +110,12 @@ export function roads(level: Support): Way[] {
   put('slope-road', ravine.slice(0, 9), 5.17, 'track', 0.27);
   put('narrowing', ravine.slice(8, 11), 5.17, 'walk', 0, size['T27.01']);
   put('waterside', channel.slice(10), size['T27.01']);
+  for (const path of servicePaths) put('yard-track', path, 2.15, 'track');
+  for (const path of sideDrives) put('parade-sides', path, size['T30.02'], 'track', size['T30.05']);
+  for (const path of wornPaths) put('grass-path', path, 1.66, 'walk');
+  put('medveditsa-trail', bottomPath, 2.28, 'track');
   put('parade-ground', routes.R01.slice(0, -2), size['T30.01']);
+  put('parade-gate', routes.R01.slice(0, 2), 3.17, 'walk', 0, size['T30.01']);
   put('parade-fork', routes.R08, 2.4);
   put(
     'crossing',
@@ -168,12 +184,17 @@ export function paving(level: Support) {
       shade(k, ...ink[kind], 255, clip(d / feather));
     });
   }
+  for (const yard of yards) patch(yard, 'court', 7);
+  patch(ravineMeadow, 'sod', 7);
+  patch(volgaSlope, 'green', 6);
   patch(boundary, 'green');
   patch(
     [gardenAt(-25, -2), gardenAt(25, -2), [598, -134], [635, -221], [627, -268], [551, -215], [486, -138]],
     'court',
     12
   );
+  patch(eastVerge, 'sod', 9);
+  patch(cathedralGrass, 'green', 5);
   patch(
     [
       [534, -103],
@@ -243,5 +264,24 @@ export function paving(level: Support) {
       });
     }
   }
+  // Approximate the fraction of sky hidden by the two banks. Sample the
+  // final constrained relief (including R06), so the darkening follows the
+  // channel into the arch and fades naturally on both rims. Use the existing
+  // fully opaque contact channel, leaving road width and axle distance intact.
+  for (const area of [ravineMeadow, volgaSlope])
+    scan(area, 0, (k, x, y) => {
+      const alpha = pixels[k + 3];
+      if (alpha < 128 || distance(area, x, y, true) < 0) return;
+      const floor = level(x, y);
+      if (floor === null || floor >= 19) return;
+      let rise = 0;
+      for (const [a, b] of skylineSamples) rise += Math.max(0, (level(x + a, y + b) ?? floor) - floor);
+      const depth = clip(rise / (skylineSamples.length * 4.85));
+      pixels[k + 3] = Math.min(255, alpha + Math.round(depth * 18) * 4);
+    });
   return pixels;
 }
+const skylineSamples = Array.from({ length: 8 }, (_, j) => [
+  24 * Math.cos((j * Math.PI) / 4),
+  24 * Math.sin((j * Math.PI) / 4),
+]);

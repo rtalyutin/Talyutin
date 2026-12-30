@@ -81,7 +81,7 @@ function bird(m: Mesh, at: Vec, width: number, imperial: boolean) {
   }
 }
 
-function column(m: Mesh) {
+function column(m: Mesh, eagle: boolean) {
   for (let i = 0; i < 4; i++) {
     const side = 4.78 - i * 0.54;
     m.box(
@@ -144,8 +144,10 @@ function column(m: Mesh) {
     ],
     28
   );
-  globe(m, b + 1.092, 0.58, shade(bronze, 1.35));
-  bird(m, [0, 0, b + 1.663], 2.239, true);
+  if (eagle) {
+    globe(m, b + 1.092, 0.58, shade(bronze, 1.35));
+    bird(m, [0, 0, b + 1.663], 2.239, true);
+  }
 }
 
 function perimeter(sign: number) {
@@ -199,12 +201,12 @@ function fence(work: Groundwork) {
   }
 }
 
-export function monument(level: Support): Structure {
+export function monument(level: Support, { eagle = true, rails = true } = {}): Structure {
   const centre = pillar;
   const floor = support(level, centre);
   const work = new Groundwork(centre, level, floor);
   const m = new Mesh();
-  column(m);
+  column(m, eagle);
   const c = Math.cos(gardenAngle),
     s = Math.sin(gardenAngle);
   const vertex = (x: number, y: number, z: number): Vec => [x * c - y * s, y * c + x * s, z];
@@ -213,7 +215,7 @@ export function monument(level: Support): Structure {
     body.set(vertex(body[i], body[i + 1], body[i + 2]), i);
     body.set(vertex(body[i + 3], body[i + 4], body[i + 5]), i + 3);
   }
-  fence(work);
+  if (rails) fence(work);
   const fenceData = work.mesh.data;
   const data = new Float32Array(body.length + fenceData.length);
   data.set(body);

@@ -1,0 +1,259 @@
+import { activeIn } from '../yaroslavl-walk/src/strelka/plan.ts';
+import { fieldAt } from '../yaroslavl-walk/src/strelka/medveditsa.ts';
+import { gardenAtYear } from '../yaroslavl-walk/src/strelka/garden-history.ts';
+
+const archive = (title, number) => [
+  title + ' · ГАЯО',
+  'https://www.yararchive.ru/publications/details/' + number + '/',
+];
+const photo = (title, number) => [title + ' · PastVu', 'https://pastvu.com/p/' + number];
+const map1911 = [
+  'План Ярославля 1911 года',
+  'https://commons.wikimedia.org/wiki/File:Plan_of_Yaroslavl,_1911.jpg',
+];
+const southernGate = photo('Сад со стороны колокольни, 1911', 882741);
+const streetName = [
+  'Спасонагородская и Почтовая улица · Википедия',
+  'https://ru.wikipedia.org/wiki/Почтовая_улица_(Ярославль)',
+];
+const post = archive('Дом причта на Почтовой', 475);
+const school = archive('Реальное училище', 454);
+const shiryaeva = archive('Которосльная набережная, 6', 433);
+const tolga = archive('Толгское подворье и Соборная площадь', 437);
+const razumov = archive('Дом Тихомировых', 436);
+const postalRow = [
+  'Памятники на Почтовой · перечень объектов наследия',
+  'https://ru.wikivoyage.org/wiki/Культурное_наследие_России/Ярославская_область/Ярославль_(часть_2)',
+];
+const merchants = photo('Почтовая за стадионом, 1988', 985414);
+const garden = [
+  'Демидовский столп · Яркипедия',
+  'https://yarwiki.ru/article/2237/demidovskij-stolp-pamyatnik-pg-demidovu',
+];
+const memorial = [
+  'Памятник в саду · Яркипедия',
+  'https://yarwiki.ru/article/2236/pamyatnik-zhertvam-yaroslavskogo-vosstaniya-1918-goda',
+];
+const hollow = photo('Медведицкий овраг, 1924', 947976);
+const pitch = photo('Открытые трибуны, 1960–1962', 256406);
+const courts = photo('Корты, 1993', 687050);
+const track = [
+  'Стадион до перестройки, 2024 · Яркуб',
+  'https://yarcube.ru/newsletter/na-rekonstruktsiyu-stadiona-spartakovets-potratyat-300-millionov-rubley/',
+];
+const works = [
+  'Начало работ, сентябрь 2025 · Яркуб',
+  'https://yarcube.ru/newsletter/v-tsentre-yaroslavlya-nachinaetsya-rekonstruktsiya-stadiona/',
+];
+const opening = [
+  'Фоторепортаж с открытия · Яркуб',
+  'https://yarcube.ru/newsletter/teper-eto-pervyy-sportivnyy-park-virtualnaya-ekskursiya-po-obnovlyennomu-spartakovtsu/',
+];
+
+const parcels = new Map([
+  [
+    'house-w140954792',
+    [
+      'Дом причта Спасо-Пробоинской церкви',
+      'На нынешней Почтовой, 4 в 1907 году закончили двухэтажный дом в пять окон. В 1906 году причт получил разрешение построить во дворе каменную прачечную.',
+      post,
+    ],
+  ],
+  [
+    'house-w140954796',
+    [
+      'Дом Бутикова и двор',
+      'Дом на нынешней Почтовой, 8 датируют концом XVIII века. За аркой видны службы. Уличный фасад восстановлен по позднему снимку квартала.',
+      postalRow,
+      merchants,
+    ],
+  ],
+  [
+    'house-w140954774',
+    [
+      'Дом с лавками Свежерыбного ряда',
+      'Нынешняя Почтовая, 10. В перечне памятников указаны два этапа строительства, 1786 и 1895 годы.',
+      postalRow,
+      merchants,
+    ],
+  ],
+  [
+    'house-w140954769',
+    [
+      'Дом с лавками Рыкуновой',
+      'На углу квартала стоял торговый дом начала XIX века. Сегодня его адрес — Почтовая, 12.',
+      postalRow,
+      merchants,
+    ],
+  ],
+  [
+    'house-r13085409',
+    [
+      'Ярославское реальное училище',
+      'В 1911 году училище перестраивали. На снимке видны подпорки. К осени прежнюю колоннаду уже разобрали.',
+      school,
+      photo('Училище в 1911 году', 211994),
+    ],
+  ],
+  [
+    'house-w44900367',
+    [
+      'Дом Толгского подворья',
+      'Основные работы по постройке каменного дома пришлись на 1808 год. Закруглённый угол и фронтон видны на снимке площади начала XX века.',
+      tolga,
+    ],
+  ],
+  [
+    'house-w150378450',
+    [
+      'Флигель Толгского подворья',
+      'За домом на площади Челюскинцев, 7 расположен отдельный корпус подворья, нынешний дом 7а.',
+      tolga,
+    ],
+  ],
+  [
+    'house-w75391480',
+    [
+      'Дом Колясниковых-Ширяевой',
+      'Каменный дом на Которосльной набережной, 6 строили в 1819–1821 годах. В конце XIX века его перестроили. Владелица Наталья Павловна Ширяева жила на втором этаже.',
+      shiryaeva,
+    ],
+  ],
+  [
+    'house-w150378420',
+    [
+      'Дом Тихомировых',
+      'В июле 1910 года дом приобрёл Александр Фёдорович Разумов. До следующей продажи в 1913 году он оставался его владельцем.',
+      razumov,
+    ],
+  ],
+]);
+
+export function parcelNote(model, year) {
+  const entry = activeIn(year) && parcels.get(model);
+  if (!entry) return;
+  const [title, text, ...links] = entry;
+  return { title, text, links };
+}
+
+function gardenStop(year) {
+  const phase = gardenAtYear(year);
+  const title = !phase.planted
+    ? 'Плац-парадная площадь'
+    : year >= 1931 && year < 2005
+      ? 'Сквер и бульвар Мира'
+      : 'Демидовский сад';
+  const lines = [
+    phase.planted
+      ? 'В 1885 году Иван Вахрамеев заложил сад на Парадной площади. Липы обрамляли продольную аллею.'
+      : 'До устройства сада здесь оставалась открытая площадь для смотров.',
+  ];
+  const links = [garden];
+  if (phase.planted) links.push(southernGate);
+  if (phase.pillar === 'original')
+    lines.push('В центре стоит столп в честь Павла Демидова. Его открыли в марте 1829 года.');
+  if (phase.pillar === 'shaft') lines.push('В 1918 году с колонны сняли навершие с орлом.');
+  if (year >= 1931 && year < 2005)
+    lines.push('После разборки столпа в 1931 году центральная аллея осталась открытой.');
+  if (phase.pillar === 'replica') lines.push('В 2005 году столп восстановили. Дорожка огибает его по кругу.');
+  if (phase.fountain === 'bird') lines.push('На южной половине аллеи видна чаша фонтана с птицей.');
+  if (phase.fountain === 'jets') {
+    lines.push(
+      'Советский фонтан передан по фотографиям. Оформление середины чаши и период показа приблизительны.'
+    );
+    links.push(photo('Фонтан в сквере', 209780));
+  }
+  if (phase.memorial !== 'none') {
+    lines.push(
+      phase.memorial === 'timber'
+        ? 'В 1919 году западнее аллеи установили деревянный памятник с семигранным шпилем.'
+        : 'В июле 1958 года гранитный обелиск сменил деревянный памятник 1919 года.'
+    );
+    links.push(memorial);
+  }
+  return { key: 'boulevard', title, text: lines.join(' '), links, camera: [438, -2, 348, -38, 47, 0] };
+}
+
+function fieldStop(year) {
+  const phase = fieldAt(year);
+  const camera = [455, -214, 181, -38, 41, 0];
+  const view = (title, text, links) => ({ key: 'medveditsa', title, text, links, camera });
+  if (phase === 'hollow') {
+    const sheds =
+      year >= 1890 && year < 1931
+        ? ' Расположение и число небольших деревянных построек предположительны.'
+        : '';
+    return view(
+      'Медведицкий овраг',
+      'Между нынешней Почтовой улицей и церковью Николы Рубленого лежал овраг. В 1924 году фотограф журнала «Огонёк» ещё застал застройку на его дне.' +
+        sheds,
+      [map1911, hollow]
+    );
+  }
+  if (phase === 'cinder')
+    return view(
+      'Стадион в овраге',
+      'К середине XX века в овраге устроили спортивное поле. На фотографиях видны открытые трибуны на склоне, лестница и футбольные ворота. Начало этого периода на шкале условно.',
+      [hollow, photo('Стадион, 1950-е годы', 1404002), pitch, photo('Игра на поле, 1971', 161853)]
+    );
+  if (phase === 'stadium')
+    return view(
+      'Стадион «Спартаковец»',
+      'До реконструкции на дне оврага были открытые трибуны и овальная дорожка. Их вид передан по фотографии из публикации 2024 года. Дата смены покрытия и разметка условны.',
+      [track, courts, works]
+    );
+  if (phase === 'tennis')
+    return view(
+      'Стадион «Спартаковец»',
+      'На снимке 1993 года видны несколько кортов и открытые трибуны. Разметка и сетки показывают один из вариантов использования площадки до реконструкции.',
+      [courts, merchants, works]
+    );
+  if (phase === 'works')
+    return view(
+      'Реконструкция «Спартаковца»',
+      'Осенью 2025 года началась реконструкция. На карте показан этап демонтажа. Ограждения и временные помещения расставлены условно.',
+      [works, track]
+    );
+  return view(
+    'Спортивный парк «Спартаковец»',
+    'После реконструкции парк открыли 24 сентября 2026 года. На склоне появились крытые трибуны из лиственницы. Внизу видны беговые дорожки, площадки для игр и павильоны. Цвет покрытия взят с сентябрьских фотографий. Освещение и зимний вид приблизительны.',
+    [opening, works, pitch]
+  );
+}
+
+export function precinctStops(year) {
+  if (fieldAt(year) === 'natural') return [];
+  const stops = [gardenStop(year), fieldStop(year)];
+  if (activeIn(year))
+    stops.push(
+      {
+        key: 'postal',
+        title: 'Спасонагородская улица',
+        text: 'В 1924 году улицу переименовали в Почтовую. От училища вдоль оврага тянется ряд домов с лавками и арочным проездом. У красного дома причта два этажа и пять окон по фасаду. Границы дворов и расположение служб приблизительны.',
+        camera: [386, -184, 161, -38, 31, 0],
+        links: [post, school, postalRow, merchants, streetName],
+      },
+      {
+        key: 'square',
+        title: 'Путь к собору',
+        text: 'С колокольни виден открытый проход между собором и садом. Через траву ведут тропы, по краям идут проезды. Полосатые столбы у входа видны на фотографии из архива. Точные места столбов и колей неизвестны.',
+        camera: [587, -186, 264, -38, 50, 0],
+        links: [southernGate, tolga, photo('Ильинский бульвар, 1911', 211994)],
+      },
+      {
+        key: 'estates',
+        title: 'Дворы у Николы Рубленого',
+        text: 'На площадь выходят дом Тихомировых и Толгское подворье. Ближе к Которосли стоит дом Ширяевой. Облик дворов восстановлен по описям, снимкам и планам разных лет.',
+        camera: [535, -253, 179, -38, 45, 0],
+        links: [shiryaeva, tolga, razumov],
+      }
+    );
+  stops.push({
+    key: 'volga',
+    title: 'Волжский спуск',
+    text: 'Овраг спускается от площади к Волге. У башни по верху проходит набережная, а ниже дорога ведёт к воде. Высота бровок и профиль склонов между опорными точками оценочные.',
+    camera: [617, -47, 185, -27, 34, 0],
+    links: [map1911, southernGate],
+  });
+  return stops;
+}

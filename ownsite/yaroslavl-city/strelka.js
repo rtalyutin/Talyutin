@@ -121,6 +121,13 @@ function distant(data, profile) {
   return new Float32Array(bytes.buffer);
 }
 
+export function placeLime(world,positions,i,tree,level,growth=1) {
+  if (!tree || !Number.isFinite(growth) || growth<=0) throw Error('Нет привязки липы.');
+  const {root,angle,width,height}=tree;
+  const span=width*growth/(2*species.get('garden-lime')[1]);
+  positions.set([...root,support(level,root),angle,span,span,height*growth/world.forms.get('garden-lime').top],i);
+}
+
 // Only epoch-local positions are mutable. The city catalogue and its
 // shared era surface remain valid for the other side of a comparison.
 export function alignAtlas(world, year, positions, surface, sites, place) {
@@ -136,12 +143,11 @@ export function alignAtlas(world, year, positions, surface, sites, place) {
       const row = place(id);
       const h = surface.level(x, y);
       const plant = species.has(row[0]) || row[0] === 'reed';
-      const tree =
-        row[6] === 'green-garden' && row[0] === 'garden-lime'
-          ? limes[lime++]
-          : row[0] === 'quay-lime'
-            ? bankTree(x, y)
-            : undefined;
+      if (row[6] === 'green-garden' && row[0] === 'garden-lime') {
+        placeLime(world,positions,i,limes[lime++],surface.level);
+        continue;
+      }
+      const tree = row[0] === 'quay-lime' ? bankTree(x, y) : undefined;
       if (tree) {
         const { root, angle, width, height } = tree;
         const diameter = 2 * species.get(row[0])[1];

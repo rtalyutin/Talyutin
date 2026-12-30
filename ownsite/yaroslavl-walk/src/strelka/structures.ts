@@ -55,15 +55,24 @@ export function hip(mesh: Mesh, [u, v, z]: Vec, width: number, depth: number, ri
     b: Vec = [u + x, v - y, z],
     c: Vec = [u + x, v + y, z],
     d: Vec = [u - x, v + y, z];
-  const r = Math.max(0, x - y * 0.81);
-  const p: Vec = [u - r, v, h],
-    q: Vec = [u + r, v, h];
-  mesh.quad(a, b, q, p, colour, surface.iron);
-  mesh.triangle(b, c, q, shade(colour, 0.92), surface.iron);
-  mesh.quad(c, d, p, q, colour, surface.iron);
-  mesh.triangle(d, a, p, shade(colour, 0.92), surface.iron);
+  // Turn the ridge with a narrow wing. Collapsing its endpoints into
+  // a single peak used to produce two zero-area roof faces.
+  const along = x >= y;
+  const r = Math.max(x, y) - Math.min(x, y) * 0.81;
+  const p: Vec = [u - (along ? r : 0), v - (along ? 0 : r), h],
+    q: Vec = [u + (along ? r : 0), v + (along ? 0 : r), h];
+  const [start, end, far, back] = along ? [a, b, c, d] : [b, c, d, a];
+  mesh.quad(start, end, q, p, colour, surface.iron);
+  mesh.triangle(end, far, q, shade(colour, 0.92), surface.iron);
+  mesh.quad(far, back, p, q, colour, surface.iron);
+  mesh.triangle(back, start, p, shade(colour, 0.92), surface.iron);
   mesh.box([u, v, z - 0.07], [width, depth, 0.14], colour, surface.iron);
-  mesh.box([u, v, h], [r * 2 + 0.09, 0.096, 0.073], shade(colour, 1.08), surface.iron);
+  mesh.box(
+    [u, v, h],
+    along ? [r * 2 + 0.09, 0.096, 0.073] : [0.096, r * 2 + 0.09, 0.073],
+    shade(colour, 1.08),
+    surface.iron
+  );
 }
 
 // Survey footprint retained as the local tie point. M011 constrains the

@@ -2,6 +2,9 @@
 // D01 contributes horizontal boundaries, never absolute levels or depths.
 import assert from 'node:assert/strict';
 import { gzipSync, gunzipSync } from 'node:zlib';
+import { geometry } from '../yaroslavl-walk/src/strelka/yar.ts';
+import { unpackLandmark } from '../yaroslavl-walk/src/strelka/skyline.ts';
+import { valleyHeight } from '../yaroslavl-walk/src/strelka/medveditsa.ts';
 import { lowBankGrade } from '../yaroslavl-walk/src/strelka/channel.ts';
 import { distance } from '../yaroslavl-walk/src/strelka/field.ts';
 import {
@@ -44,7 +47,7 @@ function roadProfile(line) {
   const road = line.map((p) => bridgeCoordinates(...p));
   const levels = road.map(([u], i) => [
     u,
-    [17.71, 16.75, 14.95, 13.43, 11.86, invert(u), invert(u), invert(u), 4.49, 3.04, 1.81, 1.12][i],
+    [17.71, 16.04, 13.55, 11.86, 10.97, invert(u), invert(u), invert(u), 4.49, 3.04, 1.81, 1.12][i],
   ]);
   return (u, v, previous) => {
     const axis = section(road, u);
@@ -225,7 +228,7 @@ export function coastline({ contours, routes }) {
       // Match the slopes on the two sides of zero in the last triangle.
       // An unmatched clipping skirt moves the apparent coast by a metre.
       const toe = mix(land * 0.147, plate, smooth(3.54, 8.5, land));
-      h = kotorosl(x, y, road(x, y, mix(toe, sand, t)));
+      h = kotorosl(x, y, road(x, y, valleyHeight('hollow', x, y, mix(toe, sand, t))));
       if (x > 663 && x < 753 && y > -145 && y < -68) {
         // Fit the surveyed plinth before the terrace falls to the east.
         const [u, v] = byTikhon(x, y);
@@ -260,6 +263,48 @@ export function coastline({ contours, routes }) {
     }
     return mix(old, h + shoreDatum, blend);
   };
+}
+
+// The same ordered YAR1 triangles are used by both clients and by
+// the moving-detail indices. A per-material dictionary only changes the
+// transport. Delta-coded ordinals compress across successive triangles.
+export function packLandmark(source) {
+  const { parts } = geometry(source.buffer.slice(source.byteOffset, source.byteOffset + source.byteLength));
+  const result = [source.subarray(0, 32)];
+  for (const { points, rgbm } of parts) {
+    const n = points.length / 3;
+    const table = new Map();
+    const raw = Buffer.from(points.buffer, points.byteOffset, points.byteLength);
+    const header = Buffer.alloc(12),
+      dictionary = Buffer.alloc(raw.byteLength),
+      indices = Buffer.alloc(2 * n);
+    let previous = 0;
+    for (let i = 0; i < n; i++) {
+      // Three 16-bit integers fit exactly in a JS number.
+      const key = raw.readUIntLE(i * 6, 6);
+      if (!table.has(key)) {
+        dictionary.writeUIntLE(key, 6 * table.size, 6);
+        table.set(key, table.size);
+      }
+      const index = table.get(key);
+      indices.writeUInt16LE((index - previous) & 0xffff, 2 * i);
+      previous = index;
+    }
+    assert(table.size <= 65536);
+    header.writeUInt32LE(n);
+    header.writeUInt32LE(rgbm, 4);
+    header.writeUInt32LE(table.size, 8);
+    result.push(header, dictionary.subarray(0, 6 * table.size), indices);
+  }
+  const bytes = Buffer.concat(result);
+  const decoded = unpackLandmark(
+    bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length),
+    0,
+    source.length
+  );
+  assert.equal(decoded.next, bytes.length);
+  assert.deepEqual(Buffer.from(decoded.data), source);
+  return bytes;
 }
 
 // Decode only the rows of the exact paired edition required for the walk.
@@ -318,7 +363,10 @@ export async function districtRelief(edition, read, research, binding) {
   const cover = planar(paving(level));
   const prefix = Buffer.alloc(4);
   prefix.writeUInt32LE(header.length);
-  const result = gzipSync(Buffer.concat([raw, cover, prefix, header, ...levels, ...churches]), { level: 9 });
+  const result = gzipSync(
+    Buffer.concat([raw, cover, prefix, header, ...levels, ...churches.map(packLandmark)]),
+    { level: 9 }
+  );
   assert(result.length < 1024 * 1024, '1911 district over 1 MiB');
   return result;
 }

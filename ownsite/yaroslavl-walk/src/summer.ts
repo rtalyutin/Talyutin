@@ -3,6 +3,8 @@ import type { Draw, Mesh, Scene } from './contract.ts';
 import { attach, structurePatch, skylinePatch, type Patch } from './mesh-patch.ts';
 import { lyceumGarden } from './strelka/lyceum-garden.ts';
 import { supplement } from './strelka/supplements.ts';
+import { gardenFurniture } from './strelka/garden-history.ts';
+import { streetScenery } from './strelka/square-life.ts';
 import { replacements } from './strelka/models.ts';
 import type { Binding, District } from './strelka/district.ts';
 import { plant } from './limes.ts';
@@ -151,6 +153,15 @@ export function alignWalk(scene: Scene, mesh: Mesh, district: District) {
     for (const ring of item.walls)
       scene.barriers.push({ id, points: ring.toReversed().map(([a, b]) => [a, -b]) });
     patches.push(structurePatch(key, item));
+  }
+  // Furniture and service enclosures have no public YW01 object. Keep
+  // their collision ids outside the catalogue's validated range (<100000).
+  const level = (x: number, y: number) => groundLevel(scene.heights, x, -y);
+  const furniture = [...streetScenery(scene.year, level), ...gardenFurniture(scene.year, level)];
+  for (const [i, piece] of furniture.entries()) {
+    patches.push(structurePatch(undefined, piece));
+    for (const ring of piece.walls)
+      scene.barriers.push({ id: 100000 + i, points: ring.toReversed().map(([a, b]) => [a, -b]) });
   }
   plant(scene, mesh, district);
   attach(scene, mesh, patches, district.levels);

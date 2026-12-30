@@ -14,6 +14,7 @@
 - [Историческая 3D-карта Ярославля на /yaroslavl](docs/yaroslavl.md)
 - [Прогулка по Стрелке на /yaroslavl-walk](docs/yaroslavl-walk.md)
 - [Стрелка в 1911 году, 12 зон и две камеры](docs/strelka-1911.md) · [36 решений](docs/strelka-1911-results.md) · [253 размера](docs/strelka-1911-dimensions.md) · [Маршруты](docs/strelka-1911-routes.md)
+- [Демидовский сад, овраги и «Спартаковец» по годам](docs/medveditsa.md) · [Решение о календаре и формате района](docs/adr/013-medveditsa.md)
 - [Исследование Стрелки, проверка и обновление данных](docs/strelka-data.md)
 
 ## Портфолио
