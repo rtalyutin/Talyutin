@@ -3397,6 +3397,30 @@
     display: block;
   }
 }
+.perks-tile {
+  margin: 12px 0;
+}
+.perks-tile > div {
+  box-sizing: border-box;
+  width: min(226px,100%);
+  padding: 18px 4px;
+  border: 1px solid #afa98e;
+  background: linear-gradient(160deg, #f8f6ea, #eee9dc);
+  box-shadow: inset 0 0 0 2px #fff9;
+  text-align: center;
+  font: 12px/1.6 Georgia, serif;
+  color: #37352e;
+}
+.perks-tile strong {
+  display:block;
+  font-size: 19px;
+  letter-spacing: 0.035em;
+}
+.perks-tile figcaption {
+  margin-top: 9px;
+  font-size: 14px;
+  line-height: 1.45;
+}
 
 #launch-help:not([hidden]) {
   position: fixed;

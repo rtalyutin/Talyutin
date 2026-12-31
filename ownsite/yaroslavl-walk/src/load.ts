@@ -1,3 +1,5 @@
+import { streetAsset } from './bukharin/parcel.ts';
+import { readStreet, streetScene, streetSurface } from './bukharin/scene.ts';
 import type { UltraFile } from './ultra.ts';
 import { squareFor, type Square } from './square.ts';
 import { district, summerMaps, type District } from './strelka/district.ts';
@@ -30,10 +32,11 @@ import {
 import { irradiance, meadow, surface } from './landscape.ts';
 import { assemble, layout, type Tile, tile } from './layers.ts';
 
+declare const __ANDROPOVA__: string;
 declare const __MANIFEST_SHA__: string;
 declare const __WEB_RELEASE__: boolean;
 export async function source(
-  key: PublicFile | LayerFile | UltraFile | 'manifest.json',
+  key: PublicFile | LayerFile | UltraFile | typeof streetAsset | 'manifest.json',
   digest: string,
   limit: number,
   signal: AbortSignal
@@ -87,7 +90,7 @@ async function limited<T>(list: readonly T[], signal: AbortSignal, run: (value: 
 export function keepPlan({ images, mesh, scene }: EpochData): ImageBitmap {
   // YW01 originally had one private buffer. The expanded district can
   // replace all six arrays. No CPU geometry is needed after GPU upload.
-  if (scene.heights.district) {
+  if (scene.heights.district || scene.andropova) {
     const buffers = new Set(Object.values(mesh).map((view) => view.buffer as ArrayBufferLike));
     for (const buffer of buffers)
       if ('transfer' in buffer && typeof buffer.transfer === 'function') buffer.transfer(0);
@@ -160,7 +163,8 @@ export async function loadEpoch(
   progress: (percent: number) => void,
   resident?: (name: MapName) => boolean,
   cache?: LayerCache,
-  decoded?: (key: MapName, bitmap: ImageBitmap) => void
+  decoded?: (key: MapName, bitmap: ImageBitmap) => void,
+  andropova = false
 ): Promise<EpochData> {
   const local = new AbortController();
   const signal = AbortSignal.any([parent, local.signal]);
@@ -216,6 +220,29 @@ export async function loadEpoch(
   }
   const common = maps.filter((key) => !isDatedMap(key) && !resident?.(key));
   try {
+    if (andropova) {
+      const [sha256, size] = __ANDROPOVA__.split('.');
+      const bytes = Number(size);
+      let district = cache?.get(sha256);
+      if (!district) {
+        district = await checked(
+          await source(streetAsset, sha256, bytes, signal),
+          { sha256, bytes },
+          streetAsset
+        );
+        signal.throwIfAborted();
+        cache?.keep(sha256, district);
+      }
+      const data = readStreet(json(await unpack(district, 2 * 1024 * 1024, streetAsset)));
+      signal.throwIfAborted();
+      const { scene, mesh } = streetScene(data, year);
+      await process(common, async (key) => {
+        images[key] = await image(textureName(initialYear, key));
+      });
+      const cover = await image(streetSurface(scene, data.roads));
+      const landlight = await image(irradiance(scene, scene.lightRect));
+      return { scene, mesh, images: { ...images, cover, landlight } };
+    }
     if (featured(year)) {
       const edition = manifest.editions[year];
       const scene = readScene(json(await get(edition.scene)), year);

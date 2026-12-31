@@ -20,10 +20,10 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%231a2828'/%3E%3Cpath d='M32 6v14m-5-9h10M17 51V36Q12 28 32 17Q52 28 47 36V51M10 51h44M24 50V38q8-11 16 0v12' stroke='%23f8dda3' stroke-width='3' fill='none'/%3E%3C/svg%3E"
     >
-    <link rel="stylesheet" href="/yaroslavl-walk/style.css?v=3c4f9c50ec689f9a">
+    <link rel="stylesheet" href="/yaroslavl-walk/style.css?v=c80f0107b02ba5a9">
   </head>
   <body id="app" data-mode="loading">
-    <div id="launch-help" data-route="yaroslavl-walk" data-build="0d0bcd0aae11302e">
+    <div id="launch-help" data-route="yaroslavl-walk" data-build="b906fb6c3fcf581e">
       <span>Долго загружается?</span> <a data-check href="/yaroslavl-check#yaroslavl-walk">Проверить запуск</a>
       <button type="button" hidden>Обновить страницу</button>
     </div>
@@ -133,7 +133,7 @@
         <svg>
           <use href="#pin"/>
         </svg>
-        Стрелка <span>·</span><span id="landmark">Демидовский лицей</span>
+        <span id="location">Стрелка</span> <span>·</span><span id="landmark">Демидовский лицей</span>
       </div>
       <div id="actions" hidden>
         <button type="button" id="begin" class="primary">
@@ -352,7 +352,8 @@
       <h2 id="dialogTitle">О реконструкции</h2><a data-check href="/yaroslavl-check#yaroslavl-walk">Проверить запуск</a>
       <section id="history">
         <p id="chapter"></p>
-        <p>
+        <div id="street-notes"></div>
+        <p class="strelka-only">
           В основе прогулки — исторический атлас Ярославля. Мелкие детали фасадов, фактура земли, листва и
           освещение передают возможный вид летнего дня. Форма ограды и места спусков приблизительны.
           Поленницы показаны только в 1910 году. Их точное положение на косе неизвестно.
@@ -360,8 +361,8 @@
         <h3>Как гулять</h3>
         <p>
           На карте выберите точку осмотра или откройте источники об объекте в атласе.
-          Для лета 1911 года доступны двенадцать видов от Демидовского сада до песчаной косы.
-          Пройти к реке можно под аркой Волжского моста.
+          <span class="strelka-only">Для лета 1911 года доступны двенадцать видов от Демидовского сада до песчаной косы.
+          Пройти к реке можно под аркой Волжского моста.</span>
           Нажмите на год или клавишу <b>T</b>, чтобы открыть календарь.
           Выберите век и год. Клавиши <b>1</b>, <b>2</b>&nbsp;и <b>3</b>&nbsp;сразу открывают 1911, 1962 и 2026 годы.
           Если под ногами окажется вода или здание, вы переместитесь на ближайший свободный участок.
@@ -379,17 +380,17 @@
           и для джойстика, и для клавиатуры. Нажмите её ещё раз, чтобы вернуться к шагу.
         </p>
         <p>
-          <b>Ультра</b> (<b>U</b>) включает детальные материалы и мягкие тени. В 1911 году у лицея
+          <b>Ультра</b> (<b>U</b>) включает детальные материалы и мягкие тени. <span class="strelka-only">В 1911 году у лицея
           появятся липы с объёмными ветвями, травинки и фонарь. Тропинка и мелкие детали сада условны.
-          В остальных датах сохраняется облик квартала своего времени.
+          В остальных датах сохраняется облик квартала своего времени.</span>
           <b>Звук</b> (<b>V</b>) включает шелест листьев, птиц и шаги.
         </p>
-        <p>
+        <p class="strelka-only">
           В 1911 году нажмите <b>К лицею</b>, чтобы пройти от липы к колоннам за 32 секунды.
           Для перехода к свободной прогулке начните идти или поверните взгляд.
         </p>
-        <h3>Источники</h3>
-        <p class="links">
+        <h3 class="strelka-only">Источники</h3>
+        <p class="links strelka-only">
           <a href="https://commons.wikimedia.org/wiki/File:Demidov_Juridical_Lyceum_01.jpg"
             target="_blank" rel="noopener noreferrer">Лицей на снимке С. М. Прокудина-Горского</a>&nbsp;·
           <a href="/yaroslavl" target="_blank" rel="noopener noreferrer"
@@ -623,12 +624,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <div id="stops" hidden></div>
         <p id="mapStatus" role="status" hidden></p>
         <p id="directions"></p>
+        <a id="other-district" href="/yaroslavl-walk?district=andropova#year=1911">Другой участок · Андропова, 25/9</a>
         <p class="footnote">
           Размер участка <span id="mapSize"></span>. У воды и стен движение останавливается.
         </p>
         </div>
       </section>
     </dialog>
-    <script type="module" src="/yaroslavl-walk/walk.js?v=0d0bcd0aae11302e"></script>
+    <script type="module" src="/yaroslavl-walk/walk.js?v=b906fb6c3fcf581e"></script>
   </body>
 </html>

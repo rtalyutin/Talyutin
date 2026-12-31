@@ -8,6 +8,9 @@ import { cityHistory } from '../yaroslavl-city/spassky.js';
 import { calendarHash } from '../yaroslavl-city/wall-history.js';
 import { renderUpdates } from './studio-updates.mjs';
 import { renderOrders } from './studio-orders.mjs';
+import { streetDistrict } from './studio-andropova.mjs';
+import { streetAsset } from '../yaroslavl-walk/src/bukharin/parcel.ts';
+import { registerParcel } from '../yaroslavl-city/bukharin.js';
 import { registerQuarter } from '../yaroslavl-city/uprava-quarter.js';
 import { registerWartime } from '../yaroslavl-city/wartime.js';
 import { additionalSources, reviewSources } from '../yaroslavl-walk/src/strelka/plan.ts';
@@ -207,16 +210,15 @@ async function prepareWalk() {
   );
   const research = await register();
   for (const [file, body] of Object.entries(await ledger(research))) put(resolve(site, 'docs'), file, body);
-  const relief = await districtRelief(
-    edition,
-    async (file) => {
-      const data = await readData(root, file);
-      assert.equal(sha(data), edition.assets[file], file);
-      return data;
-    },
-    research,
-    binding
-  );
+  const readAtlas = async (file) => {
+    const data = await readData(root, file);
+    assert.equal(sha(data), edition.assets[file], file);
+    return data;
+  };
+  const relief = await districtRelief(edition, readAtlas, research, binding);
+  const street = await streetDistrict(edition, readAtlas);
+  bytes.set(streetAsset, street);
+  put(output, streetAsset, street);
   const descriptor = sha(relief) + '.' + relief.length;
   bytes.set(districtAsset, relief);
   put(output, districtAsset, relief);
@@ -254,6 +256,7 @@ async function prepareWalk() {
     define: {
       __MANIFEST_SHA__: JSON.stringify(sha(bytes.get('walk.json'))),
       __WEB_RELEASE__: 'true',
+      __ANDROPOVA__: JSON.stringify(sha(street) + '.' + street.length),
       __ULTRA_FILES__: JSON.stringify(ultra),
       httpHash: 'undefined',
     },
@@ -352,6 +355,7 @@ async function linkAtlas({ files, walk, descriptor }) {
   assert.equal(sha(JSON.stringify(edition.calendar)), calendarHash, 'Unreviewed fortification calendar');
   const profiles = JSON.parse(gunzipSync(await readData(root, 'profiles.bin')));
   registerQuarter(profiles);
+  registerParcel(profiles, edition);
   registerWartime(profiles, edition);
   const walls = cityHistory(profiles, edition);
   const stops = Object.keys(walk.gardens ?? {}).sort();

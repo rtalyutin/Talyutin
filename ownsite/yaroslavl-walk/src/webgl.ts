@@ -96,7 +96,7 @@ export function webgl(
   const { mesh, images, scene } = world;
   const square = world.square ?? (scene.paving && unadorned((x, y) => groundLevel(scene.heights, x, -y)));
   const dated = !!scene.probe;
-  const baked = dated && featured(scene.year);
+  const baked = dated && !scene.andropova && featured(scene.year);
   const coarse = matchMedia('(pointer:coarse)').matches;
   const release: Array<() => void> = [];
   const gate = frameGate(gl);

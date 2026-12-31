@@ -250,6 +250,93 @@ test('Yaroslavl keeps a direct walk link in the top bar on desktop and mobile', 
   await page.waitForSelector('body[data-mode="ready"] #begin:enabled');
 });
 
+test('Andropova 25/9 opens the two historic cards, a dated walk and one modern survey', async (t) => {
+  const { page, requests } = await citySession(t, {
+    viewport: { width: 900, height: 600 },
+    deviceScaleFactor: 0.5,
+  });
+  page.setDefaultTimeout(60000);
+  await page.goto(origin + '/yaroslavl#object=16407&year=1911');
+  const ready = '#story[open] #city-focus:enabled';
+  await page.waitForSelector(ready);
+  assert.match(await page.textContent('#story-title'), /Булочная и кондитерская Бухарина/);
+  assert.match(await page.textContent('#story-type'), /Условная реконструкция.*1911/);
+  assert.match(await page.textContent('#fact'), /одноэтажная/);
+  assert.match(await page.textContent('#approximation'), /год установки.*неизвестен/i);
+  assert.equal(await page.locator('.perks-tile').count(), 0);
+  assert.ok(await page.locator('#references a[href$="003.pdf#page=10"]').count());
+  await page.locator('#related-links button').filter({ hasText: 'Угловой дом' }).click();
+  await page.waitForURL(/object=18958/);
+  await page.waitForSelector(ready);
+  assert.match(await page.textContent('#fact'), /втором этаже/);
+  const phase = async (year) => {
+    await page.click('#phases button:text-is("' + year + '")');
+    await page.waitForSelector('#city[aria-busy="false"] #city-map[data-dates="' + year + '"]');
+    await page.waitForSelector(ready);
+  };
+  for (const year of [1955, 1956]) {
+    await phase(year);
+    assert.match(page.url(), /object=18958/);
+    assert.match(await page.textContent('#story-type'), /Условная реконструкция/);
+    assert.match(await page.textContent('#approximation'), /Левин.*1955.*1956.*условно.*1957/);
+    assert.ok(await page.locator('#references a[href$="/p/2025687"]').count());
+  }
+  assert.match(await page.textContent('#story-title'), /вывеской «ХЛЕБ»/);
+  await phase(1957);
+  assert.match(page.url(), /object=16407/);
+  assert.match(await page.textContent('#approximation'), /Левин.*1955.*1956.*условно.*1957/);
+  assert.match(await page.textContent('#story-type'), /современному контуру.*1957/);
+  assert.equal(await page.locator('.perks-tile').count(), 0);
+  await phase(2026);
+  assert.match(await page.innerText('.perks-tile strong'), /АРТУРЪ ПЕРКСЪ/);
+  await page.click('#locate');
+  await page.fill('#search', 'Андропова 25/9');
+  const modern = '#rows [data-row="16407"]';
+  assert.match(await page.textContent(modern + ' small'), /перестройка в середине XX века/);
+  assert.match(await page.textContent('#rows [data-row="18958"] small'), /зимний снимок, 1956 по каталогу/);
+  await page.click(modern);
+  await page.waitForSelector(ready);
+  await phase(1911);
+  assert.equal(await page.locator('.perks-tile').count(), 0);
+  assert(!requests.some(({ url }) => url.includes('andropova.json.gz')));
+  await page.evaluate(() => localStorage.setItem('yaroslavl-walk:strelka', 'unchanged'));
+  // The atlas itself loads the Strelka terrain in 1911. Only the new
+  // document's requests tell us whether the walk loads both districts.
+  const navigation = requests.length;
+  await page.locator('#strelka-reading a.summer-return').click();
+  await page.waitForSelector('body[data-mode="ready"][data-district="andropova"]');
+  assert.match(await page.textContent('#landmark'), /Булочная Бухарина/);
+  await page.click('#map');
+  assert.equal(await page.locator('#stops button').count(), 3);
+  assert.match(await page.textContent('#directions'), /Екатерининская и Всехсвятская/);
+  assert.ok(await page.locator('#stops a[href*="object=18958"]').count());
+  await page.locator('#stops button').filter({ hasText: 'У входа' }).click();
+  await page.waitForSelector('body[data-mode="walking"]');
+  const look = () => new URLSearchParams(new URL(page.url()).hash.slice(1)).get('look');
+  const eye = look();
+  assert.ok(eye);
+  for (const year of [1918, 1935, 1950, 1955, 1956, 1957, 2026]) {
+    await page.click('#badge');
+    if (await page.isVisible('#calendar')) await page.click('#calendar');
+    await page.selectOption('#century', String(Math.ceil(year / 100)));
+    await page.click('[data-date="' + year + '"]');
+    await page.waitForFunction(
+      (y) =>
+        !document.querySelector('#eras').open && document.querySelector('.year').textContent === String(y),
+      year
+    );
+    assert.equal(look(), eye);
+    assert.match(
+      await page.textContent('#directions'),
+      year < 1984 ? /Крестьянская и Комитетская/ : /Андропова и Максимова/
+    );
+    assert.equal(await page.locator('.perks-tile').count(), year === 2026 ? 1 : 0);
+  }
+  assert.equal(requests.filter(({ url }) => url.includes('andropova.json.gz')).length, 1);
+  assert(!requests.slice(navigation).some(({ url }) => url.includes('/yaroslavl-walk/district.bin.gz')));
+  assert.equal(await page.evaluate(() => localStorage.getItem('yaroslavl-walk:strelka')), 'unchanged');
+});
+
 test('Yaroslavl has a direct Telegram link inside a surveyed building on mobile', async (t) => {
   const { page, requests } = await citySession(t, {
     isMobile: true,
@@ -837,7 +924,9 @@ for (const mobile of [false, true]) {
 }
 
 test('Yaroslavl keeps shared camera comparison and model links in 3D', async (t) => {
-  const { page, requests } = await citySession(t);
+  // Render both sides of the curtain and the separate model in software.
+  // Keep the 1440 × 900 layout and the same interaction deadlines.
+  const { page, requests } = await citySession(t, { deviceScaleFactor: 0.5 });
   page.setDefaultTimeout(40000);
   await page.goto(origin + '/yaroslavl#compare=1911,1962&view=curtain');
   const scene = page.locator('#city-map');

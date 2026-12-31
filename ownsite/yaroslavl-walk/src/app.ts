@@ -1,4 +1,5 @@
 import { launch, LaunchError, asFailure } from './launch.ts';
+import { streetPage, streetVisit, streetBookmark } from './bukharin/visits.ts';
 import { Journal } from './checkpoint.ts';
 import { initialYear, type Manifest, type Year } from './contract.ts';
 import { bindInput } from './input.ts';
@@ -52,6 +53,8 @@ function viewport(canvas: HTMLCanvasElement, moving: boolean, slow: boolean, fac
 }
 export function startApp() {
   const startup = launch('yaroslavl-walk');
+  const andropova = new URLSearchParams(location.search).get('district') === 'andropova';
+  if (andropova) streetPage();
   let reload = false;
   let phase: Parameters<typeof startup.stage>[0] = 'capabilities';
   const view = find<HTMLCanvasElement>('#view');
@@ -104,7 +107,7 @@ export function startApp() {
     report: tell,
   });
   function enterYear(year: Year) {
-    automatic.hidden = year !== 1911;
+    automatic.hidden = andropova || year !== 1911;
     tour = undefined;
     quality.enter();
   }
@@ -113,8 +116,10 @@ export function startApp() {
     return mode === 'walking' && !modal.open && !dates.dialog.open && passage ? passage.current.world : null;
   }
   function save() {
-    if (!passage || !journal) return;
-    if (!journal.save(passage.current.world)) toggleMessage(find('#storage'), storageWarning);
+    if (!passage) return;
+    const { world } = passage.current;
+    if (andropova) streetBookmark(world.year, world.pose);
+    else if (journal && !journal.save(world)) toggleMessage(find('#storage'), storageWarning);
     unsaved = false;
     previousSave = performance.now();
   }
@@ -155,18 +160,21 @@ export function startApp() {
     toggleMessage(notice, passage.current.world.notice);
     frame = requestAnimationFrame(tick);
   }
-  const dates = picker({
-    available: () => !!passage && !modal.open,
-    freeze,
-    select(year) {
-      if (passage && passage.pending !== year) {
-        dates.progress(year);
-        void passage.select(year);
-      }
+  const dates = picker(
+    {
+      available: () => !!passage && !modal.open,
+      freeze,
+      select(year) {
+        if (passage && passage.pending !== year) {
+          dates.progress(year);
+          void passage.select(year);
+        }
+      },
+      cancel: () => passage?.cancel(),
+      resume,
     },
-    cancel: () => passage?.cancel(),
-    resume,
-  });
+    andropova
+  );
   function showHint(text: string) {
     toggleMessage(hint, text);
     hintExpiry = performance.now() + 4900;
@@ -378,17 +386,18 @@ export function startApp() {
       task.signal.throwIfAborted();
       edition = manifest;
       dates.configure(manifest);
-      journal = new Journal(manifest);
-      const state = journal.read();
-      toggleMessage(find('#storage'), state.kind === 'unavailable' ? storageWarning : '');
+      journal = andropova ? undefined : new Journal(manifest);
+      const state = journal?.read();
+      toggleMessage(find('#storage'), state?.kind === 'unavailable' ? storageWarning : '');
       // A shared view ignores the saved position until the visitor starts walking.
       const lyceum = location.hash === lyceumHash;
-      const saved = !lyceum && state.kind === 'candidate' ? state.data : undefined;
-      const group = sessions(device, manifest);
+      const saved = !lyceum && state?.kind === 'candidate' ? state.data : undefined;
+      const group = sessions(device, manifest, andropova);
       progress.value = 7;
-      const visit =
-        squareVisit(location.hash) ?? strelkaVisit(location.hash) ?? gardenVisit(manifest, location.hash);
-      destination = visit || lyceum ? location.hash : '';
+      const visit = andropova
+        ? streetVisit(manifest, location.hash)
+        : (squareVisit(location.hash) ?? strelkaVisit(location.hash) ?? gardenVisit(manifest, location.hash));
+      destination = !andropova && (visit || lyceum) ? location.hash : '';
       const report = (n: number) => {
         if (request === task) progress.value = n;
       };
@@ -406,7 +415,7 @@ export function startApp() {
       paint(next, false);
       // With the square, a blocking error read here would stall input and
       // optional downloads. Validate both modes before publishing the frame.
-      const waitForSquare = activeIn(next.world.year);
+      const waitForSquare = !andropova && activeIn(next.world.year);
       if (waitForSquare) quality.prepare(next);
       else next.draw.finish();
       progress.value = 96;
@@ -455,7 +464,7 @@ export function startApp() {
       dates.update(next.world.year);
       next = null;
       if (visit) tell(result.message || visit.name);
-      else if (state.kind === 'invalid') tell('Сохранение повреждено или устарело. Вы у начала маршрута.');
+      else if (state?.kind === 'invalid') tell('Сохранение повреждено или устарело. Вы у начала маршрута.');
       else tell(result.message);
       progress.value = 100;
       transition('ready');
@@ -470,7 +479,8 @@ export function startApp() {
   }
 
   automatic.addEventListener('click', () => {
-    if (!passage || passage.current.world.year !== 1911 || dates.dialog.open || modal.open) return;
+    if (andropova || !passage || passage.current.world.year !== 1911 || dates.dialog.open || modal.open)
+      return;
     try {
       const { world } = atPosition(passage.current.scene, tourPose(0));
       const previousTime = sceneTime;
@@ -569,13 +579,14 @@ export function startApp() {
   // Re-enter through the same validated startup path as a fresh tab.
   window.addEventListener('hashchange', () => {
     if (
+      !andropova &&
       location.hash !== lyceumHash &&
       !squareVisit(location.hash) &&
       !strelkaVisit(location.hash) &&
       !(edition && gardenVisit(edition, location.hash))
     )
       return;
-    if (mode === 'walking') save();
+    if (!andropova && mode === 'walking') save();
     location.reload();
   });
   void prepare();

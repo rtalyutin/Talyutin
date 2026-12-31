@@ -2,7 +2,11 @@ import type { Manifest, Year } from './contract.ts';
 import { chapterFor } from './history.ts';
 
 /** Each century is a single tab stop. The arrow keys follow the actual grid after a resize. */
-export function calendar(dialog: HTMLDialogElement, select: (year: Year) => void) {
+export function calendar(
+  dialog: HTMLDialogElement,
+  select: (year: Year) => void,
+  caption?: (year: Year) => string
+) {
   const node = <T extends HTMLElement = HTMLElement>(id: string) => {
     const value = dialog.querySelector<T>(`#${id}`);
     if (!value) throw new Error(`Нет элемента календаря ${id}`);
@@ -47,7 +51,7 @@ export function calendar(dialog: HTMLDialogElement, select: (year: Year) => void
         groups.set(n, group);
       }
       const option = document.createElement('button');
-      const title = chapterFor(manifest, year).title;
+      const title = caption?.(year) ?? chapterFor(manifest, year).title;
       option.type = 'button';
       option.className = 'calendar-year';
       option.dataset.date = String(year);

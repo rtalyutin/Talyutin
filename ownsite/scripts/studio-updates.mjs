@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { bakery, house } from '../yaroslavl-walk/src/bukharin/parcel.ts';
 import { reconstructionKey } from '../yaroslavl-city/reconstruction.js';
 
 const statuses = { planned: 'Запланировано', active: 'В работе', released: 'Выпущено' };
@@ -40,14 +41,23 @@ export function objectKey(key, year, { edition, profiles }) {
 // Use the actual year and model bounds, not just a successful HTTP response for the page.
 function link({ label, href, image, objectId }, { edition, walk, profiles }) {
   const match = /^\/yaroslavl(-walk)?#(?:(object|garden|winter)=([a-z0-9-]+)&)?year=(\d{4})$/.exec(href);
+  const district = /^\/yaroslavl-walk\?district=andropova#year=(\d{4})&object=(\d+)$/.exec(href);
   const pair = /^\/yaroslavl#compare=(\d{4}),(\d{4})&view=(?:side|curtain)$/.exec(href);
   const street =
     /^\/yaroslavl#year=(\d{4})&camera=(-?\d{1,5}),(-?\d{1,5}),60,(-?\d{1,3}),(-?\d\d?),1(?:&night=1)?$/.exec(
       href
     );
-  assert.ok(match || pair || street || href === '/yaroslavl/orders', `Invalid atlas link: ${href}`);
+  assert.ok(
+    match || pair || street || district || href === '/yaroslavl/orders',
+    `Invalid atlas link: ${href}`
+  );
   const validYear = (year) => edition.calendar.includes(Number(year));
-  if (street) {
+  if (district) {
+    const [, year, id] = district;
+    assert.ok(validYear(year) && walk.years.includes(Number(year)), href);
+    assert.equal(id, String(bakery));
+    assert.equal(objectKey(id, Number(year), { edition, profiles }), house);
+  } else if (street) {
     const [year, x, y, heading, tilt] = street.slice(1).map(Number);
     const { origin, grid, cell } = edition.city;
     const inside = (value, axis) =>

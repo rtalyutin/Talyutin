@@ -1,3 +1,4 @@
+import { atlasGlaze } from '../yaroslavl-walk/src/bukharin/glaze.ts';
 import { inspectAnchors } from '../yaroslavl-walk/src/strelka/anchors.ts';
 import { bareBank, withdraw } from '../yaroslavl-walk/src/strelka/channel.ts';
 import { elevation, region } from '../yaroslavl-walk/src/strelka/relief.ts';
@@ -103,7 +104,8 @@ export function facade({ data, walls, portraitVertices }) {
     for (let j = 0; j < 3; j++) bytes[k * 4 + 12 + j] = data[i + 6 + j] * 255;
     const finish = data[i + 9];
     bytes[k * 4 + 15] =
-      finish === surface.iron ? 9 : finish === surface.wood ? 6 : finish === surface.glass ? 5 : 3;
+      finish === surface.iron || finish === surface.sheet ? 9 :
+        finish === surface.wood ? 6 : finish === surface.glass ? 5 : finish === surface.glaze ? atlasGlaze : 3;
   }
   return { data: packed, walls, radius: Math.sqrt(radius), top, bottom, complete: true, portraitVertices };
 }

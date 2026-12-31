@@ -6,8 +6,14 @@ import { inspectCalendar } from './studio-strelka-calendar.mjs';
 // This function runs inside the local production entry point. Inspect the
 // renderer input after growth, layout overrides, collision and tree filters.
 async function observe() {
-  const { world, years, place } = globalThis.historyTest();
+  const { world, years, place, renderer, camera, Footprints } = globalThis.historyTest();
   const controller = new AbortController();
+  // Exercise the real GPU draw-list builder with each of the two validated
+  // survey sources. Keep the streamed data local to this test.
+  const tile = 'city3d-tile-95.bin';
+  const survey = await world.detail(tile, controller.signal);
+  const detail = { facades: survey.facades, count: survey.length / 5 };
+  const shell = renderer.houses.streets.find((s) => s.name === tile).batch;
   const seen = new Set(),
     errors = [];
   const snapshots = {};
@@ -63,6 +69,46 @@ async function observe() {
     check(active(16271) === year >= 2020, 'Volkov Plaza');
     check(!(active(42584) && active(15130)), 'parish and hotel overlap');
     check(quarter.has(16350) === year >= 1785, 'manor above the former defences');
+    check(active(16407) === year >= 1905, 'bakery or combined house');
+    check(active(18958) === (year >= 1807 && year < 1957), 'corner predecessor');
+    check(quarter.has(16407) === (year >= 1905 && year < 1957), 'bakery mesh');
+    check(quarter.has(18958) === (year >= 1850 && year < 1957), 'corner mesh');
+    if ([1911, 1918, 1935, 1950, 1955, 1956, 1957, 1962, 2026].includes(year)) {
+      const buildings = Object.create(renderer.houses);
+      const frame = camera(
+        { x: -63, y: 178, distance: 85, heading: -119, tilt: 38, mode: 'map' },
+        surface,
+        1.4
+      );
+      for (const batch of [shell, detail]) {
+        buildings.ask = (name) => (name === tile ? batch : undefined);
+        const { objects, ids } = buildings.list(previous[0], frame, 640);
+        const range = batch.facades.find((f) => f.id === 16407);
+        const pieces = objects.filter((o) => o.batch === batch);
+        const coverage = pieces.reduce(
+          (n, { start = 0, length = batch.count }) =>
+            n + Math.max(0, Math.min(start + length, range.end) - Math.max(start, range.start)),
+          0
+        );
+        check(
+          pieces.length > 0 && coverage === (year < 1957 ? 0 : range.end - range.start),
+          'survey shell or tile overlap'
+        );
+        check(!ids.includes(18958), 'generic merchant duplicates corner');
+        for (const id of [16407, 18958]) {
+          const key = quarter.get(id)?.phase.model(false);
+          const hits = objects.filter((o) => o.batch === buildings.facades.get(key));
+          check(hits.length === (year < 1957 ? 1 : 0), 'local batch ' + id);
+        }
+      }
+      const walls = new Footprints(world, previous[0]);
+      for (const site of [
+        [-53, 170],
+        [-68, 190],
+      ])
+        check(!walls.free(...site, 0), 'wall collision ' + site);
+      check(walls.free(-46, 175, 0) && walls.free(-62, 214, 0), 'street approaches');
+    }
     if (year >= 1778 && year < 1823) {
       check(surface.bankBase?.grade === 'hollow', 'earthworks without valley');
       check(surface.bankBase?.baseGrid === surface.baseGrid, 'different original grids');
@@ -122,6 +168,10 @@ async function observe() {
     [1935, 1937],
     [1944, 1945],
     [1948, 1950],
+    [1911, 2026],
+    [1950, 1955],
+    [1955, 1956],
+    [1956, 1957],
     [1970, 1975],
     [1979, 1980],
     [2025, 2026],

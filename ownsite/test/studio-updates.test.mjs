@@ -110,6 +110,14 @@ test('reject incomplete, unsorted or duplicate entries and links outside the pub
       ]),
     (r) => (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl#compare=1911,2500&view=side' }]),
     (r) =>
+      (r.releases[0].links = [
+        { label: 'Дом', href: '/yaroslavl-walk?district=andropova#year=1911&object=16408' },
+      ]),
+    (r) =>
+      (r.releases[0].links = [
+        { label: 'Дом', href: '/yaroslavl-walk?district=andropova#year=1954&object=16407' },
+      ]),
+    (r) =>
       (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl-walk#garden=green-lookout&year=1010' }]),
   ]) {
     const data = structuredClone(registry);
