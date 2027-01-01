@@ -68,8 +68,9 @@ export function treeStand(world, year, gardens, p, surface, place, sites) {
         omitted.add(id);
         continue;
       }
-      const hash = sample(id),
-        tone = sample(id + 8712) - 0.5;
+      const seed = world.seedOf?.(id) ?? id,
+        hash = sample(seed),
+        tone = sample(seed + 8712) - 0.5;
       const radius = width * p[i + 4],
         h = form.top * p[i + 6];
       const yaw = p[i + 3] + (hash - 0.5) * 0.93;
@@ -103,7 +104,7 @@ export function treeStand(world, year, gardens, p, surface, place, sites) {
         y,
         z: z + h * 0.52,
         radius: Math.hypot(h * 0.62, radius * 1.38),
-        scale: (0.88 + 0.24 * sample(id + 201)) * Math.min(1.21, 0.56 + h * 0.036),
+        scale: (0.88 + 0.24 * sample(seed + 201)) * Math.min(1.21, 0.56 + h * 0.036),
         batch,
         data,
       });

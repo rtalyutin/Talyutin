@@ -1784,16 +1784,16 @@
 			aspect-ratio: 9 / 10;
 		}
 	}
-	#viewer.places.wide {
+	#viewer:is(.places, .cutaway).wide {
 		display: flex;
 		flex-direction: column;
 	}
-	#viewer.places.wide #model-area {
+	#viewer:is(.places, .cutaway).wide #model-area {
 		flex: 1;
 		height: auto;
 		min-height: 0;
 	}
-	#viewer.places.wide #place-note {
+	#viewer:is(.places, .cutaway).wide #place-note {
 		order: -1;
 		margin: 0;
 		padding: 10px 18px;

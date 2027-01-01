@@ -6,7 +6,7 @@ import { bindInput } from './input.ts';
 import { openRelease } from './load.ts';
 import { nextFrame, Passage } from './passage.ts';
 import { dismissOutside, find, picker } from './picker.ts';
-import { drawPlan, gardenVisit, mapStops, showStops, strelkaVisit } from './plan.ts';
+import { drawPlan, gardenVisit, houseVisit, mapStops, showStops, strelkaVisit } from './plan.ts';
 import { squareVisit } from './square.ts';
 import { activeIn } from './strelka/plan.ts';
 import { atPosition, release, type Session, sessions } from './session.ts';
@@ -337,7 +337,7 @@ export function startApp() {
     find('#district').hidden = !map;
     find('#dialogTitle').textContent = map ? 'Карта квартала' : 'О реконструкции';
     if (map) {
-      const stops = mapStops(edition, session.scene);
+      const stops = mapStops(edition, session.scene, view.clientWidth / view.clientHeight);
       const [west, north, east, south] = session.scene.bounds;
       find('#mapSize').textContent = east - west + ' × ' + (south - north) + ' м';
       const warning = find('#mapStatus');
@@ -396,7 +396,10 @@ export function startApp() {
       progress.value = 7;
       const visit = andropova
         ? streetVisit(manifest, location.hash)
-        : (squareVisit(location.hash) ?? strelkaVisit(location.hash) ?? gardenVisit(manifest, location.hash));
+        : (squareVisit(location.hash) ??
+          strelkaVisit(location.hash) ??
+          houseVisit(manifest, location.hash, view.clientWidth / view.clientHeight) ??
+          gardenVisit(manifest, location.hash));
       destination = !andropova && (visit || lyceum) ? location.hash : '';
       const report = (n: number) => {
         if (request === task) progress.value = n;
@@ -583,7 +586,7 @@ export function startApp() {
       location.hash !== lyceumHash &&
       !squareVisit(location.hash) &&
       !strelkaVisit(location.hash) &&
-      !(edition && gardenVisit(edition, location.hash))
+      !(edition && (houseVisit(edition, location.hash) || gardenVisit(edition, location.hash)))
     )
       return;
     if (!andropova && mode === 'walking') save();

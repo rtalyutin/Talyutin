@@ -2,14 +2,17 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
+import { registerCity } from '../yaroslavl-city/city-quarters.js';
 import { renderUpdates } from '../scripts/studio-updates.mjs';
 
 const read = (file) => readFile(new URL('../' + file, import.meta.url));
 const registry = JSON.parse(await read('yaroslavl-city/updates.json'));
+const edition = JSON.parse(await read('yaroslavl-city/edition.json'));
+const profiles = JSON.parse(gunzipSync(await read('public/yaroslavl/profiles.bin')));
 const scene = {
-  edition: JSON.parse(await read('yaroslavl-city/edition.json')),
+  edition,
   walk: JSON.parse(await read('public/yaroslavl-walk/walk.json')),
-  profiles: JSON.parse(gunzipSync(await read('public/yaroslavl/profiles.bin'))),
+  profiles: registerCity(profiles, edition).index,
 };
 
 test('history and both plans come from the registry, with Moscow dates and only the latest entry open', async () => {
@@ -94,6 +97,9 @@ test('reject incomplete, unsorted or duplicate entries and links outside the pub
     (r) => (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl#winter=unknown&year=2026' }]),
     (r) => (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl#object=demidov-law&year=1929' }]),
     (r) => (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl#object=missing&year=1911' }]),
+    (r) => (r.releases[0].links = [{ label: 'Дом', href: '/yaroslavl-walk#object=45514&year=1238' }]),
+    (r) =>
+      (r.releases[0].links = [{ label: 'Дом', href: '/yaroslavl#object=45514&year=1225', objectId: 'izba' }]),
     (r) =>
       (r.releases[0].links = [
         { label: 'Дом', href: '/yaroslavl#object=15389&year=1255', objectId: 'house-w115478389' },

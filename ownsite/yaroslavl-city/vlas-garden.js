@@ -286,6 +286,9 @@ export function vlasLayout(year, gardens, world, place) {
   if (year < gardenStart || !gardens.includes(keyName)) return;
   const layout = modern ? garden : year < monumentStart ? alleys : forecourt;
   const { plan, meta, groups, count = meta.count } = world;
+  // Keep the original variation sequence for copies when the public
+  // catalogue grows. Their temporary GPU ids must still follow all rows.
+  const seedOf = (id) => (id > count ? 45513 + (id - count) : id);
   const sources = [],
     edits = [],
     copies = new Map();
@@ -344,6 +347,7 @@ export function vlasLayout(year, gardens, world, place) {
   }
   return {
     count: count + sources.length,
+    seedOf,
     publicId: (id) => (id > count ? sources[id - count - 1] : id),
     plan: { ...plan, gardens: { ...plan.gardens, [keyName]: layout } },
     groups: groups.map((g) => (copies.has(g.key) ? { ...g, rows: g.rows.concat(copies.get(g.key)) } : g)),
@@ -361,7 +365,7 @@ export function vlasLayout(year, gardens, world, place) {
           p[i + 4] = p[i + 5] = p[i + 6] = scale;
         }
         if (yaw !== undefined) p[i + 3] = yaw;
-        else if (id !== source) p[i + 3] += (id * 2.39996) % (Math.PI * 2);
+        else if (id !== source) p[i + 3] += (seedOf(id) * 2.39996) % (Math.PI * 2);
       }
     },
   };
