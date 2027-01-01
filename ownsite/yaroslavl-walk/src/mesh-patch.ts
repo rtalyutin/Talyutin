@@ -96,7 +96,9 @@ export function structurePatch(
                   ? 6
                   : kind === surface.glaze
                     ? walkGlaze
-                    : 1;
+                    : kind === surface.flame
+                      ? 19
+                      : 1;
         for (let j = 0; j < 3; j++) {
           paint[v * 4 + j] = Math.min(255, Math.round(255 * data[k + 6 + j]));
           box[j] = Math.min(box[j], xyz[v * 3 + j]);

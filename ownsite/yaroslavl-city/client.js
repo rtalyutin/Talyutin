@@ -20,6 +20,7 @@ import { geometry, binary } from '../yaroslavl-walk/src/strelka/yar.ts';
 import { district } from '../yaroslavl-walk/src/strelka/district.ts';
 import { activeIn } from '../yaroslavl-walk/src/strelka/plan.ts';
 import { readSight } from '../yaroslavl-walk/src/strelka/visits.ts';
+import { origin as flameCentre, peaceReading, stepHeight } from '../yaroslavl-walk/src/strelka/peace.ts';
 import { capeReading } from '../yaroslavl-walk/src/strelka/cape.ts';
 import { belfryHeight } from '../yaroslavl-walk/src/strelka/alignment.ts';
 import { belfryKey, datedBelfry, placeBelfry } from '../yaroslavl-walk/src/strelka/belfry.ts';
@@ -286,6 +287,9 @@ import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.j
           }
           walls = registerCity(p, edition);
           indexData = walls.index;
+          // The imported point was one of the two 2024 entrance stones.
+          const flame = indexData.objects[edition.sites.flame.row];
+          flame.splice(8, 3, 'n890219123', ...flameCentre);
           return indexData;
         })
         .catch((e) => {
@@ -1017,6 +1021,10 @@ void main(){
     if (wall) return wallStudies.get(phaseAt(wall, years[index])?.kind);
     const historic = wartimeModel(id, years[index]);
     if (historic) return historic.portrait;
+    if (id === edition.sites.flame.row) {
+      const form = renderer?.epochs.find(e => e.index === index)?.models.get('flame');
+      if (form) return () => formPortrait(form, 169);
+    }
     if (datedBelfry(years[index])) {
       const key = place(id)[0];
       if (key === belfryKey) return summerPortrait;
@@ -1090,6 +1098,10 @@ void main(){
       ? phase.duration ?? `Советская, 19, корп. 3 · ${id === wingRow ? 'до 1908 года' : 'построен в 1908 году'}`
       : wartimePeriod(id) ?? `В модели ${yearsOf(item2)}`;
     element('dimensions').textContent = info ? `Габариты модели ${info.size.map(num).join(' × ')} м.` : '';
+    if (model === 'flame') {
+      element('dimensions').textContent = 'Высота пилонов в модели около 4 м. Размеры приблизительны.';
+      element('fact').textContent = peaceReading(years[index],'green-memorial')?.note ?? fact;
+    }
     if (id === parishRow) {
       element('fact').textContent = 'Между пятиглавым Троицким и тёплым Толгским храмами в 1866 году возвели трёхъярусную колокольню. В 1929 году церкви закрыли. С лета 1932 года до конца 1933-го весь ансамбль постепенно разобрали. В 1937 году здесь началась стройка гостиницы «Ярославль».';
       element('approximation').textContent = 'Разборка заняла полтора года. В 1932 году показан ещё целый ансамбль, с 1933 года видна расчищенная площадка.';
@@ -1115,6 +1127,13 @@ void main(){
     const sight = !missing?.has(model) && publicView(model, years[index]);
     sightNote(element('strelka-reading'), sight, onFoot(screen.view) ? screen.view : undefined);
     readParcel(element('strelka-reading'), id, years[index]);
+    if(model==='flame' && years[index]>=1968){
+      const reading=element('strelka-reading');
+      const walk=make('a','Встать перед Вечным огнём');
+      walk.href='/yaroslavl-walk#garden=green-memorial&year='+years[index];
+      reading.replaceChildren(walk);
+      reading.hidden=false;
+    }
     if (id === strelkaHouse) houseNote(element('strelka-reading'), years[index]);
     const dated = datedBelfry(years[index]);
     if ((summer || dated) && !missing?.has(model) && (study === summerPortrait || (summer && replacements.has(model)) || (dated && ['chambers','house-w1185575013'].includes(model)))) {
@@ -2348,7 +2367,7 @@ void main(){
       placeSpassky(walls.sites, years[index], positions, surface2.level, models);
       const districtPlan = landUse(years[index], park?.plan ?? this.plan, gardens);
       const { plan, plots } = houseGround(years[index], spasskyPlan(years[index], districtPlan));
-      const scenery=sceneryFor(years[index],surface2.level,plan.cape);
+      const scenery=sceneryFor(years[index],surface2.level,plan.cape,plan.peace);
       const quarter = quarterForms(years[index], positions, uprava);
       placeVolkov(quarter, years[index], positions, surface2.level);
       placeParcel(quarter, years[index], positions);
@@ -2952,7 +2971,7 @@ void main(){
       list.replaceChildren();
       for (const key of activeGardens(year)) {
         const [, , title, description, references] = edition.landscape[key];
-        const { name, note, refs: links } = capeReading(year, key) ?? { name: title, note: description, refs: references };
+        const { name, note, refs: links } = peaceReading(year,key) ?? capeReading(year, key) ?? { name: title, note: description, refs: references };
         const btn = make('button', name);
         btn.title = note;
         btn.dataset.garden = key;
@@ -4377,6 +4396,10 @@ void main(){
 		color=vec4(vec3(number&255,(number>>8)&255,(number>>16)&255)/255.,1.);
 		return;
 	}
+  if(kind==15 && number==${edition.sites.flame.row}){
+    color=vec4(mist(tint*vec3(1.42,1.19,1.05),world),1.);
+    return;
+  }
 	vec3 n=normalOf(world);
 	vec3 v=normalize(eye-world);
 	float c=max(0.,dot(n,sun));
@@ -5268,7 +5291,9 @@ void main(){
       return 'ground';
     }
     floor(epoch,x,y,tier){
-      return tier==='deck'&&epoch.summer?.has('volga-stone')?span.top:(epoch.surface.walkLevel ?? epoch.surface.level)(x,y);
+      if (tier === 'deck' && epoch.summer?.has('volga-stone')) return span.top;
+      const level = (epoch.surface.walkLevel ?? epoch.surface.level)(x,y);
+      return epoch.surface.grade === 'terrace' ? level + stepHeight(x,y) : level;
     }
     // When the pivot is on a roof, prefer a clear approach looking back at
     // the building. A nearest-point search alone would put the eye at its wall.

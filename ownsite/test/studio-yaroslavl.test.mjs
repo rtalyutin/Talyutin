@@ -169,7 +169,9 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
   assert.deepEqual(data.survey, { after: 42591, count: 1247 });
   assert.equal(data.sites['demidov-law'].row, 43840);
   assert.equal(data.timeline.length, 122);
-  assert.equal(Object.keys(data.sources).length, 224);
+  assert.equal(Object.keys(data.sources).length, 228);
+  assert.equal(data.sources.peaceArchive[1], 'https://www.yararchive.ru/publications/details/476/');
+  assert.ok(data.timeline.find(([year]) => year === 1968)[3].includes('peaceArchive'));
   assert.equal(data.sources.capeCourt[1], 'https://m.yararchive.ru/publications/details/432/');
   assert.ok(data.timeline.find(([year]) => year === 1944)[3].includes('capePark'));
   assert.match(data.sources.sobor67[1], /^https:\/\/yarkremlin\.ru\/upload\/landing\/.+\/67_1x_1x\.jpg$/);
@@ -490,9 +492,16 @@ test('garden sources, placements and walk stops belong to the same calendar', as
   assert.equal(added.length, 1489);
   assert.equal(new Set(added.map((p) => p[0])).size, 16);
   assert.equal(added.filter((p) => p[5] >= 0).length, 1022);
+  // The same stop now covers the dedication stone and the restored boulevard.
+  // The 31 original seats and trees retain their own, narrower import dates.
+  assert.deepEqual(data.landscape['green-memorial'].slice(0, 2), [1964, 2027]);
+  assert.equal(added.filter((row) => row[6] === 'green-memorial').length, 31);
   for (const [model, from, to, , , , origin] of added) {
     assert.ok(data.models[model]);
-    assert.deepEqual([from, to], data.landscape[origin].slice(0, 2));
+    assert.deepEqual(
+      [from, to],
+      origin === 'green-memorial' ? [1968, 2010] : data.landscape[origin].slice(0, 2)
+    );
   }
   for (const year of data.calendar) {
     const active = added.filter((p) => p[1] <= year && year < p[2]);

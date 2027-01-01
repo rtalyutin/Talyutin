@@ -132,10 +132,7 @@ export function boulevard(year: number) {
     );
     ways.push([material, 5.46, ring], [material, width, [p(4, 146), p(5, 200), p(8, 259), p(10, 298)]]);
   } else ways.push([material, width, [p(0, start), p(0, gardenLength + 2)]]);
-  if (phase.flame) {
-    plots.push(['square', [p(-17, -9), p(17, -9), p(17, 9), p(7, 17), p(-7, 17), p(-17, 9)]]);
-    for (const sign of [-1, 1]) ways.push(['paving', 3.76, [p(sign * 14, -6), p(sign * 9, 8), p(0, 14)]]);
-  }
+  // The apron south of Pochtovaya belongs to peacePlan, beyond this path.
   return { ways, plots };
 }
 

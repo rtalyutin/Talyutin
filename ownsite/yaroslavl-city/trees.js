@@ -96,7 +96,7 @@ export function treeStand(world, year, gardens, p, surface, place, sites) {
   }
   // Newly planted limes and hedges use the existing instanced tree LODs.
   // Anonymous planting has no catalogue entry or selection highlight.
-  for (const [i, plant] of (world.plan.cape?.plants ?? []).entries()) {
+  for (const [i, plant] of (world.plan.cape?.plants ?? world.plan.peace ?? []).entries()) {
     const {
       root: [x, y],
       kind,

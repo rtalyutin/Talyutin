@@ -1,3 +1,7 @@
+import { eternal } from '../yaroslavl-walk/src/strelka/eternal.ts';
+import { inGarden, peacePlan, peaceTrees, terrace } from '../yaroslavl-walk/src/strelka/peace.ts';
+import { peaceGround } from '../yaroslavl-walk/src/strelka/peace-paths.ts';
+import { peaceFurniture } from '../yaroslavl-walk/src/strelka/peace-furniture.ts';
 import { capePlan } from '../yaroslavl-walk/src/strelka/cape.ts';
 import { capeHouses, capeScenery } from '../yaroslavl-walk/src/strelka/cape-scenery.ts';
 import { spasskyDetails } from './spassky-details.js';
@@ -39,7 +43,7 @@ import { stadium } from '../yaroslavl-walk/src/strelka/stadium.ts';
 export function gradeFor(year) {
   const field = fieldAt(year);
   if (field === 'natural' || activeIn(year)) return;
-  return field === 'hollow' ? 'hollow' : 'bowl';
+  return field === 'hollow' ? 'hollow' : year >= 1968 ? 'terrace' : 'bowl';
 }
 
 export function valleySurface(meta, source, grade) {
@@ -61,10 +65,20 @@ export function valleySurface(meta, source, grade) {
       const index = i + columns * j;
       const x = x0 + i * cell,
         y = y0 + j * cell;
-      values[index] = valleyHeight(grade === 'bowl' ? 'stadium' : 'hollow', x, y, values[index]);
+      values[index] = valleyHeight(grade === 'hollow' ? 'hollow' : 'stadium', x, y, values[index]);
     }
   }
-  const level = valleyLevel(meta, values, source.level);
+  if (grade === 'terrace') {
+    for (let j = Math.ceil((-171 - y0) / cell); j <= (-91 - y0) / cell; j++) {
+      for (let i = Math.ceil((510 - x0) / cell); i <= (590 - x0) / cell; i++) {
+        const k = i + columns * j;
+        values[k] = terrace(x0 + i * cell, y0 + j * cell, values[k]);
+      }
+    }
+  }
+  const valley = valleyLevel(meta, values, source.level);
+  const level =
+    grade === 'terrace' ? (x, y) => (inGarden(x, y) ? rootHeight(meta, values, x, y) : valley(x, y)) : valley;
   return { era: source.era, baseGrid: source, grade, values, level };
 }
 
@@ -113,6 +127,25 @@ export function landUse(year, plan, gardens) {
   ].join('-');
   const next = { ...plan, gardens: { ...plan.gardens, [key]: { plots, ways } } };
   const names = gardens.filter((k) => !replacedPlots.has(k));
+  const peace = peacePlan(year);
+  if (names.includes('green-memorial')) {
+    // Retain the registered garden stop, retire the imported axial road.
+    next.gardens['green-memorial'] = { plots: [], ways: [] };
+    if (peace) {
+      const id =
+        year < 2010
+          ? 'peace-1968'
+          : year < 2024
+            ? 'peace-2010'
+            : year === 2026
+              ? 'peace-winter'
+              : 'peace-2024';
+      next.gardens[id] =
+        year === 2026 ? { ...peace, plots: peace.plots.filter(([type]) => type !== 'lawn') } : peace;
+      next.peace = peaceTrees(year);
+      names.push(id);
+    }
+  }
   const cape = capePlan(year);
   if (!cape) return { plan: next, plots: [...names, key] };
   // Preserve the public garden keys in the menu but retire the imported
@@ -161,6 +194,26 @@ export function setOut(world, year, positions, surface, place) {
     const row = place(id),
       name = row[0],
       group = row[6];
+    if (name === 'flame') {
+      const form = eternal(year, surface.level);
+      install(
+        models,
+        positions,
+        i,
+        name,
+        form,
+        'flame/' + (year >= 2018 ? 2018 : year >= 2009 ? 2009 : 1968)
+      );
+      continue;
+    }
+    if (
+      year >= 1968 &&
+      inGarden(x, y) &&
+      (species.has(name) || (name === 'park-seat' && group === 'green-memorial'))
+    ) {
+      positions[i + 11] = positions[i + 15];
+      continue;
+    }
     if (name === 'garden-lime' && group === 'green-garden') {
       const base = world.fields[5 * world.meta.count + id - 1];
       const growth = positions[i + 6] / base;
@@ -189,7 +242,7 @@ export function setOut(world, year, positions, surface, place) {
       const [u, v] = stadiumFrame(x, y);
       if (
         (phase.planted && rebuildStand(x, y)) ||
-        (surface.grade === 'bowl' &&
+        ((surface.grade === 'bowl' || surface.grade === 'terrace') &&
           (apronDistance(u, v) < 13.4 ||
             (Math.abs(u) < 47 && v >= -44 && v <= 40) ||
             (year >= 2026 && u >= 55 && u < 80 && Math.abs(v) < 13))) ||
@@ -212,8 +265,10 @@ export function setOut(world, year, positions, surface, place) {
 
 // Scenery is baked into world coordinates per epoch. Row zero is reserved
 // by the pick buffer for ground. Never alias it to an unrelated public id.
-export function sceneryFor(year, level, cape) {
+export function sceneryFor(year, level, cape, peace) {
   const additions = capeScenery(year, level);
+  if (year >= 1965 && year < 1968) additions.push(eternal(year, level));
+  additions.push(...peaceGround(year, level, year === 2026), ...peaceFurniture(year, level));
   const pieces = [
     ...streetScenery(year, level),
     ...gardenFurniture(year, level),
@@ -226,6 +281,11 @@ export function sceneryFor(year, level, cape) {
     root: [x, y],
   } of cape?.plants ?? [])
     if (kind === 'tilia') barriers.push([x - 0.005, y, x + 0.005, y, 0.07]);
+  for (const {
+    root: [x, y],
+    height,
+  } of peace ?? [])
+    barriers.push([x - 0.005, y, x + 0.005, y, height * 0.013]);
   const parts = [];
   spasskyDetails(year, level, parts, barriers);
   if (!parts.length && !pieces.length) return;
