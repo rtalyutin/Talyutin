@@ -4,7 +4,7 @@ import { activeIn } from './strelka/plan.ts';
 import { bridgeSupport } from './strelka/crossing.ts';
 import { asFailure } from './launch.ts';
 import { type Checkpoint, restorable } from './checkpoint.ts';
-import { initialYear, type Manifest, type Scene, type Year } from './contract.ts';
+import { initialYear, type Manifest, type Scene, type Street, type Year } from './contract.ts';
 import { relocation } from './history.ts';
 import { Ground } from './ground.ts';
 import type { Square } from './square.ts';
@@ -84,7 +84,7 @@ export function initialPosition(
 }
 
 /** A single graphics context and shared maps belong to one validated edition of the entire walk. */
-export function sessions(device: WalkDevice, manifest: Manifest, andropova = false) {
+export function sessions(device: WalkDevice, manifest: Manifest, street?: Street) {
   const bank: TextureBank = new Map();
   const cache = new LayerCache();
   const { canvas: view, slow } = device;
@@ -96,7 +96,7 @@ export function sessions(device: WalkDevice, manifest: Manifest, andropova = fal
     place: (scene: Scene, square: Square | undefined) => { world: World; message: string; restored?: boolean }
   ): Promise<Prepared<Session> & { restored?: boolean }> {
     signal.throwIfAborted();
-    const staged = !andropova && activeIn(year) && !bank.size ? firstFrame(device) : undefined;
+    const staged = !street && activeIn(year) && !bank.size ? firstFrame(device) : undefined;
     let draw: WalkRenderer | undefined;
     let data: Awaited<ReturnType<typeof loadEpoch>> | undefined;
     try {
@@ -108,7 +108,7 @@ export function sessions(device: WalkDevice, manifest: Manifest, andropova = fal
         (key) => bank.has(key),
         cache,
         staged?.upload,
-        andropova
+        street
       );
       signal.throwIfAborted();
       const { world, message, restored } = place(data.scene, data.square);

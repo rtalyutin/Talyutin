@@ -1,3 +1,4 @@
+import { marketGLSL } from './market-material.ts';
 import { gardenFragment, gardenLight, gardenVertex } from './garden-light.ts';
 import { glazeGLSL, walkGlaze } from './bukharin/glaze.ts';
 import { channelGLSL } from './strelka/channel.ts';
@@ -590,6 +591,9 @@ void main(){
   pigment=exposedBank(pigment,vec2(p.x,-p.y),local.y,length(n.xz)/max(.2,n.y),vec3(broad.r,mid.g,grit.b));
   dry=mix(dry,1.,tongue(vec2(p.x,-p.y)));
 #endif
+#ifdef KAZANSKAYA
+  marketPaving(vec2(p.x,-p.y),d,mid,grit,pigment,norm);
+#endif
   pigment*=.73+.27*dry;
   vec3 result=sq(pigment)*naturalLight(norm,flux.xy);
   result*=1.-.21*meadow*smoothstep(36.,280.,d);
@@ -763,11 +767,14 @@ export function shader(
   detail = false,
   park = false,
   square = false,
-  baked = false
+  baked = false,
+  market = false
 ) {
+  const street = market && pass === 'land';
   const survey = square && (pass === 'land' || pass === 'meadow');
   const define =
     (baked ? '#define BAKED\n' : '') +
+    (street ? '#define KAZANSKAYA\n' : '') +
     (survey ? '#define SOBORNAYA\n' : '') +
     (detail ? '#define DETAIL\n' : '') +
     (park ? '#define GARDEN\n' : '') +
@@ -788,6 +795,7 @@ export function shader(
       define +
       header +
       fragment +
+      (street ? marketGLSL() : '') +
       (survey ? (pass === 'land' ? groundGLSL : surveyGLSL) : '') +
       (softwareSampling && pass === 'land' ? '\n#define SHARED_MIP\n' : '') +
       main[pass],

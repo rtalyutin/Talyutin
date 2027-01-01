@@ -88,7 +88,7 @@ export function daylight(
     const program = pipeline(
       gl,
       depth ? 'солнечный свет' : 'отражения',
-      captureShader(depth, !scene.andropova && featured(scene.year))
+      captureShader(depth, !scene.street && featured(scene.year))
     );
     programs.push(program);
     gl.useProgram(program);
@@ -140,7 +140,7 @@ export function daylight(
     // Keep out-of-frame occluders. Only cull boxes fully outside the sun volume in plan.
     for (const d of geometry) {
       const box = d.box;
-      if (scene.heights.district || scene.andropova) {
+      if (scene.heights.district || scene.street) {
         // The large, shallow sand flats receive shadow but have no
         // overhangs. Rasterising them into their own PCF map causes bands.
         if (d.pass === 'land') continue;

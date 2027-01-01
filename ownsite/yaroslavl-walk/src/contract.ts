@@ -13,6 +13,7 @@ export type Vec2 = [number, number];
 export type Vec3 = [number, number, number];
 export type Rect = [number, number, number, number];
 export type Box = [number, number, number, number, number, number];
+export type Tread = { points: Vec2[]; level: number };
 export interface Heights {
   x: number;
   z: number;
@@ -23,6 +24,7 @@ export interface Heights {
   district?: true;
   withoutDeck?: true;
   peace?: 'garden' | 'terrace';
+  steps?: Tread[];
 }
 /** Internal vertical section of solid masonry, [x0, south0, x1, south1, bottom, top]. */
 export type Occluder = readonly [number, number, number, number, number, number];
@@ -49,8 +51,9 @@ export interface Draw {
   count: number;
   box: Box;
 }
+export type Street = 'andropova' | 'kazanskaya';
 export interface Scene {
-  andropova?: true;
+  street?: Street;
   paving?: Uint8Array<ArrayBuffer>;
   issues?: import('./strelka/anchors.ts').AnchorIssues;
   version: 1;

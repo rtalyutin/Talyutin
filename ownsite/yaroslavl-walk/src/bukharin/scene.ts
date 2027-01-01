@@ -4,6 +4,8 @@ import {
   type Mesh,
   type Rect,
   type Scene,
+  type Street,
+  type Tread,
   type Vec2,
   type Vec3,
   object,
@@ -16,6 +18,9 @@ import {
 import { attach, type Patch, structurePatch, surveyPatch } from '../mesh-patch.ts';
 import { binary, geometry } from '../strelka/yar.ts';
 import { architecture, perimeter } from './architecture.ts';
+import { stride } from '../strelka/geometry.ts';
+import { market } from '../kazanskaya/market.ts';
+import { marketBounds, marketTreeExcluded } from '../market-visits.ts';
 import { bodyAt } from './parcel.ts';
 
 export const bounds: Rect = [-96, -219, -17, -135];
@@ -26,6 +31,7 @@ interface Site {
   to: number;
   angle: number;
   floor: number;
+  rampartFloor?: number;
   centre: Vec2;
   scale: Vec3;
   tree: boolean;
@@ -38,18 +44,21 @@ export interface District {
   paints: Record<number, number>;
   objects: Site[];
   roads: Road[];
+  rampart?: number[];
 }
 
 // The generated document is pinned to the walk client by digest and size.
 // Also check local invariants before feeding geometry to the GPU.
-export function readStreet(data: unknown): District {
+export function readStreet(data: unknown, district: Street = 'andropova'): District {
+  const marketArea = district === 'kazanskaya';
   requireData(
     object(data) &&
-      validGrid(data.heights, bounds) &&
+      validGrid(data.heights, marketArea ? marketBounds : bounds) &&
+      (!marketArea || vector(data.rampart, data.heights.samples.length)) &&
       object(data.paints) &&
       object(data.models) &&
       Array.isArray(data.objects) &&
-      data.objects.length <= 1024 &&
+      data.objects.length <= (marketArea ? 1536 : 1024) &&
       data.objects.every(
         (item) =>
           object(item) &&
@@ -57,11 +66,12 @@ export function readStreet(data: unknown): District {
           typeof item.key === 'string' &&
           vector(item.centre, 2) &&
           vector(item.scale, 3) &&
+          (item.rampartFloor === undefined || Number.isFinite(item.rampartFloor)) &&
           [item.from, item.to, item.angle, item.floor].every(Number.isFinite)
       ) &&
       Array.isArray(data.roads) &&
       data.roads.every((road) => Array.isArray(road.points) && road.width > 0),
-    'участок Андропова'
+    'участок ' + district
   );
   return data as unknown as District;
 }
@@ -150,30 +160,56 @@ function terrain(scene: Scene): Mesh {
   };
 }
 
-export function streetScene(data: District, year: number) {
+// Only retain the upward low faces of the sidewalk and the open galleries.
+// Sampling the mesh keeps the stepped floor and each passage in register
+// without holding the render buffers after the renderer uploads them.
+function addTreads(steps: Tread[], data: Float32Array, [x, y]: Vec2, floor: number) {
+  for (let i = 0; i < data.length; i += 3 * stride) {
+    if (data[i + 5] < 0.99 || data[i + 2] > 0.47 || data[i + 2] < -0.35) continue;
+    const points = [i, i + stride, i + 2 * stride].map((k): Vec2 => [x + data[k], -y - data[k + 1]]);
+    const [[a, b], [c, d], [e, f]] = points;
+    if (Math.abs((c - a) * (f - b) - (d - b) * (e - a)) < 0.035) continue;
+    const level = floor + (data[i + 2] + data[i + stride + 2] + data[i + 2 * stride + 2]) / 3;
+    steps.push({ points, level });
+  }
+}
+
+export function streetScene(data: District, year: number, district: Street = 'andropova') {
+  const marketArea = district === 'kazanskaya';
+  const rampart = marketArea && year >= 1536 && year < 1785 ? data.rampart : undefined;
+  const heights: Heights = { ...data.heights, withoutDeck: true };
+  if (rampart) heights.samples = Float32Array.from(heights.samples, (height, i) => height + rampart[i] / 100);
   const scene: Scene = {
     version: 1,
     year,
     coordinates: 'east,up,south/m',
-    andropova: true,
-    bounds,
-    heights: { ...data.heights, withoutDeck: true },
-    sun: [-0.0457852573, 0.4957134586, 0.8672784312],
-    cover: [-181.875, -305.875, 0.25, 1024, 1024],
-    lightRect: [-181, -305, 256, 256],
+    street: district,
+    bounds: marketArea ? marketBounds : bounds,
+    heights,
+    // Afternoon light across the street reaches the recessed shopfronts.
+    sun: marketArea ? [-0.48, 0.64, 0.6] : [-0.0457852573, 0.4957134586, 0.8672784312],
+    cover: marketArea ? [-319.8125, -59.8125, 0.375, 1024, 1024] : [-181.875, -305.875, 0.25, 1024, 1024],
+    lightRect: marketArea ? [-320, -60, 384, 384] : [-181, -305, 256, 256],
     barriers: [],
     draws: [],
     byteLength: 0,
-    probe: [-45, 21.5, -187],
+    probe: marketArea ? [-125, 21.5, 134] : [-45, 21.5, -187],
   };
   const mesh = terrain(scene);
   const patches: Patch[] = [];
   const shapes = new Map<string, ReturnType<typeof geometry>>();
   for (const site of data.objects) {
     if (year < site.from || year >= site.to) continue;
-    const { id, centre, floor, key } = site;
-    const body = bodyAt(id, year);
-    if (body) {
+    const { id, centre, key } = site;
+    const floor = rampart ? (site.rampartFloor ?? site.floor) : site.floor;
+    if (marketArea && marketTreeExcluded(id, year)) continue;
+    const form = marketArea ? market(id, year) : undefined;
+    const body = !marketArea && bodyAt(id, year);
+    if (form) {
+      patches.push(structurePatch(undefined, { centre, angle: 0, floor, data: form.data }));
+      addTreads((heights.steps ??= []), form.data, centre, floor);
+      for (const ring of form.walls) scene.barriers.push(barrier(id, ring));
+    } else if (body) {
       patches.push(structurePatch(undefined, { centre, angle: 0, floor, data: architecture(body) }));
       scene.barriers.push(barrier(id, perimeter(body)));
     } else {
@@ -182,7 +218,7 @@ export function streetScene(data: District, year: number) {
         model = geometry(binary(data.models[key]));
         shapes.set(key, model);
       }
-      patches.push(surveyPatch(site, model, data.paints));
+      patches.push(surveyPatch({ ...site, floor }, model, data.paints));
       scene.barriers.push(outline(site, model));
     }
   }
@@ -190,7 +226,7 @@ export function streetScene(data: District, year: number) {
   scene.byteLength = Object.values(mesh).reduce((sum, array) => sum + array.byteLength, 0);
   requireData(
     scene.byteLength < 16 * 1024 * 1024 && scene.barriers.every(validBarrier) && scene.draws.every(validDraw),
-    'геометрия на Андропова'
+    'геометрия участка ' + district
   );
   return { scene, mesh };
 }
@@ -214,7 +250,8 @@ export function streetSurface(scene: Scene, roads: Road[]) {
       g.beginPath();
       for (const [u, v] of points) g.lineTo(u, v);
       g.lineWidth = width;
-      g.strokeStyle = width < 2 ? '#c9baa1' : '#b49e83';
+      g.strokeStyle =
+        width < 2 ? '#c9baa1' : scene.street === 'kazanskaya' && scene.year >= 1957 ? '#888784' : '#b49e83';
       g.stroke();
     }
   }

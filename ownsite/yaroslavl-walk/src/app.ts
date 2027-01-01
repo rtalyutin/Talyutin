@@ -61,8 +61,9 @@ function viewport(canvas: HTMLCanvasElement, moving: boolean, slow: boolean, fac
 }
 export function startApp() {
   const startup = launch('yaroslavl-walk');
-  const andropova = new URLSearchParams(location.search).get('district') === 'andropova';
-  if (andropova) streetPage();
+  const district = new URLSearchParams(location.search).get('district');
+  const street = district === 'andropova' || district === 'kazanskaya' ? district : undefined;
+  if (street) streetPage(street);
   let reload = false;
   let phase: Parameters<typeof startup.stage>[0] = 'capabilities';
   const view = find<HTMLCanvasElement>('#view');
@@ -115,7 +116,7 @@ export function startApp() {
     report: tell,
   });
   function enterYear(year: Year) {
-    automatic.hidden = andropova || year !== 1911;
+    automatic.hidden = !!street || year !== 1911;
     tour = undefined;
     quality.enter();
   }
@@ -126,7 +127,7 @@ export function startApp() {
   function save() {
     if (!passage) return;
     const { world } = passage.current;
-    if (andropova) streetBookmark(world.year, world.pose);
+    if (street) streetBookmark(world.year, world.pose, street);
     else if (journal && !journal.save(world)) toggleMessage(find('#storage'), storageWarning);
     unsaved = false;
     previousSave = performance.now();
@@ -181,7 +182,7 @@ export function startApp() {
       cancel: () => passage?.cancel(),
       resume,
     },
-    andropova
+    street
   );
   function showHint(text: string) {
     toggleMessage(hint, text);
@@ -394,22 +395,22 @@ export function startApp() {
       task.signal.throwIfAborted();
       edition = manifest;
       dates.configure(manifest);
-      journal = andropova ? undefined : new Journal(manifest);
+      journal = street ? undefined : new Journal(manifest);
       const state = journal?.read();
       toggleMessage(find('#storage'), state?.kind === 'unavailable' ? storageWarning : '');
       // A shared view ignores the saved position until the visitor starts walking.
       const lyceum = location.hash === lyceumHash;
       const saved = !lyceum && state?.kind === 'candidate' ? state.data : undefined;
-      const group = sessions(device, manifest, andropova);
+      const group = sessions(device, manifest, street);
       progress.value = 7;
       const garden = gardenVisit(manifest, location.hash);
-      const visit = andropova
-        ? streetVisit(manifest, location.hash)
+      const visit = street
+        ? streetVisit(manifest, location.hash, street)
         : (squareVisit(location.hash) ??
           strelkaVisit(location.hash) ??
           houseVisit(manifest, location.hash, view.clientWidth / view.clientHeight) ??
           (garden && peaceApproach(garden)));
-      destination = !andropova && (visit || lyceum) ? location.hash : '';
+      destination = !street && (visit || lyceum) ? location.hash : '';
       const report = (n: number) => {
         if (request === task) progress.value = n;
       };
@@ -427,7 +428,7 @@ export function startApp() {
       paint(next, false);
       // With the square, a blocking error read here would stall input and
       // optional downloads. Validate both modes before publishing the frame.
-      const waitForSquare = !andropova && activeIn(next.world.year);
+      const waitForSquare = !street && activeIn(next.world.year);
       if (waitForSquare) quality.prepare(next);
       else next.draw.finish();
       progress.value = 96;
@@ -491,8 +492,7 @@ export function startApp() {
   }
 
   automatic.addEventListener('click', () => {
-    if (andropova || !passage || passage.current.world.year !== 1911 || dates.dialog.open || modal.open)
-      return;
+    if (street || !passage || passage.current.world.year !== 1911 || dates.dialog.open || modal.open) return;
     try {
       const { world } = atPosition(passage.current.scene, tourPose(0));
       const previousTime = sceneTime;
@@ -591,14 +591,14 @@ export function startApp() {
   // Re-enter through the same validated startup path as a fresh tab.
   window.addEventListener('hashchange', () => {
     if (
-      !andropova &&
+      !street &&
       location.hash !== lyceumHash &&
       !squareVisit(location.hash) &&
       !strelkaVisit(location.hash) &&
       !(edition && (houseVisit(edition, location.hash) || gardenVisit(edition, location.hash)))
     )
       return;
-    if (!andropova && mode === 'walking') save();
+    if (!street && mode === 'walking') save();
     location.reload();
   });
   void prepare();

@@ -1,9 +1,10 @@
-import type { Manifest } from '../contract.ts';
+import type { Manifest, Street } from '../contract.ts';
 import { radians } from '../camera.ts';
 import type { Viewpoint } from '../world.ts';
 import { address, bakery, corner, manorFrom, shopFrom, unitedFrom, isParcel } from './parcel.ts';
 import { accountAt, tileDetail } from './history.ts';
-import { bounds } from './scene.ts';
+import { bounds as bakeryBounds } from './scene.ts';
+import { marketBounds, marketChapter, towardsSquare } from '../market-visits.ts';
 
 const look = (x: number, north: number, heading: number, pitch: number): Viewpoint => ({
   x,
@@ -47,7 +48,9 @@ export function streetStops(year: number) {
     });
   return stops;
 }
-export function streetVisit(manifest: Manifest, hash: string) {
+export function streetVisit(manifest: Manifest, hash: string, district: Street = 'andropova') {
+  const market = district === 'kazanskaya';
+  const bounds = market ? marketBounds : bakeryBounds;
   const q = new URLSearchParams(hash.replace(/^#/, ''));
   const year = manifest.years.findLast((y) => y <= Number(q.get('year'))) ?? 1911;
   const [x, y, heading, pitch] = q.get('look')?.split(',').map(Number) ?? [];
@@ -61,15 +64,17 @@ export function streetVisit(manifest: Manifest, hash: string) {
     Math.abs(pitch) <= 83;
   const view = valid
     ? look(x, y, heading, pitch)
-    : Number(q.get('object')) === corner
-      ? intersection
-      : panorama;
-  return { year, view, name: '', key: 'andropova' };
+    : market
+      ? towardsSquare
+      : Number(q.get('object')) === corner
+        ? intersection
+        : panorama;
+  return { year, view, name: '', key: district };
 }
-export function streetBookmark(year: number, { x, z, yaw, pitch }: Viewpoint) {
+export function streetBookmark(year: number, { x, z, yaw, pitch }: Viewpoint, district: Street) {
   const q = new URLSearchParams(location.hash.slice(1));
   q.set('year', String(year));
-  if (!isParcel(Number(q.get('object')))) q.delete('object');
+  if (district === 'kazanskaya' || !isParcel(Number(q.get('object')))) q.delete('object');
   q.set('look', [x, -z, (yaw / radians) % 360, pitch / radians].map((n) => Number(n.toFixed(5))).join(','));
   history.replaceState(null, '', '#' + q);
 }
@@ -118,21 +123,32 @@ export function streetNotes(root: HTMLElement, year: number, row: number) {
   root.append(links);
 }
 
-export function streetPage() {
-  document.body.dataset.district = 'andropova';
-  document.title = 'Ярославль · ' + address + ' · Прогулка';
-  document.getElementById('view')!.setAttribute('aria-label', 'Прогулка по улице Андропова');
-  document.getElementById('plan')!.setAttribute('aria-label', 'План участка у бывшей булочной Бухарина');
-  document.querySelector('#badge span')!.textContent = 'Андропова';
-  document.querySelector('#location')!.textContent = address;
+export function streetPage(district: Street) {
+  const market = district === 'kazanskaya',
+    name = market ? 'Казанская' : 'Андропова';
+  document.body.dataset.district = district;
+  document.title = 'Ярославль · ' + (market ? 'Казанская улица' : address) + ' · Прогулка';
+  document
+    .getElementById('view')!
+    .setAttribute('aria-label', market ? 'Прогулка по Казанской улице' : 'Прогулка по улице Андропова');
+  document
+    .getElementById('plan')!
+    .setAttribute(
+      'aria-label',
+      market ? 'План улицы у Гостиного двора' : 'План участка у бывшей булочной Бухарина'
+    );
+  document.querySelector('#badge span')!.textContent = name;
+  document.querySelector('#location')!.textContent = market ? name : address;
   // The dated caption arrives with the first frame. Do not show the
   // default Strelka landmark during loading or on a failed launch.
-  document.querySelector('#landmark')!.textContent = 'Угол с Максимова';
-  const link = document.querySelector<HTMLAnchorElement>('#other-district')!;
+  document.querySelector('#landmark')!.textContent = market ? 'Гостиный двор' : 'Угол с Максимова';
+  const link = document.querySelector<HTMLAnchorElement>(market ? '#market-district' : '#other-district')!;
   link.href = '/yaroslavl-walk';
   link.textContent = 'Вернуться на Стрелку';
   for (const item of document.querySelectorAll<HTMLElement>('.era')) {
     item.querySelector('img')?.remove();
-    item.querySelector('small')!.textContent = streetChapter(Number(item.dataset.year)).title;
+    item.querySelector('small')!.textContent = (market ? marketChapter : streetChapter)(
+      Number(item.dataset.year)
+    ).title;
   }
 }

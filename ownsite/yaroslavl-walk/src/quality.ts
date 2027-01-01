@@ -88,7 +88,7 @@ export function qualityControl(button: HTMLButtonElement, actions: QualityAction
         const assets = await loadUltra(
           session.world.year,
           signal,
-          session.scene.andropova ? false : undefined
+          session.scene.street ? false : undefined
         ).finally(() => ready);
         try {
           // Let the browser present the entrance and handle a cancellation

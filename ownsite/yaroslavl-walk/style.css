@@ -1768,15 +1768,16 @@ body[data-touch] #joystick {
   }
 }
 
-[data-district='andropova'] .strelka-only {
+body[data-district] .strelka-only {
   display: none;
 }
-[data-district='andropova'] .era {
+body[data-district] .era {
   grid-template-columns: 1fr auto;
   padding-inline: 16px;
 }
-#other-district {
-  display: inline-flex;
+#other-district,
+#market-district {
+  display: flex;
   min-height: 44px;
   align-items: center;
   font-weight: 600;

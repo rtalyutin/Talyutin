@@ -1,4 +1,6 @@
 'use strict';
+import { marketGLSL, paved as marketPaved } from '../yaroslavl-walk/src/market-material.ts';
+import { marketSet, placeMarket, archiveView } from './kazanskaya.js';
 import { placeSpassky, replacedBuildings, siteAt, squareTitle } from './spassky.js';
 import { placeHouse, houseGround, houseNote, sectionView } from './house156.js';
 import { houseKey, houseRow as strelkaHouse, overviewFor as houseCamera, standing } from '../yaroslavl-walk/src/house156/site.ts';
@@ -1010,7 +1012,7 @@ void main(){
     const steps = localSteps(id);
     if (!steps) return;
     const phase = localPhase(id, years[mapIndex(place(id), index)]);
-    if (isParcel(id)) return phase;
+    if (isParcel(id) || marketSet.has(id)) return phase;
     return phase?.row === id ? phase : steps.find(p => p.row === id);
   }
   function studyFor(id, index) {
@@ -1134,6 +1136,14 @@ void main(){
       reading.replaceChildren(walk);
       reading.hidden=false;
     }
+    if (marketSet.has(id) && phase) {
+      element('dimensions').textContent = '';
+      const reading = element('strelka-reading');
+      reading.hidden = false;
+      const walk = make('a', 'По торговым рядам · ' + years[index] + ' год', 'summer-return');
+      walk.href = '/yaroslavl-walk?district=kazanskaya#year=' + years[index];
+      reading.append(walk);
+    }
     if (id === strelkaHouse) houseNote(element('strelka-reading'), years[index]);
     const dated = datedBelfry(years[index]);
     if ((summer || dated) && !missing?.has(model) && (study === summerPortrait || (summer && replacements.has(model)) || (dated && ['chambers','house-w1185575013'].includes(model)))) {
@@ -1207,7 +1217,7 @@ void main(){
     const related = variants(id);
     const site = walls.sites.get(id);
     const steps = site?.early ? [site.early, site] : localSteps(id);
-    phases.hidden = (steps ?? related).length < 2 && id !== archRow;
+    phases.hidden = (marketSet.has(id) && !phase) || (steps ?? related).length < 2 && id !== archRow;
     if (isParcel(id) || id === archRow || id === strelkaHouse) {
       phases.hidden = false;
       const dates = id === strelkaHouse ? [1224, 1225, 1230, 1235, 1238, 1240, 2026]
@@ -1938,6 +1948,7 @@ void main(){
       [cols, rows] = meta.grid;
     view.x = clamp(view.x, left + 6, left + (cols - 1) * meta.cell - 6);
     view.y = clamp(view.y, bottom + 6, bottom + (rows - 1) * meta.cell - 6);
+    if (view.mode !== 'fly') delete view.lens;
     view.heading = (((view.heading % 360) + 540) % 360) - 180;
     view.tilt = clamp(view.tilt, view.mode === 'map' ? 12 : -77, onFoot(view) ? 74 : 90);
     // In flight, the third camera coordinate is height above the surface.
@@ -1976,7 +1987,9 @@ void main(){
     const z = orbit
       ? Math.max(floor + Math.min(11, range * 0.09) + range * sin, surface2.level(x, y) + 2)
       : floor + (onFoot(view) ? 1.72 : view.distance);
-    const vertical = (orbit ? 0.41 : 0.57) * Math.max(1, Math.min(1.7, 0.87 / aspect));
+    // An opt-in telephoto view. Preserve horizontal framing on wide
+    // screens and retain both landmarks in portrait comparisons.
+    const vertical = view.lens && view.mode === 'fly' ? .151 / aspect : (orbit ? 0.41 : 0.57) * Math.max(1, Math.min(1.7, 0.87 / aspect));
     return {
       eye: [x, y, z],
       right,
@@ -2187,7 +2200,7 @@ void main(){
       requireData(item2);
       // Welding changes the vertices, but preserves this index interval in both
       // the survey shell and the streamed tile. No duplicate tile or new public id.
-      if (id === bakery || wartimeRow(id) || (id === sobinovaRow && model === sobinovaKey) || (id === plazaRow && model === plazaKey) || replacements.has(model)) {
+      if (id === bakery || marketSet.has(id) || wartimeRow(id) || (id === sobinovaRow && model === sobinovaKey) || (id === plazaRow && model === plazaKey) || replacements.has(model)) {
         (data.facades ??= []).push({ id, start: p / 5, end: p / 5 + item2.length / 4 });
       }
       for (let j = 0; j < item2.length; j += 4) {
@@ -2371,6 +2384,7 @@ void main(){
       const quarter = quarterForms(years[index], positions, uprava);
       placeVolkov(quarter, years[index], positions, surface2.level);
       placeParcel(quarter, years[index], positions);
+      placeMarket(quarter, years[index], positions);
       placeHouse(quarter, years[index], positions, surface2.level);
       const square = squarePlan(years[index], positions);
       const court = gardenLayout(years[index]);
@@ -2953,6 +2967,26 @@ void main(){
       element('street-heading').textContent = 'Улицы на уровне глаз · ' + year;
       const streetStops = element('street-stops');
       streetStops.replaceChildren();
+      if (year >= 1836 && year < 1957) {
+        places.hidden = false;
+        element('street-heading').textContent = 'Улицы и панорамы · ' + year;
+        const name = year < 1924 ? 'Казанская' : 'Первомайская';
+        for (const [label, view] of [
+          ['Вид от башни', archiveView],
+          ['Вдоль лавок', {x:-211, y:-28, distance:60, heading:130, tilt:-6, mode:'walk'}]
+        ]) {
+          const btn = make('button', name + ' · ' + label);
+          btn.prepend(icon(view.lens ? 'place' : 'walk'));
+          btn.append(icon('right'));
+          btn.onclick = () => {
+            stop();
+            dialog('city-spots').close();
+            go({ ...view }, !view.lens);
+            canvas.focus({preventScroll:true});
+          };
+          streetStops.append(btn);
+        }
+      }
       for (const [key, name, x, y, heading, tilt] of visits) {
         const btn = make('button', name);
         btn.dataset.street = key;
@@ -3870,11 +3904,11 @@ void main(){
         let offset = 0;
         // The shell and the streamed tile can contain both facades. Preserve
         // all intervening indices, including for comparison and picking.
-        if ((year >= 2020 || epoch2.summer || datedBelfry(year) || epoch2.wartime.size || epoch2.quarter.has(bakery)) && batch.facades) {
+        if ((year >= 2020 || epoch2.summer || datedBelfry(year) || epoch2.wartime.size || epoch2.quarter.has(bakery) || epoch2.quarter.has(18933)) && batch.facades) {
           for (const { id, start, end } of batch.facades) {
             // The dated pair was drawn above. Skip the same interval on
             // both the coarse shell and the streamed, welded survey tile.
-            if (id === bakery && epoch2.quarter.has(id)) {
+            if ((id === bakery || marketSet.has(id)) && epoch2.quarter.has(id)) {
               if (start > offset) objects.push({ batch, start: offset, length: start - offset });
               offset = end;
               continue;
@@ -3939,7 +3973,7 @@ void main(){
         const important = Object.hasOwn(edition.sites, key);
         const dwelling = key === 'merchant' || key === 'gable' || key === 'sloboda';
         for (const row of rows) {
-          if (row === corner && epoch2.quarter.has(row)) continue;
+          if (epoch2.quarter.has(row) && (row === corner || marketSet.has(row))) continue;
           const p = row * 16;
           const radius = (local ?? form2).radius * Math.max(positions[p + 4], positions[p + 5], positions[p + 6]);
           const d = distance(row, radius);
@@ -4161,7 +4195,8 @@ void main(){
 `;
   var landFragment = `${header + lens + air + lighting + winterLighting}
 #ifdef HISTORICAL_FINISH
-${materialGLSL + lightGLSL + streetGLSL + groundGLSL}
+${materialGLSL + lightGLSL + streetGLSL + groundGLSL + marketGLSL(true)}
+uniform bool kazanskaya;
 uniform vec3 pavingRGB;
 uniform bool sobornaya;
 in vec4 bankNormal;
@@ -4254,6 +4289,12 @@ void main(){
       streetFinish(section,world,road,fine,paint,n,rough);
       c=max(0.,dot(n,sun));
       if(!nocturne)paint+=sheen(n,viewDir,rough)*shadow*fine*road;
+    }
+    if(kazanskaya && world.x> -250. && world.x<65. && world.y> -340. && world.y<20.){
+      vec2 p=world.xy;
+      vec3 mid=vec3(noiseAt(p*.62),noiseAt(p*.33),noiseAt(p*.46+7.))-.5;
+      marketPaving(p,dist,mid,vec3(noiseAt(p*3.4)-.5),paint,n);
+      c=max(0.,dot(n,sun));
     }
     if(nocturne){
       vec3 ground=afterDark(world,n,paint,shadow,0);
@@ -4907,6 +4948,7 @@ void main(){
         layer.street.prepare(frame, display2.night);
         this.finishes.bind(land2, moving2);
         layer.street.bind(land2, true);
+        gl.uniform1i(land2.at('kazanskaya'), Number(marketPaved(years[epoch2.index])));
         gl.uniform3fv(
           land2.at('pavingRGB'),
           this.world.plan.surfaces.paving.map((v) => v / 255)
@@ -5453,6 +5495,8 @@ void main(){
   function save(state) {
     state.set('mode', '3d');
     state.set('camera', encodeView(screen.view));
+    if (screen.view.lens) state.set('lens', 'kazanskaya');
+    else state.delete('lens');
     const {view}=screen;
     if (onFoot(view) && streets?.tier(view.x,view.y)==='deck') state.set('level',view.tier==='ground'?'lower':'upper');
     else state.delete('level');
@@ -5808,6 +5852,7 @@ void main(){
       selected: 0,
       view: readView(state.get('camera'), meta, homeView(canvas.clientWidth, canvas.clientHeight)),
     };
+    if (screen.view.mode === 'fly' && state.get('lens') === 'kazanskaya') screen.view.lens = true;
     if(onFoot(screen.view)&&state.get('level')==='lower')screen.view.tier='ground';
     const winter = state.get('winter');
     if (years[chosen[active]] === season && !state.has('camera') && Object.hasOwn(edition.december, winter))

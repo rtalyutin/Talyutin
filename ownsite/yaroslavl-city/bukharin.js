@@ -59,8 +59,8 @@ export function registerParcel({ objects, gaps, redirects }, { calendar }) {
 
 // Survey batches have an extra fifth lane for selection and depth tests.
 // Copy packed colour as bytes to keep the pigment and material together.
-function model(row, body, far, streetside = true) {
-  const mesh = facade({ data: architecture(body, far, streetside) });
+export function surveyBatch(row, geometry) {
+  const mesh = facade(geometry);
   const data = new Float32Array((mesh.data.length / 4) * 5);
   const target = new Uint32Array(data.buffer),
     source = new Uint32Array(mesh.data.buffer);
@@ -72,6 +72,9 @@ function model(row, body, far, streetside = true) {
     data[k + 4] = row;
   }
   return { data, top: mesh.top, radius: mesh.radius + 0.5 };
+}
+function model(row, body, far, streetside = true) {
+  return surveyBatch(row, { data: architecture(body, far, streetside) });
 }
 const models = new Map(),
   plots = new Map();

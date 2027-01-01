@@ -1,6 +1,7 @@
 import { calendar } from './calendar.ts';
-import { featured, type Manifest, type Year, years } from './contract.ts';
+import { featured, type Manifest, type Street, type Year, years } from './contract.ts';
 import { streetChapter, streetNotes } from './bukharin/visits.ts';
+import { marketChapter, marketNotes, streetName } from './market-visits.ts';
 import { chapterFor } from './history.ts';
 import { bakery, corner } from './bukharin/parcel.ts';
 
@@ -32,7 +33,8 @@ interface Actions {
   resume: () => void;
 }
 
-export function picker(actions: Actions, andropova = false) {
+export function picker(actions: Actions, street?: Street) {
+  const market = street === 'kazanskaya';
   const dialog = find<HTMLDialogElement>('#eras');
   const stop = find<HTMLButtonElement>('#stop');
   const label = find('#awaiting');
@@ -41,10 +43,12 @@ export function picker(actions: Actions, andropova = false) {
   const buttons = years.map((year) => find<HTMLButtonElement>(`.era[data-year="${year}"]`));
   let current: Year = years[0];
   const row =
-    andropova && Number(new URLSearchParams(location.hash.slice(1)).get('object')) === corner
+    street === 'andropova' && Number(new URLSearchParams(location.hash.slice(1)).get('object')) === corner
       ? corner
       : bakery;
-  const dates = calendar(dialog, select, andropova ? (year) => streetChapter(year, row).title : undefined);
+  const chapterAt = (year: number) =>
+    market ? marketChapter(year) : street ? streetChapter(year, row) : chapterFor(release, year);
+  const dates = calendar(dialog, select, street ? (year) => chapterAt(year).title : undefined);
   let release: Manifest;
   function configure(manifest: Manifest) {
     release = manifest;
@@ -54,11 +58,17 @@ export function picker(actions: Actions, andropova = false) {
   function update(year: Year) {
     current = year;
     dates.update(year);
-    const chapter = andropova ? streetChapter(year, row) : chapterFor(release, year);
-    if (andropova) streetNotes(find('#street-notes'), year, row);
+    const chapter = chapterAt(year);
+    const name = market ? streetName(year) : street ? 'Андропова' : 'Стрелка';
+    if (market) {
+      marketNotes(find('#street-notes'), year);
+      find('#location').textContent = name;
+      find('#badge span').textContent = name;
+      document.title = 'Ярославль · ' + name + ' · Прогулка';
+    } else if (street) streetNotes(find('#street-notes'), year, row);
     find('.date span').textContent = `${year} год`;
     find('.year').textContent = String(year);
-    badge.setAttribute('aria-label', `${andropova ? 'Андропова' : 'Стрелка'}, ${year} год. Сменить год`);
+    badge.setAttribute('aria-label', `${name}, ${year} год. Сменить год`);
     find('#landmark').textContent = chapter.landmark;
     find('#chapter').textContent = chapter.story;
     find('#directions').textContent = chapter.route;
@@ -74,7 +84,7 @@ export function picker(actions: Actions, andropova = false) {
       button.toggleAttribute('data-pending', years[index] === target);
     label.textContent = target
       ? `Загружается ${target} год${percent ? ` · ${percent}%` : '…'}`
-      : andropova
+      : street
         ? 'Сравните виды улицы с одной точки.'
         : 'Выберите год, чтобы увидеть, как изменилась Стрелка.';
   }
