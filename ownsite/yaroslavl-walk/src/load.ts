@@ -4,6 +4,8 @@ import type { UltraFile } from './ultra.ts';
 import { squareFor, type Square } from './square.ts';
 import { district, summerMaps, type District } from './strelka/district.ts';
 import { activeIn } from './strelka/plan.ts';
+import { prepareCape } from './cape.ts';
+import { attach } from './mesh-patch.ts';
 import { alignWalk } from './summer.ts';
 import { LaunchError, checkResponse, asFailure, capabilities } from './launch.ts';
 import { bounded, checked, expand, json, localDigestAvailable } from './binary.ts';
@@ -30,7 +32,7 @@ import {
   type Year,
 } from './contract.ts';
 import { irradiance, meadow, surface } from './landscape.ts';
-import { assemble, layout, type Tile, tile } from './layers.ts';
+import { assemble, datedLayout, type Tile, tile } from './layers.ts';
 
 declare const __ANDROPOVA__: string;
 declare const __MANIFEST_SHA__: string;
@@ -170,7 +172,7 @@ export async function loadEpoch(
   const signal = AbortSignal.any([parent, local.signal]);
   signal.throwIfAborted();
   requireData(isYear(year, manifest), 'нет даты в календаре');
-  const entry = manifest.calendar[year];
+  const sourceEntry = manifest.calendar[year];
   const images: Partial<Images> = {};
   const owned = new Set<ImageBitmap>();
   async function get(key: PublicFile | LayerFile) {
@@ -248,10 +250,10 @@ export async function loadEpoch(
       const scene = readScene(json(await get(edition.scene)), year);
       requireData(
         scene.bounds.every((coord, i) => coord === manifest.zone.bounds[i]) &&
-          (!manifest.sites || scene.selection === entry.selection),
+          (!manifest.sites || scene.selection === sourceEntry.selection),
         'контур и состав квартала'
       );
-      scene.place = entry;
+      scene.place = sourceEntry;
       signal.throwIfAborted();
       progress(14);
       let mesh: WorldData['mesh'] | undefined;
@@ -301,11 +303,10 @@ export async function loadEpoch(
         square,
       };
     }
-    const plan = await layout(
-      json(await unpack(await get(entry.plan), 4 * 1024 * 1024, entry.plan)),
+    const { plan, entry } = await datedLayout(
+      json(await unpack(await get(sourceEntry.plan), 4 * 1024 * 1024, sourceEntry.plan)),
       year,
-      entry,
-      manifest.zone.bounds
+      manifest
     );
     signal.throwIfAborted();
     progress(14);
@@ -329,7 +330,8 @@ export async function loadEpoch(
       });
     await process(jobs, (job) => job());
     requireData(1 + jobs.length === common.length + resources(entry).length, 'опись слоёв');
-    const cover = surface(plan, paint, entry.blend);
+    const capeWork = prepareCape(year, plan);
+    const cover = surface(plan, paint, entry.blend, capeWork?.cape);
     for (const pic of paint) {
       pic.close();
       owned.delete(pic);
@@ -340,6 +342,7 @@ export async function loadEpoch(
       return layer;
     });
     const result = assemble(year, entry, plan, ordered, meadow(plan, cover.data));
+    if (capeWork) attach(result.scene, result.mesh, capeWork.patches, new Map());
     const top = await image(cover);
     const light = await image(irradiance(plan));
     signal.throwIfAborted();

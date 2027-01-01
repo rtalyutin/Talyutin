@@ -111,6 +111,14 @@ test('reject incomplete, unsorted or duplicate entries and links outside the pub
     (r) => (r.releases[0].links = [{ label: 'Место', href: '/yaroslavl#compare=1911,2500&view=side' }]),
     (r) =>
       (r.releases[0].links = [
+        { label: 'Стрелка', href: '/yaroslavl#compare=1911,1944&view=side&camera=9000,-329,225,-32,45,0' },
+      ]),
+    (r) =>
+      (r.releases[0].links = [
+        { label: 'Стрелка', href: '/yaroslavl#compare=1911,1944&view=side&camera=753,-329,225,-32,11,0' },
+      ]),
+    (r) =>
+      (r.releases[0].links = [
         { label: 'Дом', href: '/yaroslavl-walk?district=andropova#year=1911&object=16408' },
       ]),
     (r) =>

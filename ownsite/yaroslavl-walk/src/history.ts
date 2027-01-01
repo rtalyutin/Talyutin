@@ -1,3 +1,4 @@
+import { capePhase, capeReading, parkNote } from './strelka/cape.ts';
 import { featured, type Highlight, type Manifest, type Place, type Year } from './contract.ts';
 import type { Limit } from './ground.ts';
 import type { World } from './world.ts';
@@ -43,6 +44,38 @@ export function chapterFor(manifest: Manifest, year: Year) {
   if (featured(year)) return chapters[year];
   const place = manifest.calendar[year];
   const landmark = caption(place);
+  const phase = capePhase(year);
+  if (phase && phase !== 'college') {
+    const [title, story] = {
+      fire: [
+        'После июльского пожара',
+        'Лицей выгорел. За портиком видны пустые проёмы. Пострадали также колокольня и западная стена Успенского собора.',
+      ],
+      works: [
+        'Разборка лицея',
+        'У высокой стены появились подпорки. Один и тот же снимок разборки датируют 1919 и 1929 годами. Начало работ в модели условно.',
+      ],
+      remains: [
+        'У остатков лицея',
+        'На фотографии Ивана Лазарева, датированной 1925 годом, рабочие ещё разбирают кладку. На плане двора рядом с собором видны колокольня и деревянные службы.',
+      ],
+      cleared: [
+        'После расчистки',
+        'Лицей и колокольня уже не показаны. Завершение разборки лицея относят к 1924 или 1929 году. Точная дата и ход расчистки неизвестны.',
+      ],
+      field: [
+        'На месте собора',
+        capeReading(year, 'green-lawn')?.note ??
+          'После сноса собора в 1937 году площадь открылась к рекам. До благоустройства здесь условно показаны грунтовые тропы.',
+      ],
+      park: ['Сквер к ноябрю 1944 года', parkNote],
+    }[phase];
+    const route =
+      year < 1929
+        ? 'Обойдите лицей с юга. От набережной пройдите к колокольне и загляните во двор дома звонарей.'
+        : 'Пройдите от бывшей Соборной площади к ограде над Волгой. В разрыве ограды начинается спуск к воде.';
+    return { title, landmark, story, route };
+  }
   const title = place.landmark?.name ?? landmark;
   const sentence = (name: string) =>
     name.startsWith('Успенский') ? name : name.replace(/^./u, (c) => c.toLocaleLowerCase('ru'));
