@@ -68,8 +68,9 @@ export function treeStand(world, year, gardens, p, surface, place, sites) {
         omitted.add(id);
         continue;
       }
-      const hash = sample(id),
-        tone = sample(id + 8712) - 0.5;
+      const seed = world.seedOf?.(id) ?? id,
+        hash = sample(seed),
+        tone = sample(seed + 8712) - 0.5;
       const radius = width * p[i + 4],
         h = form.top * p[i + 6];
       const yaw = p[i + 3] + (hash - 0.5) * 0.93;
@@ -90,7 +91,7 @@ export function treeStand(world, year, gardens, p, surface, place, sites) {
         blue * Math.sqrt(p[i + 10]) * (1 - 0.24 * tone),
         tone,
       ];
-      insert(x, y, z, h, radius, batch, data, id);
+      insert(x, y, z, h, radius, batch, data, seed);
     }
   }
   // Newly planted limes and hedges use the existing instanced tree LODs.

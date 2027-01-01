@@ -1,3 +1,4 @@
+import { approach, houseRow, houseName, standing } from './house156/site.ts';
 import { type Pose, radians } from './camera.ts';
 import { featured, isYear, type Manifest, type Scene, type Year } from './contract.ts';
 import { streetStops, streetNames } from './bukharin/visits.ts';
@@ -53,6 +54,18 @@ export function stopsFor(manifest: Manifest, year: Year): Stop[] {
 function look(x: number, north: number, heading: number, tilt: number): Viewpoint {
   return { x, z: -north, yaw: heading * radians, pitch: -tilt * radians };
 }
+export function houseStop(aspect = 1) {
+  return { key: String(houseRow), name: houseName, view: look(...approach(aspect)) };
+}
+
+export function houseVisit(manifest: Manifest, hash: string, aspect = 1) {
+  const query = new URLSearchParams(hash.replace(/^#/, ''));
+  const date = query.get('year');
+  if (query.size !== 2 || query.get('object') !== String(houseRow) || !date || !/^\d{4}$/.test(date)) return;
+  const year = Number(date);
+  if (isYear(year, manifest) && standing(year)) return { year, ...houseStop(aspect) };
+}
+
 export function strelkaVisit(hash: string) {
   const query = new URLSearchParams(hash.replace(/^#/, ''));
   if ([...query.keys()].some((k) => !['strelka', 'year', 'look'].includes(k))) return;
@@ -68,9 +81,10 @@ export function strelkaVisit(hash: string) {
 
 // Match the three pre-existing sites by key. Unidentified land and water get
 // viewpoints, never an invented historical building or a selectable parcel.
-export function mapStops(manifest: Manifest, scene: Scene): Stop[] {
+export function mapStops(manifest: Manifest, scene: Scene, aspect = 1): Stop[] {
   if (scene.andropova) return streetStops(scene.year);
   const stops = stopsFor(manifest, scene.year);
+  if (standing(scene.year)) stops.unshift(houseStop(aspect));
   if (!scene.heights.district || !activeIn(scene.year)) return stops;
   const points = sights
     .filter(({ model }) => !model || !scene.issues?.missing.has(model))

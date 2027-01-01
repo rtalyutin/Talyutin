@@ -1,5 +1,3 @@
-import { palette, type Cape } from './strelka/cape.ts';
-import type { Point } from './strelka/plan.ts';
 import { requireData } from './contract.ts';
 import { groundLevel } from './ground.ts';
 import { type Layout, lightRect } from './layers.ts';
@@ -14,40 +12,28 @@ function canvas(width: number, height: number) {
 }
 
 /** Blend only the two source rasters named by the atlas, in its original colour space. */
-export function surface(site: Layout, maps: ImageBitmap[], weight: number, cape?: Cape) {
+export function surface(
+  site: Layout,
+  maps: ImageBitmap[],
+  weight: number,
+  overlay?: (ctx: CanvasRenderingContext2D, cover: Layout['cover']) => void
+) {
   const [, , , w, h] = site.cover;
   const ctx = canvas(w, h);
   for (const image of maps) requireData(image.width === w && image.height === h, 'размер покрытия');
   ctx.drawImage(maps[0], 0, 0);
+  if (maps.length === 1) {
+    overlay?.(ctx, site.cover);
+    return ctx.getImageData(0, 0, w, h);
+  }
   const surface = ctx.getImageData(0, 0, w, h);
   const bytes = surface.data;
-  if (maps.length === 2) {
-    ctx.drawImage(maps[1], 0, 0);
-    const after = ctx.getImageData(0, 0, w, h).data;
-    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.round(bytes[i] + (after[i] - bytes[i]) * weight);
-  }
-  if (cape) {
-    // Stamp the upper terrace in the same coordinates used by the grass
-    // scatter and the shader. The old riverbed and lower spit stay intact.
+  ctx.drawImage(maps[1], 0, 0);
+  const after = ctx.getImageData(0, 0, w, h).data;
+  for (let i = 0; i < bytes.length; i++) bytes[i] = Math.round(bytes[i] + (after[i] - bytes[i]) * weight);
+  if (overlay) {
     ctx.putImageData(surface, 0, 0);
-    const [west, north, pitch] = site.cover;
-    ctx.setTransform(1 / pitch, 0, 0, -1 / pitch, 0.5 - west / pitch, 0.5 - north / pitch);
-    ctx.lineJoin = ctx.lineCap = 'round';
-    function trace(points: Point[]) {
-      ctx.beginPath();
-      for (const [x, y] of points) ctx.lineTo(x, y);
-    }
-    for (const [material, points] of cape.plots) {
-      trace(points);
-      ctx.fillStyle = 'rgb(' + palette[material].join(',') + ')';
-      ctx.fill();
-    }
-    for (const [material, width, points] of cape.ways) {
-      trace(points);
-      ctx.lineWidth = width;
-      ctx.strokeStyle = 'rgb(' + palette[material].join(',') + ')';
-      ctx.stroke();
-    }
+    overlay(ctx, site.cover);
     return ctx.getImageData(0, 0, w, h);
   }
   return surface;

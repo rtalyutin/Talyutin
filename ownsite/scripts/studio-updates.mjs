@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { houseKey, houseRow, standing } from '../yaroslavl-walk/src/house156/site.ts';
 import { bakery, house } from '../yaroslavl-walk/src/bukharin/parcel.ts';
 import { reconstructionKey } from '../yaroslavl-city/reconstruction.js';
 
@@ -79,7 +80,12 @@ function link({ label, href, image, objectId }, { edition, walk, profiles }) {
     const [, walking, type, key, date] = match;
     const year = Number(date);
     assert.ok(validYear(year), href);
-    if (walking) {
+    if (type === 'object' && key === String(houseRow)) {
+      const row = profiles.objects[houseRow];
+      assert.ok(standing(year) && row?.[0] === houseKey && row[1] <= year && year < row[2], href);
+      if (walking) assert.ok(walk.years.includes(year), href);
+      else assert.equal(objectId, houseKey);
+    } else if (walking) {
       const stop = walk.gardens[key];
       assert.ok(type === 'garden' && stop && stop.start <= year && year < stop.end, href);
     } else if (type === 'winter') {

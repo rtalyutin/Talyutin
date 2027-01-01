@@ -3,7 +3,8 @@ import { groundLevel } from './ground.ts';
 import { requireData } from './contract.ts';
 import { structurePatch } from './mesh-patch.ts';
 import { capeHouses, capeScenery } from './strelka/cape-scenery.ts';
-import { capePhase, capePlan } from './strelka/cape.ts';
+import type { Point } from './strelka/plan.ts';
+import { capePhase, capePlan, type Cape, palette } from './strelka/cape.ts';
 import { distance } from './strelka/field.ts';
 import { support } from './strelka/alignment.ts';
 
@@ -81,5 +82,29 @@ export function prepareCape(year: number, plan: Layout) {
     });
     if (tree) plan.barriers.push({ id: 101000 + i, circle: [x, -y, 0.074] });
   }
-  return { cape, patches };
+  return { cape, patches, overlay: cape && paintCape(cape) };
+}
+
+function paintCape(cape: Cape) {
+  return (ctx: CanvasRenderingContext2D, [west, north, pitch]: Layout['cover']) => {
+    // Stamp the upper terrace in the same coordinates used by the grass
+    // scatter and the shader. The old riverbed and lower spit stay intact.
+    ctx.setTransform(1 / pitch, 0, 0, -1 / pitch, 0.5 - west / pitch, 0.5 - north / pitch);
+    ctx.lineJoin = ctx.lineCap = 'round';
+    function trace(points: Point[]) {
+      ctx.beginPath();
+      for (const [x, y] of points) ctx.lineTo(x, y);
+    }
+    for (const [material, points] of cape.plots) {
+      trace(points);
+      ctx.fillStyle = 'rgb(' + palette[material].join(',') + ')';
+      ctx.fill();
+    }
+    for (const [material, width, points] of cape.ways) {
+      trace(points);
+      ctx.lineWidth = width;
+      ctx.strokeStyle = 'rgb(' + palette[material].join(',') + ')';
+      ctx.stroke();
+    }
+  };
 }

@@ -1,5 +1,7 @@
 'use strict';
-import { cityHistory, placeSpassky, replacedBuildings, siteAt, squareTitle } from './spassky.js';
+import { placeSpassky, replacedBuildings, siteAt, squareTitle } from './spassky.js';
+import { placeHouse, houseGround, houseNote, sectionView } from './house156.js';
+import { houseKey, houseRow as strelkaHouse, overviewFor as houseCamera, standing } from '../yaroslavl-walk/src/house156/site.ts';
 import { spasskyPlan } from './spassky-plan.js';
 import { phaseAt, constructions, wallSources, wallsReading } from './wall-history.js';
 import { alignBank, placeWalls, wallLibrary } from './wall-layout.js';
@@ -20,7 +22,7 @@ import { activeIn } from '../yaroslavl-walk/src/strelka/plan.ts';
 import { readSight } from '../yaroslavl-walk/src/strelka/visits.ts';
 import { capeReading } from '../yaroslavl-walk/src/strelka/cape.ts';
 import { belfryHeight } from '../yaroslavl-walk/src/strelka/alignment.ts';
-import { belfryKey, datedBelfry, placeBelfry, registerBelfry } from '../yaroslavl-walk/src/strelka/belfry.ts';
+import { belfryKey, datedBelfry, placeBelfry } from '../yaroslavl-walk/src/strelka/belfry.ts';
 import { listSights, openReading, portrait as formPortrait, publicView, sightNote } from './strelka-places.js';
 import { gradeFor, valleySurface, valleyLevel, landUse, setOut, sceneryFor } from './neighbourhood.js';
 import { parcelNote, precinctStops } from './precinct-places.js';
@@ -52,14 +54,14 @@ import { vlasLayout } from './vlas-garden.js';
 import { houseRow, wingRow, yard, placeUprava, upravaTitle } from './uprava.js';
 import { bakery, corner, isParcel, house as bakeryHouse } from '../yaroslavl-walk/src/bukharin/parcel.ts';
 import { parcelDates } from '../yaroslavl-walk/src/bukharin/history.ts';
-import { registerParcel, otherBody, placeParcel, parcelNote as readParcel, parcelRows } from './bukharin.js';
-import { registerQuarter, quarterForms } from './uprava-quarter.js';
-import { localRows, localSteps, localPhase, localSearch, neighbours, replacedHouses } from './city-quarters.js';
+import { otherBody, placeParcel, parcelNote as readParcel, parcelRows } from './bukharin.js';
+import { quarterForms } from './uprava-quarter.js';
+import { registerCity, localRows, localSteps, localPhase, localSearch, neighbours, replacedHouses } from './city-quarters.js';
 import { gardenHistory, placeVolkov, volkovRows, volkovTitle, hotelRow, parishRow } from './volkov-history.js';
 import { squarePlan, squareMesh } from './volkov-square.js';
 import { gardenLayout, gardenMesh } from './uprava-garden.js';
 import {
-  archRow, registerWartime, wartimeRow, wartimeIds, wartimeFacts, wartimePeriod, wartimeModel, wartimePlots,
+  archRow, wartimeRow, wartimeIds, wartimeFacts, wartimePeriod, wartimeModel, wartimePlots,
 } from './wartime.js';
 import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.js';
 
@@ -282,11 +284,7 @@ import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.j
             if (!p.objects[Number(old)] || !p.objects[id] || p.redirects[id])
               throw new Error('Inconsistent replacement');
           }
-          registerQuarter(p);
-          registerParcel(p, edition);
-          registerWartime(p, edition);
-          registerBelfry(p.objects[edition.sites[belfryKey].row], years);
-          walls = cityHistory(p, edition);
+          walls = registerCity(p, edition);
           indexData = walls.index;
           return indexData;
         })
@@ -658,7 +656,9 @@ void main(){
       button('closer').onclick = () => this.scale(1.17);
       button('farther').onclick = () => this.scale(1 / 1.17);
       button('initial').onclick = () => this.reset();
+      button('section').onclick = () => void this.set(houseKey, sectionView, strelkaHouse);
       button('rotate').onclick = () => {
+        if (this.study === sectionView) return void this.set(houseKey, localSteps(strelkaHouse)[0].portrait, strelkaHouse);
         if (!this.mesh && this.failed) {
           this.contextView = false;
           void this.set(this.key, this.study, this.row);
@@ -758,7 +758,7 @@ void main(){
     reset() {
       this.view = {
         yaw: ((this.mesh?.angle ?? 0) * Math.PI) / 180,
-        pitch: 0.37,
+        pitch: this.mesh?.pitch ?? 0.37,
         zoom: 1,
       };
       this.requestDraw();
@@ -796,7 +796,13 @@ void main(){
       this.preview.hidden = !still;
       const mapOpen = contextView && edition.places.entries.includes(this.key);
       this.container.classList.toggle('places', mapOpen);
-      element('place-note').hidden = !mapOpen;
+      const cut = this.study === sectionView;
+      this.container.classList.toggle('cutaway', cut);
+      const note = element('place-note');
+      note.hidden = !mapOpen && !cut;
+      note.textContent = this.row === strelkaHouse
+        ? 'Условный разрез. В центре — сруб погреба 6 × 6 м, вокруг него слой глины. Глубина погреба и толщина слоя в модели условны.'
+        : edition.places.caption;
       if (mapOpen) {
         this.preview.src = asset('landmarks.webp');
         this.preview.alt = edition.places.alt;
@@ -816,7 +822,8 @@ void main(){
       }
       pressed(button('district'), contextView && !mapOpen);
       pressed(button('places'), mapOpen);
-      pressed(button('rotate'), !contextView);
+      pressed(button('rotate'), !contextView && !cut);
+      pressed(button('section'), cut);
     }
     failed = false;
     async set(key, study, row) {
@@ -830,7 +837,8 @@ void main(){
       this.failed = false;
       button('district').hidden = !hasDistrict;
       button('places').hidden = !hasPlaces;
-      this.chooser.hidden = !hasDistrict && !hasPlaces;
+      button('section').hidden = row !== strelkaHouse;
+      this.chooser.hidden = !hasDistrict && !hasPlaces && row !== strelkaHouse;
       this.preview.onerror = () => {
         if (revision2 === this.revision && !this.preview.hidden)
           this.spin.textContent = 'Не удалось загрузить вид';
@@ -1027,7 +1035,7 @@ void main(){
   }
   function storyLinks(id, index, model, phase) {
     links(edition.related[model] ?? []);
-    if (phase || id === parishRow) {
+    if ((phase && id !== strelkaHouse) || id === parishRow) {
       element('related').hidden = false;
       const related = walls.sites.has(id) ? walls.sites.keys() : id === parishRow ? [hotelRow] : neighbours(id);
       for (const other of related) {
@@ -1107,6 +1115,7 @@ void main(){
     const sight = !missing?.has(model) && publicView(model, years[index]);
     sightNote(element('strelka-reading'), sight, onFoot(screen.view) ? screen.view : undefined);
     readParcel(element('strelka-reading'), id, years[index]);
+    if (id === strelkaHouse) houseNote(element('strelka-reading'), years[index]);
     const dated = datedBelfry(years[index]);
     if ((summer || dated) && !missing?.has(model) && (study === summerPortrait || (summer && replacements.has(model)) || (dated && ['chambers','house-w1185575013'].includes(model)))) {
       // The catalogue dimensions and floor counts describe a different phase.
@@ -1180,9 +1189,11 @@ void main(){
     const site = walls.sites.get(id);
     const steps = site?.early ? [site.early, site] : localSteps(id);
     phases.hidden = (steps ?? related).length < 2 && id !== archRow;
-    if (isParcel(id) || id === archRow) {
+    if (isParcel(id) || id === archRow || id === strelkaHouse) {
       phases.hidden = false;
-      for (const year of isParcel(id) ? parcelDates : [1941, 1944, 1950, 2026]) {
+      const dates = id === strelkaHouse ? [1224, 1225, 1230, 1235, 1238, 1240, 2026]
+        : isParcel(id) ? parcelDates : [1941, 1944, 1950, 2026];
+      for (const year of dates) {
         const btn = make('button', String(year));
         setLabel(btn, (phase?.title ?? label(item2)) + ' · ' + year);
         pressed(btn, years[index] === year);
@@ -1263,7 +1274,7 @@ void main(){
       element('city-focus-label').textContent =
         target2 === index ? 'Показать на 3D-карте' : `Показать на 3D-карте · ${years[target2]} год`;
       const wall = walls.records.get(id);
-      if (shownId !== id || id === archRow || (isParcel(id) && storyIndex !== index) || shownSummer !== activeIn(date) || inspector.study !== studyFor(id, index) ||
+      if (shownId !== id || id === archRow || ((isParcel(id) || id === strelkaHouse) && storyIndex !== index) || shownSummer !== activeIn(date) || inspector.study !== studyFor(id, index) ||
           (wall && phaseAt(wall, years[storyIndex]) !== phaseAt(wall, date))) describe(id, index);
       else if ((localSteps(id) || walls.sites.has(id)) && storyIndex !== index)
         storyLinks(id, index, place(id)[0], localView(id, index));
@@ -1278,6 +1289,9 @@ void main(){
         ? 'В летнем виде 1911 года этот объект не показан.'
         : `В виде ${date} года этот объект не показан.`;
       else if (relative) element('visibility').textContent = `${date} год · объект на 3D-карте`;
+      else if (id === strelkaHouse) element('visibility').textContent = date < place(id)[1]
+        ? `В ${date} году дом не показан. Дата постройки неизвестна.`
+        : 'Дом погиб в 1238 году. В карточке показана реконструкция до его гибели.';
       else {
         const group = variants(id);
         const earlier = date < place(group[0])[1];
@@ -1736,7 +1750,7 @@ void main(){
     const title = phase?.title ?? parcel?.title ?? (study === sobinovaPortrait ? sobinovaTitle : study === plazaPortrait ? plazaTitle : label(p));
     // These two rows outlive individual buildings. In particular, the
     // merged house must never inherit the shop's 1905 display date.
-    const period = isParcel(id)
+    const period = id === strelkaHouse ? 'Условно в срезах 1225–1235' : isParcel(id)
       ? phase?.duration ?? 'Участок будущей булочной'
       : wartimePeriod(id) ?? yearsOf(p);
     const row = card(phase || walls.records.has(id) || wartimeRow(id) ? '' : p[0], title, parcel ? `Лето 1911 года · № ${id}` : `${period} · № ${id}`, id);
@@ -2333,11 +2347,12 @@ void main(){
       placeBelfry(years[index], positions, edition.sites[belfryKey].row, surface2.level, this.forms.get(belfryKey));
       placeSpassky(walls.sites, years[index], positions, surface2.level, models);
       const districtPlan = landUse(years[index], park?.plan ?? this.plan, gardens);
-      const { plan, plots } = spasskyPlan(years[index], districtPlan);
+      const { plan, plots } = houseGround(years[index], spasskyPlan(years[index], districtPlan));
       const scenery=sceneryFor(years[index],surface2.level,plan.cape);
       const quarter = quarterForms(years[index], positions, uprava);
       placeVolkov(quarter, years[index], positions, surface2.level);
       placeParcel(quarter, years[index], positions);
+      placeHouse(quarter, years[index], positions, surface2.level);
       const square = squarePlan(years[index], positions);
       const court = gardenLayout(years[index]);
       let forest;
@@ -2346,7 +2361,7 @@ void main(){
         // This temporary index excludes the vegetation being tested.
         const sites = new Footprints(this, { index, positions, surface: surface2, park, summer, models, scenery, quarter, court, square, fortifications, wartime }, undefined, true);
         const identify = park ? (id) => place(park.publicId(id)) : place;
-        forest = treeStand({plan,groups:park?.groups ?? this.groups}, years[index], plots, positions, surface2, identify, sites);
+        forest = treeStand({plan,groups:park?.groups ?? this.groups, seedOf: park?.seedOf}, years[index], plots, positions, surface2, identify, sites);
       }
       return {
         forest,
@@ -3131,6 +3146,7 @@ void main(){
           const phase = localPhase(id, year);
           if (phase) entries.push([id, phase.title]);
         }
+        if (standing(year)) entries.push([strelkaHouse, 'Дом с погребом']);
         entries.push([parishRow, 'Власьевский приход']);
       }
       for (const { id, key } of walls.sites.values()) {
@@ -5586,13 +5602,15 @@ void main(){
     const form2 = sceneForm(world, e, id, place(id)[0]);
     const radius = (form2?.radius ?? 25) * Math.max(...e.positions.subarray(i + 4, i + 7));
     const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight) / (screen.layout === 'side' ? 2 : 1);
+    // On either side of the destruction date, focus on the same plot.
+    const site = id === strelkaHouse ? houseCamera(aspect) : undefined;
     screen.view = constrain(
       {
-        x: e.positions[i],
-        y: e.positions[i + 1],
-        distance: clamp((isParcel(id) ? 85 : radius * 3.25) / Math.min(1, Math.max(0.5, aspect)), 55, 1200),
-        heading: isParcel(id) ? -119 : e.quarter.get(id)?.phase.heading ?? (e.quarter.has(id) ? 168 : -30),
-        tilt: 39,
+        x: site?.[0] ?? e.positions[i],
+        y: site?.[1] ?? e.positions[i + 1],
+        distance: site?.[2] ?? clamp((isParcel(id) ? 85 : radius * 3.25) / Math.min(1, Math.max(0.5, aspect)), 55, 1200),
+        heading: isParcel(id) ? -119 : site?.[3] ?? e.quarter.get(id)?.phase.heading ?? (e.quarter.has(id) ? 168 : -30),
+        tilt: site?.[4] ?? 39,
         mode: 'map',
       },
       world.meta
@@ -6005,7 +6023,10 @@ void main(){
       state.set('camera',[sight.x,sight.y,60,sight.heading,sight.tilt,1].join(','));
     }
     let year = Number(state.get('year'));
-    if (isParcel(Number(state.get('object')))) {
+    if (Number(state.get('object')) === strelkaHouse) {
+      if (!state.has('camera')) state.set('camera', houseCamera(innerWidth / innerHeight).join(','));
+      if (year >= years[0]) year = years.findLast(date => date <= year);
+    } else if (isParcel(Number(state.get('object')))) {
       if (!state.has('camera')) state.set('camera','-63,178,85,-119,38,0');
       if (year >= years[0]) year = years.findLast(date => date <= year);
     } else if (localSteps(Number(state.get('object'))) && year >= years[0]) {

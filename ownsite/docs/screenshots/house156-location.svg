@@ -1,0 +1,201 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1664" height="1128" viewBox="0 0 1664 1128" role="img" aria-labelledby="title description">
+  <title id="title">Стрелка. Привязка дома с погребом № 156</title>
+  <desc id="description">Слева восемь углов Митрополичьих палат и дома причта служат опорами для схемы раскопа. Справа вчетверо крупнее показаны условные контуры дома 10 на 12 м и погреба 6 на 6 м. Предполагаемый центр в метрах атласа равен 664 на восток и 162 на юг. Неопределённость около 10 м. Скопление обломков амфоры у юго-восточной стенки погреба обозначено отдельно.</desc>
+  <defs>
+    <pattern id="excavation" width="10" height="10" patternUnits="userSpaceOnUse">
+      <rect width="10" height="10" fill="#faedd0"/>
+      <path d="M-1 1L1 -1M-1 11L11 -1M9 11L11 9" fill="none" stroke="#dac18b" stroke-width="1.5"/>
+    </pattern>
+  </defs>
+  <rect width="1664" height="1128" fill="#f8f6ef"/>
+  <g font-family="Arial, DejaVu Sans, sans-serif" fill="#233e42">
+    <text x="46" y="61" font-family="Georgia, DejaVu Serif, serif" font-size="39" font-weight="bold">Стрелка. Привязка дома с погребом № 156</text>
+    <text x="1608" y="58" text-anchor="end" font-size="18" letter-spacing="1.5" fill="#526367">ЯРОСЛАВЛЬ · ВОЛЖСКАЯ НАБЕРЕЖНАЯ, 1</text>
+    <path d="M48 94H1608" stroke="#8c9a95" stroke-width="1.5"/>
+    <g font-size="27" font-weight="bold">
+      <text x="104" y="146"><tspan fill="#ad5133">01</tspan><tspan dx="18">Опоры и раскоп</tspan></text>
+      <text x="908" y="146"><tspan fill="#ad5133">02</tspan><tspan dx="18">Участок дома</tspan></text>
+    </g>
+    <g font-size="18" text-anchor="end" fill="#526367">
+      <text x="804" y="146">Шаг сетки 20 м</text>
+      <text x="1608" y="146">Шаг сетки 5 м · увеличение ×4</text>
+    </g>
+
+    <!-- Atlas axes. Left (x,y) = (640,-70) + (u-104,196-v)/5. Right (650,-145) + (u-908,196-v)/20. -->
+    <path d="M104 196H804V896H104ZM908 196H1608V896H908Z" fill="#fffef9" stroke="#a1aca4" stroke-width="1.5"/>
+    <path fill="none" stroke="#d6ddd5" stroke-width="1.2" d="
+      M204 196V896 M304 196V896 M404 196V896 M504 196V896 M604 196V896 M704 196V896
+      M104 246H804 M104 346H804 M104 446H804 M104 546H804 M104 646H804 M104 746H804 M104 846H804
+      M1008 196V896 M1108 196V896 M1208 196V896 M1308 196V896 M1408 196V896 M1508 196V896
+      M908 296H1608 M908 396H1608 M908 496H1608 M908 596H1608 M908 696H1608 M908 796H1608"/>
+    <path d="M104 196V896H804 M908 196V896H1608" stroke="#38575a" stroke-width="2.2" fill="none"/>
+    <path d="M104 190L98 205H110Z M811 896L796 890V902Z M908 190L902 205H914Z M1615 896L1600 890V902Z" fill="#38575a"/>
+    <g font-size="18" fill="#425d60">
+      <text x="122" y="184">Север, м</text>
+      <text x="926" y="184">Север, м</text>
+      <g text-anchor="end">
+        <text x="804" y="956">Восток, м</text>
+        <text x="1608" y="956">Восток, м</text>
+        <text x="90" y="252">−80</text>
+        <text x="90" y="352">−100</text>
+        <text x="90" y="452">−120</text>
+        <text x="90" y="552">−140</text>
+        <text x="90" y="652">−160</text>
+        <text x="90" y="752">−180</text>
+        <text x="90" y="852">−200</text>
+        <text x="894" y="202">−145</text>
+        <text x="894" y="302">−150</text>
+        <text x="894" y="402">−155</text>
+        <text x="894" y="502">−160</text>
+        <text x="894" y="602">−165</text>
+        <text x="894" y="702">−170</text>
+        <text x="894" y="802">−175</text>
+        <text x="894" y="902">−180</text>
+      </g>
+      <g text-anchor="middle">
+        <text x="104" y="923">640</text>
+        <text x="204" y="923">660</text>
+        <text x="304" y="923">680</text>
+        <text x="404" y="923">700</text>
+        <text x="504" y="923">720</text>
+        <text x="604" y="923">740</text>
+        <text x="704" y="923">760</text>
+        <text x="804" y="923">780</text>
+        <text x="908" y="923">650</text>
+        <text x="1008" y="923">655</text>
+        <text x="1108" y="923">660</text>
+        <text x="1208" y="923">665</text>
+        <text x="1308" y="923">670</text>
+        <text x="1408" y="923">675</text>
+        <text x="1508" y="923">680</text>
+        <text x="1608" y="923">685</text>
+      </g>
+    </g>
+
+    <!-- Eight corners in centre.json.gz. The church is an independent check. -->
+    <g stroke="#225762" fill="#dbe9e8" stroke-width="2.8" stroke-linejoin="round">
+      <polygon points="457.40,762.00 628.10,660.20 697.00,775.50 526.30,877.20"/>
+      <polygon points="360.65,365.80 450.60,317.95 485.05,382.50 395.05,430.35"/>
+    </g>
+    <g stroke="#487178" fill="none" stroke-width="1.8">
+      <path d="M341.5 273.5L411 243H477 M485.05 382.5H539 M628.1 660.2L590 649H510"/>
+      <path d="M335.2 257.6L341.5 273.5" stroke-width="2.5"/>
+      <circle cx="335.2" cy="257.6" r="6" fill="#fffef9"/>
+      <circle cx="341.5" cy="273.5" r="6" fill="#225762"/>
+    </g>
+    <g fill="#225762" stroke="#fffef9" stroke-width="2">
+      <circle cx="457.4" cy="762" r="6.8"/>
+      <circle cx="628.1" cy="660.2" r="6.8"/>
+      <circle cx="697" cy="775.5" r="6.8"/>
+      <circle cx="526.3" cy="877.2" r="6.8"/>
+      <circle cx="360.65" cy="365.8" r="6.8"/>
+      <circle cx="450.6" cy="317.95" r="6.8"/>
+      <circle cx="485.05" cy="382.5" r="6.8"/>
+      <circle cx="395.05" cy="430.35" r="6.8"/>
+    </g>
+    <g font-size="21" font-weight="bold">
+      <text x="490" y="236">Ильинско-Тихоновская</text>
+      <text x="490" y="262">церковь</text>
+      <text x="551" y="378">Дом причта</text>
+      <text x="510" y="571">Митрополичьи</text>
+      <text x="510" y="597">палаты</text>
+    </g>
+    <g font-size="18" fill="#476268">
+      <text x="490" y="289">Контроль · расхождение 3,4 м</text>
+      <text x="551" y="405">w44899219</text>
+      <text x="510" y="637">w44899213</text>
+    </g>
+
+    <!-- Generalised outline of the 2019–2020 area, not a property boundary. -->
+    <g stroke="#906f35" stroke-width="2" fill="url(#excavation)" stroke-linejoin="round">
+      <polygon points="187.35,669.67 250.65,643.32 277.61,688.81 290.13,687.46 298.55,702.01 237.09,726.64 222.91,724.37"/>
+      <polygon points="1041.39,590.69 1294.58,485.29 1402.43,667.26 1452.53,661.85 1486.19,720.05 1240.36,818.57 1183.62,809.49"/>
+    </g>
+    <rect x="154" y="571" width="175" height="175" fill="none" stroke="#ad5133" stroke-width="2"/>
+    <rect x="154" y="571" width="43" height="32" fill="#ad5133"/>
+    <text x="175.5" y="594" fill="#fffef9" font-size="19" font-weight="bold" text-anchor="middle">02</text>
+    <path d="M150 495H360V607L277.61 688.81" stroke="#906f35" stroke-width="1.8" fill="none"/>
+    <text x="150" y="482" fill="#7c5c28" font-size="22" font-weight="bold">Раскоп 2019–2020 гг.</text>
+    <g transform="translate(224 656)">
+      <rect transform="rotate(45)" x="-25" y="-30" width="50" height="60" fill="#ffeadf" fill-opacity=".72" stroke="#ad5133" stroke-width="1.8" stroke-dasharray="6 3"/>
+      <path d="M-7 0H7M0 -7V7" stroke="#8e3b26" stroke-width="2.2"/>
+    </g>
+
+    <!-- Centre (664,-162). SVG is positive south, so the atlas angle -45° becomes +45°. -->
+    <circle cx="1188" cy="536" r="200" fill="#dae4e3" fill-opacity=".22" stroke="#627e86" stroke-width="2.8" stroke-dasharray="3 7"/>
+    <g transform="translate(1188 536) rotate(45)">
+      <rect x="-100" y="-120" width="200" height="240" fill="#f7e1d6" fill-opacity=".80" stroke="#a24529" stroke-width="3.6" stroke-dasharray="13 6"/>
+      <rect x="-60" y="-60" width="120" height="120" fill="#fffbf6" fill-opacity=".83" stroke="#a24529" stroke-width="3" stroke-dasharray="6 4"/>
+    </g>
+    <g fill="none" stroke-width="1.9" stroke-linejoin="round">
+      <path d="M1202.14 380.44L1115 284H940 M1127 512L1045 385H940 M1188 536L1029 709H940" stroke="#a24529"/>
+      <path d="M1329.42 394.58L1440 284H1575" stroke="#627e86"/>
+      <path d="M1330 545L1420 467H1575" stroke="#906f35"/>
+      <path d="M1220.43 568.31L1386 609H1575" stroke="#633b65"/>
+      <path d="M1216.57 826.18H1292L1330 798H1575" stroke="#526367"/>
+    </g>
+    <circle cx="1188" cy="536" r="9" fill="#fffef9" stroke="#a24529" stroke-width="2.4"/>
+    <path d="M1173 536H1203M1188 521V551" stroke="#a24529" stroke-width="2.8"/>
+    <circle cx="1220.43" cy="568.31" r="9.5" fill="#633b65" stroke="#fffef9" stroke-width="3"/>
+    <circle cx="1216.57" cy="826.18" r="10" fill="#fffef9" stroke="#526367" stroke-width="2.2"/>
+    <path d="M1211 821L1222 831M1211 831L1222 821" stroke="#526367" stroke-width="2.5"/>
+    <g font-size="22" font-weight="bold" fill="#943f26">
+      <text x="940" y="243">Дом 10 × 12 м</text>
+      <text x="940" y="344">Погреб</text>
+      <text x="940" y="739">Центр дома</text>
+    </g>
+    <g font-size="19" fill="#643e32">
+      <text x="940" y="270">Условный контур</text>
+      <text x="940" y="372">Сруб 6 × 6 м</text>
+      <text x="940" y="765">(664, −162)</text>
+    </g>
+    <g text-anchor="end">
+      <g font-size="22" font-weight="bold">
+        <text x="1575" y="243" fill="#425e67">Радиус ≈ 10 м</text>
+        <text x="1575" y="425" fill="#7c5c28">Раскоп</text>
+        <text x="1575" y="511" fill="#633b65">Обломки</text>
+        <text x="1575" y="537" fill="#633b65">амфоры</text>
+        <text x="1575" y="827" fill="#415456">Центр условных изб</text>
+      </g>
+      <g font-size="19">
+        <text x="1575" y="270" fill="#425e67">Неопределённость привязки</text>
+        <text x="1575" y="453" fill="#7c5c28">2019–2020 гг.</text>
+        <text x="1575" y="566" fill="#633b65">x ≈ 665,6 м</text>
+        <text x="1575" y="592" fill="#633b65">y ≈ −163,6 м</text>
+        <text x="1575" y="854" fill="#415456">№ 18034 и № 18035</text>
+      </g>
+    </g>
+
+    <!-- 40 m at 5 px/m, 5 m at 20 px/m. -->
+    <g font-size="18" text-anchor="middle">
+      <rect x="154" y="850" width="200" height="10" stroke="#233e42" stroke-width="2" fill="#fffef9"/>
+      <path d="M154 850H204V860H154ZM254 850H304V860H254Z"/>
+      <text x="154" y="839">0</text>
+      <text x="254" y="839">20</text>
+      <text x="354" y="839">40 м</text>
+      <rect x="948" y="850" width="100" height="10" stroke="#233e42" stroke-width="2" fill="#fffef9"/>
+      <path d="M948 850H968V860H948ZM988 850H1008V860H988ZM1028 850H1048V860H1028Z"/>
+      <text x="948" y="839">0</text>
+      <text x="1048" y="839">5 м</text>
+    </g>
+    <path d="M48 975H1608" stroke="#8c9a95" stroke-width="1.5"/>
+    <g font-size="20">
+      <path d="M52 1008H94" stroke="#225762" stroke-width="3"/>
+      <circle cx="73" cy="1008" r="7" fill="#225762" stroke="#f8f6ef" stroke-width="2"/>
+      <text x="108" y="1015">Опоры атласа</text>
+      <rect x="348" y="997" width="40" height="22" fill="url(#excavation)" stroke="#906f35" stroke-width="2"/>
+      <text x="402" y="1015">Раскоп по схеме</text>
+      <path d="M688 1008H734" stroke="#a24529" stroke-width="3.5" stroke-dasharray="11 5"/>
+      <text x="748" y="1015">Условная реконструкция</text>
+      <circle cx="1110" cy="1008" r="8" fill="#633b65"/>
+      <text x="1130" y="1015">Находка</text>
+      <path d="M1322 1008H1368" stroke="#627e86" stroke-width="3" stroke-dasharray="3 6"/>
+      <text x="1382" y="1015">Оценка положения</text>
+    </g>
+    <text x="48" y="1062" font-size="20">Поворот дома условный. В одной точке атлас показывает избу № 18034 в срезах 1210–1220 годов, избу № 18035 — в 1230 и 1235 годах.</text>
+    <g font-size="17" fill="#526367">
+      <text x="48" y="1102">По измерениям схемы А. В. Сазанова и А. В. Энговатовой, МСАИ, вып. 34, с. 251, рис. 1. Координаты в метрах атласа.</text>
+      <text x="1608" y="1102" text-anchor="end">Опоры © OpenStreetMap contributors · ODbL</text>
+    </g>
+  </g>
+</svg>

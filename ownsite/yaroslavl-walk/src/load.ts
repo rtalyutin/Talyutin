@@ -1,3 +1,5 @@
+import { standing } from './house156/site.ts';
+import { attachHouse, wear } from './house156/walk.ts';
 import { streetAsset } from './bukharin/parcel.ts';
 import { readStreet, streetScene, streetSurface } from './bukharin/scene.ts';
 import type { UltraFile } from './ultra.ts';
@@ -331,7 +333,7 @@ export async function loadEpoch(
     await process(jobs, (job) => job());
     requireData(1 + jobs.length === common.length + resources(entry).length, 'опись слоёв');
     const capeWork = prepareCape(year, plan);
-    const cover = surface(plan, paint, entry.blend, capeWork?.cape);
+    const cover = surface(plan, paint, entry.blend, standing(year) ? wear : capeWork?.overlay);
     for (const pic of paint) {
       pic.close();
       owned.delete(pic);
@@ -341,6 +343,7 @@ export async function loadEpoch(
       requireData(layer, key);
       return layer;
     });
+    attachHouse(year, plan, ordered);
     const result = assemble(year, entry, plan, ordered, meadow(plan, cover.data));
     if (capeWork) attach(result.scene, result.mesh, capeWork.patches, new Map());
     const top = await image(cover);
