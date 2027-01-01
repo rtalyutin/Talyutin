@@ -6,7 +6,15 @@ import { bindInput } from './input.ts';
 import { openRelease } from './load.ts';
 import { nextFrame, Passage } from './passage.ts';
 import { dismissOutside, find, picker } from './picker.ts';
-import { drawPlan, gardenVisit, houseVisit, mapStops, showStops, strelkaVisit } from './plan.ts';
+import {
+  peaceApproach,
+  drawPlan,
+  gardenVisit,
+  houseVisit,
+  mapStops,
+  showStops,
+  strelkaVisit,
+} from './plan.ts';
 import { squareVisit } from './square.ts';
 import { activeIn } from './strelka/plan.ts';
 import { atPosition, release, type Session, sessions } from './session.ts';
@@ -394,12 +402,13 @@ export function startApp() {
       const saved = !lyceum && state?.kind === 'candidate' ? state.data : undefined;
       const group = sessions(device, manifest, andropova);
       progress.value = 7;
+      const garden = gardenVisit(manifest, location.hash);
       const visit = andropova
         ? streetVisit(manifest, location.hash)
         : (squareVisit(location.hash) ??
           strelkaVisit(location.hash) ??
           houseVisit(manifest, location.hash, view.clientWidth / view.clientHeight) ??
-          gardenVisit(manifest, location.hash));
+          (garden && peaceApproach(garden)));
       destination = !andropova && (visit || lyceum) ? location.hash : '';
       const report = (n: number) => {
         if (request === task) progress.value = n;

@@ -13,7 +13,7 @@ function canvas(width: number, height: number) {
 
 /** Blend only the two source rasters named by the atlas, in its original colour space. */
 export function surface(
-  site: Layout,
+  site: Pick<Layout, 'cover'>,
   maps: ImageBitmap[],
   weight: number,
   overlay?: (ctx: CanvasRenderingContext2D, cover: Layout['cover']) => void

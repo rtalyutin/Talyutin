@@ -407,7 +407,9 @@ void main(){
 #ifdef DETAIL
   color+=surfaceSpec*warmth;
 #endif
-  if(kind==4){
+  if(kind==19){
+    color=base*vec3(2.35,1.58,1.21);
+  }else if(kind==4){
     // Gilding: a dark band below the skyline and a narrow, view-dependent glint.
     float h=reflection.y;
     float variation=.99+.024*sin(atan(norm.x,norm.z)*43.+pat.r)+grain*.069;

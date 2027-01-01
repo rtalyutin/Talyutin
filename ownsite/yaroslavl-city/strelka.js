@@ -105,7 +105,8 @@ export function facade({ data, walls, portraitVertices }) {
     const finish = data[i + 9];
     bytes[k * 4 + 15] =
       finish === surface.iron || finish === surface.sheet ? 9 :
-        finish === surface.wood ? 6 : finish === surface.glass ? 5 : finish === surface.glaze ? atlasGlaze : 3;
+        finish === surface.wood ? 6 : finish === surface.glass ? 5 : finish === surface.glaze ? atlasGlaze :
+          finish === surface.flame ? 15 : 3;
   }
   return { data: packed, walls, radius: Math.sqrt(radius), top, bottom, complete: true, portraitVertices };
 }

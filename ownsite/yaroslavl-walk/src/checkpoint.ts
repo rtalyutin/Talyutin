@@ -1,3 +1,4 @@
+import { firstView, peaceEdge, westLimit } from './strelka/peace.ts';
 import type { Manifest, Year } from './contract.ts';
 import { isYear, previousEdition } from './contract.ts';
 import { bridgeSupport } from './strelka/crossing.ts';
@@ -47,8 +48,13 @@ function valid(value: unknown, manifest: Manifest): value is Checkpoint {
     isYear(e.year, manifest) &&
     (!legacy || ![1902, 1919, 2014].includes(e.year)) &&
     (e.support === support(manifest, e.year) || (district && e.support === bridgeSupport)) &&
-    range(e.x, west, east) &&
     range(e.z, north, south) &&
+    (range(e.x, west, east) ||
+      (!legacy &&
+        !strelka &&
+        e.year >= firstView &&
+        range(e.x, westLimit, west) &&
+        peaceEdge(Number(e.x), Number(e.z)) >= 0)) &&
     range(e.level, -100, 1000) &&
     range(e.yaw, -Math.PI, Math.PI) &&
     range(e.pitch, -pitchLimit, pitchLimit)

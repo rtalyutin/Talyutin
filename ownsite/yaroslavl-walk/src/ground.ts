@@ -1,3 +1,4 @@
+import { peaceEdge, stepHeight } from './strelka/peace.ts';
 import { bearingSurface, span, type Arrival } from './strelka/crossing.ts';
 import type { Barrier, Heights, Rect, Vec2 } from './contract.ts';
 
@@ -139,7 +140,7 @@ export class Ground {
 
   distanceToEdge(x: number, z: number) {
     const [a, b, c, d] = this.area;
-    return Math.min(x - a, z - b, c - x, d - z) - radius;
+    return Math.min(x - a, z - b, c - x, d - z, this.grid.peace ? peaceEdge(x, z) : Infinity) - radius;
   }
 
   support(x: number, z: number, from: Arrival = 'highest'): Foot | TerrainLimit | 'wall' {
@@ -158,7 +159,7 @@ export class Ground {
       if (foot <= shoreGuard) return 'water';
       if (Math.abs(foot - level) > 0.347) return 'slope';
     }
-    return { x, z, level };
+    return { x, z, level: this.grid.peace === 'terrace' ? level + stepHeight(x, -z) : level };
   }
 
   #placement(x: number, z: number, from: Arrival = 'highest'): Foot | NonNullable<Limit> {
@@ -195,6 +196,7 @@ export class Ground {
   // A centre test can discard a whole rectangle only when a wall or the
   // terrain rules exclude its circumscribed disc, including the player's feet.
   #excluded(x: number, z: number, reach: number, gradient: number) {
+    if (this.grid.peace && this.distanceToEdge(x, z) < -reach) return true;
     for (const shape of this.#near(x, z)) {
       const hit = contact(shape, x, z);
       const clearance = hit.inside && 'points' in shape ? -hit.distance : hit.distance;

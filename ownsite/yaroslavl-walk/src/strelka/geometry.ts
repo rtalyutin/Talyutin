@@ -1,7 +1,16 @@
 // Interleaved position, unit normal, pigment and shading class. Geometry
 // lives in local metres. The two walking cameras only differ at projection.
 export type Vec = readonly [number, number, number];
-export const surface = { matte: 0, iron: 1, glass: 2, blade: 3, wood: 4, glaze: 5, sheet: 6 } as const;
+export const surface = {
+  matte: 0,
+  iron: 1,
+  glass: 2,
+  blade: 3,
+  wood: 4,
+  glaze: 5,
+  sheet: 6,
+  flame: 7,
+} as const;
 export type Finish = (typeof surface)[keyof typeof surface];
 export const stride = 10;
 const minus = ([x, y, z]: Vec, [u, v, w]: Vec): Vec => [x - u, y - v, z - w];

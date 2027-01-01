@@ -22,6 +22,7 @@ export interface Heights {
   samples: number[] | Float32Array;
   district?: true;
   withoutDeck?: true;
+  peace?: 'garden' | 'terrace';
 }
 /** Internal vertical section of solid masonry, [x0, south0, x1, south1, bottom, top]. */
 export type Occluder = readonly [number, number, number, number, number, number];

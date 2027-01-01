@@ -1,3 +1,5 @@
+import { fitPeace, peaceOverlay } from './peace-walk.ts';
+import { inGarden } from './strelka/peace.ts';
 import { standing } from './house156/site.ts';
 import { attachHouse, wear } from './house156/walk.ts';
 import { streetAsset } from './bukharin/parcel.ts';
@@ -274,7 +276,13 @@ export async function loadEpoch(
           );
         } else if (key === 'district') values = await district(signal);
         else {
-          const bitmap = await image(textureName(year, key));
+          let bitmap = await image(textureName(year, key));
+          if (year === 2026 && key === 'cover') {
+            const updated = await image(surface(scene, [bitmap], 0, peaceOverlay(year)));
+            bitmap.close();
+            owned.delete(bitmap);
+            bitmap = updated;
+          }
           signal.throwIfAborted();
           images[key] = bitmap;
           decoded?.(key, bitmap);
@@ -298,6 +306,7 @@ export async function loadEpoch(
           images.cover.height === scene.cover[4],
         'координаты земли'
       );
+      fitPeace(scene, mesh);
       return {
         scene: square ? { ...scene, barriers: [...scene.barriers, ...square.barriers] } : scene,
         mesh,
@@ -333,7 +342,23 @@ export async function loadEpoch(
     await process(jobs, (job) => job());
     requireData(1 + jobs.length === common.length + resources(entry).length, 'опись слоёв');
     const capeWork = prepareCape(year, plan);
-    const cover = surface(plan, paint, entry.blend, standing(year) ? wear : capeWork?.overlay);
+    if (year >= 1968) {
+      const removed = new Set(
+        plan.active
+          .filter(
+            ({ key, transform: [x, , z] }) => key === 'flame' || (key === 'park-seat' && inGarden(x, -z))
+          )
+          .map((p) => p.id)
+      );
+      plan.active = plan.active.filter((row) => !removed.has(row.id));
+      plan.barriers = plan.barriers.filter((b) => !removed.has(b.id));
+    }
+    const cover = surface(
+      plan,
+      paint,
+      entry.blend,
+      standing(year) ? wear : (capeWork?.overlay ?? peaceOverlay(year))
+    );
     for (const pic of paint) {
       pic.close();
       owned.delete(pic);
@@ -345,9 +370,10 @@ export async function loadEpoch(
     });
     attachHouse(year, plan, ordered);
     const result = assemble(year, entry, plan, ordered, meadow(plan, cover.data));
+    fitPeace(result.scene, result.mesh);
     if (capeWork) attach(result.scene, result.mesh, capeWork.patches, new Map());
     const top = await image(cover);
-    const light = await image(irradiance(plan));
+    const light = await image(irradiance(result.scene));
     signal.throwIfAborted();
     progress(84);
     return { ...result, images: { ...images, cover: top, landlight: light } };

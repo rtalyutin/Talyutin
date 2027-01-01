@@ -1,3 +1,4 @@
+import { peaceReading, peaceKey } from './strelka/peace.ts';
 import { approach, houseRow, houseName, standing } from './house156/site.ts';
 import { type Pose, radians } from './camera.ts';
 import { featured, isYear, type Manifest, type Scene, type Year } from './contract.ts';
@@ -44,7 +45,7 @@ export function stopsFor(manifest: Manifest, year: Year): Stop[] {
     const east = activeIn(year) && key === 'green-lyceum' ? x - 0.5 : x;
     stops.push({
       key,
-      name: capeReading(year, key)?.name ?? spot.name,
+      name: peaceReading(year, key)?.name ?? capeReading(year, key)?.name ?? spot.name,
       view: { x: east, z, yaw: yaw * radians, pitch: pitch * radians },
     });
   }
@@ -81,9 +82,14 @@ export function strelkaVisit(hash: string) {
 
 // Match the three pre-existing sites by key. Unidentified land and water get
 // viewpoints, never an invented historical building or a selectable parcel.
+// The registered stop remains valid on the unextended calendar grid.
+// The live scene also admits the close view from the Pochtovaya side.
+export function peaceApproach<T extends Stop>(stop: T): T {
+  return stop.key === peaceKey ? { ...stop, view: look(542, -123, 135, -2) } : stop;
+}
 export function mapStops(manifest: Manifest, scene: Scene, aspect = 1): Stop[] {
   if (scene.andropova) return streetStops(scene.year);
-  const stops = stopsFor(manifest, scene.year);
+  const stops = stopsFor(manifest, scene.year).map(peaceApproach);
   if (standing(scene.year)) stops.unshift(houseStop(aspect));
   if (!scene.heights.district || !activeIn(scene.year)) return stops;
   const points = sights
