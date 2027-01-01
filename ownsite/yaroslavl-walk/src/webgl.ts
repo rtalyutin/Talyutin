@@ -1,3 +1,5 @@
+import { cobbles } from './cobbles.ts';
+import { paved } from './market-material.ts';
 import { finishPass } from './finish.ts';
 import { bindDetails, firstDetailUnit, gardenRenderer } from './garden.ts';
 import type { UltraAssets } from './ultra.ts';
@@ -96,7 +98,8 @@ export function webgl(
   const { mesh, images, scene } = world;
   const square = world.square ?? (scene.paving && unadorned((x, y) => groundLevel(scene.heights, x, -y)));
   const dated = !!scene.probe;
-  const baked = dated && !scene.andropova && featured(scene.year);
+  const baked = dated && !scene.street && featured(scene.year);
+  const market = scene.street === 'kazanskaya';
   const coarse = matchMedia('(pointer:coarse)').matches;
   const release: Array<() => void> = [];
   const gate = frameGate(gl);
@@ -206,6 +209,18 @@ export function webgl(
         }
       });
       if (old || loaded || (dated && (key === 'reflection' || key === 'walls'))) return tex;
+      if (market && key === 'grove') {
+        // No billboard draws use this slot in the isolated street session.
+        // Upload raw RGBA to keep the slope channels independent of alpha.
+        const side = coarse ? 128 : 256;
+        gl.activeTexture(gl.TEXTURE0 + maps.indexOf(key));
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, side, side, 0, gl.RGBA, gl.UNSIGNED_BYTE, cobbles(side));
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.name, aniso.value);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        return tex;
+      }
       const bitmap = images[key];
       if (!bitmap) throw new Error('Пропущен материал квартала.');
 
@@ -287,7 +302,20 @@ export function webgl(
       };
       const stages = (['mirror', ...passes] as const).map((pass) => ({
         pass,
-        ready: prepare(pass, shader(pass, softwareSampling, dated, coarse, detail, park, !!field, baked)),
+        ready: prepare(
+          pass,
+          shader(
+            pass,
+            softwareSampling,
+            dated,
+            coarse,
+            detail,
+            park,
+            !!field,
+            baked,
+            market && paved(scene.year)
+          )
+        ),
       }));
       const ground = dressing && prepare('square', squareShader(detail, dated));
       return () => {

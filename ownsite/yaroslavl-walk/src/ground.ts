@@ -1,6 +1,6 @@
 import { peaceEdge, stepHeight } from './strelka/peace.ts';
 import { bearingSurface, span, type Arrival } from './strelka/crossing.ts';
-import type { Barrier, Heights, Rect, Vec2 } from './contract.ts';
+import type { Barrier, Heights, Rect, Tread, Vec2 } from './contract.ts';
 
 export const radius = 0.32;
 export const eyeHeight = 1.7;
@@ -95,7 +95,7 @@ function contact(barrier: Barrier, x: number, z: number) {
   const distance = Math.hypot(dx, dz);
   return { inside: distance < r, distance, dx, dz, needed: radius + r };
 }
-function limits(shape: Barrier): Rect {
+function limits(shape: Barrier | Tread): Rect {
   if ('circle' in shape) {
     const [x, z, r] = shape.circle;
     return [x - r, z - r, x + r, z + r];
@@ -117,21 +117,24 @@ export class Ground {
   readonly grid: Heights;
   readonly area: Rect;
   readonly #cells = new Map<string, Barrier[]>();
+  readonly #steps = new Map<string, Tread[]>();
 
   constructor(grid: Heights, area: Rect, barriers: Barrier[]) {
     this.grid = grid;
     this.area = area;
-    for (const shape of barriers) {
+    const index = <T extends Barrier | Tread>(shape: T, cells: Map<string, T[]>, margin: number) => {
       const [x0, z0, x1, z1] = limits(shape);
-      for (let i = Math.floor((x0 - radius) / cell); i <= Math.floor((x1 + radius) / cell); i++) {
-        for (let j = Math.floor((z0 - radius) / cell); j <= Math.floor((z1 + radius) / cell); j++) {
+      for (let i = Math.floor((x0 - margin) / cell); i <= Math.floor((x1 + margin) / cell); i++) {
+        for (let j = Math.floor((z0 - margin) / cell); j <= Math.floor((z1 + margin) / cell); j++) {
           const id = key(i, j);
-          const range = this.#cells.get(id) ?? [];
+          const range = cells.get(id) ?? [];
           range.push(shape);
-          this.#cells.set(id, range);
+          cells.set(id, range);
         }
       }
-    }
+    };
+    for (const shape of barriers) index(shape, this.#cells, radius);
+    for (const step of grid.steps ?? []) index(step, this.#steps, 1.5);
   }
 
   #near(x: number, z: number) {
@@ -159,7 +162,17 @@ export class Ground {
       if (foot <= shoreGuard) return 'water';
       if (Math.abs(foot - level) > 0.347) return 'slope';
     }
-    return { x, z, level: this.grid.peace === 'terrace' ? level + stepHeight(x, -z) : level };
+    // Climb low stone risers progressively, without weakening the slope
+    // guard or changing the support beneath a visit in a different year.
+    let top = this.grid.peace === 'terrace' ? level + stepHeight(x, -z) : level;
+    if (this.grid.steps) {
+      for (const step of this.#steps.get(key(Math.floor(x / cell), Math.floor(z / cell))) ?? []) {
+        if (step.level <= top) continue;
+        const { inside, distance } = closest(step.points, x, z);
+        top = Math.max(top, step.level - (inside ? 0 : 0.8 * distance));
+      }
+    }
+    return { x, z, level: top };
   }
 
   #placement(x: number, z: number, from: Arrival = 'highest'): Foot | NonNullable<Limit> {

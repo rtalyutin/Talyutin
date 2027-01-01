@@ -3,6 +3,8 @@ import { houseKey, houseRow, standing } from '../yaroslavl-walk/src/house156/sit
 import { bakery, house } from '../yaroslavl-walk/src/bukharin/parcel.ts';
 import { reconstructionKey } from '../yaroslavl-city/reconstruction.js';
 
+import { archiveView } from '../yaroslavl-city/kazanskaya.js';
+
 const statuses = { planned: 'Запланировано', active: 'В работе', released: 'Выпущено' };
 const moscow = { timeZone: 'Europe/Moscow' };
 export const day = new Intl.DateTimeFormat('sv-SE', moscow);
@@ -43,6 +45,11 @@ export function objectKey(key, year, { edition, profiles }) {
 function link({ label, href, image, objectId }, { edition, walk, profiles }) {
   const match = /^\/yaroslavl(-walk)?#(?:(object|garden|winter)=([a-z0-9-]+)&)?year=(\d{4})$/.exec(href);
   const district = /^\/yaroslavl-walk\?district=andropova#year=(\d{4})&object=(\d+)$/.exec(href);
+  const { x, y, distance, heading, tilt } = archiveView;
+  const panorama =
+    href ===
+    `/yaroslavl#year=1900&camera=${x},${y},${distance},${heading},${tilt},3&lens=kazanskaya&labels=0`;
+  const market = href === '/yaroslavl-walk?district=kazanskaya#year=1911';
   const pair =
     /^\/yaroslavl#compare=(\d{4}),(\d{4})&view=(?:side|curtain)(?:&camera=(-?\d{1,5}),(-?\d{1,5}),(\d{1,4}),(-?\d{1,3}),(\d\d),0)?$/.exec(
       href
@@ -52,7 +59,7 @@ function link({ label, href, image, objectId }, { edition, walk, profiles }) {
       href
     );
   assert.ok(
-    match || pair || street || district || href === '/yaroslavl/orders',
+    match || pair || street || district || panorama || market || href === '/yaroslavl/orders',
     `Invalid atlas link: ${href}`
   );
   const validYear = (year) => edition.calendar.includes(Number(year));
@@ -60,7 +67,11 @@ function link({ label, href, image, objectId }, { edition, walk, profiles }) {
     const { origin, grid, cell } = edition.city;
     return value >= origin[axis] + 6 && value <= origin[axis] + (grid[axis] - 1) * cell - 6;
   };
-  if (district) {
+  if (panorama) {
+    assert.ok(validYear(1900) && inside(x, 0) && inside(y, 1));
+  } else if (market) {
+    assert.ok(validYear(1911) && walk.years.includes(1911));
+  } else if (district) {
     const [, year, id] = district;
     assert.ok(validYear(year) && walk.years.includes(Number(year)), href);
     assert.equal(id, String(bakery));

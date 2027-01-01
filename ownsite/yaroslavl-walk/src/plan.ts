@@ -2,6 +2,7 @@ import { peaceReading, peaceKey } from './strelka/peace.ts';
 import { approach, houseRow, houseName, standing } from './house156/site.ts';
 import { type Pose, radians } from './camera.ts';
 import { featured, isYear, type Manifest, type Scene, type Year } from './contract.ts';
+import { marketStops, streetName } from './market-visits.ts';
 import { streetStops, streetNames } from './bukharin/visits.ts';
 import { bakery, corner, shopFrom, manorFrom, unitedFrom } from './bukharin/parcel.ts';
 import { groundLevel, shoreGuard } from './ground.ts';
@@ -88,7 +89,8 @@ export function peaceApproach<T extends Stop>(stop: T): T {
   return stop.key === peaceKey ? { ...stop, view: look(542, -123, 135, -2) } : stop;
 }
 export function mapStops(manifest: Manifest, scene: Scene, aspect = 1): Stop[] {
-  if (scene.andropova) return streetStops(scene.year);
+  if (scene.street === 'kazanskaya') return marketStops(scene.year);
+  if (scene.street) return streetStops(scene.year);
   const stops = stopsFor(manifest, scene.year).map(peaceApproach);
   if (standing(scene.year)) stops.unshift(houseStop(aspect));
   if (!scene.heights.district || !activeIn(scene.year)) return stops;
@@ -265,13 +267,14 @@ export function drawPlan(
     } else {
       for (const [u, v] of barrier.points) g.lineTo(x(u), y(v));
       g.closePath();
-      g.fillStyle = scene.andropova
-        ? barrier.id === bakery
-          ? '#ad5226'
-          : barrier.id === corner
-            ? '#176861'
-            : '#977e67'
-        : '#775034';
+      g.fillStyle =
+        scene.street === 'andropova'
+          ? barrier.id === bakery
+            ? '#ad5226'
+            : barrier.id === corner
+              ? '#176861'
+              : '#977e67'
+          : '#775034';
     }
     g.fill();
   }
@@ -292,7 +295,7 @@ export function drawPlan(
     g.fillStyle = '#2a362c';
     g.fillText(title, x(u), y(v));
   };
-  if (scene.andropova) {
+  if (scene.street) {
     const names = streetNames(scene.year);
     const caption = (
       name: string,
@@ -317,14 +320,20 @@ export function drawPlan(
       g.fillText(name, 0, 0, width * size);
       g.restore();
     };
-    if (names) {
-      caption(names[0], -53.7, 195, 55, 30);
-      caption(names[1], -82.6, 201.6, -23, 24);
-    }
-    if (scene.year >= unitedFrom) caption('Дом 25/9', -65, 179, 55, 36, true);
-    else {
-      if (scene.year >= shopFrom) caption('Булочная', -57.2, 168.1, 55, 24, true);
-      if (scene.year >= manorFrom) caption('Особняк', -71.7, 187.4, 55, 18, true);
+    if (scene.street === 'kazanskaya') {
+      if (scene.year >= 1778) caption(streetName(scene.year), -172.4, -84, 51, 60);
+      if (scene.year >= 1818) caption('Ротонда', -172.4, -118.2, -39, 28, true);
+      if (scene.year >= 1929) caption(scene.year < 1937 ? 'Стройка' : 'Госбанк', -148, -186, 51, 36, true);
+    } else {
+      if (names) {
+        caption(names[0], -53.7, 195, 55, 30);
+        caption(names[1], -82.6, 201.6, -23, 24);
+      }
+      if (scene.year >= unitedFrom) caption('Дом 25/9', -65, 179, 55, 36, true);
+      else {
+        if (scene.year >= shopFrom) caption('Булочная', -57.2, 168.1, 55, 24, true);
+        if (scene.year >= manorFrom) caption('Особняк', -71.7, 187.4, 55, 18, true);
+      }
     }
   }
   const features = scene.place;
@@ -339,7 +348,7 @@ export function drawPlan(
     if (features.belfry) label('Колокольня', features.belfry.x - 9, features.belfry.z + 16, 'right');
     if (features.chambers) label('Палаты', 740, 220, 'center');
   }
-  if (!district && !scene.andropova) label('Волга', 940, 219, 'right');
+  if (!district && !scene.street) label('Волга', 940, 219, 'right');
   g.fillStyle = '#453d2f';
   g.beginPath();
   g.moveTo(65, 49);
@@ -352,7 +361,8 @@ export function drawPlan(
   g.fillRect(x(a + 12), y(d - 12), size * 50, 4);
   label('50 м', a + 37, d - 16, 'center');
   const origin = stops.map(({ view }) => [x(view.x), y(view.z)]);
-  const pins = district ? spreadPins(origin, [x(pose.x), y(pose.z)], w, h) : undefined;
+  const pins =
+    district || scene.street === 'kazanskaya' ? spreadPins(origin, [x(pose.x), y(pose.z)], w, h) : undefined;
   if (pins)
     for (const [i, [u, v]] of pins.entries()) {
       const [a, b] = origin[i];
