@@ -250,6 +250,55 @@ test('Yaroslavl keeps a direct walk link in the top bar on desktop and mobile', 
   await page.waitForSelector('body[data-mode="ready"] #begin:enabled');
 });
 
+test('Strelka house 156 has a cutaway, one dated plot and a walk from the same card', async (t) => {
+  const { page } = await citySession(t, {
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 0.5,
+  });
+  page.setDefaultTimeout(60000);
+  await page.goto(origin + '/yaroslavl#object=45514&year=1237');
+  const ready = '#story[open] #city-focus:enabled';
+  await page.waitForSelector(ready);
+  assert.match(page.url(), /year=1235/);
+  const closeView = await cityCamera(page);
+  assert.deepEqual(closeView.slice(0, 2), [664, -162]);
+  assert.match(await page.textContent('#story-title'), /Дом с погребом/);
+  assert.match(await page.textContent('#fact'), /10 × 12 м.*6 × 6 м.*1238/);
+  assert.match(await page.textContent('#approximation'), /четырём образцам/);
+  assert.ok(await page.locator('#references a[href$="msai_34.pdf#page=252"]').count());
+  await page.tap('#section');
+  await page.waitForSelector('#section[aria-pressed=true]');
+  await page.tap('#screen');
+  await page.waitForSelector('#viewer.wide #place-note');
+  assert.match(await page.textContent('#place-note'), /Глубина.*условны/);
+  assert.ok(
+    await page.locator('#place-note').evaluate((p) => p.getBoundingClientRect().bottom <= innerHeight)
+  );
+  await page.tap('#screen');
+  await page.tap('#rotate');
+  await page.tap('#strelka-reading a[href^="#compare"]');
+  await page.waitForSelector('#city[aria-busy="false"] #city-map[data-dates="1235,1238"]');
+  const pair = await cityCamera(page);
+  assert.deepEqual(pair.slice(0, 2), [664, -162]);
+  assert(pair[2] > closeView[2]);
+  await page.tap('#city-search');
+  await page.fill('#search', 'амфора');
+  await page.tap('#rows [data-row="45514"]');
+  await page.waitForSelector(ready);
+  await page.tap('#phases button:text-is("1225")');
+  await page.waitForSelector('#city[aria-busy="false"] #city-map[data-dates*="1225"]');
+  await page.waitForSelector(ready);
+  await page.tap('#strelka-reading a[href="/yaroslavl-walk#object=45514&year=1225"]');
+  await page.waitForSelector('body[data-mode="ready"] #begin:enabled');
+  assert.match(await page.textContent('#landmark'), /Дом с погребом/);
+  await page.tap('#map');
+  assert.equal(await page.locator('#stops a[href="/yaroslavl#object=45514&year=1225"]').count(), 1);
+  await page.tap('#stops button[data-place="45514"]');
+  await page.waitForSelector('body[data-mode="walking"]');
+});
+
 test('Andropova 25/9 opens the two historic cards, a dated walk and one modern survey', async (t) => {
   const { page, requests } = await citySession(t, {
     viewport: { width: 900, height: 600 },

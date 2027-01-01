@@ -12,17 +12,29 @@ function canvas(width: number, height: number) {
 }
 
 /** Blend only the two source rasters named by the atlas, in its original colour space. */
-export function surface(site: Layout, maps: ImageBitmap[], weight: number) {
+export function surface(
+  site: Layout,
+  maps: ImageBitmap[],
+  weight: number,
+  overlay?: (ctx: CanvasRenderingContext2D, cover: Layout['cover']) => void
+) {
   const [, , , w, h] = site.cover;
   const ctx = canvas(w, h);
   for (const image of maps) requireData(image.width === w && image.height === h, 'размер покрытия');
   ctx.drawImage(maps[0], 0, 0);
+  if (maps.length === 1) {
+    overlay?.(ctx, site.cover);
+    return ctx.getImageData(0, 0, w, h);
+  }
   const surface = ctx.getImageData(0, 0, w, h);
   const bytes = surface.data;
-  if (maps.length === 2) {
-    ctx.drawImage(maps[1], 0, 0);
-    const after = ctx.getImageData(0, 0, w, h).data;
-    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.round(bytes[i] + (after[i] - bytes[i]) * weight);
+  ctx.drawImage(maps[1], 0, 0);
+  const after = ctx.getImageData(0, 0, w, h).data;
+  for (let i = 0; i < bytes.length; i++) bytes[i] = Math.round(bytes[i] + (after[i] - bytes[i]) * weight);
+  if (overlay) {
+    ctx.putImageData(surface, 0, 0);
+    overlay(ctx, site.cover);
+    return ctx.getImageData(0, 0, w, h);
   }
   return surface;
 }

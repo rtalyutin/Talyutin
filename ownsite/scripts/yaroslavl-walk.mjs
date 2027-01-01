@@ -3,16 +3,13 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
+import { registerCity } from '../yaroslavl-city/city-quarters.js';
 import { build } from 'esbuild';
-import { cityHistory } from '../yaroslavl-city/spassky.js';
 import { calendarHash } from '../yaroslavl-city/wall-history.js';
 import { renderUpdates } from './studio-updates.mjs';
 import { renderOrders } from './studio-orders.mjs';
 import { streetDistrict } from './studio-andropova.mjs';
 import { streetAsset } from '../yaroslavl-walk/src/bukharin/parcel.ts';
-import { registerParcel } from '../yaroslavl-city/bukharin.js';
-import { registerQuarter } from '../yaroslavl-city/uprava-quarter.js';
-import { registerWartime } from '../yaroslavl-city/wartime.js';
 import { additionalSources, reviewSources } from '../yaroslavl-walk/src/strelka/plan.ts';
 import { register } from './studio-strelka-research.mjs';
 import { ledger } from './studio-strelka-ledger.mjs';
@@ -34,7 +31,9 @@ import {
 import { layout, tile } from '../yaroslavl-walk/src/layers.ts';
 import { ultraFiles, readGarden } from '../yaroslavl-walk/src/ultra.ts';
 import { Ground } from '../yaroslavl-walk/src/ground.ts';
-import { stopsFor } from '../yaroslavl-walk/src/plan.ts';
+import { attachHouse } from '../yaroslavl-walk/src/house156/walk.ts';
+import { standing } from '../yaroslavl-walk/src/house156/site.ts';
+import { houseStop, stopsFor } from '../yaroslavl-walk/src/plan.ts';
 import { yearOption } from '../yaroslavl-walk/src/history.ts';
 
 import { walkTextureLimit, failureCodes } from '../yaroslavl-walk/src/launch.ts';
@@ -141,6 +140,13 @@ async function sceneData() {
     const entry = manifest.calendar[year];
     const scene = await layout(plans.get(entry.plan), year, entry, manifest.zone.bounds);
     if (year === 1911) summer = scene;
+    if (standing(year)) {
+      const plan = { ...scene, barriers: [...scene.barriers] };
+      attachHouse(year, plan, []);
+      const ground = new Ground(plan.heights, plan.bounds, plan.barriers);
+      for (const { view } of [houseStop(), houseStop(390 / 844)])
+        assert(ground.safe(view.x, view.z), `Unsafe viewpoint for house 156 in ${year}`);
+    }
     if (manifest.gardens) {
       const ground = new Ground(scene.heights, scene.bounds, scene.barriers);
       const stops = stopsFor(manifest, year);
@@ -354,10 +360,7 @@ async function linkAtlas({ files, walk, descriptor }) {
   assert.deepEqual(edition.calendar, walk.years, 'Different calendars');
   assert.equal(sha(JSON.stringify(edition.calendar)), calendarHash, 'Unreviewed fortification calendar');
   const profiles = JSON.parse(gunzipSync(await readData(root, 'profiles.bin')));
-  registerQuarter(profiles);
-  registerParcel(profiles, edition);
-  registerWartime(profiles, edition);
-  const walls = cityHistory(profiles, edition);
+  const walls = registerCity(profiles, edition);
   const stops = Object.keys(walk.gardens ?? {}).sort();
   assert.deepEqual(
     stops,

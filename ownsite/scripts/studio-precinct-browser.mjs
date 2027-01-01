@@ -36,6 +36,40 @@ async function observe() {
     check(Boolean(summer) === (year === 1911), 'summer district');
     check(Boolean(surface.source) === (year === 1911), 'special grid');
     const { fortifications, quarter } = previous[0];
+    const showing = [1225, 1230, 1235].includes(year);
+    check(active(45514) === showing && quarter.has(45514) === showing, 'house 156');
+    check(plots.includes('strelka-house-156') === showing, 'yard 156');
+    check(!previous[0].park || previous[0].park.publicId(45514) === 45514, 'house alias');
+    check(active(18034) === (year >= 1210 && year < 1221), 'earlier hut');
+    check(active(18035) === (year >= 1230 && year < 1238), 'later hut');
+    if ([1215, 1224, 1225, 1230, 1235, 1238, 1240].includes(year)) {
+      const walls = new Footprints(world, previous[0]);
+      check(walls.free(664, -162, 0) === !showing, 'house collision');
+      check(walls.free(650, -167, 0) && walls.free(632, -177, 0), 'approaches');
+      for (const id of [18034, 18035]) {
+        if (!active(id)) continue;
+        check(Math.hypot(positions[id * 16] - 665.4, positions[id * 16 + 1] + 176.5) < 0.1, 'hut moved');
+      }
+      if (showing) {
+        const { phase, walls: rings } = quarter.get(45514);
+        const height = positions[45514 * 16 + 2];
+        for (const [x, y] of rings.flat()) {
+          const gap = height - surface.level(x, y);
+          check(gap >= -0.00001 && gap < 0.27, 'unsupported foundation');
+        }
+        const frame = camera(
+          { x: 664, y: -162, distance: 39, heading: 71, tilt: 31, mode: 'map' },
+          surface,
+          1.4
+        );
+        const { objects, ids } = renderer.houses.list(previous[0], frame, 640);
+        const batch = renderer.houses.facades.get(phase.model(false));
+        check(
+          !ids.includes(45514) && objects.filter((o) => o.batch === batch).length === 1,
+          'duplicate house 156'
+        );
+      }
+    }
     check(fortifications.models.has(3239) === (year >= 1665 && year < 1785), 'Volga tower');
     check(fortifications.models.has(14351) === year >= 1580, 'shared masonry');
     // Check public links through the same prepared poses the GPU and walk use.
@@ -155,6 +189,9 @@ async function observe() {
   // Opposite sides of the comparison can be in one imported terrain era.
   // Change their order and revisit each through the reuse path.
   for (const pair of [
+    [1224, 1225],
+    [1235, 1238],
+    [1225, 2026],
     [1695, 1700],
     [1775, 1778],
     [1817, 1818],

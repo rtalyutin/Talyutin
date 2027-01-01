@@ -1,3 +1,4 @@
+import { houseRow, standing } from './house156/site.ts';
 import { firstFrame } from './first-frame.ts';
 import { activeIn } from './strelka/plan.ts';
 import { bridgeSupport } from './strelka/crossing.ts';
@@ -61,11 +62,16 @@ export function initialPosition(
       if (restorable(saved, { year: scene.year, ground: new Ground(heights, bounds, barriers) }))
         return { ...atPosition(scene, saved), restored: true };
     }
+    // The local house does not change the terrain or the imported world id.
+    // Revalidate an earlier save against the original barriers before moving it.
+    const surveyed = standing(scene.year)
+      ? scene.barriers.filter(({ id }) => id !== houseRow)
+      : square?.surveyed;
     if (
-      square &&
+      surveyed &&
       restorable(saved, {
         year: scene.year,
-        ground: new Ground(scene.heights, scene.bounds, square.surveyed),
+        ground: new Ground(scene.heights, scene.bounds, surveyed),
       })
     )
       return { ...atPosition(scene, saved), restored: true };
