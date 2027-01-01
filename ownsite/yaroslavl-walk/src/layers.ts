@@ -3,6 +3,8 @@ import {
   type Box,
   type CalendarEntry,
   type Draw,
+  type LayerFile,
+  type Manifest,
   type Mesh,
   object,
   type Rect,
@@ -17,6 +19,9 @@ import {
   type Year,
 } from './contract.ts';
 import { groundLevel } from './ground.ts';
+import { belfry, belfryHeight, belfrySource } from './strelka/alignment.ts';
+import { belfryFloor, belfryKey, datedBelfry } from './strelka/belfry.ts';
+import { distance } from './strelka/field.ts';
 
 const identity = [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0];
 const stride = identity.length;
@@ -140,6 +145,61 @@ export async function layout(value: unknown, year: Year, item: CalendarEntry, bo
     sun: value.sun as Scene['sun'],
     cover: value.texture as Scene['cover'],
   };
+}
+
+/** Apply historical corrections only after validating the imported selection. */
+export async function datedLayout(value: unknown, year: Year, manifest: Manifest) {
+  const entry = manifest.calendar[year];
+  const plan = await layout(value, year, entry, manifest.zone.bounds);
+  if (!datedBelfry(year)) return { plan, entry };
+
+  // The missing dates use the same terrain plan as 1920. Reuse its verified
+  // model and original footprint without importing any other 1920 objects.
+  const reference = manifest.calendar[1920];
+  const tower = reference.belfry;
+  const layer: LayerFile = `cal-model-${belfryKey}.bin.gz`;
+  requireData(
+    reference.plan === entry.plan &&
+      tower?.key === belfryKey &&
+      reference.layers.includes(layer) &&
+      object(value) &&
+      Array.isArray(value.entries) &&
+      Array.isArray(value.barriers),
+    'колокольня на плане'
+  );
+  const row = value.entries.find(([id]) => id === tower.id);
+  const wall = value.barriers.find((shape) => shape.id === tower.id);
+  const [east, north] = belfrySource;
+  requireData(
+    row?.[1] === tower.key &&
+      row[4][0] === east &&
+      row[4][2] === -north &&
+      validBarrier(wall) &&
+      'points' in wall,
+    'основание колокольни'
+  );
+  const [x, y] = belfry;
+  const transform: number[] = row[4].slice();
+  transform[0] = x;
+  transform[1] = belfryFloor((u, v) => groundLevel(plan.heights, u, -v));
+  transform[2] = -y;
+  transform[5] = belfryHeight / 54.878; // cal-model-bell-19, plinth to cross
+  const points = wall.points.map(([u, v]): [number, number] => [u + x - east, v - y + north]);
+
+  // As in the atlas tree pass, suppress generic stems inside the new base.
+  const removed = new Set([tower.id]);
+  for (const shape of plan.barriers) {
+    if ('circle' in shape) {
+      const [u, v, r] = shape.circle;
+      if (Math.hypot(u - x, v + y) < 10 + r && distance(points, u, v, true) >= -r) removed.add(shape.id);
+    }
+  }
+  plan.active = plan.active.filter(({ id }) => !removed.has(id));
+  plan.barriers = plan.barriers.filter(({ id }) => !removed.has(id));
+  plan.active.push({ id: tower.id, key: tower.key, transform });
+  plan.barriers.push({ id: tower.id, points });
+  const layers = entry.layers.includes(layer) ? entry.layers : [...entry.layers, layer];
+  return { plan, entry: { ...entry, belfry: { ...tower, x, z: -y }, layers } };
 }
 
 export interface Tile {

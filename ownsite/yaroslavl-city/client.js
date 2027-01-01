@@ -20,7 +20,9 @@ import { geometry, binary } from '../yaroslavl-walk/src/strelka/yar.ts';
 import { district } from '../yaroslavl-walk/src/strelka/district.ts';
 import { activeIn } from '../yaroslavl-walk/src/strelka/plan.ts';
 import { readSight } from '../yaroslavl-walk/src/strelka/visits.ts';
+import { capeReading } from '../yaroslavl-walk/src/strelka/cape.ts';
 import { belfryHeight } from '../yaroslavl-walk/src/strelka/alignment.ts';
+import { belfryKey, datedBelfry, placeBelfry } from '../yaroslavl-walk/src/strelka/belfry.ts';
 import { listSights, openReading, portrait as formPortrait, publicView, sightNote } from './strelka-places.js';
 import { gradeFor, valleySurface, valleyLevel, landUse, setOut, sceneryFor } from './neighbourhood.js';
 import { parcelNote, precinctStops } from './precinct-places.js';
@@ -1015,6 +1017,12 @@ void main(){
     if (wall) return wallStudies.get(phaseAt(wall, years[index])?.kind);
     const historic = wartimeModel(id, years[index]);
     if (historic) return historic.portrait;
+    if (datedBelfry(years[index])) {
+      const key = place(id)[0];
+      if (key === belfryKey) return summerPortrait;
+      const form = renderer?.epochs.find(e => e.index === index)?.models.get(key);
+      if (form?.variant?.startsWith('cape/')) return () => formPortrait(form, edition.models[key]?.view ?? -25);
+    }
     if (activeIn(years[index])) {
       const key = place(id)[0];
       const form = summerForm(key);
@@ -1108,14 +1116,20 @@ void main(){
     sightNote(element('strelka-reading'), sight, onFoot(screen.view) ? screen.view : undefined);
     readParcel(element('strelka-reading'), id, years[index]);
     if (id === strelkaHouse) houseNote(element('strelka-reading'), years[index]);
-    if (summer && !missing?.has(model) && (study === summerPortrait || replacements.has(model))) {
+    const dated = datedBelfry(years[index]);
+    if ((summer || dated) && !missing?.has(model) && (study === summerPortrait || (summer && replacements.has(model)) || (dated && ['chambers','house-w1185575013'].includes(model)))) {
       // The catalogue dimensions and floor counts describe a different phase.
       element('dimensions').textContent = '';
       if (model === 'bell-19') {
-        element('fact').textContent = 'Отдельную четырёхъярусную колокольню построили в 1833–1836 годах. В 1922 году с неё сбросили колокола, затем башню разобрали.';
-        element('approximation').textContent = 'Для лета 1911 года принята высота около 49 м. В другом описании указано около 55 м. Точки отсчёта неизвестны.';
+        element('dimensions').textContent = 'В реконструкции принята высота около 49 м.';
       } else if (model === 'chambers') {
         element('approximation').textContent = 'Выше двух старых этажей видна надстройка 1832 года. Расположение труб и число проёмов со двора условны.';
+        if (dated) element('approximation').textContent += ' Реставрация шла в 1925–1932 годах. Срез смены облика условный.';
+      } else if (dated && model === 'house-w1185575013') {
+        element('story-title').textContent = 'Дом звонарей';
+        element('fact').textContent = 'На плане 1925–1926 годов рядом с домом обозначены деревянные службы.';
+        element('approximation').textContent = 'Сохранён облик дома 1911 года. Высота пристроек, ограда и положение прохода предположительны.';
+        element('duration').textContent = 'Двор показан до среза 1925 года включительно.';
       } else if (model === 'pillar-1829') {
         element('approximation').textContent = 'В описании указана высота ствола колонны в 17 аршин. Высоту пьедестала, сферы и орла оценили по снимкам.';
       } else if (item2[6] === 'survey') {
@@ -1126,6 +1140,12 @@ void main(){
     }
     const target2 = element('references');
     sources(target2, study === gateStudy ? [...refs, 'fires', 'view1731'] : refs);
+    if (dated && model === 'chambers') link(target2, ...edition.sources.capeMuseum);
+    if (dated && model === 'house-w1185575013') link(target2, ...edition.sources.capeCourt);
+    if (years[index] === 1944 && model === 'volga-rail') {
+      element('approximation').textContent += ' Новая секция ограды показана со стороны Которосли. Длина и орнамент условны.';
+      link(target2, ...edition.sources.capeLevee);
+    }
     if (id === parishRow) link(target2, ...edition.sources.volkovBook);
     if (phase) for (const [name, url] of phase.sources) link(target2, name, url);
     const parcel = !missing?.has(model) && parcelNote(model, years[index]);
@@ -2324,10 +2344,11 @@ void main(){
       const uprava = placeUprava(years[index], positions);
       const wartime = wartimePlots(years[index], positions);
       const models = summer ?? setOut(this, years[index], positions, surface2, place) ?? new Map();
+      placeBelfry(years[index], positions, edition.sites[belfryKey].row, surface2.level, this.forms.get(belfryKey));
       placeSpassky(walls.sites, years[index], positions, surface2.level, models);
       const districtPlan = landUse(years[index], park?.plan ?? this.plan, gardens);
       const { plan, plots } = houseGround(years[index], spasskyPlan(years[index], districtPlan));
-      const scenery=sceneryFor(years[index],surface2.level);
+      const scenery=sceneryFor(years[index],surface2.level,plan.cape);
       const quarter = quarterForms(years[index], positions, uprava);
       placeVolkov(quarter, years[index], positions, surface2.level);
       placeParcel(quarter, years[index], positions);
@@ -2930,7 +2951,8 @@ void main(){
       const list = element('garden-stops');
       list.replaceChildren();
       for (const key of activeGardens(year)) {
-        const [, , name, note] = edition.landscape[key];
+        const [, , title, description, references] = edition.landscape[key];
+        const { name, note, refs: links } = capeReading(year, key) ?? { name: title, note: description, refs: references };
         const btn = make('button', name);
         btn.title = note;
         btn.dataset.garden = key;
@@ -2944,7 +2966,7 @@ void main(){
         const details = make('details');
         details.append(make('summary', 'История и источники'), make('p', note));
         const refs = make('div', undefined, 'links');
-        sources(refs, edition.landscape[key][4]);
+        sources(refs, links);
         details.append(refs);
         if (edition.gardenFocus[key].walk) {
           const walk = make('a', 'Прогулка по Стрелке · ' + year);
@@ -3829,7 +3851,7 @@ void main(){
         let offset = 0;
         // The shell and the streamed tile can contain both facades. Preserve
         // all intervening indices, including for comparison and picking.
-        if ((year >= 2020 || epoch2.summer || epoch2.wartime.size || epoch2.quarter.has(bakery)) && batch.facades) {
+        if ((year >= 2020 || epoch2.summer || datedBelfry(year) || epoch2.wartime.size || epoch2.quarter.has(bakery)) && batch.facades) {
           for (const { id, start, end } of batch.facades) {
             // The dated pair was drawn above. Skip the same interval on
             // both the coarse shell and the streamed, welded survey tile.
@@ -3839,7 +3861,7 @@ void main(){
               continue;
             }
             const model = place(id)[0];
-            const local = epoch2.summer?.get(model);
+            const local = epoch2.models?.get(model);
             const replacement = epoch2.wartime.get(id);
             if (!(replacement || local || (year >= 2020 && (id === plazaRow || id === sobinovaRow)))) continue;
             // Never put a replaced survey house back into a visible tile
@@ -3851,10 +3873,10 @@ void main(){
             if (!visible) continue;
             const festive = id === sobinovaRow && Boolean(epoch2.december);
             const far = local?.distant && distant(model, id);
-            const key = replacement?.phase ?? (local ? model + (far ? '/far' : '') : festive ? 'sobinova-winter' : id);
+            const key = replacement?.phase ?? (local ? (local.variant ?? model) + (far ? '/far' : '') : festive ? 'sobinova-winter' : id);
             if (!this.facades.has(key)) {
               const mesh = replacement ? replacement.phase.build()
-                : local ? joinForms(epoch2.summer, [id], far) : id === plazaRow ? plazaMesh(id) : sobinovaMesh(id, festive);
+                : local ? joinForms(epoch2.models, [id], far) : id === plazaRow ? plazaMesh(id) : sobinovaMesh(id, festive);
               this.facades.set(key, new Batch(this.gl, mesh));
             }
             objects.push({ batch: this.facades.get(key) });
@@ -5191,6 +5213,8 @@ void main(){
       for (const [a, b, c, d, r] of this.fences.get(bucket(x, y)) ?? []) {
         if (beside(a - x, b - y, c - x, d - y, clearance + r)) return false;
       }
+      if (x > 630 && x < 820 && y > -400 && y < -210 &&
+          this.epoch.scenery?.enclosures.some(ring => ringDistance(ring, x, y, true) >= 0)) return false;
       const p = this.epoch.positions;
       for (const id of this.occupants.get(bucket(x, y)) ?? []) {
         const i = id * 16,

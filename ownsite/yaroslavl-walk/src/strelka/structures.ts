@@ -83,11 +83,13 @@ export const ringers: Registration = {
   triangles: 84,
 };
 
+export const lodgeAngle = -0.59967;
+
 export function lodge(level: Support): Structure {
   const w = size['T16.11'],
     d = size['T16.12'];
   const centre = ringers.source,
-    angle = -0.59967;
+    angle = lodgeAngle;
   const m = new Mesh();
   const { stone, chalk, plaster, tin, panes, wood } = paint;
   m.box([0, 0, -0.116], [w, d, 1.145], stone);

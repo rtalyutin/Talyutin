@@ -10,7 +10,15 @@ import { Site, outdoors, palings, type Scenery, white } from './scenery.ts';
 import { Face, bays, zinc } from './frontage.ts';
 import { bankEnclosures } from './kotorosl-yard.ts';
 
-function sheds(level: Support, centre: Point, angle: number, w: number, d: number, n: number, tone: Vec) {
+export function sheds(
+  level: Support,
+  centre: Point,
+  angle: number,
+  w: number,
+  d: number,
+  n: number,
+  tone: Vec
+) {
   const site = new Site(centre, angle, level);
   const m = site.mesh,
     h = 2.936,

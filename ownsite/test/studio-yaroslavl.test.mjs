@@ -169,7 +169,9 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
   assert.deepEqual(data.survey, { after: 42591, count: 1247 });
   assert.equal(data.sites['demidov-law'].row, 43840);
   assert.equal(data.timeline.length, 122);
-  assert.equal(Object.keys(data.sources).length, 216);
+  assert.equal(Object.keys(data.sources).length, 224);
+  assert.equal(data.sources.capeCourt[1], 'https://m.yararchive.ru/publications/details/432/');
+  assert.ok(data.timeline.find(([year]) => year === 1944)[3].includes('capePark'));
   assert.match(data.sources.sobor67[1], /^https:\/\/yarkremlin\.ru\/upload\/landing\/.+\/67_1x_1x\.jpg$/);
   assert.match(data.sources.sobor68[1], /^https:\/\/yarkremlin\.ru\/upload\/landing\/.+\/68_1x_1x\.jpg$/);
   assert.equal(

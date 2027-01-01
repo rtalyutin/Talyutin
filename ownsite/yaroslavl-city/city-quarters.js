@@ -1,3 +1,4 @@
+import { belfryKey, registerBelfry } from '../yaroslavl-walk/src/strelka/belfry.ts';
 import { houseRow, houseName } from '../yaroslavl-walk/src/house156/site.ts';
 import { registerHouse, houseSteps, housePhase } from './house156.js';
 import { registerParcel, parcelRows, parcelSteps, parcelPhase, parcelSearch } from './bukharin.js';
@@ -19,6 +20,7 @@ export function registerCity(profiles, edition) {
   registerQuarter(profiles);
   registerParcel(profiles, edition);
   registerWartime(profiles, edition);
+  registerBelfry(profiles.objects[edition.sites[belfryKey].row], edition.calendar);
   return registerHouse(cityHistory(profiles, edition), edition);
 }
 

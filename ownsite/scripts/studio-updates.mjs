@@ -43,7 +43,10 @@ export function objectKey(key, year, { edition, profiles }) {
 function link({ label, href, image, objectId }, { edition, walk, profiles }) {
   const match = /^\/yaroslavl(-walk)?#(?:(object|garden|winter)=([a-z0-9-]+)&)?year=(\d{4})$/.exec(href);
   const district = /^\/yaroslavl-walk\?district=andropova#year=(\d{4})&object=(\d+)$/.exec(href);
-  const pair = /^\/yaroslavl#compare=(\d{4}),(\d{4})&view=(?:side|curtain)$/.exec(href);
+  const pair =
+    /^\/yaroslavl#compare=(\d{4}),(\d{4})&view=(?:side|curtain)(?:&camera=(-?\d{1,5}),(-?\d{1,5}),(\d{1,4}),(-?\d{1,3}),(\d\d),0)?$/.exec(
+      href
+    );
   const street =
     /^\/yaroslavl#year=(\d{4})&camera=(-?\d{1,5}),(-?\d{1,5}),60,(-?\d{1,3}),(-?\d\d?),1(?:&night=1)?$/.exec(
       href
@@ -53,6 +56,10 @@ function link({ label, href, image, objectId }, { edition, walk, profiles }) {
     `Invalid atlas link: ${href}`
   );
   const validYear = (year) => edition.calendar.includes(Number(year));
+  const inside = (value, axis) => {
+    const { origin, grid, cell } = edition.city;
+    return value >= origin[axis] + 6 && value <= origin[axis] + (grid[axis] - 1) * cell - 6;
+  };
   if (district) {
     const [, year, id] = district;
     assert.ok(validYear(year) && walk.years.includes(Number(year)), href);
@@ -60,13 +67,15 @@ function link({ label, href, image, objectId }, { edition, walk, profiles }) {
     assert.equal(objectKey(id, Number(year), { edition, profiles }), house);
   } else if (street) {
     const [year, x, y, heading, tilt] = street.slice(1).map(Number);
-    const { origin, grid, cell } = edition.city;
-    const inside = (value, axis) =>
-      value >= origin[axis] + 6 && value <= origin[axis] + (grid[axis] - 1) * cell - 6;
     assert.ok(validYear(year) && year < 2026 && inside(x, 0) && inside(y, 1), href);
     assert.ok(Math.abs(heading) <= 180 && tilt >= -77 && tilt <= 74, href);
   } else if (pair) {
     assert.ok(validYear(pair[1]) && validYear(pair[2]) && pair[1] !== pair[2], href);
+    if (pair[3] !== undefined) {
+      const [x, y, distance, heading, tilt] = pair.slice(3).map(Number);
+      assert.ok(inside(x, 0) && inside(y, 1) && distance >= 18 && distance <= 7200, href);
+      assert.ok(Math.abs(heading) <= 180 && tilt >= 12 && tilt <= 90, href);
+    }
   } else if (match) {
     const [, walking, type, key, date] = match;
     const year = Number(date);

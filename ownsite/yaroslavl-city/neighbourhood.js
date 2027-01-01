@@ -1,3 +1,5 @@
+import { capePlan } from '../yaroslavl-walk/src/strelka/cape.ts';
+import { capeHouses, capeScenery } from '../yaroslavl-walk/src/strelka/cape-scenery.ts';
 import { spasskyDetails } from './spassky-details.js';
 import { rootHeight } from './grass.js';
 import { species } from './tree-model.js';
@@ -109,10 +111,23 @@ export function landUse(year, plan, gardens) {
     phase.flame,
     gradeFor(year),
   ].join('-');
-  return {
-    plan: { ...plan, gardens: { ...plan.gardens, [key]: { plots, ways } } },
-    plots: [...gardens.filter((k) => !replacedPlots.has(k)), key],
-  };
+  const next = { ...plan, gardens: { ...plan.gardens, [key]: { plots, ways } } };
+  const names = gardens.filter((k) => !replacedPlots.has(k));
+  const cape = capePlan(year);
+  if (!cape) return { plan: next, plots: [...names, key] };
+  // Preserve the public garden keys in the menu but retire the imported
+  // tracks in the paint, vegetation and street passes together.
+  const id = 'cape-' + cape.phase;
+  next.gardens[id] = cape;
+  next.cape = cape;
+  if (names.includes('green-ruins')) {
+    next.gardens['green-ruins'] = {
+      plots: [],
+      ways: cape.workWays,
+    };
+  }
+  const retired = ['green-ruins', 'green-lyceum-site', 'green-lawn'];
+  return { plan: next, plots: [...names.filter((k) => !retired.includes(k)), key, id] };
 }
 
 function install(models, positions, i, name, structure, variant) {
@@ -131,6 +146,11 @@ export function setOut(world, year, positions, surface, place) {
   if (!surface.baseGrid) return;
   const phase = gardenAtYear(year);
   const models = new Map();
+  for (const house of capeHouses(year, surface.level)) {
+    const row = world.summerRows.get(house.key);
+    if (!row || place(row)[0] !== house.key) throw Error('Нет привязки ' + house.key);
+    install(models, positions, row * 16, house.key, house, 'cape/' + house.key);
+  }
   let lime = 0;
   for (let id = 1; id <= world.meta.count; id++) {
     const i = id * 16,
@@ -192,9 +212,20 @@ export function setOut(world, year, positions, surface, place) {
 
 // Scenery is baked into world coordinates per epoch. Row zero is reserved
 // by the pick buffer for ground. Never alias it to an unrelated public id.
-export function sceneryFor(year, level) {
-  const pieces = [...streetScenery(year, level), ...gardenFurniture(year, level), ...stadium(year, level)];
+export function sceneryFor(year, level, cape) {
+  const additions = capeScenery(year, level);
+  const pieces = [
+    ...streetScenery(year, level),
+    ...gardenFurniture(year, level),
+    ...stadium(year, level),
+    ...additions,
+  ];
   const barriers = [];
+  for (const {
+    kind,
+    root: [x, y],
+  } of cape?.plants ?? [])
+    if (kind === 'tilia') barriers.push([x - 0.005, y, x + 0.005, y, 0.07]);
   const parts = [];
   spasskyDetails(year, level, parts, barriers);
   if (!parts.length && !pieces.length) return;
@@ -216,5 +247,8 @@ export function sceneryFor(year, level) {
     }
     parts.push({ x, y, z, radius, data });
   }
-  return { parts, barriers };
+  // A change of year can put the eye inside a newly visible shed,
+  // beyond the reach of all its individual edges.
+  const enclosures = additions.flatMap((item) => item.walls);
+  return { parts, barriers, enclosures };
 }

@@ -91,26 +91,69 @@ export function treeStand(world, year, gardens, p, surface, place, sites) {
         blue * Math.sqrt(p[i + 10]) * (1 - 0.24 * tone),
         tone,
       ];
-      const tag = keyOf(x, y);
-      let block = grid.get(tag);
-      if (!block) {
-        block = { x: (coord(x) + 0.5) * cell, y: (coord(y) + 0.5) * cell, low: z, high: z, rows: [] };
-        grid.set(tag, block);
-      }
-      block.low = Math.min(block.low, z - 1);
-      block.high = Math.max(block.high, z + 1.16 * h);
-      block.rows.push({
-        x,
-        y,
-        z: z + h * 0.52,
-        radius: Math.hypot(h * 0.62, radius * 1.38),
-        scale: (0.88 + 0.24 * sample(seed + 201)) * Math.min(1.21, 0.56 + h * 0.036),
-        batch,
-        data,
-      });
+      insert(x, y, z, h, radius, batch, data, seed);
     }
   }
+  // Newly planted limes and hedges use the existing instanced tree LODs.
+  // Anonymous planting has no catalogue entry or selection highlight.
+  for (const [i, plant] of (world.plan.cape?.plants ?? []).entries()) {
+    const {
+      root: [x, y],
+      kind,
+      radius,
+      height,
+      yaw,
+    } = plant;
+    const [name, , r, g, b] = species.get(kind);
+    const [rise, spread] = forms[name];
+    const z = surface.level(x, y);
+    const batch = kinds.indexOf(name) * variations + (i % variations);
+    const tone = sample(811 + i) - 0.5;
+    insert(
+      x,
+      y,
+      z,
+      height,
+      radius,
+      batch,
+      [
+        x,
+        y,
+        z,
+        0,
+        Math.cos(yaw),
+        Math.sin(yaw),
+        radius / spread,
+        height / rise,
+        r * (1 + 0.24 * tone),
+        g * (1 + 0.17 * tone),
+        b,
+        tone,
+      ],
+      i
+    );
+  }
   return { blocks: Array.from(grid.values()), omitted };
+
+  function insert(x, y, z, h, radius, batch, data, seed) {
+    const tag = keyOf(x, y);
+    let block = grid.get(tag);
+    if (!block) {
+      block = { x: (coord(x) + 0.5) * cell, y: (coord(y) + 0.5) * cell, low: z, high: z, rows: [] };
+      grid.set(tag, block);
+    }
+    block.low = Math.min(block.low, z - 1);
+    block.high = Math.max(block.high, z + 1.16 * h);
+    block.rows.push({
+      x,
+      y,
+      z: z + h * 0.52,
+      radius: Math.hypot(h * 0.62, radius * 1.38),
+      scale: (0.88 + 0.24 * sample(seed + 201)) * Math.min(1.21, 0.56 + h * 0.036),
+      batch,
+      data,
+    });
+  }
 }
 
 const transitions = [22, 50, 87, 195];
@@ -288,7 +331,7 @@ void main(){
     }
     rgb=mist(rgb,world);
   }
-  if(number==selected)rgb=mix(rgb,vec3(1.,.63,.18),.32);
+  if(number>0 && number==selected)rgb=mix(rgb,vec3(1.,.63,.18),.32);
   color=vec4(rgb,1.);
 }`;
 

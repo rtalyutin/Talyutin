@@ -4,6 +4,7 @@ import { featured, isYear, type Manifest, type Scene, type Year } from './contra
 import { streetStops, streetNames } from './bukharin/visits.ts';
 import { bakery, corner, shopFrom, manorFrom, unitedFrom } from './bukharin/parcel.ts';
 import { groundLevel, shoreGuard } from './ground.ts';
+import { capeReading } from './strelka/cape.ts';
 import { caption, chapters } from './history.ts';
 import { activeIn, interval } from './strelka/plan.ts';
 import { atlasLink, sights, readSight, type Sight } from './strelka/visits.ts';
@@ -41,7 +42,11 @@ export function stopsFor(manifest: Manifest, year: Year): Stop[] {
     const [x, z, yaw, pitch] = spot.view;
     // The historic return of the garden fence passes the old viewpoint.
     const east = activeIn(year) && key === 'green-lyceum' ? x - 0.5 : x;
-    stops.push({ key, name: spot.name, view: { x: east, z, yaw: yaw * radians, pitch: pitch * radians } });
+    stops.push({
+      key,
+      name: capeReading(year, key)?.name ?? spot.name,
+      view: { x: east, z, yaw: yaw * radians, pitch: pitch * radians },
+    });
   }
   return stops;
 }
