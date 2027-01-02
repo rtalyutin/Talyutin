@@ -178,7 +178,7 @@ export function volgaBridge(year: number): Structure | undefined {
   const phase = volgaBridgePhase(year);
   if (!phase) return;
   if (phase < 1852) return timberBridge(phase);
-  const bridge = stoneBridge();
+  const bridge = stoneBridge(phase >= 1857);
   if (phase < 1857) return bridge;
   const mesh = new Mesh();
   buttresses(mesh);

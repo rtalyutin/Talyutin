@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { stoneBridge } from '../src/strelka/arsenal.ts';
-import { bearing, crossing, invert, span } from '../src/strelka/crossing.ts';
+import { bearing, crossing, invert, serviceLanding, span } from '../src/strelka/crossing.ts';
 import { stride, surface } from '../src/strelka/geometry.ts';
 import { volgaBridge, volgaBridgePhase } from '../src/strelka/volga-bridge.ts';
 
@@ -27,7 +27,8 @@ test('the embankment crossing predates the stone barrel and the later buttresses
   assert.deepEqual(volgaBridge(1856), stone);
   const braced = volgaBridge(1857)!;
   assert(braced.data.length > stone.data.length);
-  assert.deepEqual(braced.data.subarray(0, stone.data.length), stone.data);
+  const withLanding = stoneBridge(true);
+  assert.deepEqual(braced.data.subarray(0, withLanding.data.length), withLanding.data);
   assert.deepEqual(braced, volgaBridge(1943));
   const paved = volgaBridge(1944)!;
   assert.deepEqual(paved, volgaBridge(1960));
@@ -77,5 +78,27 @@ test('both decks keep the registered footprint, road clearance and upper lane', 
     }
     assert(Math.abs(first - span.start) < 0.001);
     assert(Math.abs(last - span.end) < 0.001);
+  }
+});
+
+test('only the tower side opens onto the upper landing from 1857', () => {
+  for (const year of [1855, 1857, 1911, 1944, 1961, 2025]) {
+    const { data } = volgaBridge(year)!;
+    function railAt(side: number, cut: number) {
+      for (let i = 0; i < data.length; i += 3 * stride) {
+        const vertices = [i, i + stride, i + 2 * stride];
+        if (!vertices.every((j) => side * data[j] >= span.clear - 0.01 && data[j + 2] > 0.05)) continue;
+        const along = vertices.map((j) => data[j + 1]);
+        if (Math.min(...along) < cut && Math.max(...along) > cut) return true;
+      }
+      return false;
+    }
+    const { v, half } = serviceLanding;
+    for (const cut of [v - half / 2, v, v + half / 2]) {
+      assert.equal(railAt(1, cut), year < 1857, String(year));
+      assert.ok(railAt(-1, cut));
+    }
+    assert.ok(railAt(1, v - half - 0.25));
+    assert.ok(railAt(1, v + half + 0.25));
   }
 });

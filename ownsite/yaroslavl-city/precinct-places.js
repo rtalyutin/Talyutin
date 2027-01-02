@@ -1,4 +1,5 @@
 import { frolStops } from './frol-history.js';
+import { volgaPhase } from './volga-calendar.js';
 import { descentAt } from './volga-descent.js';
 import { courtPhase } from '../yaroslavl-walk/src/strelka/volga-court.ts';
 import { activeIn } from '../yaroslavl-walk/src/strelka/plan.ts';
@@ -225,6 +226,96 @@ function fieldStop(year) {
 }
 
 export const volgaArchive = archive('Д. Н. Чекмасов. Волжская башня и мост', 506);
+const oldGates = [
+  'И. А. Тихомиров. Ярославль в его прошлом и настоящем, гл. IX',
+  'https://tehne.com/library/yaroslavl-v-ego-proshlom-i-nastoyashchem-istoricheskiy-ocherk-putevoditel-yaroslavl-1913',
+];
+const towerRegister = [
+  'Арсенальная башня · ЕГРОКН № 761510003810006',
+  'https://ru-monuments.toolforge.org/get_info.php?id=761510003810006',
+];
+const lowerEntry = [
+  'Нижний вход с набережной, июль 2012 года',
+  'https://commons.wikimedia.org/wiki/File:Арсенальная_Башня_на_набережной_вход_в_ресторан.jpg',
+];
+const upperEntry = [
+  'Верхний вход с моста, август 2022 года',
+  'https://commons.wikimedia.org/wiki/File:Вход_в_Волжскую_башню_с_Волжского_моста.jpg',
+];
+
+export function towerLinks(year) {
+  const links = [volgaArchive];
+  if (year < 1918) links.push(oldGates);
+  if (year >= 1910 && year < 1918)
+    links.push([
+      'Часовой у входа, начало XX века · ГАЯО',
+      'https://www.yararchive.ru/includes/images/_publications/yar-architects-volzhskaya-2a/11.jpg',
+    ]);
+  if (year >= 1918 && year < 1950) links.push(photo('Козырёк у входа с моста, 1918', 970814));
+  if (year >= 1950 && year < 1972) links.push(photo('Башня со стороны спуска, 1955–1957', 206962));
+  if (year >= 1960) links.push(towerRegister);
+  if (year >= 1972 && year < 1982)
+    links.push(photo('Северный фасад, 1972', 1906314), photo('Южный фасад, 1978', 544255));
+  if (year >= 1982 && year < 2007)
+    links.push(photo('Двухцветные стены, 1982', 207304), [
+      'Вид с набережной, ноябрь 2003 года',
+      'https://commons.wikimedia.org/wiki/File:Арсенальная_башня.JPG',
+    ]);
+  if (year >= 2007 && year < 2012)
+    links.push(
+      [
+        'Светлые стены, май 2007 года',
+        'https://commons.wikimedia.org/wiki/File:Yaroslavl_Volzhskaya_tower_001.jpg',
+      ],
+      ['Переход с моста, июль 2009 года', 'https://commons.wikimedia.org/wiki/File:Volga-tower-yar.jpg']
+    );
+  if (year >= 2012) links.push(lowerEntry);
+  if (year >= 2022) links.push(upperEntry);
+  return links;
+}
+
+export function towerNote(year) {
+  const phase = volgaPhase(year);
+  if (phase === 'bank') return '';
+  if (phase === 'tent')
+    return 'Каменные ворота у рва Рубленого города охраняли четверо посадских. Над въездом со стороны города был образ Богоявления. Со стороны Волги ворота прикрывала полукруглая стрельница.';
+  if (phase === 'gate')
+    return 'На виде Ярославля по рисунку 1708 года башня уже без высокого шатра. Возможно, к этому времени исчезла и стрельница. Ворота по-прежнему ведут из рва к Волге.';
+  if (phase === 'inn' || phase === 'quay')
+    return (
+      'Весной 1814 года город сдал в аренду двухэтажную пристройку у башни под харчевню. ' +
+      (year < 1816
+        ? 'Для неё отвели узкую полосу у стены.'
+        : 'С 1816 по 1819 год саму башню снимал ярославец Яков Пищальников.')
+    );
+  if (phase === 'tavern')
+    return 'В башне пробили новые окна и заменили обрушившиеся своды деревянными перекрытиями. Для трактира полностью отделали только верхний этаж.';
+  if (phase === 'fire')
+    return (
+      'После пожара 1831 или 1832 года восстановили только пристройку. ' +
+      (year < 1842
+        ? 'Сама башня стоит без кровли.'
+        : 'В 1842 году Николай I распорядился устроить в башне склад оружия.')
+    );
+  if (phase === 'arsenal')
+    return 'К 1848 году башню перестроили под военный склад. Отсюда второе название — Арсенальная. Внизу у стены сохранилась узкая пристройка бывшей харчевни.';
+  if (phase === 'link')
+    return 'В 1857 году мост соединили с верхним этажом Арсенальной башни. У нижнего этажа ещё стоит пристройка бывшей харчевни.';
+  if (year < 1907)
+    return 'В 1882 году дума распорядилась разобрать ветхую пристройку. Часовой у верхней двери не мог заметить пожар внизу.';
+  if (year < 1918)
+    return 'По описи 1907 года все три этажа занимал склад оружия. К верхней двери вёл короткий переход с моста. Вход охранял часовой.';
+  if (year < 1960)
+    return 'Старые ворота внизу заложены. К верхнему этажу можно подойти прямо с моста. Этот переход построили в 1857 году, когда в башне хранили оружие.';
+  if (year < 1982)
+    return 'В 1960 году Арсенальную башню взяли под государственную охрану. Переход с моста ведёт к верхнему этажу, а у подножия проходит дорога вдоль Волги.';
+  if (year < 2007)
+    return 'На снимках 1982 и 2003 годов у башни двухцветные стены. Белые полосы обрамляют три охристых прямоугольника на фасаде. Оттенок восстановлен приблизительно.';
+  if (year < 2012)
+    return 'На фотографии мая 2007 года стены снова светлые. Над верхней дверью со стороны моста виден металлический козырёк.';
+  return 'К башне ведут два пути. Со стороны Волги внизу виден вход в кафе под навесом. Верхняя дверь выходит на короткий переход к мосту.';
+}
+
 const archaeology = [
   'А. В. Энговатова. Ярославль до монгольского нашествия, с. 92',
   'https://www.drevnyaya.ru/vyp/2019_4/part_8.pdf#page=2',
@@ -237,20 +328,38 @@ const lowerQuay = [
 function descentStop(year) {
   const links = [volgaArchive];
   const lines = [];
-  if (year < 1820) {
+  const phase = volgaPhase(year);
+  if (phase === 'bank') {
     links.push(archaeology);
     lines.push(
-      'Со стороны посада к Волге можно было спуститься по склону Медведицкого оврага. Точная линия пути неизвестна.'
+      'По склону Медведицкого оврага показан возможный путь из посада к Волге. Точная линия пути неизвестна.'
     );
     if (year >= 1218 && year < 1658) lines.push('За оврагом поднимается деревянная стена Рубленого города.');
-    if (year >= 1669) lines.push('У реки стоят проездные Волжские ворота. Моста вдоль берега здесь ещё нет.');
+  } else if (phase === 'tent') {
+    lines.push(
+      'Из оврага дорога ведёт сквозь башню в стрельницу. Там нужно повернуть под прямым углом и выйти к Волге через боковые ворота. На какой стороне они были, неизвестно. Здесь показан поворот влево.'
+    );
+    links.push(oldGates);
+  } else if (phase === 'gate') {
+    lines.push(
+      'Из Медведицкого оврага путь к Волге идёт прямо через двое ворот в противоположных стенах башни. Точная линия спуска выше ворот неизвестна.'
+    );
+    links.push(oldGates);
+  } else if (phase === 'inn') {
+    lines.push(
+      'Если идти к Волге, дорога огибает башню слева. Моста вдоль берега ещё нет. Обход показан со времени появления харчевни у башни. Точная дата закрытия ворот неизвестна.'
+    );
+    links.push(oldGates);
   } else {
     if (year < 1852)
-      lines.push('По верху идёт деревянный мост. Первую переправу относят примерно к 1820 году.');
+      lines.push(
+        'Спуск проходит под деревянным мостом слева от башни и выходит к Волге. Первую переправу вдоль берега относят примерно к 1820 году.'
+      );
     else
       lines.push(
-        'Верхняя набережная идёт по мосту, а спуск к Волге проходит под его аркой. Каменный мост достроили в 1852 году и укрепили к 1857-му.'
+        'Под аркой моста дорога спускается к нижней набережной слева от башни. Сверху вдоль берега идёт Волжская набережная. Каменный мост достроили в 1852 году.'
       );
+    if (year >= 1857) lines.push('К 1857 году устои укрепили контрфорсами.');
     if (year >= 1823 && year < 1831)
       lines.push(
         'К приезду Александра I в 1823 году спуск выровняли, склоны обложили дёрном и поставили восемь фонарей. Их расстановка условна.'
@@ -299,8 +408,22 @@ function descentStop(year) {
   };
 }
 
+function volgaStops(year) {
+  const stops = [descentStop(year)];
+  const phase = volgaPhase(year);
+  if (phase !== 'bank')
+    stops.push({
+      key: 'volga-tower',
+      title: phase === 'tent' || phase === 'gate' ? 'Волжские ворота' : 'Волжская башня',
+      text: towerNote(year),
+      camera: [698, 3, phase === 'tent' ? 121 : 101, -145, 27, 0],
+      links: towerLinks(year),
+    });
+  return stops;
+}
+
 export function precinctStops(year) {
-  if (fieldAt(year) === 'natural') return descentAt(year) ? [...frolStops(year), descentStop(year)] : [];
+  if (fieldAt(year) === 'natural') return descentAt(year) ? [...frolStops(year), ...volgaStops(year)] : [];
   const stops = [...frolStops(year), gardenStop(year), fieldStop(year)];
   if (activeIn(year))
     stops.push(
@@ -326,6 +449,6 @@ export function precinctStops(year) {
         links: [shiryaeva, tolga, razumov],
       }
     );
-  stops.push(descentStop(year));
+  stops.push(...volgaStops(year));
   return stops;
 }

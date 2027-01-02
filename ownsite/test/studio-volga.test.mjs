@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { streetPlan, surfaces } from '../yaroslavl-city/streets.js';
-import { trafficLane } from '../yaroslavl-city/volga-descent.js';
+import { descentPlan, onDescent, trafficLane } from '../yaroslavl-city/volga-descent.js';
+import { arsenal, atBridge, bridgeCoordinates } from '../yaroslavl-walk/src/strelka/crossing.ts';
+import { gradeFor, valleyLevel, valleySurface } from '../yaroslavl-city/neighbourhood.js';
+import { wallTerrain } from '../yaroslavl-city/wall-terrain.js';
+import { rootHeight } from '../yaroslavl-city/grass.js';
+import { meta, surveyAt, natural } from '../scripts/yaroslavl-walls-relief.mjs';
 import { distance } from '../yaroslavl-walk/src/strelka/field.ts';
 import { precinctStops } from '../yaroslavl-city/precinct-places.js';
 
@@ -62,5 +67,78 @@ test('the path meets the Frol landing only when the approach exists', () => {
     const start = route(year).points[0];
     if (frol) assert.deepEqual(start, frol.points[0]);
     else assert.deepEqual(start, route(1500).points[0]);
+  }
+});
+
+const local = (x, y) => atBridge(arsenal.u + x, arsenal.v + y);
+
+test('the painted earth lane and tree exclusion follow the gate track to the dry bank', () => {
+  for (const year of [1668, 1669, 1705, 1710, 1711, 1785, 1810, 1815, 1819, 1820]) {
+    const road = route(year);
+    const [u, v] = bridgeCoordinates(...road.points.at(-1));
+    if (year === 1669 || year === 1705) assert.ok(v - arsenal.v > 16);
+    if (year >= 1710 && year <= 1810) {
+      assert.ok(Math.abs(v - arsenal.v) < 0.01);
+      assert.ok(u - arsenal.u > 17);
+    }
+    if (year === 1815 || year === 1819) assert.ok(distance(road.points, ...local(0, 0)) > 14);
+    for (const p of road.points) assert.ok(onDescent(...p, year));
+    assert.deepEqual(descentPlan(year).ways[0][2], road.points);
+  }
+});
+
+test('the gate sill and inn bear on the final terrain and both exits descend to the water', () => {
+  for (const year of [1669, 1705, 1710, 1785, 1810, 1815, 1819]) {
+    const grid = surveyAt(year),
+      grade = gradeFor(year);
+    const ground = valleySurface(
+      meta,
+      { ...grid, level: (x, y) => rootHeight(meta, grid.values, x, y) },
+      grade,
+      year
+    );
+    const values = wallTerrain(meta, ground, year, natural) ?? ground.values;
+    const level = valleyLevel(meta, values, ground.level, grade);
+    const expected = year < 1815 ? 4.6 : 7.6;
+    for (const x of [-8.65, 0, 8.65])
+      for (const y of [-8.65, 0, 8.65]) {
+        const h = level(...local(x, y));
+        assert.ok(Math.abs(h - expected) < 0.1, JSON.stringify({ year, x, y, h }));
+        assert.ok(onDescent(...local(x, y), year));
+      }
+    if (year <= 1705)
+      for (const [x, y] of [
+        [12.5, 0],
+        [12.5, 6.45],
+        [12.5, 8],
+        [16.15, 0],
+      ]) {
+        assert.ok(Math.abs(level(...local(x, y)) - expected) < 0.1, JSON.stringify({ year, x, y }));
+        assert.ok(onDescent(...local(x, y), year));
+      }
+    const { points, width } = route(year);
+    for (let i = 1; i < points.length; i++) {
+      const [x, y] = points[i - 1],
+        [u, v] = points[i];
+      const length = Math.hypot(u - x, v - y),
+        steps = Math.ceil(length / 0.25);
+      const shoulders = bridgeCoordinates(x, y)[0] < -46 ? [0] : [-width / 2, 0, width / 2];
+      for (const offset of shoulders) {
+        const a = x + (offset * (v - y)) / length,
+          b = y - (offset * (u - x)) / length;
+        let z = level(a, b);
+        for (let j = 1; j <= steps; j++) {
+          const east = a + ((u - x) * j) / steps,
+            north = b + ((v - y) * j) / steps;
+          const h = level(east, north);
+          assert.ok((Math.abs(h - z) * steps) / length < 0.24, 'grade at ' + [year, east, north]);
+          z = h;
+        }
+      }
+    }
+    const end = points.at(-1),
+      [u, v] = bridgeCoordinates(...end);
+    assert.ok(level(...end) > 0.5 && level(...end) < 2);
+    assert.ok(level(...atBridge(u + 9, v)) < 0.2);
   }
 });

@@ -168,7 +168,11 @@ test('Yaroslavl serves exactly one complete, self-consistent atlas edition', asy
   assert.doesNotMatch(html, /id="(timelapse|picture-a|picture-b|city-exit)"/);
   assert.deepEqual(data.survey, { after: 42591, count: 1247 });
   assert.equal(data.sites['demidov-law'].row, 43840);
-  assert.equal(data.timeline.length, 125);
+  assert.equal(data.timeline.length, 127);
+  assert.match(data.timeline.find(([year]) => year === 1710)[2], /1708.*шатра/);
+  assert.match(data.timeline.find(([year]) => year === 1815)[2], /1814.*условно/);
+  assert.doesNotMatch(data.timeline.find(([year]) => year === 1831)[2], /пострадавшей/);
+  assert.match(data.stories['volga-1831'][0], /1831 или 1832/);
   assert.equal(Object.keys(data.sources).length, 235);
   assert.match(data.stories['frol-stone'][0], /1802.*1803.*1806/);
   assert.match(data.timeline.find(([year]) => year === 1832)[2], /засыпали/);
