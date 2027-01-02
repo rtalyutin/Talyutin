@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
+import { describeFrol } from '../yaroslavl-city/frol-history.js';
 import { registerCity } from '../yaroslavl-city/city-quarters.js';
 import { build } from 'esbuild';
 import { calendarHash } from '../yaroslavl-city/wall-history.js';
@@ -366,6 +367,7 @@ async function linkAtlas({ files, walk, descriptor }) {
   assert.equal(sha(JSON.stringify(edition.calendar)), calendarHash, 'Unreviewed fortification calendar');
   const profiles = JSON.parse(gunzipSync(await readData(root, 'profiles.bin')));
   const walls = registerCity(profiles, edition);
+  describeFrol(edition);
   const stops = Object.keys(walk.gardens ?? {}).sort();
   assert.deepEqual(
     stops,

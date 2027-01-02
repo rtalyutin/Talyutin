@@ -1,3 +1,9 @@
+import { bankPlants, pond } from './frol-banks.js';
+import { frolBridge, frolWorks } from './frol-bridge.js';
+import { frolPlot, frolQuarter, quarterGround } from './frol-quarter.js';
+import { frolWays } from './wall-passages.js';
+import { frolAt, frolCoordinates } from './frol-calendar.js';
+import { frolHeight, frolClearing, lowerPath } from './frol-relief.js';
 import { bridgeKey, descentHeight, descentPlan, onDescent, trafficLane } from './volga-descent.js';
 import { courtHeight, courtYear, inCourt, volgaCourt } from '../yaroslavl-walk/src/strelka/volga-court.ts';
 import { volgaBridge, volgaBridgePhase } from '../yaroslavl-walk/src/strelka/volga-bridge.ts';
@@ -52,19 +58,21 @@ export function gradeFor(year) {
 }
 
 export function reliefKey(year, grade) {
-  return [grade, year >= 1820, year >= courtYear].join('/');
+  const { linked, market, yards, woodChurch, church, filled } = frolAt(year);
+  return [grade, linked, market, yards, woodChurch, church, filled, year >= 1820, year >= courtYear].join(
+    '/'
+  );
 }
 
 const bounds = { ...valleyBounds, east: 746, north: 95 };
-const pathBounds = { ...bounds, west: 505, south: -120 };
-const limits = (grade) => (grade === 'path' ? pathBounds : bounds);
+
 export function valleySurface(meta, source, grade, year) {
   const {
     origin: [x0, y0],
     cell,
     grid: [columns, rows],
   } = meta;
-  const { west, east, south, north } = limits(grade);
+  const { west, east, south, north } = bounds;
   const i0 = Math.ceil((west - x0) / cell),
     i1 = Math.floor((east - x0) / cell);
   const j0 = Math.ceil((south - y0) / cell),
@@ -72,13 +80,15 @@ export function valleySurface(meta, source, grade, year) {
   if (i0 < 1 || j0 < 1 || i1 >= columns - 1 || j1 >= rows - 1 || source.values.length !== columns * rows)
     throw Error('Овраги вне сетки атласа.');
   const values = source.values.slice();
+  const state = frolAt(year);
   for (let j = j0; j <= j1; j++) {
     for (let i = i0; i <= i1; i++) {
       const index = i + columns * j;
       const x = x0 + i * cell,
         y = y0 + j * cell;
       let z = values[index];
-      if (grade !== 'path') z = valleyHeight(grade === 'hollow' ? 'hollow' : 'stadium', x, y, z);
+      if (year >= 1832) z = valleyHeight(grade === 'hollow' ? 'hollow' : 'stadium', x, y, z);
+      if (year < 1950) z = frolHeight(state, x, y, z);
       z = descentHeight(x, y, z, year);
       if (year >= courtYear && x > 540) z = courtHeight(x, y, z);
       values[index] = z;
@@ -100,8 +110,8 @@ export function valleySurface(meta, source, grade, year) {
 
 // The ravine uses the triangles of the rendered mesh even when another
 // dated overlay changes the ground on the other side of town.
-export function valleyLevel(meta, values, fallback, grade) {
-  const { west, east, south, north } = limits(grade);
+export function valleyLevel(meta, values, fallback) {
+  const { west, east, south, north } = bounds;
   const { cell } = meta;
   return (x, y) =>
     x < west - cell || x > east + cell || y < south - cell || y > north + cell
@@ -112,6 +122,29 @@ export function valleyLevel(meta, values, fallback, grade) {
 const replacedPlots = new Set(['green-garden', 'green-fountain', 'green-peace', 'green-restored']);
 export function landUse(year, plan, gardens) {
   const local = precinctPlan(year, plan, gardens);
+  if (year >= 1101 && year < 1835) {
+    const state = frolAt(year);
+    const overlay = quarterGround(year);
+    const key = [
+      'frol',
+      reliefKey(year, gradeFor(year)),
+      state.bridge,
+      state.second,
+      state.squareApproach,
+      state.wet,
+      state.works,
+    ].join('-');
+    for (const [kind, width, points] of frolWays(year)) {
+      overlay.ways.push([kind === 'square' ? 'setts' : kind === 'works' ? 'earth' : kind, width, points]);
+    }
+    if (state.linked && !state.filled) overlay.ways.push(['bank', 1.45, lowerPath(year)]);
+    local.plan = {
+      ...local.plan,
+      ravine: state,
+      gardens: { ...local.plan.gardens, [key]: overlay, 'green-ravine': { plots: [], ways: [] } },
+    };
+    local.plots = [...local.plots.filter((name) => name !== 'green-ravine'), key];
+  }
   const road = descentPlan(year);
   if (!road) return local;
   // The garden texture is also used in winter and beyond the street shader's range.
@@ -126,7 +159,7 @@ export function landUse(year, plan, gardens) {
   });
   const next = {
     ...local.plan,
-    surfaces: { ...plan.surfaces, setts: [134, 118, 98], roadway: [91, 94, 92] },
+    surfaces: { ...plan.surfaces, bank: [145, 126, 87], setts: [134, 118, 98], roadway: [91, 94, 92] },
     gardens: { ...local.plan.gardens, [road.key]: { ways, plots: [] } },
   };
   return { plan: next, plots: [...local.plots, road.key] };
@@ -138,12 +171,12 @@ function precinctPlan(year, plan, gardens) {
   if (fieldAt(year) === 'natural') return { plan, plots: gardens };
   const phase = gardenAtYear(year);
   const { plots, ways } = boulevard(year);
-  plots.push(['turf', ravineMeadow], ['turf', volgaSlope]);
+  if (year >= 1835) plots.push(['turf', ravineMeadow], ['turf', volgaSlope]);
   if (phase.planted)
     for (const points of flankRoads) ways.push([year < 1950 ? 'earth' : 'paving', 4.95, points.slice(1)]);
   if (fieldAt(year) === 'hollow') {
-    ways.push(['trail', 2.4, bottomPath]);
-    if (year >= 1830) {
+    if (year >= 1835) {
+      ways.push(['trail', 2.4, bottomPath]);
       plots.push(['turf', eastVerge], ['turf', cathedralGrass]);
       for (const drive of sideDrives.slice(0, 2)) ways.push(['earth', 5.38, drive]);
       ways.push(['earth', 5.38, [...sideDrives[2].slice(0, 6), sideDrives[0][0]]]);
@@ -155,7 +188,7 @@ function precinctPlan(year, plan, gardens) {
   // Never reuse the pre-war texture on the other side of a comparison.
   const key = [
     'medveditsa',
-    year >= 1830,
+    year >= 1835,
     phase.planted,
     phase.pillar,
     phase.fountain,
@@ -224,6 +257,7 @@ export function setOut(world, year, positions, surface, place) {
     install(models, positions, row * 16, house.key, house, 'cape/' + house.key);
   }
   const bridgeName = bridgeKey(year);
+  const state = frolAt(year);
   let lime = 0;
   for (let id = 1; id <= world.meta.count; id++) {
     const i = id * 16,
@@ -238,8 +272,7 @@ export function setOut(world, year, positions, surface, place) {
       year >= positions[i + 15]
     )
       continue;
-    if (surface.grade === 'path' && (x < pathBounds.west || y < pathBounds.south || y > pathBounds.north))
-      continue;
+
     const row = place(id),
       name = row[0],
       group = row[6];
@@ -250,6 +283,10 @@ export function setOut(world, year, positions, surface, place) {
         positions.set([east, north, surface.level(east, north), yaw], i);
         continue;
       }
+    }
+    if (name === state.bridge) {
+      install(models, positions, i, name, frolBridge(name, year), name + (state.gate ? '/gate' : '/open'));
+      continue;
     }
     if (name === bridgeName) {
       const bridge = volgaBridge(year);
@@ -308,6 +345,13 @@ export function setOut(world, year, positions, surface, place) {
       continue;
     }
     const plant = species.has(name);
+    if (year < 1832 && (plant || group === 'posad' || group === 'fort')) {
+      const [t, r] = frolCoordinates(x, y);
+      if (frolPlot(year, x, y) || frolClearing(state, t, r, plant)) {
+        positions[i + 11] = positions[i + 15];
+        continue;
+      }
+    }
     if (plant) {
       const [u, v] = stadiumFrame(x, y);
       if (
@@ -329,7 +373,8 @@ export function setOut(world, year, positions, surface, place) {
     const old = surface.baseGrid.level(x, y),
       z = surface.level(x, y);
     if (plant) positions[i + 2] = z + Math.max(-0.21, Math.min(0.16, positions[i + 2] - old));
-    else if (group === 'road') positions[i + 2] += z - old;
+    else if (group === 'road' || (year < 1900 && ['posad', 'fort', 'regular'].includes(group)))
+      positions[i + 2] += z - old;
   }
   if (phase.planted && lime !== limes.length) throw Error('Изменились посадки Демидовского сада.');
   return models;
@@ -339,6 +384,8 @@ export function setOut(world, year, positions, surface, place) {
 // by the pick buffer for ground. Never alias it to an unrelated public id.
 export function sceneryFor(year, level, cape, peace) {
   const additions = capeScenery(year, level);
+  additions.push(...frolQuarter(year, level), ...frolWorks(year, level));
+  if (frolAt(year).second) additions.push(frolBridge('frol-second', year));
   if (year >= 1965 && year < 1968) additions.push(eternal(year, level));
   additions.push(...peaceGround(year, level, year === 2026), ...peaceFurniture(year, level));
   const pieces = [
@@ -361,6 +408,8 @@ export function sceneryFor(year, level, cape, peace) {
     barriers.push([x - 0.005, y, x + 0.005, y, height * 0.013]);
   const parts = [];
   spasskyDetails(year, level, parts, barriers);
+  pond(year, level, parts);
+  bankPlants(year, level, parts);
   if (!parts.length && !pieces.length) return;
   for (const item of pieces) {
     const { data, radius } = facade(item);

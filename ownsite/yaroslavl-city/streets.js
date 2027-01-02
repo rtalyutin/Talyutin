@@ -1,5 +1,5 @@
 import { descentPlan } from './volga-descent.js';
-import { approaches } from './wall-passages.js';
+import { approaches, frolWays } from './wall-passages.js';
 import portico from '../yaroslavl-walk/src/strelka/portico.json' with { type: 'json' };
 import { northLamp } from '../yaroslavl-walk/src/strelka/alignment.ts';
 import { activeIn } from '../yaroslavl-walk/src/strelka/plan.ts';
@@ -58,8 +58,9 @@ export function streetPlan(year, gardens, plan) {
   function route(key, surface, width, points, taper = 0) {
     routes.push({ key, material: surfaces[surface], width, points, taper });
   }
+  for (const [kind, width, points, key] of frolWays(year)) route(key, kind, width, points);
   for (const [from, to, key, width, points] of approaches) {
-    if (year >= from && year < to) route(key, 'earth', width, points, 3);
+    if (key !== 'frol-entry' && year >= from && year < to) route(key, 'earth', width, points, 3);
   }
   for (const key of gardens) {
     if (

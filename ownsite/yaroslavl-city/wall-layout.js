@@ -4,9 +4,10 @@ import { wallModel } from './wall-models.js';
 // GPU resources are shared. Visibility and row membership belong to one
 // immutable frame, including when both sides use the same height field.
 // Only the terrain-facing copy needs extra foundation below the bank.
-// The deepest corner is at the Volga end of the ravine (6.50 m drop).
+// The Volga lip reaches 6.72 m under the watch roof and 2.31 m under the adjoining curtain.
 function founded(form, kind) {
-  if (!['watch', 'gate', 'stone-gate', 'stone-watch-gate', 'remnant'].includes(kind)) return form;
+  if (!['watch', 'gate', 'stone-gate', 'stone-watch-gate', 'remnant', 'logs', 'frol-arch'].includes(kind))
+    return form;
   const bottom = kind === 'watch' ? -7 : -2.8;
   const data = form.data.slice();
   for (let i = 2; i < data.length; i += 4) if (data[i] < -1.59) data[i] = bottom;

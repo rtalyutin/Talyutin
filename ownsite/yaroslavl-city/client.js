@@ -15,7 +15,9 @@ import { aftermath, dating, houseHistory } from '../yaroslavl-walk/src/house156/
 import { spasskyPlan } from './spassky-plan.js';
 import { phaseAt, constructions, wallSources, wallsReading } from './wall-history.js';
 import { alignBank, placeWalls, wallLibrary } from './wall-layout.js';
-import { bridgeFloor, decks, passageModels } from './wall-passages.js';
+import { frolAt, frolFloor, frolKeys } from './frol-calendar.js';
+import { inPool, paintRavine } from './frol-relief.js';
+import { bridgeFloor, decks, passageModels, frolTier } from './wall-passages.js';
 import { shelteredGate } from './wall-models.js';
 import { wallTerrain } from './wall-terrain.js';
 import { bake, detailedPipelines, materialGLSL } from './materials.js';
@@ -1041,7 +1043,7 @@ void main(){
     const historic = wartimeModel(id, years[index]);
     if (historic) return historic.portrait;
     const riverside = place(id)[0];
-    if ((bridgeKeys.includes(riverside) || riverside === 'volga') && !activeIn(years[index])) {
+    if ((bridgeKeys.includes(riverside) || frolKeys.includes(riverside) || riverside === 'volga') && !activeIn(years[index])) {
       const form = renderer?.epochs.find(e => e.index === index)?.models.get(riverside);
       if (form) {
         if (!bridgeStudies.has(form)) bridgeStudies.set(form, () => formPortrait(form, edition.models[riverside].view));
@@ -2073,7 +2075,7 @@ void main(){
     const x = view.x - range * forward[0],
       y = view.y - range * forward[1];
     const floorAt = onFoot(view) ? surface2.walkLevel ?? surface2.level : surface2.level;
-    const floor = Math.max(onFoot(view) && view.tier === 'deck' ? span.top : 0, floorAt(view.x, view.y));
+    const floor = Math.max(onFoot(view) && view.tier === 'deck' ? span.top : 0, floorAt(view.x, view.y, view.tier));
     const z = orbit
       ? Math.max(floor + Math.min(11, range * 0.09) + range * sin, surface2.level(x, y) + 2)
       : floor + (onFoot(view) ? 1.72 : view.distance);
@@ -4730,7 +4732,7 @@ void main(){
   // Local east/north metres. Only the terrain material is rasterized.
   // Mesh positions, camera, light and relief are shared by both epochs.
   const gardenBounds = [-512, -768, 1408, 1536];
-  function gardenMaterial(gl, plan, keys, court, square) {
+  function gardenMaterial(gl, plan, keys, court, square, level) {
     const [west, south, width, height] = gardenBounds;
     const sheet = make('canvas');
     const scale = 1.25;
@@ -4745,6 +4747,7 @@ void main(){
       for (const [x, y] of points) ctx.lineTo(x, y);
     }
     const color = (key) => 'rgb(' + plan.surfaces[key].join(',') + ')';
+    if (plan.ravine) paintRavine(ctx, plan.ravine, level);
     const gardens = keys.map(key => plan.gardens[key]);
     if (court) gardens.push(court);
     if (square) gardens.push(square);
@@ -4919,7 +4922,7 @@ void main(){
           if (!this.lands.has(e.surface))
             this.lands.set(e.surface, heights(gl, this.world.meta, e.surface));
           if (!this.gardens.has(e.gardenKey)) {
-            this.gardens.set(e.gardenKey, gardenMaterial(gl, e.plan, e.plots, e.court, e.square));
+            this.gardens.set(e.gardenKey, gardenMaterial(gl, e.plan, e.plots, e.court, e.square, e.surface.level));
           }
           if (this.layers.has(e)) continue;
           // Register resources as they become owned. A failed shadow
@@ -5164,9 +5167,9 @@ void main(){
         ? {
             ...primary,
             level: (x, y) => Math.max(primary.level(x, y), second.level(x, y)),
-            walkLevel: (x, y) => Math.max(
-              (primary.walkLevel ?? primary.level)(x, y),
-              (second.walkLevel ?? second.level)(x, y)
+            walkLevel: (x, y, tier) => Math.max(
+              (primary.walkLevel ?? primary.level)(x, y, tier),
+              (second.walkLevel ?? second.level)(x, y, tier)
             ),
           }
         : primary;
@@ -5329,6 +5332,7 @@ void main(){
     return false;
   }
   function crossingTier(epoch, x, y, height, from) {
+    if (x < 590) return frolTier(years[epoch.index], x, y, height, clearance, 1.86, from);
     if (!bridgeKeys.some(key => epoch.models?.has(key))) return 'ground';
     return bearingSurface(x, y, height, clearance, 1.86, from);
   }
@@ -5340,6 +5344,7 @@ void main(){
       this.world = world2;
       this.epoch = epoch2;
       this.solidsOnly = solidsOnly;
+      this.ravine = frolAt(years[epoch2.index]);
       const barriers = epoch2.december?.barriers ?? posts ?? [];
       for (const edge of barriers.concat(epoch2.scenery?.barriers ?? [], epoch2.court?.barriers ?? [], epoch2.square?.barriers ?? [])) {
         const [x, y, u, v, r] = edge;
@@ -5369,7 +5374,7 @@ void main(){
         if (row[6] === 'navigation' || row[0] === 'reed') continue;
         if (solidsOnly ? species.has(row[0]) : epoch2.forest?.omitted.has(id)) continue;
         // A 2-D footprint of the full barrel would seal both levels.
-        if (bridgeKeys.includes(row[0]) && epoch2.models?.has(row[0])) continue;
+        if ((bridgeKeys.includes(row[0]) || frolKeys.includes(row[0])) && epoch2.models?.has(row[0])) continue;
         const mesh = sceneForm(world2, epoch2, id, row[0]);
         if (!mesh) continue;
         const radius = this.tree(row)
@@ -5398,15 +5403,16 @@ void main(){
     }
     free(x, y, sight, from = 'highest') {
       const surface2 = this.epoch.surface;
-      const terrain = (surface2.walkLevel ?? surface2.level)(x, y);
+      const terrain = (surface2.walkLevel ?? surface2.level)(x, y, 'ground');
       const tier = crossingTier(this.epoch, x, y, terrain, from);
-      const h = tier === 'deck' ? span.top : terrain;
+      const h = tier === 'deck' ? span.top : tier === 'frol' ? frolFloor : terrain;
+      if (tier === 'ground' && inPool(this.ravine, x, y, clearance)) return false;
       if (h <= 0.18 || tier === 'wall') return false;
       if (surface2.source && h < .6 && !dryRim(surface2, x, y)) return false;
       for (const [a, b, c, d, r] of this.fences.get(bucket(x, y)) ?? []) {
         if (beside(a - x, b - y, c - x, d - y, clearance + r)) return false;
       }
-      if (x > 630 && x < 820 && y > -400 && y < -210 &&
+      if (x > 390 && x < 820 && y > -400 && y < -30 &&
           this.epoch.scenery?.enclosures.some(ring => ringDistance(ring, x, y, true) >= 0)) return false;
       const p = this.epoch.positions;
       for (const id of this.occupants.get(bucket(x, y)) ?? []) {
@@ -5463,7 +5469,7 @@ void main(){
     }
     floor(epoch,x,y,tier){
       if (tier === 'deck' && crossingTier(epoch,x,y,0,tier) === 'deck') return span.top;
-      const level = (epoch.surface.walkLevel ?? epoch.surface.level)(x,y);
+      const level = (epoch.surface.walkLevel ?? epoch.surface.level)(x,y,tier);
       return epoch.surface.grade === 'terrace' ? level + stepHeight(x,y) : level;
     }
     // When the pivot is on a roof, prefer a clear approach looking back at
@@ -5627,7 +5633,7 @@ void main(){
     if (screen.view.lens) state.set('lens', 'kazanskaya');
     else state.delete('lens');
     const {view}=screen;
-    if (onFoot(view) && streets?.tier(view.x,view.y)==='deck') state.set('level',view.tier==='ground'?'lower':'upper');
+    if (onFoot(view) && ['deck', 'frol'].includes(streets?.tier(view.x,view.y))) state.set('level',view.tier==='ground'?'lower':'upper');
     else state.delete('level');
     if (screen.selected) state.set('selected', String(screen.selected));
     if (screen.layout !== 'one') state.set('view', screen.layout);
@@ -5883,7 +5889,17 @@ void main(){
         selected: indices.every((index) => omitted(next.selected, index)) ? 0 : next.selected,
       };
       if (next.focus && screen.selected) focusModel(screen.selected);
-      else if (!same) streets = void 0;
+      else if (!same) {
+        // The 1832 square replaced the upper deck at the same elevation.
+        // On rewind preserve that support, and leave walkers in the bed
+        // below the span. Only a committed date change can switch levels.
+        const { x, y, tier } = screen.view;
+        if (streets && onFoot(screen.view) && tier === 'ground' &&
+            target2.epochs.some(e => crossingTier(e, x, y, e.surface.level(x,y), 'highest') === 'frol') &&
+            streets.epochs.some(e => Math.abs(streets.floor(e, x, y, tier) - frolFloor) <= 0.1))
+          screen.view.tier = 'frol';
+        streets = void 0;
+      }
       if (screen.selected === strelkaHouse && !standing(years[chosen[active]])) screen.selected = 0;
       let airborne = false;
       const before = [screen.view.x, screen.view.y];

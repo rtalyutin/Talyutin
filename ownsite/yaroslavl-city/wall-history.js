@@ -1,3 +1,4 @@
+import { frolGateStart, frolGateEnd, zelyEnd } from './frol-calendar.js';
 import { endOfBishopWall, greenGate, nicholasGate, precincts } from './wall-precincts.js';
 
 // Coordinates are metres east and north in the Y3D1 frame. Closed paths run clockwise.
@@ -118,6 +119,18 @@ export const wallSources = {
     'Восточная стена у Покровской церкви · фотография',
     'https://commons.wikimedia.org/wiki/File:Восточная_стена_с_воротами_у_Покровской_церкви_Казанского_монастыря.jpg',
   ],
+  medveditsaDig: [
+    'А. В. Энговатова · укрепления древнего Ярославля, с. 92–95',
+    'https://www.drevnyaya.ru/vyp/2019_4/part_8.pdf#page=2',
+  ],
+  census1668: [
+    'Д. Н. Чекмасов, ГАЯО · переписная книга 1668 года, стб. 241–243',
+    'https://www.yararchive.ru/publications/details/506/',
+  ],
+  zelyPayment: [
+    'ГАЯО · журнал городской думы от 27 июня 1803 года, док. 5',
+    'https://www.yararchive.ru/elib/книги/Из%20истории%20городского%20управления%20Ярославля/06-protasovai.pdf#page=11',
+  ],
   inventory: [
     'Описание города Ярославля начала XVIII века · с. 50',
     'https://books.google.com/books?id=eAwFAAAAYAAJ&pg=RA2-PA50',
@@ -174,6 +187,7 @@ export const constructions = {
   'round-turret': 'Угловая башенка ограды',
   early: 'Деревянные клети с засыпкой и частоколом',
   logs: 'Рубленая стена с боевым ходом',
+  'frol-arch': 'Деревянный проезд под боевым ходом',
   timber: 'Деревянная ограда',
   remnant: 'Остатки сгоревшей деревянной стены',
   masonry: 'Каменная стена с галереей',
@@ -338,26 +352,58 @@ export function wallHistory(profiles, edition) {
       i ? 'Дозор на мысу' : 'Въезд на мыс',
       i ? 'tower' : 'gate'
     );
+  const ravineRefs = ['medveditsaDig', 'census1668', 'fires'];
+  const frolEntry =
+    'Проезд со стороны переправы показан условно. Перепись 1668 года даёт число башен до пожара, но не указывает место въезда.';
   trace(kremlin, 14553, 14686, 8.77, 'gorodnya', fort, [...inner, 'fires'], (i, id) => {
     const losses = i === 0 ? [[1221, 1224]] : i === 1 ? [[1238, 1240]] : i === 8 ? [[1501, 1504]] : [];
+    const phases = states(1218, id === 14574 ? frolGateStart : frolGateEnd, 'logs', losses);
+    if (id === 14574) phases.push(phase(frolGateStart, frolGateEnd, 'frol-arch', frolEntry));
     return [
       i < 3 ? 'У Медведицкого оврага' : i < 7 ? 'Волжская сторона' : 'Которосльская сторона',
-      'Расширение с 1218 года принято по хронологии атласа. ' + conjecture,
-      states(1218, id === 14574 ? 1536 : 1658, 'logs', losses),
+      id === 14574
+        ? 'До 1536 года здесь показано прясло. Положение и дата появления проезда к мосту предположительны.'
+        : 'Расширение с 1218 года принято по хронологии атласа. ' + conjecture,
+      phases,
       3.45,
       3.45,
+      i < 3 ? ravineRefs : undefined,
     ];
   });
   [41730, 14546, 41731, 41732, 41733, 41734, 41735, 41736, 41737, 14547, 41738].forEach((id, i) => {
-    const gate = i === 1 || i === 9;
+    if (id === 14546) {
+      // The old tower is 85 m off the crossing. Do not depict a third
+      // entrance when the bridge approach becomes passable at 14574.
+      tower(
+        id,
+        fort,
+        kremlin,
+        i,
+        ravineRefs,
+        'Место башни условно. Ось Фроловского моста проходит примерно в 85 м отсюда. Смена назначения в 1536 году принята для реконструкции.',
+        [
+          phase(
+            1218,
+            frolGateStart,
+            'gate',
+            'Условный въезд со стороны оврага до появления переправы в модели.'
+          ),
+          phase(frolGateStart, frolGateEnd, 'watch', 'Проезд показан восточнее, в стене у настила.'),
+        ],
+        'Башня у Медведицкого оврага',
+        'gate'
+      );
+      return;
+    }
+    const gate = i === 9;
     tower(
       id,
       fort,
       kremlin,
       i,
-      inner,
+      i <= 3 ? ravineRefs : inner,
       conjecture,
-      [phase(1218, 1658, gate ? 'gate' : 'watch')],
+      [phase(1218, frolGateEnd, gate ? 'gate' : 'watch')],
       gate ? 'Проездная башня' : 'Глухая башня',
       gate ? 'gate' : 'tower'
     );
@@ -376,8 +422,11 @@ export function wallHistory(profiles, edition) {
     if (i >= 19 && i < 22)
       return [
         name,
-        'На стороне кремля вторую стену не восстанавливаем. Линия обороны проходит по противоположной стороне оврага.',
+        'Вторая линия вдоль оврага на стороне посада не подтверждена. Деревянная стена показана по бровке Рубленого города.',
         [],
+        0,
+        0,
+        ravineRefs,
       ];
     if (i === 25) return [name, 'Эту линию защищала ограда монастыря. Второй ряд исключён.', []];
     const losses = i === 0 || i === 1 ? [[1536, 1540]] : [];
@@ -438,6 +487,19 @@ export function wallHistory(profiles, edition) {
   ]);
   townNodes.forEach((id, i) => {
     if (!id || id === 42587) return;
+    if (id === 41762 || id === 41763) {
+      tower(
+        id,
+        outer,
+        town,
+        i,
+        ravineRefs,
+        'Соседние прясла второй линии исключены. Отдельная башня на склоне и её основание не подтверждены источниками.',
+        [],
+        'Предполагаемая башня у оврага'
+      );
+      return;
+    }
     const gate = i === 9 || i === 22;
     const phases = [phase(1536, 1658, gate ? 'gate' : 'watch')];
     const future = later.get(id);
@@ -495,7 +557,7 @@ export function wallHistory(profiles, edition) {
   for (const id of [3237, 3240, 3241, 3242, 3243])
     add(id, 'angle_tower', outer, 'Предполагаемая башня', [...land, 'view1731'], after, []);
   for (const [id, i, gate, start, end] of [
-    [3244, 22, true, 1663, 1810],
+    [3244, 22, true, 1663, zelyEnd],
     [3245, 24, false, 1665, 1790],
   ])
     tower(
@@ -503,9 +565,9 @@ export function wallHistory(profiles, edition) {
       outer,
       gate ? [greenGate] : town,
       gate ? 0 : i,
-      gate ? [...land, 'inventory'] : [...land, 'view1731'],
+      gate ? [...land, 'inventory', 'census1668', 'zelyPayment'] : [...land, 'view1731'],
       gate
-        ? 'Зелейные ворота привязаны к знаку № 42 на плане XVIII века. В описи они названы Зеленными. Положение проезда и размеры условны.'
+        ? 'Зелейные ворота привязаны к знаку № 42 на плане XVIII века. Положение и размеры условны. 27 июня 1803 года дума постановила оплатить разборку Подзеленской башни и очистку кирпича.'
         : conjecture + ' ' + after,
       towerPhases(start, end, gate),
       gate ? 'Подзеленские ворота' : 'Башня у Которосли',
@@ -740,10 +802,10 @@ export function wallHistory(profiles, edition) {
   // a roof or vault. Retain the imported scatter outside the conflicting phase.
   const gaps = { ...profiles.gaps };
   for (const [id, model, start, end] of [
-    [34628, 'tilia', 1663, 1810],
-    [41350, 'tilia', 1663, 1810],
+    [34628, 'tilia', 1663, zelyEnd],
+    [41350, 'tilia', 1663, zelyEnd],
     [2657, 'alder', 1665, 1780],
-    [9556, 'birch', 1663, 1810],
+    [9556, 'birch', 1663, zelyEnd],
     [9100, 'birch', 1665, 1788],
     [9898, 'birch', 1700, 1778],
     [40305, 'tilia', 1690, 1809],
@@ -768,10 +830,10 @@ export function wallsReading(year) {
   if (year < 1536)
     return 'Рубленый город занимает мыс. Деревянная ограда Спасского монастыря появляется с 1230 года. Обе даты расширения условны, места повреждений при пожарах известны лишь приблизительно.';
   if (year < 1658)
-    return 'Рубленые стены посада опираются на вал. Ограда монастыря постепенно становится каменной. Прясло между Угличской и Михайловской башнями защищает также Земляной город.';
+    return 'Рубленые стены посада опираются на вал. В Рубленый город с моста ведёт проезд под боевым ходом. Место въезда и дата его появления условны. Стена монастыря между Угличской и Михайловской башнями защищает также Земляной город.';
   if (year < 1711)
     return (
-      'После пожара 1658 года на валу постепенно появляются каменные башни.' +
+      'После пожара 1658 года деревянной стены вдоль оврага уже нет. На валу постепенно появляются каменные башни.' +
       (year >= 1660
         ? ' Короткие стены по сторонам Власьевских ворот показаны по реконструкции С. Е. Новикова. Их материал и длина неизвестны.'
         : '') +

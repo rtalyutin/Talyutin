@@ -201,8 +201,53 @@ function remnant(m, coarse) {
   }
 }
 
-function logWall(m, coarse) {
-  if (coarse) m.box(pine, -4, 4, -1.33, 1.33, footing, 3.38);
+// The bridge axis is 0.962 m off the centre of bay 14574. After fitting
+// this 8 m module to 9.014 m, the two log cheeks meet the adjoining bays
+// without shifting the wall. The covered walk continues over the opening.
+function frolJambs(m, coarse) {
+  const centre = 0.854;
+  for (const sign of sides) {
+    const jamb = centre + sign * 2.32;
+    const left = sign < 0 ? -4 : jamb;
+    const right = sign < 0 ? jamb : 4;
+    if (coarse) {
+      m.box(pine, left, right, -1.33, 1.33, footing, 3.38);
+      continue;
+    }
+    m.box(beam, left, right, -1.26, 1.26, footing, -0.1);
+    courses(m, left, right, 1.26, -0.1, 3.38, 13);
+
+    // Uprights, two knee braces and the open leaf against the reveal.
+    const post = jamb + sign * 0.15;
+    for (const side of sides) {
+      const y = side * 1.33;
+      m.box(oak, post - 0.15, post + 0.15, y - 0.22, y + 0.22, -0.24, 3.38);
+      const brace = (v) => {
+        const points = [
+          [jamb, v, 2.52],
+          [jamb - sign * 0.76, v, 3.35],
+          [jamb - sign * 0.45, v, 3.35],
+          [jamb, v, 2.86],
+        ];
+        return sign > 0 ? points : points.reverse();
+      };
+      m.solid(beam, brace(y - 0.11), brace(y + 0.11));
+    }
+    const leaf = jamb - sign * 0.02;
+    for (let i = 0; i < 10; i++) {
+      const y = -1.11 + 0.23 * i;
+      m.box(grain[i % grain.length], leaf - 0.035, leaf + 0.035, y, y + 0.225, 0.12, 3.23);
+    }
+    for (const z of [0.57, 2.68]) m.box(iron, leaf - 0.06, leaf + 0.06, -1.14, 0.94, z, z + 0.09);
+  }
+  if (!coarse) {
+    for (const y of [-1.42, 1.42]) m.box(beam, centre - 2.85, centre + 2.85, y - 0.18, y + 0.18, 3.16, 3.47);
+  }
+}
+
+function logWall(m, coarse, passage) {
+  if (passage) frolJambs(m, coarse);
+  else if (coarse) m.box(pine, -4, 4, -1.33, 1.33, footing, 3.38);
   else {
     m.box(beam, -4, 4, -1.26, 1.26, footing, -0.1);
     courses(m, -4, 4, 1.26, -0.1, 3.38, 13);
@@ -211,6 +256,10 @@ function logWall(m, coarse) {
   m.box(oak, -4, 4, -1.56, 1.56, 3.35, 3.61);
   m.box(pine, -4, 4, -1.48, -1.17, 3.6, 5.34);
   m.box(beam, -4, 4, 1.19, 1.47, 3.6, 4.42);
+  if (coarse && passage) {
+    m.gable(shingle, 0, 1.8, 5.28, 6.4);
+    return;
+  }
   m.box(shake, -4, 4, -1.8, 1.8, 5.28, 5.48);
   m.gable(shingle, 0, 1.8, 5.48, 6.4);
   if (coarse) return;
@@ -898,7 +947,8 @@ export function wallModel(kind, coarse = false) {
       earlyWall(m, coarse);
       break;
     case 'logs':
-      logWall(m, coarse);
+    case 'frol-arch':
+      logWall(m, coarse, kind === 'frol-arch');
       break;
     case 'timber':
       timberWall(m, coarse);

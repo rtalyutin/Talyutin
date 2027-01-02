@@ -5,6 +5,7 @@ import { wallModel } from '../yaroslavl-city/wall-models.js';
 const dimensions = {
   early: [8, 3.2, 4],
   logs: [8, 3.6, 6.4],
+  'frol-arch': [8, 3.6, 6.4],
   timber: [8, 2.4, 4.2],
   remnant: [8, 2.4, 1.1],
   masonry: [8, 3.8, 7.2],

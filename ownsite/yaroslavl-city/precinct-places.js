@@ -1,3 +1,4 @@
+import { frolStops } from './frol-history.js';
 import { descentAt } from './volga-descent.js';
 import { courtPhase } from '../yaroslavl-walk/src/strelka/volga-court.ts';
 import { activeIn } from '../yaroslavl-walk/src/strelka/plan.ts';
@@ -299,8 +300,8 @@ function descentStop(year) {
 }
 
 export function precinctStops(year) {
-  if (fieldAt(year) === 'natural') return descentAt(year) ? [descentStop(year)] : [];
-  const stops = [gardenStop(year), fieldStop(year)];
+  if (fieldAt(year) === 'natural') return descentAt(year) ? [...frolStops(year), descentStop(year)] : [];
+  const stops = [...frolStops(year), gardenStop(year), fieldStop(year)];
   if (activeIn(year))
     stops.push(
       {
