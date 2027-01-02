@@ -1,5 +1,6 @@
 import type { Point } from './plan.ts';
 import { gardenGate, gardenAt, gateToFork } from './parade.ts';
+import { atBridge, atCrossing, bridgeCoordinates } from './crossing.ts';
 import { distance } from './field.ts';
 import type { Support } from './alignment.ts';
 import lines from './lines.json' with { type: 'json' };
@@ -31,8 +32,27 @@ export const descentPath: Point[] = [
 ];
 
 const axis = (key: keyof typeof traces) => points(traces[key]);
-export const promenade = axis('R04');
-export const ravine = axis('R06');
+// The survey traces remain independent controls. Move the crossing along
+// the upper bank, keeping the deck approach on the same centreline.
+const upper = axis('R05').map((p) => atCrossing(...bridgeCoordinates(...p)));
+export const promenade = [...axis('R04'), upper[0]];
+
+// Keep the fork with R08 and the measured dry approach at the river.
+// The lower road clears the garden fence at v = 26.8, runs straight
+// through the arch, then bends around the river side of the arsenal.
+const survey = axis('R06');
+export const ravine: Point[] = [
+  ...survey.slice(0, 2),
+  atBridge(-91, 14),
+  atBridge(-64, 19.8),
+  atBridge(-36, 22.1),
+  atCrossing(-12, 0),
+  atCrossing(0, 0),
+  atCrossing(17.56, 0),
+  atBridge(31.42, 25),
+  atBridge(43.84, 8),
+  ...survey.slice(10),
+];
 export const terrace = axis('R03');
 // Share the same bend round the lime with the crossfall and wheel ruts.
 export const kotoroslBend: Point = [575.548, -325.662];
@@ -96,7 +116,7 @@ export function passages(level: Support): Record<keyof typeof traces, Point[]> {
     ],
     R03: bank,
     R04: promenade,
-    R05: axis('R05'),
+    R05: upper,
     R06: [...ravine, ...riverTurn(level).curve],
     R07: axis('R07'),
     R08: gateToFork,
@@ -105,10 +125,11 @@ export function passages(level: Support): Record<keyof typeof traces, Point[]> {
 
 export function clearApproaches(x: number, y: number) {
   if (y < -300 && y > -432 && x > 680 && distance(terrace, x, y) < 1.9) return true;
-  if (x > 671 && x < 907 && y < -24 && y > -442) {
+  if (x > 647 && x < 907 && y < 54 && y > -442) {
+    if (y > -6 && distance(upper, x, y) < 5.2) return true;
     if (distance(promenade, x, y) < size['T08.03'] / 2 + 0.53) return true;
     if (x > 795 && y < -301 && distance(descentPath, x, y) < (size['T09.03'] + size['T09.05']) / 2)
       return true;
   }
-  return x > 545 && x < 813 && y < 11 && y > -107 && distance(ravine, x, y) < (x < 721 ? 4.7 : 1.75);
+  return x > 545 && x < 813 && y < 29 && y > -107 && distance(ravine, x, y) < (x < 721 ? 4.7 : 1.75);
 }

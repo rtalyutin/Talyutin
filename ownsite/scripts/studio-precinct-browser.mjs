@@ -31,7 +31,8 @@ async function observe() {
     1150, 1235, 1350, 1450, 1550, 1650, 1680, 1750, 1819, 1820, 1825, 1831, 1853, 1860, 1910, 1915, 1941,
     1961, 1968, 1975, 1980, 2025, 2026,
   ]);
-  let rows;
+  const tower = world.groups.find(({ key }) => key === 'volga').rows[0];
+  let registeredCrossing, rows;
   for (const [index, year] of years.entries()) {
     previous = await world.prepare([index], previous, controller.signal);
     const [{ positions, models, surface, summer, forest, scenery, plots }] = previous;
@@ -195,6 +196,14 @@ async function observe() {
       const expected = year < 1831 ? 'volga-wood' : year < 1852 ? 'volga-columns' : 'volga-stone';
       check(place(bridges[0])[0] === expected && models?.has(expected), 'bridge phase');
       const i = 16 * bridges[0];
+      if (year >= 1860) {
+        const pose = [...positions.slice(tower * 16, tower * 16 + 4), ...positions.slice(i, i + 4)];
+        registeredCrossing ??= pose;
+        check(
+          pose.every((v, j) => Math.abs(v - registeredCrossing[j]) < 0.001),
+          'tower or bridge shifted'
+        );
+      }
       check(
         positions[i + 2] === 16 && surface.level(positions[i], positions[i + 1]) < 8.1,
         'deck above road'
@@ -261,6 +270,8 @@ async function observe() {
     [1817, 1818],
     [1819, 1820],
     [1850, 1853],
+    [1860, 1911],
+    [1911, 1941],
     [1941, 1968],
     [1962, 1964],
     [1833, 1835],
@@ -283,6 +294,14 @@ async function observe() {
   ]) {
     const sequence = pair.map((y) => years.indexOf(y));
     const both = await world.prepare(sequence, previous, controller.signal);
+    if (pair.includes(1911) && (pair.includes(1860) || pair.includes(1941))) {
+      const [x, y] = registeredCrossing.slice(4, 6);
+      for (const epoch of both) {
+        const obstacles = new Footprints(world, epoch);
+        if (!obstacles.free(x, y, 0, 'ground') || !obstacles.free(x, y, 0, 'deck'))
+          errors.push([pair, 'upper or lower level interrupted in comparison']);
+      }
+    }
     if (pair.includes(1790)) {
       const bank = both[pair.indexOf(1790)].surface;
       const cleared = both[pair.indexOf(1830)].surface;

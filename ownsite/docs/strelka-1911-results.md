@@ -627,9 +627,9 @@
 
 ## Z09
 
-**Под аркой Волжского моста** · [Прогулка](http://127.0.0.1:4173/yaroslavl-walk?quality=standard#strelka=volga-stone&year=1911) · [Атлас](http://127.0.0.1:4173/yaroslavl#year=1911&labels=0&camera=667,-27,60,64,-5,1)
+**Под аркой Волжского моста** · [Прогулка](http://127.0.0.1:4173/yaroslavl-walk?quality=standard#strelka=volga-stone&year=1911) · [Атлас](http://127.0.0.1:4173/yaroslavl#year=1911&labels=0&camera=661,-0.5,60,64,-5,1)
 
-Камера `667, -27, 64, -5` задаёт восток, север, азимут и наклон. Снимки `Z09-walk-after.png` и `Z09-atlas-after.png`.
+Камера `661, -0.5, 64, -5` задаёт восток, север, азимут и наклон. Снимки `Z09-walk-after.png` и `Z09-atlas-after.png`.
 
 ### T25
 

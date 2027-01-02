@@ -203,8 +203,8 @@ function blockedGate(m: Mesh, u: number, y: number) {
     }
 }
 
-export function powderTower(v = arsenal.v, withGuard = false): Structure {
-  const { width: w, depth: d, u } = arsenal;
+export function powderTower(withGuard = false): Structure {
+  const { width: w, depth: d, u, v } = arsenal;
   const centre: Point = atBridge(u, v);
   const m = new Mesh();
   const r = (Math.min(w, d) + 0.84) * 0.5;

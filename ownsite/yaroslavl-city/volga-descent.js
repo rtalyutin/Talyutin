@@ -1,20 +1,18 @@
 import { approaches } from './wall-passages.js';
 import {
+  archOffset,
   arsenal,
   atBridge,
   bridgeCoordinates,
+  crossing,
   invert,
   span,
+  towerMargin,
 } from '../yaroslavl-walk/src/strelka/crossing.ts';
 import { at as atPeace } from '../yaroslavl-walk/src/strelka/peace.ts';
 import { activeIn } from '../yaroslavl-walk/src/strelka/plan.ts';
 import { distance } from '../yaroslavl-walk/src/strelka/field.ts';
 
-// The EN-1911.1 survey fixes R05/R06 independently. For the other dates
-// register the opening north of the tower (GAYaO, 1961, and OSM w44896205).
-// Keep the tower on its original footprint and the same two walking tiers.
-const shift = 2 * arsenal.v;
-export const portal = atBridge(0, shift);
 export const bridgeKeys = ['volga-wood', 'volga-columns', 'volga-stone'];
 const starts = [1820, 1831, 1852];
 export function bridgeKey(year) {
@@ -30,7 +28,7 @@ export function registerBridges(objects, sites, years) {
       last = years.findLastIndex((y) => y < until);
     // The card, focus marker and GPU birth/death lanes use the same interval.
     row.splice(1, 5, from, until, first, last, Math.max(first, Math.min(last, row[5])));
-    row.splice(9, 2, ...portal);
+    row.splice(9, 2, ...crossing);
   }
 }
 
@@ -78,16 +76,16 @@ const stations = [
   [-64, 21.1, 12.23],
   [-40, 21.6, 10.77],
   [-25, 23.3, 9.81],
-  [-12, shift, invert(-12)],
-  [0, shift, invert(0)],
-  [9, shift, invert(9)],
-  [13, shift + 0.65, 6.58],
-  [16.4, shift + 2.35, 6.21],
-  [19, shift + 5.1, 5.93],
-  [20.7, shift + 8.9, 5.63],
-  [21.1, shift + 13.2, 5.31],
-  [21.4, shift + 26, 4.74],
-  [21.6, shift + 42, 4.37],
+  [-12, archOffset, invert(-12)],
+  [0, archOffset, invert(0)],
+  [9, archOffset, invert(9)],
+  [13, archOffset + 0.65, 6.58],
+  [16.4, archOffset + 2.35, 6.21],
+  [19, archOffset + 5.1, 5.93],
+  [20.7, archOffset + 8.9, 5.63],
+  [21.1, archOffset + 13.2, 5.31],
+  [21.4, archOffset + 26, 4.74],
+  [21.6, archOffset + 42, 4.37],
 ];
 const descent = stations.map(([u, v]) => atBridge(u, v));
 const transverse = [
@@ -99,10 +97,10 @@ const transverse = [
   descent[0],
 ];
 const approach = [
-  atBridge(0, shift + span.start - 27),
-  atBridge(0, shift + span.start),
-  atBridge(0, shift + span.end),
-  atBridge(-4, shift + span.end + 17),
+  atBridge(0, archOffset + span.start - 27),
+  atBridge(0, archOffset + span.start),
+  atBridge(0, archOffset + span.end),
+  atBridge(-4, archOffset + span.end + 17),
 ];
 
 export function descentAt(year) {
@@ -214,17 +212,13 @@ export function descentHeight(x, y, previous, year) {
     return mix(previous, floor, fade(13, 4.6, d) * fade(-199, -184, u) * fade(47, 38, u));
   }
   const a = Math.abs(u),
-    b = v - shift;
+    b = v - archOffset;
   if (u < -180 || u > 43 || b > 85 || b < -60) return previous;
   let z = previous;
   const [d, floor] = section(u, v, stations);
   const seam = Math.min(b - span.start, span.end - b);
   z = mix(z, span.top, fade(-24, -6, seam) * fade(17, 7, a));
-  const lip = Math.max(
-    Math.abs(u - arsenal.u) - arsenal.width / 2,
-    Math.abs(v - arsenal.v) - arsenal.depth / 2
-  );
-  z = mix(z, arsenal.base, fade(9, 0, lip));
+  z = mix(z, arsenal.base, fade(9, 0, towerMargin(u, v)));
   if (a < 8.5 && Math.abs(b) < 8.05) return invert(u);
   const cut = fade(6.6, u > 6 ? 11.2 : 18, d);
   z = mix(z, floor, (1 - cut) * fade(-161, -146, u) * fade(82, 66, b));

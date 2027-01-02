@@ -1,6 +1,6 @@
 // A read-only second measurement. Index the active clients' real obstacles
 // once, apart from the broad phase and sliding logic of their movement code.
-import { bridgeCoordinates, span, soffit } from '../yaroslavl-walk/src/strelka/crossing.ts';
+import { crossingCoordinates, span, soffit } from '../yaroslavl-walk/src/strelka/crossing.ts';
 import { region } from '../yaroslavl-walk/src/strelka/relief.ts';
 const cell = (x) => Math.floor(x / 9);
 const slot = (i, j) => i + 2048 * j;
@@ -88,7 +88,7 @@ function obstacles(radius) {
           return closest;
         }
         for (const check of tiles.get(slot(cell(x), cell(y))) ?? []) check(x, y, floor, hit);
-        const [u, v] = bridgeCoordinates(x, y);
+        const [u, v] = crossingCoordinates(x, y);
         if (tier === 'deck') hit(span.clear - Math.abs(u), 'rail');
         else if (Math.abs(u) < span.edge + radius && v > span.start && v < span.end) {
           hit(span.opening - Math.abs(v), 'pier');

@@ -17,7 +17,7 @@ import {
   station,
   slopeSections,
 } from '../yaroslavl-walk/src/strelka/relief.ts';
-import { gate, ledge } from '../yaroslavl-walk/src/strelka/trails.ts';
+import { gate, ledge, ravine as ravineRoute } from '../yaroslavl-walk/src/strelka/trails.ts';
 import { byTikhon } from '../yaroslavl-walk/src/strelka/tikhon.ts';
 import { parcel } from '../yaroslavl-walk/src/strelka/rectory.ts';
 import { byNicholas, lodging } from '../yaroslavl-walk/src/strelka/kotorosl.ts';
@@ -25,11 +25,13 @@ import { paving, bankDrive } from '../yaroslavl-walk/src/strelka/paving.ts';
 import { districtDetails, planar } from './studio-strelka-motion.mjs';
 import { bindDistrict, upperChurches } from './studio-strelka-bindings.mjs';
 import {
+  archOffset,
+  arsenal,
   bridgeCoordinates,
+  crossingCoordinates,
   invert,
   span,
-  arsenal1911,
-  arsenalMargin1911,
+  towerMargin,
 } from '../yaroslavl-walk/src/strelka/crossing.ts';
 import size from '../yaroslavl-walk/src/strelka/dimensions.json' with { type: 'json' };
 
@@ -50,7 +52,7 @@ function section(line, q) {
 }
 
 function roadProfile(line) {
-  const road = line.map((p) => bridgeCoordinates(...p));
+  const road = line.map((p) => crossingCoordinates(...p));
   const levels = road.map(([u], i) => [
     u,
     [17.71, 16.04, 13.55, 11.86, 10.97, invert(u), invert(u), invert(u), 4.49, 3.04, 1.81, 1.12][i],
@@ -59,10 +61,11 @@ function roadProfile(line) {
     const axis = section(road, u);
     if (axis === null) return previous;
     const floor = Math.abs(u) < 16 ? invert(u) : section(levels, u);
-    const d = Math.abs(v - axis);
+    // Beyond the arch use the distance to the turning road.
+    const d = u > 20 ? distance(road, u, v) : Math.abs(v - axis);
     const narrow = smooth(23, 43, u);
     const outer = mix(11 + smooth(6, 23, Math.abs(u)) * 10, 6.2, narrow);
-    const cut = 1 - smooth(mix(5.6, 2.1, narrow), outer, d);
+    const cut = 1 - smooth(mix(5.6, 4.5, narrow), outer, d);
     return mix(
       previous,
       floor,
@@ -76,14 +79,15 @@ function roadProfile(line) {
 function ravine(line) {
   const approach = roadProfile(line);
   return (x, y, old) => {
-    if (x < 528 || x > 790 || y < -115 || y > 56) return old;
-    const [u, v] = bridgeCoordinates(x, y);
+    if (x < 528 || x > 790 || y < -115 || y > 85) return old;
+    const [u, v] = crossingCoordinates(x, y);
     let z = old;
     const d = Math.abs(u);
-    const platform = smooth(span.start - 21, span.start - 6, v) * smooth(span.end + 22, span.end + 8, v);
+    // Tie the southern approach to the surveyed crest before the shifted arch.
+    const platform =
+      smooth(span.start - 21, span.start - 6, v + archOffset) * smooth(span.end + 22, span.end + 8, v);
     z = mix(z, span.top, platform * smooth(20, 8, d));
-    // A wider skirt lowers the surveyed V3 crest beside the southern parapet.
-    z = mix(z, arsenal1911.base, smooth(2, 0, arsenalMargin1911(u, v)));
+    z = mix(z, arsenal.base, smooth(2, 0, towerMargin(...bridgeCoordinates(x, y))));
     if (d <= 8 && Math.abs(v) < 8.05) return invert(u);
     const base = approach(u, v, z);
     const seam = Math.min(v - span.start, span.end - v);
@@ -220,10 +224,10 @@ function crossBank(line) {
   };
 }
 
-export function coastline({ contours, routes }) {
+export function coastline({ contours }) {
   const spit = crossBank(contours),
     banks = bankProfiles(contours),
-    road = ravine(routes.R06.points);
+    road = ravine(ravineRoute);
   const a = contours['Z01-V1'],
     b = contours['Z01-K1'];
   const tip = a.at(-1);

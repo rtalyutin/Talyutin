@@ -1,4 +1,4 @@
-import { bridgeKey, descentHeight, descentPlan, onDescent, portal, trafficLane } from './volga-descent.js';
+import { bridgeKey, descentHeight, descentPlan, onDescent, trafficLane } from './volga-descent.js';
 import { courtHeight, courtYear, inCourt, volgaCourt } from '../yaroslavl-walk/src/strelka/volga-court.ts';
 import { volgaBridge, volgaBridgePhase } from '../yaroslavl-walk/src/strelka/volga-bridge.ts';
 import { powderTower } from '../yaroslavl-walk/src/strelka/arsenal.ts';
@@ -253,14 +253,7 @@ export function setOut(world, year, positions, surface, place) {
     }
     if (name === bridgeName) {
       const bridge = volgaBridge(year);
-      install(
-        models,
-        positions,
-        i,
-        name,
-        { ...bridge, centre: portal },
-        'volga-bridge/' + volgaBridgePhase(year)
-      );
+      install(models, positions, i, name, bridge, 'volga-bridge/' + volgaBridgePhase(year));
       continue;
     }
     if (name === 'volga' && year >= 1857) {

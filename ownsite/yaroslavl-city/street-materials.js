@@ -1,5 +1,4 @@
-import { portal } from './volga-descent.js';
-import { bearing } from '../yaroslavl-walk/src/strelka/crossing.ts';
+import { bearing, crossing } from '../yaroslavl-walk/src/strelka/crossing.ts';
 import { cobbles } from '../yaroslavl-walk/src/cobbles.ts';
 export { cobbles };
 
@@ -95,7 +94,7 @@ void streetFinish(vec4 s,vec3 p,float amount,float fine,inout vec3 paint,inout v
     if(kind==10){
       // Signed road coordinate interpolates through zero between half-metre texels.
       vec2 axis=vec2(${Math.cos(bearing)},${Math.sin(bearing)});
-      float station=dot(q-vec2(${portal.join(',')}),axis);
+      float station=dot(q-vec2(${crossing.join(',')}),axis);
       float aa=clamp(.65*footprint,.012,.27);
       float dash=1.-smoothstep(.85-aa,.85+aa,abs(mod(station,5.)-2.5));
       float ink=1.-smoothstep(.062-aa,.062+aa,abs(lateral-4.));

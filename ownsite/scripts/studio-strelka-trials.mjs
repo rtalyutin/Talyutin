@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { length, tip } from './studio-strelka-paths.mjs';
 import { sights } from '../yaroslavl-walk/src/strelka/visits.ts';
 import { byLyceum } from '../yaroslavl-walk/src/strelka/alignment.ts';
-import { bridgeCoordinates, span } from '../yaroslavl-walk/src/strelka/crossing.ts';
+import { crossingCoordinates, span } from '../yaroslavl-walk/src/strelka/crossing.ts';
 import { elevation } from '../yaroslavl-walk/src/strelka/relief.ts';
 import { district } from '../yaroslavl-walk/spec/kit/district.ts';
 
@@ -86,9 +86,9 @@ export function verifyTrials({ routes, city, walk }) {
       assert(obstacle.gap >= -1e-6 && obstacle.gap < (kind === 'water' ? 0.56 : 0.22), kind);
       assert.equal(end.tier, kind === 'rail' ? 'deck' : 'ground');
       if (kind === 'rail')
-        assert(Math.abs(bridgeCoordinates(end.x, end.y)[0]) + client.trials[0].radius <= span.clear);
+        assert(Math.abs(crossingCoordinates(end.x, end.y)[0]) + client.trials[0].radius <= span.clear);
       if (kind === 'pier')
-        assert(Math.abs(bridgeCoordinates(end.x, end.y)[1]) + client.trials[0].radius <= span.opening);
+        assert(Math.abs(crossingCoordinates(end.x, end.y)[1]) + client.trials[0].radius <= span.opening);
     }
   }
   approach({ walk, city });

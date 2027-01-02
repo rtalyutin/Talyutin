@@ -15,7 +15,7 @@ import { Trees, treeStand } from './trees.js';
 import { species } from './tree-model.js';
 import { treePortrait } from './tree-portrait.js';
 import { lightGLSL, streetPrograms } from './street-light.js';
-import { bearingSurface, crossing, span } from '../yaroslavl-walk/src/strelka/crossing.ts';
+import { bearingSurface, span } from '../yaroslavl-walk/src/strelka/crossing.ts';
 import { closeToFence, sectionRuns } from '../yaroslavl-walk/src/strelka/motion.ts';
 import { replacements } from '../yaroslavl-walk/src/strelka/models.ts';
 import { geometry, binary } from '../yaroslavl-walk/src/strelka/yar.ts';
@@ -27,7 +27,7 @@ import { capeReading } from '../yaroslavl-walk/src/strelka/cape.ts';
 import { belfryHeight } from '../yaroslavl-walk/src/strelka/alignment.ts';
 import { belfryKey, datedBelfry, placeBelfry } from '../yaroslavl-walk/src/strelka/belfry.ts';
 import { listSights, openReading, portrait as formPortrait, publicView, sightNote } from './strelka-places.js';
-import { registerBridges, bridgeKeys, portal } from './volga-descent.js';
+import { registerBridges, bridgeKeys } from './volga-descent.js';
 import { gradeFor, reliefKey, valleySurface, valleyLevel, landUse, setOut, sceneryFor } from './neighbourhood.js';
 import { parcelNote, precinctStops, volgaArchive } from './precinct-places.js';
 import { alignAtlas, cityStreets, districtSurface } from './strelka.js';
@@ -5233,9 +5233,8 @@ void main(){
     return false;
   }
   function crossingTier(epoch, x, y, height, from) {
-    if (epoch.summer?.has('volga-stone')) return bearingSurface(x, y, height, clearance, 1.86, from);
-    if (Math.abs(x-portal[0]) > 29 || Math.abs(y-portal[1]) > 42 || !bridgeKeys.some(key => epoch.models?.has(key))) return 'ground';
-    return bearingSurface(x - portal[0] + crossing[0], y - portal[1] + crossing[1], height, clearance, 1.86, from);
+    if (!bridgeKeys.some(key => epoch.models?.has(key))) return 'ground';
+    return bearingSurface(x, y, height, clearance, 1.86, from);
   }
   function sceneForm(world, epoch, id, key) {
     return epoch.fortifications.models.get(id) ?? epoch.quarter.get(id) ?? epoch.wartime.get(id) ?? epoch.models?.get(key) ?? world.forms.get(key);
