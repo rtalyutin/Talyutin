@@ -309,6 +309,12 @@ test('Strelka house 156 has a cutaway, one dated plot and a walk from the same c
   await houseCard(page, 1238);
   assert.match(await page.innerText('#house-caption'), /разрушен.*погребе захоронили/);
   await page.tap('#city-focus');
+  await houseMarker(page).waitFor();
+  await page.setViewportSize({ width: 568, height: 320 });
+  await houseMarker(page).tap();
+  await houseCard(page, 1238);
+  await page.tap('#story .close');
+  await page.setViewportSize({ width: 390, height: 844 });
   await houseMarker(page).tap();
   await houseCard(page, 1238);
   await page.tap('#house-return');

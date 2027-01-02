@@ -3261,6 +3261,20 @@ void main(){
     ['michael', 'Михаил Архангел'],
     ['epiphany', 'Богоявленская церковь'],
   ];
+  // The toolbars shrink independently of the map when a phone is rotated.
+  // Test the whole button (36 px high, 15 px above its anchor) against them.
+  function houseMarkerFits(root, x, y, half) {
+    const bounds = root.getBoundingClientRect();
+    const cx = bounds.left + x;
+    const bottom = bounds.top + y;
+    const top = bottom - 51;
+    if (top < bounds.top || bottom > bounds.bottom) return false;
+    for (const panel of root.parentElement.querySelectorAll('.city-navigation, .city-tools, .city-time')) {
+      const box = panel.getBoundingClientRect();
+      if (cx + half > box.left && cx - half < box.right && bottom > box.top && top < box.bottom) return false;
+    }
+    return true;
+  }
   function pins(display2, world2, renderer2, open) {
     const root = element('city-pins');
     const { layout: layout2, view, active: active2, split: split2 } = display2;
@@ -3290,11 +3304,9 @@ void main(){
         const x = layout2 === 'side' ? left + at.x * w / 2 : at.x * w;
         const y = at.y * h;
         const half = 48;
-        // The narrow right pane still has room below the zoom controls.
-        const controls = root.parentElement.querySelector('.city-navigation').getBoundingClientRect();
-        const clear = x + half < controls.left || y - 51 > controls.bottom - root.getBoundingClientRect().top;
-        if (clear && at.depth > frame.near && x - half >= left + 6 && x + half <= right - 6 &&
-            y >= (x - half < toolbarRight + 10 ? 128 : 68) && y <= h - (w < 616 ? 157 : 115)) {
+        const margin = layout2 === 'curtain' ? 16 : 6;
+        if (at.depth > frame.near && x - half >= left + margin && x + half <= right - margin &&
+            houseMarkerFits(root, x, y, half)) {
           visible2.push({
             id: strelkaHouse, history: true, selected: false, index: epoch2.index,
             side, title: 'Место дома', x, y, half,
