@@ -7,7 +7,8 @@ import { frolHeight, frolClearing, lowerPath } from './frol-relief.js';
 import { bridgeKey, descentHeight, descentPlan, onDescent, trafficLane } from './volga-descent.js';
 import { courtHeight, courtYear, inCourt, volgaCourt } from '../yaroslavl-walk/src/strelka/volga-court.ts';
 import { volgaBridge, volgaBridgePhase } from '../yaroslavl-walk/src/strelka/volga-bridge.ts';
-import { powderTower } from '../yaroslavl-walk/src/strelka/arsenal.ts';
+import { towerKeys, volgaPhase } from './volga-calendar.js';
+import { placeTower } from './volga-site.js';
 import { eternal } from '../yaroslavl-walk/src/strelka/eternal.ts';
 import { inGarden, peacePlan, peaceTrees, terrace } from '../yaroslavl-walk/src/strelka/peace.ts';
 import { peaceGround } from '../yaroslavl-walk/src/strelka/peace-paths.ts';
@@ -59,7 +60,8 @@ export function gradeFor(year) {
 
 export function reliefKey(year, grade) {
   const { linked, market, yards, woodChurch, church, filled } = frolAt(year);
-  return [grade, linked, market, yards, woodChurch, church, filled, year >= 1820, year >= courtYear].join(
+  const lowerReach = year < 1820 ? volgaPhase(year) : 'bridge';
+  return [grade, linked, market, yards, woodChurch, church, filled, lowerReach, year >= courtYear].join(
     '/'
   );
 }
@@ -293,12 +295,8 @@ export function setOut(world, year, positions, surface, place) {
       install(models, positions, i, name, bridge, 'volga-bridge/' + volgaBridgePhase(year));
       continue;
     }
-    if (name === 'volga' && year >= 1857) {
-      install(models, positions, i, name, powderTower(), 'volga/arsenal');
-      continue;
-    }
-    if (year >= 1820 && (name === 'volga-1831' || name === 'volga-gate' || name === 'volga')) {
-      positions[i + 2] = surface.level(x, y) - 0.18;
+    if (towerKeys.includes(name)) {
+      placeTower(models, positions, i, name, year);
       continue;
     }
     if (name === 'flame') {

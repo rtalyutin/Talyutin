@@ -427,7 +427,8 @@ test(
     await atlas.goto(origin + '/yaroslavl#year=1911&labels=0&camera=581,-173,438,-38,37,0');
     await city(atlas, 1911);
     await press(atlas, '#city-places');
-    assert.equal(await atlas.locator('[data-precinct]').count(), 6);
+    assert.equal(await atlas.locator('[data-precinct]').count(), 7);
+    assert.match(await atlas.textContent('[data-precinct="volga-tower"]'), /Волжская башня/);
     assert.match(await atlas.textContent('[data-precinct="postal"]'), /Спасонагородская/);
     assert.match(await atlas.textContent('[data-precinct="medveditsa"]'), /Медведицкий овраг/);
     await press(atlas, '#precinct-notes summary');

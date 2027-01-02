@@ -1,7 +1,7 @@
 import type { Point } from './plan.ts';
 import { Mesh, shade, surface, type Vec } from './geometry.ts';
 import { hip, paint, rectangle, type Structure } from './structures.ts';
-import { arsenal, atBridge, bearing, crossing, span, soffit } from './crossing.ts';
+import { arsenal, atBridge, bearing, crossing, span, soffit, serviceLanding } from './crossing.ts';
 import size from './dimensions.json' with { type: 'json' };
 
 const stone: Vec = [0.725, 0.646, 0.516],
@@ -41,16 +41,27 @@ function barrel(m: Mesh) {
   }
 }
 
-function balustrade(m: Mesh, side: number) {
+function balustrade(m: Mesh, side: number, entry: boolean) {
   const { edge, clear, start, end } = span;
   const width = edge - clear;
   const x = side * (edge + clear) * 0.5;
-  const length = end - start,
-    mid = (start + end) / 2;
-  m.box([x, mid, 0.096], [width * 0.939, length, 0.204], stone);
-  for (const z of [0.323, 0.931, 1.05]) m.box([x, mid, z], [0.086, length, 0.072], paint.iron, surface.iron);
-  // Posts, coping and the closure at the service landing share the inner
-  // edge used for the clear 8.411 m upper carriageway.
+  const length = end - start;
+  const { v, half } = serviceLanding;
+  const opening = entry && side === 1;
+  const runs = opening
+    ? [
+        [start, v - half],
+        [v + half, end],
+      ]
+    : [[start, end]];
+  for (const [a, b] of runs) {
+    const mid = (a + b) / 2;
+    m.box([x, mid, 0.096], [width * 0.939, b - a, 0.204], stone);
+    for (const z of [0.323, 0.931, 1.05]) m.box([x, mid, z], [0.086, b - a, 0.072], paint.iron, surface.iron);
+  }
+  if (opening)
+    for (const edge of [v - half, v + half])
+      m.box([x, edge, 0.57], [0.125, 0.12, 1.14], paint.iron, surface.iron);
   for (let i = 0; i <= 16; i++) {
     const y = start + 0.29 + ((length - 0.58) * i) / 16;
     if (i % 4 === 0) {
@@ -61,12 +72,13 @@ function balustrade(m: Mesh, side: number) {
     if (i === 16) continue;
     for (let j = 1; j <= 10; j++) {
       const v = y + (j * (length - 0.58)) / 176;
+      if (opening && Math.abs(v - serviceLanding.v) < half) continue;
       m.box([x, v, 0.619], [0.039, 0.039, 0.693], paint.iron, surface.iron);
     }
   }
 }
 
-export function stoneBridge(): Structure {
+export function stoneBridge(entry = false): Structure {
   const m = new Mesh();
   const { edge, start, end, opening } = span;
   m.box([0, (start + end) / 2, -0.216], [2 * edge, end - start, 0.44], stone);
@@ -93,7 +105,7 @@ export function stoneBridge(): Structure {
       m.box([x, side * (opening + 0.276), -8.67], [0.29, 0.552, 4.09], ashlar);
       m.box([x, side * (opening + 0.483), -6.64], [0.46, 0.96, 0.287], stone);
     }
-    balustrade(m, side);
+    balustrade(m, side, entry);
   }
   barrel(m);
   return {
@@ -144,8 +156,8 @@ function guard(m: Mesh, x: number, z: number) {
   m.box([x, 0.418, z + 0.733], [0.671, 0.05, 1.388], shade(paint.wood, 0.32), surface.wood);
 }
 function serviceBridge(m: Mesh, back: number, withGuard: boolean) {
-  const d = size['T26.03'],
-    w = size['T25.06'];
+  const d = serviceLanding.length,
+    w = serviceLanding.half * 2;
   const z = span.top - arsenal.base;
   const mid = -back - d / 2;
   m.box([mid, 0, z - 0.179], [d + 0.061, w, 0.356], shade(paint.wood, 0.82), surface.wood);
@@ -163,6 +175,14 @@ function serviceBridge(m: Mesh, back: number, withGuard: boolean) {
       m.box([-back - (j * d) / 6, s * w * 0.478, z + 0.39], [0.071, 0.071, 0.891], paint.iron, surface.iron);
   }
   if (withGuard) guard(m, mid - 0.725, z);
+}
+
+// The river elevation changed, but the entrance still meets the measured
+// landing at the same height as the upper embankment.
+export function towerWalkway() {
+  const mesh = new Mesh();
+  serviceBridge(mesh, arsenal.width / 2, false);
+  return mesh.data;
 }
 
 function blockedGate(m: Mesh, u: number, y: number) {
@@ -203,7 +223,7 @@ function blockedGate(m: Mesh, u: number, y: number) {
     }
 }
 
-export function powderTower(withGuard = false): Structure {
+export function powderTower(withGuard = false, withLink = true): Structure {
   const { width: w, depth: d, u, v } = arsenal;
   const centre: Point = atBridge(u, v);
   const m = new Mesh();
@@ -260,7 +280,7 @@ export function powderTower(withGuard = false): Structure {
       }
   }
   blockedGate(m, x, y);
-  serviceBridge(m, x, withGuard);
+  if (withLink) serviceBridge(m, x, withGuard);
   hip(m, [0, 0, top], w + 0.84, d + 0.84, rise, roof);
   return {
     key: 'volga',

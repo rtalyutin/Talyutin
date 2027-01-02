@@ -39,7 +39,10 @@ import { belfryKey, datedBelfry, placeBelfry } from '../yaroslavl-walk/src/strel
 import { listSights, openReading, portrait as formPortrait, publicView, sightNote } from './strelka-places.js';
 import { registerBridges, bridgeKeys } from './volga-descent.js';
 import { gradeFor, reliefKey, valleySurface, valleyLevel, landUse, setOut, sceneryFor } from './neighbourhood.js';
-import { parcelNote, precinctStops, volgaArchive } from './precinct-places.js';
+import { guardedTower, towerLanding } from './volga-site.js';
+import { towerKeys } from './volga-calendar.js';
+import { gateReading } from './volga-history.js';
+import { parcelNote, precinctStops, towerNote, towerLinks, volgaArchive } from './precinct-places.js';
 import { alignAtlas, cityStreets, districtSurface } from './strelka.js';
 import { distance as ringDistance } from '../yaroslavl-walk/src/strelka/field.ts';
 import { channelGLSL } from '../yaroslavl-walk/src/strelka/channel.ts';
@@ -1043,7 +1046,7 @@ void main(){
     const historic = wartimeModel(id, years[index]);
     if (historic) return historic.portrait;
     const riverside = place(id)[0];
-    if ((bridgeKeys.includes(riverside) || frolKeys.includes(riverside) || riverside === 'volga') && !activeIn(years[index])) {
+    if ((bridgeKeys.includes(riverside) || frolKeys.includes(riverside) || towerKeys.includes(riverside)) && !activeIn(years[index])) {
       const form = renderer?.epochs.find(e => e.index === index)?.models.get(riverside);
       if (form) {
         if (!bridgeStudies.has(form)) bridgeStudies.set(form, () => formPortrait(form, edition.models[riverside].view));
@@ -1222,9 +1225,13 @@ void main(){
     sources(target2, study === gateStudy ? [...refs, 'fires', 'view1731'] : refs);
     if (dated && model === 'chambers') link(target2, ...edition.sources.capeMuseum);
     if (dated && model === 'house-w1185575013') link(target2, ...edition.sources.capeCourt);
-    if (model === 'volga' && years[index] >= 1857) {
-      element('dimensions').textContent = 'Переход к верхнему этажу показан с 1857 года. Вид настила и перил восстановлен приблизительно.';
-      link(target2, ...volgaArchive);
+    if (towerKeys.includes(model) && inFrame(id, index)) {
+      const [title, note, dimension] = gateReading(years[index]);
+      element('story-title').textContent = title;
+      element('fact').textContent = towerNote(years[index]);
+      element('approximation').textContent = note;
+      element('dimensions').textContent = dimension;
+      for (const [name, url] of towerLinks(years[index])) link(target2, name, url);
     }
     if (bridgeKeys.includes(model)) {
       const stone = model === 'volga-stone';
@@ -2369,7 +2376,7 @@ void main(){
         this.forms.set(key, form);
         this.groups.push({ key, form, rows: [id], bespoke: true });
       }
-      for (const key of ['uglich-gate', 'volga-gate']) this.shelters.set(key, shelteredGate(this.forms.get(key), key));
+      this.shelters.set('uglich-gate', shelteredGate(this.forms.get('uglich-gate'), 'uglich-gate'));
     }
     meta;
     count;
@@ -2465,6 +2472,7 @@ void main(){
       if (december) clearEventSpace(positions, place, december.clearings);
       park?.apply(positions, surface2);
       const summer = alignAtlas(this, years[index], positions, surface2, edition.sites, place);
+      if (summer?.has('volga')) summer.set('volga', guardedTower(summer.get('volga')));
       const uprava = placeUprava(years[index], positions);
       const wartime = wartimePlots(years[index], positions);
       const models = summer ?? setOut(this, years[index], positions, surface2, place) ?? new Map();
@@ -5334,7 +5342,8 @@ void main(){
   function crossingTier(epoch, x, y, height, from) {
     if (x < 590) return frolTier(years[epoch.index], x, y, height, clearance, 1.86, from);
     if (!bridgeKeys.some(key => epoch.models?.has(key))) return 'ground';
-    return bearingSurface(x, y, height, clearance, 1.86, from);
+    return towerLanding(years[epoch.index], x, y, clearance, from) ??
+      bearingSurface(x, y, height, clearance, 1.86, from);
   }
   function sceneForm(world, epoch, id, key) {
     return epoch.fortifications.models.get(id) ?? epoch.quarter.get(id) ?? epoch.wartime.get(id) ?? epoch.models?.get(key) ?? world.forms.get(key);
@@ -5807,7 +5816,9 @@ void main(){
     const radius = (form2?.radius ?? 25) * Math.max(...e.positions.subarray(i + 4, i + 7));
     const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight) / (screen.layout === 'side' ? 2 : 1);
     // On either side of the destruction date, focus on the same plot.
-    const site = id === strelkaHouse ? houseCamera(aspect) : undefined;
+    const site = id === strelkaHouse ? houseCamera(aspect) :
+      towerKeys.includes(place(id)[0]) && form2 && inFrame(id,e.index)
+        ? [e.positions[i],e.positions[i+1], Math.max(105, radius * 3.25) / Math.min(1, Math.max(0.55, aspect)), -145, 27] : undefined;
     screen.view = constrain(
       {
         x: site?.[0] ?? e.positions[i],

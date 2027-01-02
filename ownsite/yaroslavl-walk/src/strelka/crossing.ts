@@ -36,6 +36,11 @@ export const arsenal = {
 // Fix the arch on the north side of the mapped tower footprint in every
 // edition. See GAYaO R-863/1/358 and OSM w44896205, w44899216 and w105782233.
 export const archOffset = 2 * arsenal.v;
+export const serviceLanding = {
+  v: arsenal.v - archOffset,
+  half: size['T25.06'] / 2,
+  length: size['T26.03'],
+};
 export const crossing: Point = atBridge(0, archOffset);
 export const atCrossing = project(crossing, bearing);
 export function crossingCoordinates(east: number, north: number): Point {

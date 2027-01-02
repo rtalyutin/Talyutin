@@ -1,3 +1,4 @@
+import { foreRadius, gateFloor, gateHalf, innFloor, turnX, volgaPhase } from './volga-calendar.js';
 import { frolLanding } from './wall-passages.js';
 import { atFrol, frolAt, frolCoordinates, frolFloor, secondOffset } from './frol-calendar.js';
 import {
@@ -44,28 +45,84 @@ const upperTrail = [
   [-27, 92, 16.18],
   [-15, 97, 14.89],
 ];
-const trail = [
+const common = [
   ...upperTrail.map(([t, r, z]) => [...bridgeCoordinates(...atFrol(t, r)), z]),
   [-110, 5.6, 13.1],
   [-94, 6.1, 12.3],
   [-74, 11.8, 11.55],
   [-63, 12.9, 11.1],
   [-46, 19.5, 10.5],
-  [-29, 22, 9.3],
-  [-17, 25.9, 8.35],
-  [-5, 26.8, 7.25],
-  [5, 26.1, 6.1],
-  [12, 28, 5.25],
-  [22, 31, 4.2],
-  [32, 30, 2.8],
-  [38, 27, 1.9],
 ];
-const path = trail.map(([u, v]) => atBridge(u, v));
 
-// The district already records the Frol landing and the fire gap. Reuse
-// its exact endpoint rather than tracing a second line over the deck.
-const viaFrol = [frolLanding, atFrol(-32, 10), ...path];
-const earlyPath = (year) => (frolAt(year).bridge ? viaFrol : path);
+// Only the lower reach moves. The unmeasured earth road follows the
+// openings in the tower instead of anticipating the later bridge arch.
+const throughTower = [
+  [-34, 19.8, 9.16],
+  [-23, 18.3, 7.83],
+  [-12, 15.2, 6.56],
+  [-3, arsenal.v, 5.48],
+  [5, arsenal.v, gateFloor],
+];
+function station(x, y, z = gateFloor) {
+  return [arsenal.u + x, arsenal.v + y, z];
+}
+
+function earlyRoute(lower) {
+  const profile = [...common, ...lower];
+  const path = profile.map(([u, v]) => atBridge(u, v));
+  const linked = [frolLanding, atFrol(-32, 10), ...path];
+  return { profile, path, linked };
+}
+
+const earlyRoutes = {
+  bank: earlyRoute([
+    [-29, 22, 9.3],
+    [-17, 25.9, 8.35],
+    [-5, 26.8, 7.25],
+    [5, 26.1, 6.1],
+    [12, 28, 5.25],
+    [22, 31, 4.2],
+    [32, 30, 2.8],
+    [38, 27, 1.9],
+  ]),
+  tent: earlyRoute([
+    ...throughTower,
+    station(turnX - 2, 0),
+    station(turnX - 0.6, 0.4),
+    station(turnX, 1.7),
+    station(turnX, 11.6),
+    station(turnX + 0.9, 17, 3.76),
+    station(turnX + 3.2, 23, 2.77),
+    station(turnX + 7, 28, 1.81),
+    station(turnX + 11.6, 31, 0.92),
+  ]),
+  gate: earlyRoute([...throughTower, station(11.9, 0), station(25.45, 0, 1.65)]),
+  inn: earlyRoute([
+    [-29, 22, 9.3],
+    [-17, 25.9, 8.35],
+    [-5, 28.2, 7.36],
+    [5, 30.2, 6.32],
+    [12, 32.8, 5.32],
+    [21, 33.9, 4.05],
+    [31, 34.4, 2.55],
+    [41.4, 34.6, 1.01],
+  ]),
+};
+
+// Reuse the exact upstream landing and leave its approach out during the fire gap.
+function earlyPath(year) {
+  const route = earlyRoutes[volgaPhase(year)];
+  return frolAt(year).bridge ? route.linked : route.path;
+}
+
+// Signed clearance from the square masonry and, while present, the
+// semicircular outer work. Shared by terrain and planting exclusions.
+function gateMargin(u, v, phase) {
+  const x = u - arsenal.u,
+    y = v - arsenal.v;
+  const tower = Math.max(Math.abs(x), Math.abs(y)) - gateHalf;
+  return phase === 'tent' ? Math.min(tower, Math.hypot(x - gateHalf, y) - foreRadius) : tower;
+}
 
 // Station, lateral offset and height in local metres. The road falls from
 // the square to the lower quay, with a 9.4% tangent under the bridge.
@@ -150,12 +207,30 @@ export function descentPlan(year) {
       width +
       '-' +
       (year >= 1944) +
-      (year < 1820 ? (points !== path ? '-frol' : '') : year < 1835 ? '-bank' : ''),
+      (year < 1820
+        ? '-' + volgaPhase(year) + (frolAt(year).bridge ? '-frol' : '')
+        : year < 1835
+          ? '-bank'
+          : ''),
   };
 }
 
 export function onDescent(x, y, year) {
-  if (year < 1820) return distance(earlyPath(year), x, y) < 3.15;
+  // Leave the foregate, the river landing and the foot of the later
+  // masonry free of scattered trees, including their mature crowns.
+  if (year >= 1669 && x > 665 && y > -32) {
+    const [u, v] = bridgeCoordinates(x, y);
+    const along = u - arsenal.u,
+      across = v - arsenal.v;
+    if (along > -15 && along < 27 && Math.abs(across) < 15) return true;
+  }
+  if (year < 1820) {
+    const phase = volgaPhase(year);
+    return (
+      distance(earlyPath(year), x, y) < 3.15 ||
+      (phase !== 'bank' && gateMargin(...bridgeCoordinates(x, y), phase) < 3.5)
+    );
+  }
   return (
     distance(descent, x, y) < 5 || distance(transverseAt(year), x, y) < 4.4 || distance(approach, x, y) < 5.4
   );
@@ -214,13 +289,22 @@ export function descentHeight(x, y, previous, year) {
   if (x < 479 || x > 740 || y < -120 || y > 89 || previous <= 0) return previous;
   const [u, v] = bridgeCoordinates(x, y);
   if (year < 1820) {
-    const [d, floor] = section(u, v, trail);
-    if (d >= 13) return previous;
+    const phase = volgaPhase(year);
+    const [d, floor] = section(u, v, earlyRoutes[phase].profile);
+    const margin = phase === 'bank' ? Infinity : gateMargin(u, v, phase);
+    if (d >= 13 && margin >= 12) return previous;
     const [t, r] = frolCoordinates(x, y);
     // Keep the new grade on the town side of the upstream landing.
     // Avoid raising the ravine under its last pair of trestles.
     const influence = 1 - fade(37, 47, r) * fade(90, 86, r) * fade(-28, -25, t);
-    return mix(previous, floor, fade(13, 4.6, d) * influence * fade(47, 38, u));
+    const shore = phase === 'bank' ? fade(47, 38, u) : fade(50, 44, u);
+    const lane = mix(previous, floor, fade(13, 4.6, d) * influence * shore);
+    if (margin >= 12) return lane;
+    // Keep an extra survey cell flat under the jambs. Beyond the masonry
+    // the foot of the bank returns gradually to the measured shore.
+    const apron = phase === 'inn' ? innFloor : gateFloor;
+    const edge = mix(4.5, 12, fade(4, 8, d));
+    return mix(lane, apron, fade(edge, 3.6, margin));
   }
   const a = Math.abs(u),
     b = v - archOffset;

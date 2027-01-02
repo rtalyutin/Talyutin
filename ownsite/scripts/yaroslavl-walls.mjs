@@ -4,12 +4,14 @@ import { strict as assert } from 'node:assert';
 import { gunzipSync } from 'node:zlib';
 import { wallHistory, constructions, wallSources } from '../yaroslavl-city/wall-history.js';
 import { wallLibrary } from '../yaroslavl-city/wall-layout.js';
+import { registerVolga } from '../yaroslavl-city/volga-calendar.js';
 import { approaches } from '../yaroslavl-city/wall-passages.js';
 
 const root = new URL('../', import.meta.url);
 const file = (name) => readFileSync(new URL(name, root));
 const edition = JSON.parse(file('yaroslavl-city/edition.json'));
 const profiles = JSON.parse(gunzipSync(file('public/yaroslavl/profiles.bin')));
+registerVolga(profiles.objects, edition.sites, edition.calendar);
 const { records, spans } = wallHistory(profiles, edition);
 const library = wallLibrary();
 const sourceBook = { ...edition.sources, ...wallSources };

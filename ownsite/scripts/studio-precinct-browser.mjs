@@ -32,6 +32,37 @@ async function observe() {
     1961, 1968, 1975, 1980, 2025, 2026,
   ]);
   const tower = world.groups.find(({ key }) => key === 'volga').rows[0];
+  const towerIds = [41782, 42565, 41781];
+  const towerWalks = new Set([
+    1668, 1669, 1705, 1710, 1810, 1815, 1820, 1832, 1848, 1855, 1857, 1911, 1941, 2025, 2026,
+  ]);
+  // Independent of the reconstruction's transform and path vertices.
+  const axis = Math.atan2(10, 21);
+  const gate = (x, y = 0) => [
+    698.24852 + x * Math.cos(axis) - y * Math.sin(axis),
+    2.93342 + x * Math.sin(axis) + y * Math.cos(axis),
+  ];
+  const gateWalk = (streets, path, tier = 'ground') => {
+    const [x, y] = path[0];
+    if (!streets.walkable(x, y, 0, tier)) return false;
+    const view = { x, y, heading: 0, tier };
+    for (const [east, north] of path.slice(1)) {
+      streets.move(view, east - view.x, north - view.y);
+      if (view.tier !== tier || Math.hypot(view.x - east, view.y - north) > 0.01) return false;
+    }
+    return true;
+  };
+  const foregate = [gate(-11), gate(12.5), gate(12.5, 11)];
+  const straight = [gate(-11), gate(19)];
+  const innPath = [gate(-11, 16.9), gate(0, 19), gate(12, 20)];
+  const bypass = [
+    gate(-26, 13.77),
+    gate(-10, 13.77),
+    gate(-5, 14.4),
+    gate(-1.6, 16.12),
+    gate(1, 18.87),
+    gate(2.67, 22.67),
+  ];
   // Independent Y3D1 control line. Neither the placement transform nor
   // the expected chronology is read from the reconstruction calendar.
   const phi = (-42.6 * Math.PI) / 180;
@@ -64,6 +95,21 @@ async function observe() {
     };
     check(Boolean(summer) === (year === 1911), 'summer district');
     check(Boolean(surface.source) === (year === 1911), 'special grid');
+    const towerId = year < 1669 ? undefined : year < 1832 ? 41782 : year < 1848 ? 42565 : 41781;
+    for (const id of towerIds) {
+      const expected = id === towerId;
+      check(
+        active(id) === expected && Boolean(models?.has(place(id)[0])) === expected,
+        'Volga gate identity ' + id
+      );
+      if (!expected) continue;
+      const [x, y, z, angle] = positions.subarray(16 * id, 16 * id + 4);
+      const base = year < 1815 ? 4.6 : year < 1820 ? 7.6 : 10.2;
+      check(
+        Math.hypot(x - 698.24852, y - 2.93342, z - base) < 0.001 && Math.abs(angle - axis) < 1e-5,
+        'Volga gate pose ' + id
+      );
+    }
     const { fortifications, quarter } = previous[0];
     const showing = [1225, 1230, 1235].includes(year);
     check(active(45514) === showing && quarter.has(45514) === showing, 'house 156');
@@ -323,8 +369,35 @@ async function observe() {
     }
     const roads = plots.filter((k) => k.startsWith('descent-'));
     check(roads.length === Number(year >= 1101 && year !== 1911), 'missing or duplicated descent');
-    if (roads.length && sampleYears.has(year)) {
-      const walls = new Footprints(world, previous[0]);
+    const walkers = towerWalks.has(year) ? new Streets(world, previous, new Map()) : undefined;
+    if (walkers) {
+      if (year >= 1855) {
+        const toDoor = [gate(-18), gate(-8.3)];
+        const open = year >= 1857 && year !== 1911;
+        check(gateWalk(walkers, toDoor, 'deck') === open, 'upper Volga entrance');
+        if (open) {
+          check(gateWalk(walkers, toDoor.toReversed(), 'deck'), 'return from upper landing');
+          check(!gateWalk(walkers, [gate(-10), gate(-10, 1.3)], 'deck'), 'through side railing');
+          check(!gateWalk(walkers, [gate(-10), gate(-6)], 'deck'), 'through closed door');
+        }
+      }
+      const flank = [gate(0), gate(0, 6)];
+      check(gateWalk(walkers, flank) === year < 1669, 'Volga gate side wall');
+      if (towerId) {
+        const path = year < 1710 ? foregate : year < 1815 ? straight : year < 1820 ? innPath : bypass;
+        check(gateWalk(walkers, path) && gateWalk(walkers, path.toReversed()), 'two-way Volga descent');
+        if (year < 1710 || year >= 1815) {
+          for (const route of [straight, straight.toReversed()]) {
+            check(
+              walkers.walkable(...route[0], 0, 'ground') && !gateWalk(walkers, route),
+              'closed axial exit'
+            );
+          }
+        }
+      }
+    }
+    if (roads.length && (sampleYears.has(year) || walkers)) {
+      const walls = walkers?.obstacles[0] ?? new Footprints(world, previous[0]);
       const points = previous[0].plan.gardens[roads[0]].ways[0][2];
       let z = surface.level(...points[0]),
         steep = 0,
@@ -383,6 +456,8 @@ async function observe() {
     [1235, 1238],
     [1225, 2026],
     [1695, 1700],
+    [1705, 1710],
+    [1810, 1815],
     [1775, 1778],
     [1817, 1818],
     [1819, 1820],
@@ -415,6 +490,12 @@ async function observe() {
   ]) {
     const sequence = pair.map((y) => years.indexOf(y));
     const both = await world.prepare(sequence, previous, controller.signal);
+    if (pair[0] === 1705 || pair[0] === 1810) {
+      // Comparison mode shares the camera and must respect both sets of walls.
+      const combined = new Streets(world, both, new Map());
+      if (!gateWalk(combined, pair[0] === 1705 ? foregate : innPath) || gateWalk(combined, straight))
+        errors.push([pair, 'Volga comparison lost a common path or crossed a wall']);
+    }
     if (pair.includes(1911) && (pair.includes(1860) || pair.includes(1941))) {
       const [x, y] = registeredCrossing.slice(4, 6);
       for (const epoch of both) {
