@@ -21,7 +21,9 @@ test('the 1911 Medveditsa hollow is lower than both occupied banks, without floo
 test('the Volga cut has two banks well before the stone arch', () => {
   for (const u of [-83, -61, -43]) {
     const bottom = level(...atBridge(u, -4));
-    for (const v of [-33, 33]) assert(level(...atBridge(u, v)) - bottom > 5.2, 'rim at ' + [u, v]);
+    // The north section reaches the occupied bank past the cut for R06.
+    // The south rim and the hollow bottom retain their survey stations.
+    for (const v of [-33, 44]) assert(level(...atBridge(u, v)) - bottom > 5.2, 'rim at ' + [u, v]);
   }
 });
 

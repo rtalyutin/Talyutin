@@ -3,11 +3,11 @@ import { test } from 'node:test';
 import { chromium } from 'playwright';
 import { startLocalStudio } from './studio-fixture.mjs';
 import { checkpoint } from './studio-walk-probe.mjs';
-import { span, bridgeSupport } from '../yaroslavl-walk/src/strelka/crossing.ts';
+import { crossing, span, bridgeSupport } from '../yaroslavl-walk/src/strelka/crossing.ts';
 
 const dates = [1910, 1911, 1915, 1918, 1925, 2026, 1911];
 const square = '721.78,-345.88,60,0.08,-0.75,1';
-const arch = '687.88,-17.25,60,64,-5,1';
+const arch = [...crossing.map((n) => Number(n.toFixed(2))), 60, 64, -5, 1].join(',');
 const key = 'yaroslavl-walk:strelka';
 
 async function start(t, mobile) {

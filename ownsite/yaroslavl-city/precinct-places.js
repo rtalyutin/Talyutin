@@ -1,3 +1,5 @@
+import { descentAt } from './volga-descent.js';
+import { courtPhase } from '../yaroslavl-walk/src/strelka/volga-court.ts';
 import { activeIn } from '../yaroslavl-walk/src/strelka/plan.ts';
 import { fieldAt } from '../yaroslavl-walk/src/strelka/medveditsa.ts';
 import { gardenAtYear } from '../yaroslavl-walk/src/strelka/garden-history.ts';
@@ -221,8 +223,83 @@ function fieldStop(year) {
   );
 }
 
+export const volgaArchive = archive('Д. Н. Чекмасов. Волжская башня и мост', 506);
+const archaeology = [
+  'А. В. Энговатова. Ярославль до монгольского нашествия, с. 92',
+  'https://www.drevnyaya.ru/vyp/2019_4/part_8.pdf#page=2',
+];
+const lowerQuay = [
+  'Поворот к нижней набережной · OpenStreetMap',
+  'https://www.openstreetmap.org/way/44896205',
+];
+
+function descentStop(year) {
+  const links = [volgaArchive];
+  const lines = [];
+  if (year < 1820) {
+    links.push(archaeology);
+    lines.push(
+      'Со стороны посада к Волге можно было спуститься по склону Медведицкого оврага. Точная линия пути неизвестна.'
+    );
+    if (year >= 1218 && year < 1658) lines.push('За оврагом поднимается деревянная стена Рубленого города.');
+    if (year >= 1669) lines.push('У реки стоят проездные Волжские ворота. Моста вдоль берега здесь ещё нет.');
+  } else {
+    if (year < 1852)
+      lines.push('По верху идёт деревянный мост. Первую переправу относят примерно к 1820 году.');
+    else
+      lines.push(
+        'Верхняя набережная идёт по мосту, а спуск к Волге проходит под его аркой. Каменный мост достроили в 1852 году и укрепили к 1857-му.'
+      );
+    if (year >= 1823 && year < 1831)
+      lines.push(
+        'К приезду Александра I в 1823 году спуск выровняли, склоны обложили дёрном и поставили восемь фонарей. Их расстановка условна.'
+      );
+    if (year >= 1829 && year < 1961) lines.push('К концу 1820-х спуск замостили.');
+    if (year >= 1831 && year < 1852)
+      lines.push('В 1831 году под деревянным настилом появились каменные колонны.');
+    if (year === 1855)
+      lines.push(
+        'После ливня 8 июня мост накренился. Проход по верху временно закрыли, стены подперли деревянными распорками. Показан вид до закрытия.'
+      );
+    if (year >= 1852 && year < 1950) links.push(map1911, photo('Дом у спуска, 1920-е', 970819));
+    if (year >= 1950 && year < 1961) links.push(photo('Перед аркой, 1950-е', 2140368));
+    if (year >= 1961) {
+      lines.push(
+        'На обмере 1961 года показаны камни, на снимке 1972 года покрытие уже гладкое. Когда уложили асфальт, точно неизвестно.'
+      );
+      if (year < 1972) lines.push('Для этого года в модели оставлена каменная мостовая.');
+      links.push(photo('Под мостом, 1966', 829306), photo('Спуск к Волге, 1972', 1906313));
+    }
+    const court = courtPhase(year);
+    if (court === 'basketball') {
+      lines.push('Справа по пути к реке видны дугообразные стойки баскетбольных щитов.');
+      links.push(photo('Баскетбол в овраге, 1964', 495354));
+    }
+    if (court === 'tennis') {
+      lines.push('Внизу устроены теннисные корты. Их видно на фотографии 2010 года.');
+      links.push(
+        ['Корты у Волги, июль 2010', 'https://commons.wikimedia.org/wiki/File:Volga_tennis.jpg'],
+        lowerQuay
+      );
+    }
+    if (year >= 2023)
+      links.push([
+        'Проезд под мостом в июне 2025 года',
+        'https://commons.wikimedia.org/wiki/File:Арочный_проезд_Подволжского_моста_летним_утром.jpg',
+      ]);
+    lines.push('Ширина дороги и профиль склонов восстановлены приблизительно.');
+  }
+  return {
+    key: 'volga',
+    title: 'Волжский спуск',
+    text: lines.join(' '),
+    camera: [605, -58, 245, -18, 46, 0],
+    links,
+  };
+}
+
 export function precinctStops(year) {
-  if (fieldAt(year) === 'natural') return [];
+  if (fieldAt(year) === 'natural') return descentAt(year) ? [descentStop(year)] : [];
   const stops = [gardenStop(year), fieldStop(year)];
   if (activeIn(year))
     stops.push(
@@ -248,12 +325,6 @@ export function precinctStops(year) {
         links: [shiryaeva, tolga, razumov],
       }
     );
-  stops.push({
-    key: 'volga',
-    title: 'Волжский спуск',
-    text: 'Овраг спускается от площади к Волге. У башни по верху проходит набережная, а ниже дорога ведёт к воде. Высота бровок и профиль склонов между опорными точками оценочные.',
-    camera: [617, -47, 185, -27, 34, 0],
-    links: [map1911, southernGate],
-  });
+  stops.push(descentStop(year));
   return stops;
 }

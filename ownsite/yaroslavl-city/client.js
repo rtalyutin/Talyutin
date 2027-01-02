@@ -27,8 +27,9 @@ import { capeReading } from '../yaroslavl-walk/src/strelka/cape.ts';
 import { belfryHeight } from '../yaroslavl-walk/src/strelka/alignment.ts';
 import { belfryKey, datedBelfry, placeBelfry } from '../yaroslavl-walk/src/strelka/belfry.ts';
 import { listSights, openReading, portrait as formPortrait, publicView, sightNote } from './strelka-places.js';
-import { gradeFor, valleySurface, valleyLevel, landUse, setOut, sceneryFor } from './neighbourhood.js';
-import { parcelNote, precinctStops } from './precinct-places.js';
+import { registerBridges, bridgeKeys } from './volga-descent.js';
+import { gradeFor, reliefKey, valleySurface, valleyLevel, landUse, setOut, sceneryFor } from './neighbourhood.js';
+import { parcelNote, precinctStops, volgaArchive } from './precinct-places.js';
 import { alignAtlas, cityStreets, districtSurface } from './strelka.js';
 import { distance as ringDistance } from '../yaroslavl-walk/src/strelka/field.ts';
 import { channelGLSL } from '../yaroslavl-walk/src/strelka/channel.ts';
@@ -289,6 +290,7 @@ import { Grass, grassProgram, strelka, cropCover, buildHabitat } from './grass.j
           }
           walls = registerCity(p, edition);
           indexData = walls.index;
+          registerBridges(indexData.objects, edition.sites, years);
           // The imported point was one of the two 2024 entrance stones.
           const flame = indexData.objects[edition.sites.flame.row];
           flame.splice(8, 3, 'n890219123', ...flameCentre);
@@ -1015,6 +1017,7 @@ void main(){
     if (isParcel(id) || marketSet.has(id)) return phase;
     return phase?.row === id ? phase : steps.find(p => p.row === id);
   }
+  const bridgeStudies = new WeakMap();
   function studyFor(id, index) {
     const phase = localView(id, index);
     if (phase) return phase.portrait;
@@ -1023,6 +1026,14 @@ void main(){
     if (wall) return wallStudies.get(phaseAt(wall, years[index])?.kind);
     const historic = wartimeModel(id, years[index]);
     if (historic) return historic.portrait;
+    const riverside = place(id)[0];
+    if ((bridgeKeys.includes(riverside) || riverside === 'volga') && !activeIn(years[index])) {
+      const form = renderer?.epochs.find(e => e.index === index)?.models.get(riverside);
+      if (form) {
+        if (!bridgeStudies.has(form)) bridgeStudies.set(form, () => formPortrait(form, edition.models[riverside].view));
+        return bridgeStudies.get(form);
+      }
+    }
     if (id === edition.sites.flame.row) {
       const form = renderer?.epochs.find(e => e.index === index)?.models.get('flame');
       if (form) return () => formPortrait(form, 169);
@@ -1171,6 +1182,23 @@ void main(){
     sources(target2, study === gateStudy ? [...refs, 'fires', 'view1731'] : refs);
     if (dated && model === 'chambers') link(target2, ...edition.sources.capeMuseum);
     if (dated && model === 'house-w1185575013') link(target2, ...edition.sources.capeCourt);
+    if (model === 'volga' && years[index] >= 1857) {
+      element('dimensions').textContent = 'Переход к верхнему этажу показан с 1857 года. Вид настила и перил восстановлен приблизительно.';
+      link(target2, ...volgaArchive);
+    }
+    if (bridgeKeys.includes(model)) {
+      const stone = model === 'volga-stone';
+      element('fact').textContent = stone
+        ? 'Каменный мост над Волжским спуском строили с 1846 по 1852 год. К 1857 году устои укрепили контрфорсами.'
+        : model === 'volga-columns'
+          ? 'В 1831 году деревянный настил опёрли на каменные колонны. В следующем году на мосту поставили чугунную решётку.'
+          : 'Первый деревянный мост через овраг относят примерно к 1820 году. По низу спускались к реке.';
+      element('approximation').textContent = stone
+        ? 'Пролёт показан по обмерам. Уклон дороги за аркой и облик фонарей в разные годы приблизительны.'
+        : 'Число опор и устройство настила предположительны. Положение моста привязано к более поздним устоям.';
+      element('dimensions').textContent = stone ? 'Ширина проезда в свету около ' + num(2 * span.opening) + ' м.' : '';
+      link(target2, ...volgaArchive);
+    }
     if (years[index] === 1944 && model === 'volga-rail') {
       element('approximation').textContent += ' Новая секция ограды показана со стороны Которосли. Длина и орнамент условны.';
       link(target2, ...edition.sources.capeLevee);
@@ -2427,7 +2455,7 @@ void main(){
         // years. Ditch, abutments and the walking surface are date-specific.
         const terrain = surface.bankBase ?? surface;
         land2.set(surface.era, Promise.resolve(terrain.source ?? terrain.baseGrid ?? terrain));
-        if (terrain.grade) reliefs.set(surface.era + '/' + terrain.grade, terrain);
+        if (terrain.grade) reliefs.set(surface.era + '/' + terrain.reliefKey, terrain);
         if (surface.natural) land2.set(1010, Promise.resolve(surface.natural));
       }
       const getLand = (era) => {
@@ -2453,13 +2481,13 @@ void main(){
             signal.throwIfAborted();
             if (!samples) {
               const grade = gradeFor(years[index]);
-              const key = era + '/' + grade;
-              if (grade && !reliefs.has(key)) reliefs.set(key, valleySurface(this.meta, grid, grade));
+              const key = era + '/' + reliefKey(years[index], grade);
+              if (grade && !reliefs.has(key)) reliefs.set(key, valleySurface(this.meta, grid, grade, years[index]));
               const terrain = grade ? reliefs.get(key) : grid;
               const values = wallTerrain(this.meta, terrain, years[index], base);
               if (!values) return this.epoch(index, terrain, december);
               const field = heightField(this.meta, era, values);
-              if (grade) field.level = valleyLevel(this.meta, values, field.level);
+              if (grade) field.level = valleyLevel(this.meta, values, field.level, grade);
               return this.epoch(index, { ...terrain, ...field, bankBase: terrain, natural: base }, december);
             }
             const surface = districtSurface(this.meta, grid, samples.values, samples.paving);
@@ -5204,6 +5232,10 @@ void main(){
     }
     return false;
   }
+  function crossingTier(epoch, x, y, height, from) {
+    if (!bridgeKeys.some(key => epoch.models?.has(key))) return 'ground';
+    return bearingSurface(x, y, height, clearance, 1.86, from);
+  }
   function sceneForm(world, epoch, id, key) {
     return epoch.fortifications.models.get(id) ?? epoch.quarter.get(id) ?? epoch.wartime.get(id) ?? epoch.models?.get(key) ?? world.forms.get(key);
   }
@@ -5241,7 +5273,7 @@ void main(){
         if (row[6] === 'navigation' || row[0] === 'reed') continue;
         if (solidsOnly ? species.has(row[0]) : epoch2.forest?.omitted.has(id)) continue;
         // A 2-D footprint of the full barrel would seal both levels.
-        if (row[0] === 'volga-stone' && epoch2.summer?.has(row[0])) continue;
+        if (bridgeKeys.includes(row[0]) && epoch2.models?.has(row[0])) continue;
         const mesh = sceneForm(world2, epoch2, id, row[0]);
         if (!mesh) continue;
         const radius = this.tree(row)
@@ -5271,7 +5303,7 @@ void main(){
     free(x, y, sight, from = 'highest') {
       const surface2 = this.epoch.surface;
       const terrain = (surface2.walkLevel ?? surface2.level)(x, y);
-      const tier = this.epoch.summer?.has('volga-stone') ? bearingSurface(x, y, terrain, clearance, 1.86, from) : 'ground';
+      const tier = crossingTier(this.epoch, x, y, terrain, from);
       const h = tier === 'deck' ? span.top : terrain;
       if (h <= 0.18 || tier === 'wall') return false;
       if (surface2.source && h < .6 && !dryRim(surface2, x, y)) return false;
@@ -5328,12 +5360,13 @@ void main(){
     }
     tier(x,y,from='highest'){
       for(const epoch of this.epochs){
-        if(epoch.summer?.has('volga-stone'))return bearingSurface(x,y,epoch.surface.level(x,y),clearance,1.86,from);
+        const tier = crossingTier(epoch, x, y, epoch.surface.level(x,y), from);
+        if (tier !== 'ground') return tier;
       }
       return 'ground';
     }
     floor(epoch,x,y,tier){
-      if (tier === 'deck' && epoch.summer?.has('volga-stone')) return span.top;
+      if (tier === 'deck' && crossingTier(epoch,x,y,0,tier) === 'deck') return span.top;
       const level = (epoch.surface.walkLevel ?? epoch.surface.level)(x,y);
       return epoch.surface.grade === 'terrace' ? level + stepHeight(x,y) : level;
     }

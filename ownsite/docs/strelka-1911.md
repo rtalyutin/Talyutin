@@ -28,8 +28,8 @@ PORT=4173 PORTFOLIO_DB=:memory: npm start
 | От лицея к собору в отдельной прогулке | `/yaroslavl-walk?quality=standard#sobornaya-1911` |
 | С той же точки в «Ультра» | `/yaroslavl-walk?quality=ultra#sobornaya-1911` |
 | Та же ось в атласе | `/yaroslavl#year=1911&labels=0&camera=721.78,-345.88,60,0.08,-0.75,1` |
-| Верхний настил | `/yaroslavl#year=1911&labels=0&camera=687.88,-17.25,60,64,-5,1&level=upper` |
-| Под аркой | `/yaroslavl#year=1911&labels=0&camera=687.88,-17.25,60,64,-5,1&level=lower` |
+| Верхний настил | `/yaroslavl#year=1911&labels=0&camera=676.04,7.61,60,64,-5,1&level=upper` |
+| Под аркой | `/yaroslavl#year=1911&labels=0&camera=676.04,7.61,60,64,-5,1&level=lower` |
 | Западный подход к площади | `/yaroslavl#year=1911&labels=0&camera=650,-250.5,60,116,-7,1` |
 | Сверху, север вверху | `/yaroslavl#year=1911&labels=0&camera=702,-286,217,0,80,0` |
 | Колея на въезде | `/yaroslavl#year=1911&labels=0&camera=663,-280,60,124,13,1` |

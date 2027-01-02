@@ -1,4 +1,5 @@
 import type { Point } from './plan.ts';
+import { towerMargin, bridgeCoordinates } from './crossing.ts';
 import { bareHollow } from './medveditsa.ts';
 import { bankTree, rebuildStand } from './planting.ts';
 import { clearApproaches } from './trails.ts';
@@ -37,6 +38,7 @@ export function withdraw(key: string, x: number, y: number, vessel: boolean) {
 export function bareBank(x: number, y: number, floor: number) {
   return (
     floor <= 0.18 ||
+    towerMargin(...bridgeCoordinates(x, y)) <= 0.26 ||
     // One inherited lime intersects the narrow parapet on Z03-B1.
     (Math.abs(x - 793) < 0.03 && Math.abs(y + 234) < 0.03) ||
     clearApproaches(x, y) ||

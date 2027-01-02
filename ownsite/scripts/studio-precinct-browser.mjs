@@ -24,7 +24,15 @@ async function observe() {
   const hash = async (bytes) => new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex();
   const nothingMoved = await hash(world.fields),
     terrain = await hash(world.base.values);
-  let rows;
+  const crossings = world.groups
+    .filter(({ key }) => ['volga-wood', 'volga-columns', 'volga-stone'].includes(key))
+    .flatMap(({ rows }) => rows);
+  const sampleYears = new Set([
+    1150, 1235, 1350, 1450, 1550, 1650, 1680, 1750, 1819, 1820, 1825, 1831, 1853, 1860, 1910, 1915, 1941,
+    1961, 1968, 1975, 1980, 2025, 2026,
+  ]);
+  const tower = world.groups.find(({ key }) => key === 'volga').rows[0];
+  let registeredCrossing, rows;
   for (const [index, year] of years.entries()) {
     previous = await world.prepare([index], previous, controller.signal);
     const [{ positions, models, surface, summer, forest, scenery, plots }] = previous;
@@ -172,9 +180,67 @@ async function observe() {
       }
     }
     const centre = surface.level(455.099, -214.481);
-    if (year < 1778) check(!surface.baseGrid && !scenery, 'pre-plan overlay');
-    else if (year < 1950) check(centre < 11.4, 'unlevelled hollow');
+    if (year < 1778) {
+      check(
+        !scenery &&
+          (year < 1101
+            ? !surface.baseGrid
+            : surface.grade === 'path' && centre === surface.baseGrid.level(455.099, -214.481)),
+        'pre-plan square or western ravine changed'
+      );
+    } else if (year < 1950) check(centre < 11.4, 'unlevelled hollow');
     else check(Math.abs(centre - 11.72) < 0.06, 'playing field');
+    const bridges = crossings.filter(active);
+    check(bridges.length === Number(year >= 1820), 'bridge count');
+    if (bridges.length) {
+      const expected = year < 1831 ? 'volga-wood' : year < 1852 ? 'volga-columns' : 'volga-stone';
+      check(place(bridges[0])[0] === expected && models?.has(expected), 'bridge phase');
+      const i = 16 * bridges[0];
+      if (year >= 1860) {
+        const pose = [...positions.slice(tower * 16, tower * 16 + 4), ...positions.slice(i, i + 4)];
+        registeredCrossing ??= pose;
+        check(
+          pose.every((v, j) => Math.abs(v - registeredCrossing[j]) < 0.001),
+          'tower or bridge shifted'
+        );
+      }
+      check(
+        positions[i + 2] === 16 && surface.level(positions[i], positions[i + 1]) < 8.1,
+        'deck above road'
+      );
+    }
+    const roads = plots.filter((k) => k.startsWith('descent-'));
+    check(roads.length === Number(year >= 1101 && year !== 1911), 'missing or duplicated descent');
+    if (roads.length && sampleYears.has(year)) {
+      const walls = new Footprints(world, previous[0]);
+      const points = previous[0].plan.gardens[roads[0]].ways[0][2];
+      let z = surface.level(...points[0]),
+        steep = 0,
+        blocked;
+      for (let j = 1; j < points.length; j++) {
+        const [a, b] = points[j - 1],
+          [u, v] = points[j],
+          length = Math.hypot(u - a, v - b),
+          n = Math.ceil(2 * length);
+        for (let k = 1; k <= n; k++) {
+          const x = a + ((u - a) * k) / n,
+            y = b + ((v - b) * k) / n,
+            h = surface.level(x, y);
+          steep = Math.max(steep, (Math.abs(h - z) * n) / length);
+          if (!walls.free(x, y, 0, 'ground')) blocked ??= [x, y].map(Math.round);
+          z = h;
+        }
+      }
+      check(!blocked, 'blocked road at ' + blocked);
+      check(steep < (year < 1820 ? 0.24 : 0.16) && z < 5, 'road profile ' + steep);
+      if (bridges.length) {
+        const i = 16 * bridges[0],
+          x = positions[i],
+          y = positions[i + 1];
+        check(walls.free(x, y, 0, 'deck') && walls.free(x, y, 0, 'ground'), 'crossing');
+        check(!walls.free(x - 2.15, y + 4.51, 0, 'ground'), 'abutment');
+      }
+    }
     const stadium = scenery?.parts.filter((p) => Math.hypot(p.x - 455.099, p.y + 214.481) < 0.01) ?? [];
     check(stadium.length === (year >= 1950 ? 1 : 0), 'stadium count');
     if (year >= 1915 && year <= 1929) check(active(7958) === year < 1929, 'cathedral belfry');
@@ -202,6 +268,12 @@ async function observe() {
     [1695, 1700],
     [1775, 1778],
     [1817, 1818],
+    [1819, 1820],
+    [1850, 1853],
+    [1860, 1911],
+    [1911, 1941],
+    [1941, 1968],
+    [1962, 1964],
     [1833, 1835],
     [1932, 1933],
     [1778, 1785],
@@ -222,6 +294,14 @@ async function observe() {
   ]) {
     const sequence = pair.map((y) => years.indexOf(y));
     const both = await world.prepare(sequence, previous, controller.signal);
+    if (pair.includes(1911) && (pair.includes(1860) || pair.includes(1941))) {
+      const [x, y] = registeredCrossing.slice(4, 6);
+      for (const epoch of both) {
+        const obstacles = new Footprints(world, epoch);
+        if (!obstacles.free(x, y, 0, 'ground') || !obstacles.free(x, y, 0, 'deck'))
+          errors.push([pair, 'upper or lower level interrupted in comparison']);
+      }
+    }
     if (pair.includes(1790)) {
       const bank = both[pair.indexOf(1790)].surface;
       const cleared = both[pair.indexOf(1830)].surface;

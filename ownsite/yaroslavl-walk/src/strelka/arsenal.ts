@@ -143,7 +143,7 @@ function guard(m: Mesh, x: number, z: number) {
   m.box([x, 0.466, z + h * 0.405], [0.911, 0.07, h * 0.805], paint.wood, surface.wood);
   m.box([x, 0.418, z + 0.733], [0.671, 0.05, 1.388], shade(paint.wood, 0.32), surface.wood);
 }
-function serviceBridge(m: Mesh, back: number) {
+function serviceBridge(m: Mesh, back: number, withGuard: boolean) {
   const d = size['T26.03'],
     w = size['T25.06'];
   const z = span.top - arsenal.base;
@@ -162,7 +162,7 @@ function serviceBridge(m: Mesh, back: number) {
     for (let j = 0; j < 7; j++)
       m.box([-back - (j * d) / 6, s * w * 0.478, z + 0.39], [0.071, 0.071, 0.891], paint.iron, surface.iron);
   }
-  guard(m, mid - 0.725, z);
+  if (withGuard) guard(m, mid - 0.725, z);
 }
 
 function blockedGate(m: Mesh, u: number, y: number) {
@@ -203,7 +203,7 @@ function blockedGate(m: Mesh, u: number, y: number) {
     }
 }
 
-export function powderTower(): Structure {
+export function powderTower(withGuard = false): Structure {
   const { width: w, depth: d, u, v } = arsenal;
   const centre: Point = atBridge(u, v);
   const m = new Mesh();
@@ -212,7 +212,10 @@ export function powderTower(): Structure {
   const top = size['T25.04'] - rise;
   const x = w * 0.5,
     y = d * 0.5;
-  m.box([0, 0, (top - 1.55) / 2], [w, d, top + 1.55], shade(ashlar, 0.938));
+  // The R06 cut reaches five metres below the plinth near the river.
+  // Extend the buried masonry instead of lifting the carriageway.
+  const footing = 6;
+  m.box([0, 0, (top - footing) / 2], [w, d, top + footing], shade(ashlar, 0.938));
   m.box([0, 0, -0.094], [w + 0.491, d + 0.491, 2.29], stone);
   for (const [z, h, t] of [
     [1.168, 0.171, 0.419],
@@ -257,7 +260,7 @@ export function powderTower(): Structure {
       }
   }
   blockedGate(m, x, y);
-  serviceBridge(m, x);
+  serviceBridge(m, x, withGuard);
   hip(m, [0, 0, top], w + 0.84, d + 0.84, rise, roof);
   return {
     key: 'volga',

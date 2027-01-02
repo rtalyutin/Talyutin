@@ -17,7 +17,7 @@ export const replacements = new Map<string, (level: Support) => Structure>([
   [school.key, realSchool],
   [ringers.key, lodge],
   ['volga-stone', stoneBridge],
-  ['volga', powderTower],
+  ['volga', () => powderTower(true)],
   ['volga-rail', riverRail],
   ['pillar-1829', monument],
   ['garden-basin', basin],

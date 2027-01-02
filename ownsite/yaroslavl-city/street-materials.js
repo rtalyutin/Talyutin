@@ -1,3 +1,4 @@
+import { bearing, crossing } from '../yaroslavl-walk/src/strelka/crossing.ts';
 import { cobbles } from '../yaroslavl-walk/src/cobbles.ts';
 export { cobbles };
 
@@ -84,6 +85,26 @@ void streetFinish(vec4 s,vec3 p,float amount,float fine,inout vec3 paint,inout v
     }
     float track=1.-smoothstep(.05,.215,abs(abs(lateral-1.86)-.72+.12*variation));
     coat*=1.-track*.061;
+  }else if(kind==9||kind==10){
+    // Worn asphalt has a lighter aggregate along the shoulders.
+    float gutter=1.-smoothstep(.0,.24+footprint*.35,abs(s.x-.24));
+    float lip=1.-smoothstep(.04,.12+footprint*.4,abs(s.x-.04));
+    coat=vec3(.351,.359,.353)*(1.+.081*variation+.077*speckle+.072*(noiseAt(q*.18)-.5));
+    coat=mix(coat*(1.-.24*gutter),vec3(.65,.622,.565),lip);
+    if(kind==10){
+      // Signed road coordinate interpolates through zero between half-metre texels.
+      vec2 axis=vec2(${Math.cos(bearing)},${Math.sin(bearing)});
+      float station=dot(q-vec2(${crossing.join(',')}),axis);
+      float aa=clamp(.65*footprint,.012,.27);
+      float dash=1.-smoothstep(.85-aa,.85+aa,abs(mod(station,5.)-2.5));
+      float ink=1.-smoothstep(.062-aa,.062+aa,abs(lateral-4.));
+      float straight=smoothstep(-138.,-126.,station)*(1.-smoothstep(8.,11.,station));
+      coat=mix(coat,vec3(.895,.869,.775),dash*ink*straight*(1.-smoothstep(.22,.62,footprint)));
+      float border=1.-smoothstep(.065-aa,.065+aa,abs(s.x-.083));
+      float stripe=step(1.,mod(station,2.));
+      coat=mix(coat,vec3(.19+stripe*.68),border*(1.-smoothstep(10.,12.,abs(station))));
+    }
+    rough=.91;
   }else if(kind==8){
     float grass=smoothstep(.09,.91,s.x+.71*variation+.56*speckle);
     coat=mix(vec3(.507,.435,.301),vec3(.341,.396,.208),.54+.46*grass);

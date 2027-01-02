@@ -1,5 +1,5 @@
 import { cityObstacles, walkObstacles } from './studio-strelka-clearance.mjs';
-import { atBridge, span } from '../yaroslavl-walk/src/strelka/crossing.ts';
+import { atCrossing, span } from '../yaroslavl-walk/src/strelka/crossing.ts';
 import { atTikhon } from '../yaroslavl-walk/src/strelka/tikhon.ts';
 import { boundaryU } from '../yaroslavl-walk/src/strelka/rectory.ts';
 import { atLyceum } from '../yaroslavl-walk/src/strelka/alignment.ts';
@@ -146,8 +146,8 @@ export function march(routes, client, saveTrace = false) {
     ['water', [x, y], [x + 5, y]],
     ['post', [rows[1].a[0] - 2.2, rows[1].a[1]], rows[1].a],
     ['fence', atTikhon(boundaryU - 2.7, -24), atTikhon(boundaryU + 2, -24)],
-    ['rail', atBridge(0, 10), atBridge(span.edge + 2, 10.03)],
-    ['pier', atBridge(-span.edge - 2, 0), atBridge(1, 8)],
+    ['rail', atCrossing(0, 10), atCrossing(span.edge + 2, 10.03)],
+    ['pier', atCrossing(-span.edge - 2, 0), atCrossing(1, 8)],
   ];
   const blocked = contact.map(([kind, start, target]) => {
     const body = client.start(...start, 'run');

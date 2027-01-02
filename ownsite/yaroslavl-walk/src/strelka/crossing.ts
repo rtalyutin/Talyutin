@@ -2,16 +2,15 @@ import type { Point } from './plan.ts';
 import { project } from './structures.ts';
 import size from './dimensions.json' with { type: 'json' };
 
-// R05 and R06 intersect in plan. Local u follows the descending road to
-// the river, v runs along the parapets towards the north end of the deck.
-export const crossing: Point = [687.88291, -17.25411];
+// Preserve the EN-1911.1 reference frame for surrounding plots and historic traces.
+const surveyOrigin: Point = [687.88291, -17.25411];
 export const bearing = Math.atan2(10, 21);
 const c = Math.cos(bearing),
   s = Math.sin(bearing);
-export const atBridge = project(crossing, bearing);
+export const atBridge = project(surveyOrigin, bearing);
 export function bridgeCoordinates(east: number, north: number): Point {
-  const x = east - crossing[0],
-    y = north - crossing[1];
+  const x = east - surveyOrigin[0],
+    y = north - surveyOrigin[1];
   return [x * c + y * s, y * c - x * s];
 }
 export const span = {
@@ -34,6 +33,18 @@ export const arsenal = {
   depth: size['T25.02'],
   base: span.top - 5.8,
 };
+// Fix the arch on the north side of the mapped tower footprint in every
+// edition. See GAYaO R-863/1/358 and OSM w44896205, w44899216 and w105782233.
+export const archOffset = 2 * arsenal.v;
+export const crossing: Point = atBridge(0, archOffset);
+export const atCrossing = project(crossing, bearing);
+export function crossingCoordinates(east: number, north: number): Point {
+  const [u, v] = bridgeCoordinates(east, north);
+  return [u, v - archOffset];
+}
+export function towerMargin(u: number, v: number) {
+  return Math.max(Math.abs(u - arsenal.u) - arsenal.width / 2, Math.abs(v - arsenal.v) - arsenal.depth / 2);
+}
 const inlet = span.top - span.thickness - size['T26.08'];
 export function invert(u: number) {
   return inlet - (u + span.edge) * span.grade;
@@ -64,7 +75,7 @@ export function bearingSurface(
   from: Arrival
 ): Tier | 'wall' {
   if (Math.abs(east - crossing[0]) > 29 || Math.abs(north - crossing[1]) > 42) return 'ground';
-  const [u, v] = bridgeCoordinates(east, north);
+  const [u, v] = crossingCoordinates(east, north);
   const x = Math.abs(u),
     end = Math.min(v - span.start, span.end - v);
   if (x >= span.edge + radius || end <= -radius) return 'ground';

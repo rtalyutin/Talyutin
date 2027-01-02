@@ -1,6 +1,6 @@
 import type { Support } from './alignment.ts';
 import { shade, type Vec } from './geometry.ts';
-import { angle, origin, entrance, lane, crossways, peaceTrees } from './peace.ts';
+import { angle, origin, entrance, forecourtEnd, lane, crossways, peaceTrees } from './peace.ts';
 import { Site, type Scenery } from './scenery.ts';
 import { paint } from './structures.ts';
 
@@ -60,8 +60,8 @@ function pavement(site: Site, year: number) {
   }
   const [a, b] = entrance;
   const centre = fresh ? pink : year >= 2009 ? edge : light;
-  band(a, b, 19, 49, fresh ? granite : light, 0.055, undefined, 0.76);
-  band(-4.8, 2.9, 19, 49, centre, 0.076, undefined, 0.76);
+  band(a, b, 19, forecourtEnd, fresh ? granite : light, 0.055, undefined, 0.76);
+  band(-4.8, 2.9, 19, forecourtEnd, centre, 0.076, undefined, 0.76);
   const width = modern ? 2.5 : 2;
   for (const s of [-1, 1]) {
     const axis = (v: number) => (modern ? lane(s, v) : s * 12);

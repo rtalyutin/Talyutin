@@ -38,12 +38,16 @@ import {
   crossingStation,
   avenues,
 } from '../src/strelka/parade.ts';
+import { replacements } from '../src/strelka/models.ts';
+import { powderTower } from '../src/strelka/arsenal.ts';
 import { shaft, bench, basin } from '../src/strelka/monument.ts';
 import { grove, limes } from '../src/strelka/planting.ts';
 import { decorated, stairMouth } from '../src/strelka/promenade.ts';
 import {
-  atBridge,
-  arsenal,
+  atCrossing,
+  towerMargin,
+  crossingCoordinates,
+  bridgeCoordinates,
   bearingSurface,
   bridgeSupport,
   crossing,
@@ -185,23 +189,40 @@ test('T05 · a continuous footpath joins the flights without wheel ruts', () => 
   }
 });
 
+test('T25 · the 1911 arsenal stands south of the arch, clear of the descent and trees', () => {
+  const tower = replacements.get('volga')!(level);
+  assert.deepEqual(tower.centre, powderTower().centre, 'tower stays on the same footprint');
+  assert(tower.data.length > powderTower().data.length, 'guard booth only in the 1911 model');
+  const foot = tower.floor + Math.min(...tower.data.filter((_, i) => i % 4 === 2));
+  for (const point of tower.walls[0]) {
+    assert(crossingCoordinates(...point)[1] < -span.opening);
+    assert(distance(routes.R06, ...point) > 5.17 / 2);
+    assert(foot <= level(...point));
+  }
+  for (const obstacle of scene.barriers) {
+    if (!('circle' in obstacle)) continue;
+    const [x, z] = obstacle.circle;
+    assert(towerMargin(...bridgeCoordinates(x, -z)) > 0.26);
+  }
+});
+
 test('T25 and T26 · arch, armory and deck exclude the correct body at the same EN position', () => {
   close(span.end - span.start, size['T26.01'], 1e-8);
   close(span.clear * 2, size['T26.04'], 1e-8);
   for (const sign of [-1, 1]) {
     const u = span.edge * sign;
-    const h = level(...atBridge(u, 0));
+    const h = level(...atCrossing(u, 0));
     close(h, invert(u), 0.001);
     close(soffit(u, 0) - h, sign === 1 ? 5.9 : 4.97, 0.001);
     const support = (u: number, v: number, tier: 'ground' | 'deck') =>
-      bearingSurface(...atBridge(u, v), invert(u), radius, stature, tier);
+      bearingSurface(...atCrossing(u, v), invert(u), radius, stature, tier);
     assert.equal(support(u, 0, 'ground'), 'ground');
     assert.equal(support(u, sign * (span.opening - radius + 0.02), 'ground'), 'wall');
     assert.equal(support(sign * (span.clear - radius + 0.02), 0, 'deck'), 'wall');
     assert.equal(support(sign * (span.clear - radius - 0.02), 0, 'deck'), 'deck');
     assert.equal(support(0, sign * 7, 'ground'), 'wall');
   }
-  const [x, n] = atBridge(arsenal.u, arsenal.v);
+  const [x, n] = powderTower().centre;
   assert(!ground.safe(x, -n));
   for (const dim of [true, false]) {
     const world = new World(scene, { x: crossing[0], z: -crossing[1], deck: dim, yaw: -0.31, pitch: 0.42 });
