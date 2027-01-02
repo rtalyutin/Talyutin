@@ -6,7 +6,7 @@ import { inspectCalendar } from './studio-strelka-calendar.mjs';
 // This function runs inside the local production entry point. Inspect the
 // renderer input after growth, layout overrides, collision and tree filters.
 async function observe() {
-  const { world, years, place, renderer, camera, Footprints } = globalThis.historyTest();
+  const { world, years, place, renderer, camera, Footprints, Streets } = globalThis.historyTest();
   const controller = new AbortController();
   // Exercise the real GPU draw-list builder with each of the two validated
   // survey sources. Keep the streamed data local to this test.
@@ -32,7 +32,28 @@ async function observe() {
     1961, 1968, 1975, 1980, 2025, 2026,
   ]);
   const tower = world.groups.find(({ key }) => key === 'volga').rows[0];
-  let registeredCrossing, rows;
+  // Independent Y3D1 control line. Neither the placement transform nor
+  // the expected chronology is read from the reconstruction calendar.
+  const phi = (-42.6 * Math.PI) / 180;
+  const point = (t, r = 0) => [
+    518 + t * Math.cos(phi) - r * Math.sin(phi),
+    -142 + t * Math.sin(phi) + r * Math.cos(phi),
+  ];
+  const phases = [
+    [42547, 'frol-wood', 1536, 1711],
+    [42588, 'frol-later', 1715, 1803],
+    [42548, 'frol-stone', 1803, 1830],
+  ];
+  const reversals = [1655, 1817, 1711, 1832, 1655];
+  const signatures = new Map();
+  const signature = async (epoch) => [
+    await hash(epoch.positions),
+    await hash(epoch.surface.values),
+    epoch.plots,
+    [...epoch.models.keys()],
+    ...[0, 55].map((r) => (epoch.surface.walkLevel ?? epoch.surface.level)(...point(0, r))),
+  ];
+  let registeredCrossing, rows, beforeSurvey;
   for (const [index, year] of years.entries()) {
     previous = await world.prepare([index], previous, controller.signal);
     const [{ positions, models, surface, summer, forest, scenery, plots }] = previous;
@@ -180,16 +201,107 @@ async function observe() {
       }
     }
     const centre = surface.level(455.099, -214.481);
-    if (year < 1778) {
-      check(
-        !scenery &&
-          (year < 1101
-            ? !surface.baseGrid
-            : surface.grade === 'path' && centre === surface.baseGrid.level(455.099, -214.481)),
-        'pre-plan square or western ravine changed'
-      );
+    const floor = surface.walkLevel ?? surface.level;
+    const bed = (t, r = 0) => surface.level(...point(t, r));
+    const layers = plots.filter((name) => name.startsWith('frol-'));
+    check(layers.length === Number(year >= 1101 && year < 1835), 'Frol land cover');
+    if (year < 1101) check(!surface.baseGrid && !scenery, 'early landscape');
+    else if (year < 1832) {
+      check(surface.grade === (year < 1778 ? 'path' : 'hollow'), 'ravine grade');
+      check(Math.abs(centre - 11.82) < 0.1, 'western hollow ' + centre);
+      check(bed(0, -100) < 15 && bed(0, 100) < 15, 'both ravines');
+      check(year < 1218 ? bed(0) > 18 : bed(0) < 13, 'saddle or connected ditch ' + bed(0));
+      if (year < 1778) check(!plots.some((k) => k.startsWith('medveditsa-')), 'early square');
     } else if (year < 1950) check(centre < 11.4, 'unlevelled hollow');
     else check(Math.abs(centre - 11.72) < 0.06, 'playing field');
+    if (year === 1780 || year === 1785) {
+      const survey = [-10, 0, 10].map((r) => bed(0, r));
+      if (year === 1780) beforeSurvey = { era: surface.era, survey };
+      else {
+        check(surface.era !== beforeSurvey.era, 'survey not replaced');
+        check(
+          survey.every((h, i) => Math.abs(h - beforeSurvey.survey[i]) <= 0.25),
+          '1785 infill'
+        );
+      }
+    }
+    const phase = phases.find(([, , from, until]) => year >= from && year < until);
+    for (const [id, key] of phases) {
+      const expected = phase?.[0] === id;
+      check(active(id) === expected && Boolean(models?.has(key)) === expected, 'bridge pose ' + key);
+      if (expected) {
+        const [x, y, z, angle] = positions.subarray(16 * id, 16 * id + 4);
+        check(Math.hypot(x - 518, y + 142, z - 19.5) < 0.01 && Math.abs(angle - phi) < 1e-5, key);
+      }
+    }
+    const second = year === 1788 || year === 1790;
+    for (const [r, exists] of [
+      [0, Boolean(phase)],
+      [55, second],
+    ]) {
+      const [x, y] = point(0, r);
+      check(floor(x, y) === (exists ? 19.5 : bed(0, r)), 'deck elevation at ' + r);
+      check(floor(x, y, 'ground') === bed(0, r), 'ground tier at ' + r);
+      if (exists) for (const t of [-30, 30]) check(Math.abs(bed(t, r) - 19.5) <= 0.1, 'landing ' + [t, r]);
+    }
+    const partsAt = (t, r, dy = 0) => {
+      const [x, y] = point(t, r);
+      return (scenery?.parts ?? []).filter((p) => Math.hypot(p.x - x, p.y - y - dy) < 0.02);
+    };
+    check(partsAt(0, 55).length === Number(second), 'second deck');
+    const works = partsAt(0, 0);
+    check(works.filter((p) => p.z > 19).length === Number(year === 1830 || year === 1831), 'excavation');
+    check(works.filter((p) => p.z < 13).length === Number(year >= 1788 && year < 1831), 'pond');
+    for (const dy of [-4.86, 4.86])
+      check(
+        partsAt(-46, 31, dy).length === Number(year >= 1646 && year < 1695 && year !== 1658),
+        'timber church ' + dy
+      );
+    check(partsAt(-46, 31).length === Number(year >= 1715 && year < 1820), 'Frol church');
+    check(partsAt(-22, -47).length === Number(year >= 1600 && year < 1709 && year !== 1658), 'ditch yard');
+    check(partsAt(-67, -14).length === Number(Boolean(phase) && year < 1778 && year !== 1658), 'market');
+    check(!active(41762) && !active(41763), 'orphan towers');
+    check(active(3244) === (year >= 1663 && year < 1803), 'Zely gate');
+    check(fortifications.gates.has(14574) === (year >= 1536 && year < 1658), 'Frol entrance');
+    if (reversals.includes(year)) signatures.set(year, await signature(previous[0]));
+    if (
+      [
+        1535, 1536, 1655, 1658, 1711, 1715, 1780, 1785, 1788, 1790, 1800, 1803, 1817, 1829, 1830, 1831, 1832,
+      ].includes(year)
+    ) {
+      const streets = new Streets(world, previous, new Map());
+      if (year === 1535 || year === 1655) {
+        check(!streets.walkable(...point(27, 8)), 'through wall');
+        check(streets.walkable(...point(27)) === (year === 1655), 'through entrance');
+      }
+      if (year === 1655) check(!streets.walkable(481, -223), 'third entry');
+      if (phase || year === 1832) {
+        for (const r of second ? [0, 55] : [0]) {
+          for (const sign of [-1, 1]) {
+            const [x, y] = point(-34 * sign, r);
+            const view = { x, y, heading: 132.6, tier: 'ground' };
+            for (const t of [0, 34 * sign]) {
+              streets.move(view, 0, 34 * sign);
+              const [u, v] = point(t, r);
+              check(Math.hypot(view.x - u, view.y - v) < 0.01, 'walk ' + [sign, t, r, view.x, view.y]);
+              check(view.tier === (t === 0 && phase ? 'frol' : 'ground'), 'walk level ' + [sign, t, r]);
+            }
+          }
+        }
+      }
+      if (phase) {
+        check(!streets.walkable(...point(0, 4.7), 0, 'frol'), 'through parapet');
+        check(!streets.walkable(...point(8.4), 0, 'ground'), 'through pier');
+        check(streets.walkable(...point(5.5), 0, 'ground'), 'lower path');
+        if (second) check(!streets.walkable(...point(0), 0, 'ground'), 'walk on water');
+      }
+      if (year === 1711)
+        check(streets.tier(...point(0)) === 'ground' && streets.walkable(...point(8.4)), 'ghost pier');
+      if (year === 1832) {
+        for (let t = -30; t <= 30; t += 0.5) check(Math.abs(bed(t) - 19.5) < 0.1, 'uneven square ' + t);
+        check(bed(0, -100) < 15 && bed(0, 100) < 15, 'buried side valleys');
+      }
+    }
     const bridges = crossings.filter(active);
     check(bridges.length === Number(year >= 1820), 'bridge count');
     if (bridges.length) {
@@ -259,6 +371,11 @@ async function observe() {
     }
     seen.add(year);
   }
+  for (const year of [...reversals, ...reversals.toReversed()]) {
+    previous = await world.prepare([years.indexOf(year)], previous, controller.signal);
+    if (JSON.stringify(await signature(previous[0])) !== JSON.stringify(signatures.get(year)))
+      errors.push([year, 'stale terrain, pose, deck or surface after changing date']);
+  }
   // Opposite sides of the comparison can be in one imported terrain era.
   // Change their order and revisit each through the reuse path.
   for (const pair of [
@@ -277,6 +394,10 @@ async function observe() {
     [1833, 1835],
     [1932, 1933],
     [1778, 1785],
+    [1780, 1785],
+    [1655, 1658],
+    [1711, 1715],
+    [1817, 1832],
     [1790, 1830],
     [1830, 1790],
     [1910, 1911],
@@ -317,6 +438,37 @@ async function observe() {
     if (both[0].positions.buffer === both[1].positions.buffer) errors.push([pair, 'shared poses']);
     previous = flipped;
   }
+  // The actual WebGL transition owns the active camera. Initiate all
+  // three loads in one task so the earlier two cannot finish first.
+  const { show, travel, screen } = globalThis.historyTest();
+  const jump = (year) => {
+    const index = years.indexOf(year);
+    return show({ dates: { a: index, b: index }, layout: 'one', active: 'a', selected: 0 });
+  };
+  Object.assign(screen.view, { x: 518, y: -142, distance: 85, heading: 132.6, tilt: 44 });
+  const [stone, fire, fill] = await Promise.all([jump(1817), jump(1711), jump(1832)]);
+  if (
+    stone ||
+    fire ||
+    !fill ||
+    years[renderer.epochs[0].index] !== 1832 ||
+    JSON.stringify(await signature(renderer.epochs[0])) !== JSON.stringify(signatures.get(1832))
+  )
+    errors.push([1832, 'stale frame after interrupted loads']);
+  travel('walk');
+  for (const [year, tier] of [
+    [1832, 'ground'],
+    [1655, 'frol'],
+  ]) {
+    if (year === 1655 && !(await jump(year))) errors.push([year, 'walk transition failed']);
+    const { view } = globalThis.historyTest().screen;
+    const { surface } = renderer.epochs[0];
+    const z = (surface.walkLevel ?? surface.level)(view.x, view.y, view.tier);
+    if (view.mode !== 'walk' || view.tier !== tier || Math.hypot(view.x - 518, view.y + 142, z - 19.5) > 0.1)
+      errors.push([year, 'walk left the crossing', view.x, view.y, z, view.tier]);
+  }
+  travel('map');
+  if (globalThis.historyTest().screen.view.mode !== 'map') errors.push([1655, 'exit walk']);
   if ((await hash(world.fields)) !== nothingMoved || (await hash(world.base.values)) !== terrain)
     errors.push(['source', 'source arrays changed']);
   return { dates: seen.size, errors, snapshots };

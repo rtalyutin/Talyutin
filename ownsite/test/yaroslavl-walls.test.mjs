@@ -11,6 +11,7 @@ import {
   profileHash,
   wallsReading,
 } from '../yaroslavl-city/wall-history.js';
+import { atFrol, frolAt, frolCoordinates } from '../yaroslavl-city/frol-calendar.js';
 import { bay, placeWalls, wallLibrary } from '../yaroslavl-city/wall-layout.js';
 import { bridgeFloor } from '../yaroslavl-city/wall-passages.js';
 import { shelteredGate } from '../yaroslavl-city/wall-models.js';
@@ -72,6 +73,12 @@ test('each date has the same objects in the profile, draw lists, picking and col
     assert.equal(ids.size, drawn.length);
     assert.equal(frame.models.size, drawn.length);
     assert.ok(wallsReading(year).length);
+    assert.equal(frame.gates.has(14574), frolAt(year).gate);
+    assert.equal(frame.gates.has(14546), year >= 1218 && year < 1536);
+    assert.equal(frame.gates.has(3244), year >= 1663 && year < 1803);
+    for (const id of [41762, 41763]) assert.ok(!ids.has(id) && !frame.gates.has(id));
+    for (const id of range(14553, 14596)) assert.equal(ids.has(id), year >= 1218 && year < 1658);
+    for (const id of range(14960, 15005)) assert.ok(!ids.has(id));
     for (const [id, r] of history.records) {
       const [, start, end] = history.index.objects[id];
       const expected = start <= year && year < end;
@@ -100,6 +107,69 @@ test('each date has the same objects in the profile, draw lists, picking and col
     if (year >= 1823)
       for (const id of ids)
         assert.equal(history.index.objects[id][6], id > edition.count ? 'precinct' : 'cloister');
+  }
+});
+
+test('one continuous Kremlin curtain, two entrances and no isolated posad towers', () => {
+  for (const id of [41762, 41763]) {
+    const record = history.records.get(id);
+    assert.deepEqual(record.phases, []);
+    assert.match(record.note, /не подтвержден/);
+    assert.deepEqual(history.index.objects[id].slice(3, 6), [-1, -1, -1]);
+    assert.deepEqual(record.point, profiles.objects[id].slice(9));
+  }
+  for (const id of [34628, 41350, 9556]) assert.deepEqual(history.index.gaps[id], [1663, 1803]);
+  // Both bays penetrate the 3.64 m core of the closed tower. Together
+  // with the mesh checks this rules out a walkable slit around either side.
+  const tower = history.records.get(14546);
+  for (const [id, sign] of [
+    [14564, -1],
+    [14565, 1],
+  ]) {
+    const { point, length, yaw } = bay(history.records.get(id));
+    const dx = point[0] + sign * 0.5 * length * Math.cos(yaw) - tower.point[0];
+    const dy = point[1] + sign * 0.5 * length * Math.sin(yaw) - tower.point[1];
+    assert.ok(Math.hypot(dx, dy) < 3.64);
+  }
+  const [, offset] = frolCoordinates(...tower.point);
+  assert.ok(Math.abs(offset + 85) < 1);
+  assert.equal(kind(14574, 1238), 'remnant');
+  assert.equal(kind(14574, 1240), 'logs');
+  assert.equal(kind(14574, 1535), 'logs');
+  for (const year of [1536, 1609, 1655]) {
+    assert.equal(kind(14574, year), 'frol-arch');
+    assert.equal(kind(14546, year), 'watch');
+    const entrances = [...history.records.values()]
+      .filter((r) => r.line === 'Рубленый город' && ['gate', 'frol-arch'].includes(kind(r.id, year)))
+      .map((r) => r.id);
+    assert.deepEqual(entrances.sort(), [14547, 14574]);
+  }
+});
+
+test('both Frol gate meshes follow the deck, with solid cheeks at pedestrian height', () => {
+  const aperture = bay(history.records.get(14574));
+  const [t] = frolCoordinates(...aperture.point);
+  const localX = (r) => {
+    const [x, y] = atFrol(t, r);
+    const dx = x - aperture.point[0],
+      dy = y - aperture.point[1];
+    return (8 * (dx * Math.cos(aperture.yaw) + dy * Math.sin(aperture.yaw))) / aperture.length;
+  };
+  const gate = library.get(kind(14574, 1655));
+  for (const { data } of [gate.form, gate.coarse]) {
+    const solid = [];
+    for (let i = 0; i < data.length; i += 12) {
+      const z = [data[i + 2], data[i + 6], data[i + 10]];
+      if (Math.min(...z) > 2.4 || Math.max(...z) < 0.2) continue;
+      const x = [data[i], data[i + 4], data[i + 8]];
+      solid.push([Math.min(...x), Math.max(...x)]);
+    }
+    const blocked = (r) => solid.some(([lo, hi]) => lo <= localX(r) && localX(r) <= hi);
+    for (const sign of [-1, 1]) {
+      assert.ok(!blocked(sign * 2.5));
+      assert.ok(blocked(sign * 2.8));
+    }
+    for (let r = -2.5; r <= 2.5; r += 0.1) assert.ok(!blocked(r));
   }
 });
 
@@ -152,7 +222,7 @@ test('damage, repairs, lost roofs, named gates, bridges and late enclosure have 
     [3248, 1803, 'stone-gate', undefined],
     [3249, 1804, 'stone-cap', undefined],
     [14386, 1810, 'masonry', 'low-masonry'],
-    [3244, 1810, 'stone-gate', undefined],
+    [3244, 1803, 'stone-gate', undefined],
   ]) {
     assert.equal(kind(id, y - 1), before);
     assert.equal(kind(id, y), after);
@@ -227,6 +297,7 @@ test('the named gate capsules preserve all original masonry below the eaves', ()
 test('foundations remain embedded across dated bank, ravine and moat grids', async () => {
   const { meta, natural, surveyAt, height } = await import('../scripts/yaroslavl-walls-relief.mjs');
   const { wallTerrain } = await import('../yaroslavl-city/wall-terrain.js');
+  const { gradeFor, valleySurface, valleyLevel } = await import('../yaroslavl-city/neighbourhood.js');
   const grades = [
     1010,
     1230,
@@ -261,8 +332,15 @@ test('foundations remain embedded across dated bank, ravine and moat grids', asy
   ];
   for (const year of new Set(grades)) {
     const source = surveyAt(year);
-    const values = wallTerrain(meta, source, year, natural) ?? source.values;
-    const level = (x, y) => height(values, x, y);
+    const grade = gradeFor(year);
+    const terrain = valleySurface(
+      meta,
+      { ...source, level: (x, y) => height(source.values, x, y) },
+      grade,
+      year
+    );
+    const values = wallTerrain(meta, terrain, year, natural) ?? terrain.values;
+    const level = valleyLevel(meta, values, (x, y) => height(values, x, y), grade);
     const positions = slots();
     const { models } = placeWalls(history, library, positions, year, { level });
     for (const [id, form] of models) {
@@ -272,7 +350,8 @@ test('foundations remain embedded across dated bank, ravine and moat grids', asy
       const r = history.records.get(id);
       // Sample across and along the full model including the corner bays.
       const halfWidth = r.span ? 1.9 : 4.5;
-      for (const u of [-4, -2, 0, 2, 4])
+      const halfLength = r.span ? 4 : 4.5;
+      for (const u of [-halfLength, -2, 0, 2, halfLength])
         for (const v of [-halfWidth, 0, halfWidth]) {
           const ground = level(x + u * sx * c - v * sy * s, y + u * sx * s + v * sy * c);
           assert.ok(z + u * sx * k + form.bottom * sz <= ground, year + ' above ground at ' + id);

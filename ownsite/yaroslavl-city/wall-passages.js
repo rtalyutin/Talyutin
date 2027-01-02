@@ -1,3 +1,87 @@
+import {
+  atFrol,
+  frolAt,
+  frolCoordinates,
+  frolCrossings,
+  frolFloor,
+  frolKeys,
+  secondOffset,
+  zelyEnd,
+} from './frol-calendar.js';
+import { crossingLevel, halfSpan } from './frol-bridge.js';
+
+// Through line for checking the wall opening. Only the approaches are
+// painted on the terrain, leaving the bed of the ravine visible below.
+export const frolLanding = atFrol(-37);
+const frolAxis = [frolLanding, atFrol(0), atFrol(40)];
+const market = [frolLanding, atFrol(-52, 0), atFrol(-68, 0), atFrol(-86, 1)];
+const cathedral = [
+  atFrol(40),
+  atFrol(65, 0),
+  atFrol(85, -0.65),
+  atFrol(108, 11),
+  atFrol(134, 16),
+  atFrol(165, 4),
+  [649, -268],
+];
+// By the late plan the square has opened up behind the church. The
+// diagonal crosses the former stalls and branches south of the surviving
+// lot at (-92,41). It joins the street towards the Ilyinsky square.
+const fork = atFrol(-102, 27);
+const squareWay = [
+  market.at(-1),
+  atFrol(-94, 5),
+  atFrol(-99, 11),
+  atFrol(-100, 20),
+  fork,
+  atFrol(-110, 34),
+  [458, -28],
+];
+const secondaryWest = [
+  fork,
+  atFrol(-96, 30),
+  atFrol(-83, 32),
+  atFrol(-70, 45),
+  atFrol(-51, secondOffset),
+  atFrol(-halfSpan, secondOffset),
+];
+const secondaryEast = [
+  atFrol(halfSpan, secondOffset),
+  atFrol(56, secondOffset),
+  atFrol(84, 48),
+  atFrol(110, 33),
+  cathedral[4],
+];
+
+// Both the close-up street field and the distant land-use layer read
+// these same sections. No ground strip beneath an active deck.
+export function frolWays(year) {
+  const phase = frolAt(year);
+  if (!phase.bridge && !phase.works && !(phase.filled && year < 1835)) return [];
+  const ways = [];
+  if (phase.bridge) {
+    const stone = phase.bridge === 'frol-stone';
+    const width = stone ? 5.8 : 4.5;
+    const style = stone ? 'square' : 'earth';
+    ways.push(
+      [style, width, [frolLanding, atFrol(-halfSpan)], 'frol-entry'],
+      [style, width, [atFrol(halfSpan), cathedral[0]], 'frol-entry']
+    );
+    if (phase.second)
+      ways.push(['earth', 3.65, secondaryWest, 'frol-second'], ['earth', 3.65, secondaryEast, 'frol-second']);
+  } else if (phase.works) {
+    ways.push(
+      ['works', 5.1, [frolLanding, atFrol(-32)], 'frol-works'],
+      ['works', 5.1, [atFrol(32), cathedral[0]], 'frol-works']
+    );
+  } else {
+    ways.push(['earth', 6.5, [frolLanding, atFrol(-16), atFrol(0), atFrol(22), cathedral[0]], 'frol-square']);
+  }
+  if (phase.squareApproach) ways.push(['earth', 3.65, squareWay, 'frol-posad']);
+  ways.push(['earth', 4.5, market, 'frol-market'], ['earth', 4.5, cathedral, 'frol-cathedral']);
+  return ways;
+}
+
 // Historic approach axes in local metres. The bridge deck is a separate
 // object. Its piers and the moat below must not become a footpath.
 export const semyonExit = [-76.09, 701.3];
@@ -28,7 +112,7 @@ export const approaches = [
 
   [
     1663,
-    1810,
+    zelyEnd,
     'zeleynaya-entry',
     3.3,
     [
@@ -97,28 +181,7 @@ export const approaches = [
       [631.57, -307.58],
     ],
   ],
-  [
-    1536,
-    1711,
-    'frol-entry',
-    4,
-    [
-      [490.76, -116.96],
-      [518, -142],
-      [547.44, -169.08],
-    ],
-  ],
-  [
-    1715,
-    1830,
-    'frol-entry',
-    4,
-    [
-      [490.76, -116.96],
-      [518, -142],
-      [547.44, -169.08],
-    ],
-  ],
+  ...frolCrossings.map(([, start, end]) => [start, end, 'frol-entry', 4, frolAxis]),
   [
     1536,
     1658,
@@ -208,15 +271,24 @@ export const decks = new Map([
   ['vlas-bridge', 16.28],
   ['semyon-bridge', 21],
   ['uglich-bridge', 15.05],
-  ['frol-wood', 30],
-  ['frol-later', 30],
-  ['frol-stone', 29.68],
+  ...frolKeys.map((key) => [key, halfSpan]),
 ]);
+export function frolTier(year, x, y, height, radius, body, from = 'highest') {
+  if (x < 485 || x > 583 || y < -171 || y > -73) return 'ground';
+  const [t, r] = frolCoordinates(x, y);
+  return crossingLevel(frolAt(year), t, r, height, radius, body, from);
+}
 export function bridgeFloor(sites, positions, year, level) {
+  const phase = frolAt(year);
+  let frol = false;
   const active = [];
   for (const [key, half] of decks) {
     const i = 16 * sites[key].row;
     if (year < positions[i + 11] || year >= positions[i + 15]) continue;
+    if (frolKeys.includes(key)) {
+      if (phase.bridge === key) frol = true;
+      continue;
+    }
     const c = Math.cos(positions[i + 3]),
       s = Math.sin(positions[i + 3]);
     const x = positions[i],
@@ -224,9 +296,11 @@ export function bridgeFloor(sites, positions, year, level) {
       z = positions[i + 2];
     active.push({ c, s, x, y, z, half });
   }
-  if (!active.length) return level;
-  return (x, y) => {
+  if (!active.length && !frol) return level;
+  return (x, y, from = 'highest') => {
     const ground = level(x, y);
+    if (frol && from !== 'ground' && frolTier(year, x, y, ground, 0.34, 1.86, from) === 'frol')
+      return frolFloor;
     for (const d of active) {
       const dx = x - d.x,
         dy = y - d.y;

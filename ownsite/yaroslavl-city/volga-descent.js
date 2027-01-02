@@ -1,4 +1,5 @@
-import { approaches } from './wall-passages.js';
+import { frolLanding } from './wall-passages.js';
+import { atFrol, frolAt, frolCoordinates, frolFloor, secondOffset } from './frol-calendar.js';
 import {
   archOffset,
   arsenal,
@@ -34,11 +35,17 @@ export function registerBridges(objects, sites, years) {
 
 // No evidence for a paved road or a precise alignment before the 1820s.
 // The path hugs the town side, outside the reconstructed Kremlin wall.
+const upperTrail = [
+  [-30, 22, frolFloor],
+  [-32, secondOffset, frolFloor],
+  [-31.5, 65, 19.1],
+  [-30, 75, 18.1],
+  [-31, 86, 16.94],
+  [-27, 92, 16.18],
+  [-15, 97, 14.89],
+];
 const trail = [
-  [-185, -5, 18.8],
-  [-169, 0, 17.9],
-  [-151, 2.4, 16.3],
-  [-133, 1, 14.7],
+  ...upperTrail.map(([t, r, z]) => [...bridgeCoordinates(...atFrol(t, r)), z]),
   [-110, 5.6, 13.1],
   [-94, 6.1, 12.3],
   [-74, 11.8, 11.55],
@@ -57,14 +64,8 @@ const path = trail.map(([u, v]) => atBridge(u, v));
 
 // The district already records the Frol landing and the fire gap. Reuse
 // its exact endpoint rather than tracing a second line over the deck.
-const viaFrol = approaches
-  .filter(([, , key]) => key === 'frol-entry')
-  .map(([from, until, , , axis]) => ({
-    from,
-    until,
-    points: [axis[0], [503, -114.6], [514, -108.5], ...path],
-  }));
-const earlyPath = (year) => viaFrol.find(({ from, until }) => year >= from && year < until)?.points ?? path;
+const viaFrol = [frolLanding, atFrol(-32, 10), ...path];
+const earlyPath = (year) => (frolAt(year).bridge ? viaFrol : path);
 
 // Station, lateral offset and height in local metres. The road falls from
 // the square to the lower quay, with a 9.4% tangent under the bridge.
@@ -96,6 +97,9 @@ const transverse = [
   atPeace(42, 51.8),
   descent[0],
 ];
+// Before the fill, the transverse link stays on the town bank.
+const fromLanding = [frolLanding, atFrol(-34, 19), atFrol(-33, 49), atFrol(-33, 67), descent[0]];
+const transverseAt = (year) => (year < 1835 ? fromLanding : transverse);
 const approach = [
   atBridge(0, archOffset + span.start - 27),
   atBridge(0, archOffset + span.start),
@@ -125,7 +129,7 @@ export function descentPlan(year) {
   if (year >= 1820) {
     const deck = year < 1829 ? 'earth' : year < 1944 ? 'square' : 'asphalt';
     ways.push([deck, 6.6, approach.slice(0, 2)], [deck, 6.6, approach.slice(2)]);
-    ways.push([kind, width, transverse]);
+    ways.push([kind, width, transverseAt(year)]);
   }
 
   const posts = [];
@@ -146,13 +150,15 @@ export function descentPlan(year) {
       width +
       '-' +
       (year >= 1944) +
-      (year < 1820 && points !== path ? '-frol' : ''),
+      (year < 1820 ? (points !== path ? '-frol' : '') : year < 1835 ? '-bank' : ''),
   };
 }
 
 export function onDescent(x, y, year) {
   if (year < 1820) return distance(earlyPath(year), x, y) < 3.15;
-  return distance(descent, x, y) < 5 || distance(transverse, x, y) < 4.4 || distance(approach, x, y) < 5.4;
+  return (
+    distance(descent, x, y) < 5 || distance(transverseAt(year), x, y) < 4.4 || distance(approach, x, y) < 5.4
+  );
 }
 
 function fade(a, b, x) {
@@ -205,11 +211,16 @@ export function trafficLane(x, y, angle) {
 }
 
 export function descentHeight(x, y, previous, year) {
-  if (x < 505 || x > 740 || y < -120 || y > 89 || previous <= 0) return previous;
+  if (x < 479 || x > 740 || y < -120 || y > 89 || previous <= 0) return previous;
   const [u, v] = bridgeCoordinates(x, y);
   if (year < 1820) {
     const [d, floor] = section(u, v, trail);
-    return mix(previous, floor, fade(13, 4.6, d) * fade(-199, -184, u) * fade(47, 38, u));
+    if (d >= 13) return previous;
+    const [t, r] = frolCoordinates(x, y);
+    // Keep the new grade on the town side of the upstream landing.
+    // Avoid raising the ravine under its last pair of trestles.
+    const influence = 1 - fade(37, 47, r) * fade(90, 86, r) * fade(-28, -25, t);
+    return mix(previous, floor, fade(13, 4.6, d) * influence * fade(47, 38, u));
   }
   const a = Math.abs(u),
     b = v - archOffset;

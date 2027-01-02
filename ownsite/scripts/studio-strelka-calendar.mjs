@@ -10,13 +10,14 @@ import { chromium } from 'playwright';
 export async function inspectCalendar(base, inspect) {
   const dir = resolve(base, 'yaroslavl-city');
   const code = await readFile(resolve(dir, 'client.js'), 'utf8');
-  const at = 'function land(mode, arriving = false) {';
+  const at = 'function land(mode,';
   assert.equal(code.split(at).length, 2);
   const compiled = await build({
     stdin: {
       contents: code.replace(
         at,
-        'globalThis.historyTest=()=>({world,years,place,renderer,camera,Footprints}); ' + at
+        'globalThis.historyTest=()=>({world,years,place,renderer,camera,Footprints,Streets,screen,show,travel}); ' +
+          at
       ),
       resolveDir: dir,
     },

@@ -13,11 +13,13 @@ import {
 } from './uprava-quarter.js';
 import { hotelRow, parishRow, volkovRows, volkovPhase, volkovSteps, volkovSearch } from './volkov-history.js';
 import { registerWartime } from './wartime.js';
+import { registerFrol } from './frol-calendar.js';
 import { cityHistory } from './spassky.js';
 
 // Keep the order and numbering of the derived rows identical in the client,
 // the release builder and the links on the updates page.
 export function registerCity(profiles, edition) {
+  registerFrol(profiles.objects, edition.sites, edition.calendar);
   registerQuarter(profiles);
   registerParcel(profiles, edition);
   registerMarket(profiles, edition);
