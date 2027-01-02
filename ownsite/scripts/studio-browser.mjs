@@ -250,6 +250,35 @@ test('Yaroslavl keeps a direct walk link in the top bar on desktop and mobile', 
   await page.waitForSelector('body[data-mode="ready"] #begin:enabled');
 });
 
+const houseMarker = (page) =>
+  page.getByRole('button', { name: 'Место дома с погребом, 1238 год. Открыть историю', exact: true });
+
+async function houseCard(page, year, dates = String(year)) {
+  await page.waitForSelector('#story[open] #city-focus:enabled');
+  await page.waitForSelector(`#city[aria-busy="false"] #city-map[data-dates="${dates}"]`);
+  const hash = new URLSearchParams(new URL(page.url()).hash.slice(1));
+  assert.equal(hash.get('object'), '45514');
+  assert.equal(hash.get('year'), String(year));
+  assert.equal(await page.locator('#phases [aria-pressed=true]').innerText(), String(year));
+  assert.equal(await page.locator('#city-years [aria-pressed=true] strong').innerText(), String(year));
+  assert.ok(await page.locator('#house-caption').isVisible());
+  assert.ok(await page.locator('#story').evaluate((node) => node.scrollWidth <= node.clientWidth));
+  const walk = page.locator('#strelka-reading a[href^="/yaroslavl-walk"]');
+  if ([1225, 1230, 1235].includes(year)) {
+    await page.waitForSelector('#model[data-key="strelka-house-156"]');
+    assert.ok(await page.locator('#house-return').isHidden());
+    assert.equal(await walk.getAttribute('href'), '/yaroslavl-walk#object=45514&year=' + year);
+  } else {
+    assert.equal(await walk.count(), 0);
+    assert.equal(
+      await page.locator('#model-area:visible, #order-action:visible, #place-note:visible').count(),
+      0
+    );
+    assert.equal(await page.innerText('#house-return'), 'К дому в 1235 году');
+    assert.equal(await page.innerText('#city-focus-label'), 'Показать место · ' + year);
+  }
+}
+
 test('Strelka house 156 has a cutaway, one dated plot and a walk from the same card', async (t) => {
   const { page } = await citySession(t, {
     viewport: { width: 390, height: 844 },
@@ -259,9 +288,7 @@ test('Strelka house 156 has a cutaway, one dated plot and a walk from the same c
   });
   page.setDefaultTimeout(60000);
   await page.goto(origin + '/yaroslavl#object=45514&year=1237');
-  const ready = '#story[open] #city-focus:enabled';
-  await page.waitForSelector(ready);
-  assert.match(page.url(), /year=1235/);
+  await houseCard(page, 1235);
   const closeView = await cityCamera(page);
   assert.deepEqual(closeView.slice(0, 2), [664, -162]);
   assert.match(await page.textContent('#story-title'), /Дом с погребом/);
@@ -278,18 +305,71 @@ test('Strelka house 156 has a cutaway, one dated plot and a walk from the same c
   );
   await page.tap('#screen');
   await page.tap('#rotate');
+  await page.tap('#phases button:text-is("1238")');
+  await houseCard(page, 1238);
+  assert.match(await page.innerText('#house-caption'), /разрушен.*погребе захоронили/);
+  await page.tap('#city-focus');
+  await houseMarker(page).tap();
+  await houseCard(page, 1238);
+  await page.tap('#house-return');
+  await houseCard(page, 1235);
   await page.tap('#strelka-reading a[href^="#compare"]');
   await page.waitForSelector('#city[aria-busy="false"] #city-map[data-dates="1235,1238"]');
   const pair = await cityCamera(page);
   assert.deepEqual(pair.slice(0, 2), [664, -162]);
   assert(pair[2] > closeView[2]);
+  assert.ok(await page.locator('#house-marker').isHidden());
+  await page.tap('#city-names');
+  const marker = houseMarker(page);
+  await marker.waitFor();
+  const bounds = await marker.boundingBox();
+  assert.ok(bounds.x > page.viewportSize().width / 2);
+  await marker.tap();
+  await houseCard(page, 1238, '1235,1238');
+  await page.tap('#story .close');
+  await page.tap('#city-names');
+  await page.tap('#city-one');
+  await page.waitForSelector('#city-map[data-dates="1238"]');
   await page.tap('#city-search');
+  const row = page.locator('#rows [data-row="45514"]');
+  await page.fill('#search', '156');
+  await page.waitForSelector('#rows [data-row="156"]');
+  assert.equal(await row.count(), 0);
+  for (const query of ['амфора', 'погреб 156', '45514']) {
+    await page.fill('#search', query);
+    assert.match(await row.innerText(), /Открыть в 1235 году/);
+    assert.equal(await page.locator('#rows > *').count(), 1);
+  }
+  await page.tap('[data-filter=frame]');
+  await page.locator('#count').filter({ hasText: 'Совпадений нет' }).waitFor();
+  assert.equal(await row.count(), 0);
+  await page.tap('[data-filter=all]');
+  await row.tap();
+  await houseCard(page, 1235);
+  for (const year of [1224, 1225, 1230, 1235, 1225]) {
+    await page.tap(`#phases button:text-is("${year}")`);
+    await houseCard(page, year);
+    if (year === 1224) assert.match(await page.innerText('#house-caption'), /№ 180.*неизвестно/);
+    if (year === 1225) {
+      assert.match(
+        await page.innerText('#house-caption'),
+        /1225 год выбран условно.*год постройки неизвестен/
+      );
+      assert.ok(
+        await page.locator('#house-caption').evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          return box.top >= 0 && box.bottom <= innerHeight;
+        })
+      );
+    }
+  }
+  await page.tap('#house-dating summary');
+  assert.match(await page.innerText('#house-dating'), /№ 180.*1223 и 1225.*№ 56.*четыре дубовых/s);
+  await page.tap('#locate');
   await page.fill('#search', 'амфора');
-  await page.tap('#rows [data-row="45514"]');
-  await page.waitForSelector(ready);
-  await page.tap('#phases button:text-is("1225")');
-  await page.waitForSelector('#city[aria-busy="false"] #city-map[data-dates*="1225"]');
-  await page.waitForSelector(ready);
+  await page.tap('[data-filter=frame]');
+  await row.tap();
+  await houseCard(page, 1225);
   await page.tap('#strelka-reading a[href="/yaroslavl-walk#object=45514&year=1225"]');
   await page.waitForSelector('body[data-mode="ready"] #begin:enabled');
   assert.match(await page.textContent('#landmark'), /Дом с погребом/);
@@ -297,6 +377,134 @@ test('Strelka house 156 has a cutaway, one dated plot and a walk from the same c
   assert.equal(await page.locator('#stops a[href="/yaroslavl#object=45514&year=1225"]').count(), 1);
   await page.tap('#stops button[data-place="45514"]');
   await page.waitForSelector('body[data-mode="walking"]');
+  await page.tap('#pause');
+  for (const year of [1230, 1235, 1238, 1235, 2026]) {
+    await page.tap('#yearMenu');
+    await page.selectOption('#century', String(Math.ceil(year / 100)));
+    await page.tap(`[data-date="${year}"]`);
+    await page.waitForSelector(`#yearMenu span:text-is("${year} год")`);
+    if (year === 1238) {
+      await page.tap('#about');
+      assert.match(await page.innerText('#details[open] #chapter'), /1238.*погребе захоронили/);
+      await page.tap('#close');
+    }
+    await page.tap('#map');
+    const showing = year === 1230 || year === 1235;
+    assert.equal(await page.locator('#stops [data-place="45514"]').count(), Number(showing));
+    const links = await page
+      .locator('#stops a[href*="object=45514"]')
+      .evaluateAll((items) => items.map((a) => a.getAttribute('href')));
+    assert.deepEqual(links, showing ? ['/yaroslavl#object=45514&year=' + year] : []);
+    await page.tap('#close');
+  }
+});
+
+test('Strelka house 156 keeps the 1238 plot on the map and on its own side of a comparison', async (t) => {
+  const { page, requests } = await citySession(t, { deviceScaleFactor: 0.5 });
+  page.setDefaultTimeout(60000);
+  const errors = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  page.on('response', (response) => {
+    if (response.status() >= 400) errors.push([response.status(), response.url()]);
+  });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async (url) => (window.copiedHouse = url) },
+    });
+  });
+  await page.goto(origin + '/yaroslavl#object=45514&year=1238');
+  await page.waitForSelector('#story[open] #city-focus:enabled');
+  assert.equal(await page.innerText('#city-focus-label'), 'Показать место · 1238');
+  await page.click('#city-focus');
+  const marker = houseMarker(page);
+  await marker.waitFor();
+  assert.equal(await page.getAttribute('#city-map', 'data-dates'), '1238');
+  assert.equal(await page.getAttribute('#city-map', 'data-selected'), '0');
+  assert.deepEqual((await cityCamera(page)).slice(0, 2), [664, -162]);
+  assert.equal(await marker.innerText(), 'Место дома');
+  await marker.press('Enter');
+  await houseCard(page, 1238);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#house-marker:focus, #city-map:focus');
+  await page.click('#city-names');
+  assert.ok(await marker.isHidden());
+  await page.click('#city-names');
+  await marker.press('Space');
+  await houseCard(page, 1238);
+  await page.click('#following');
+  await houseCard(page, 1240);
+  await page.click('#phases button:text-is("2026")');
+  await houseCard(page, 2026);
+  await page.click('#city-focus');
+  await page.waitForSelector('#city-map[data-dates="2026"][data-selected="0"]');
+  assert.ok(await page.locator('#house-marker').isHidden());
+  await page.click('#city-search');
+  await page.fill('#search', 'амфора');
+  await page.click('#rows [data-row="45514"]');
+  await houseCard(page, 1235);
+  await page.waitForSelector('#model[data-angle]');
+  const angle = await page.getAttribute('#model', 'data-angle');
+  await page.press('#model', 'ArrowRight');
+  await page.waitForFunction((initial) => document.querySelector('#model').dataset.angle !== initial, angle);
+  await page.click('#section');
+  await page.waitForSelector('#section[aria-pressed=true]');
+  // Dispatch in a single task, before any earlier scene preparation can resolve.
+  await page.locator('#phases').evaluate((phases) => {
+    for (const year of ['1225', '1238', '1235', '1238'])
+      [...phases.querySelectorAll('button')].find((button) => button.textContent === year).click();
+  });
+  await houseCard(page, 1238);
+  await page.click('#share');
+  await page.waitForSelector('#share[aria-label="Ссылка скопирована"]');
+  const copied = await page.evaluate(() => window.copiedHouse);
+  assert.equal(copied, page.url());
+  await page.click('#locate');
+  await page.fill('#search', '41778');
+  await page.click('#rows [data-row="41778"]');
+  await page.waitForSelector('#story[open] #city-focus:enabled');
+  assert.equal(await page.innerText('#story-title'), 'Успенский собор');
+  assert.equal(
+    await page.locator('#house-history:visible, #house-dating:visible, #section:visible').count(),
+    0
+  );
+  await page.waitForSelector('#model-area #model:visible');
+  await page.goto(copied);
+  await houseCard(page, 1238);
+  await page.click('#strelka-reading a[href^="#compare"]');
+  await page.waitForSelector('#city-map[data-dates="1235,1238"]');
+  assert.equal(await page.getAttribute('#city-names', 'aria-pressed'), 'false');
+  assert.ok(await page.locator('#house-marker').isHidden());
+  await page.click('#city-names');
+  await marker.waitFor();
+  const middle = page.viewportSize().width / 2;
+  assert.ok((await marker.boundingBox()).x > middle);
+  await page.click('#city-b');
+  await page.click('#city-prev');
+  await page.waitForSelector('#city-map[data-dates="1235,1235"]');
+  assert.ok(await page.locator('#house-marker').isHidden());
+  await page.click('#city-a');
+  await page.click('#city-next');
+  await page.waitForSelector('#city-map[data-dates="1238,1235"]');
+  await marker.waitFor();
+  const left = await marker.boundingBox();
+  assert.ok(left.x + left.width < middle);
+  await page.click('#city-b');
+  await marker.click();
+  await houseCard(page, 1238, '1238,1235');
+  await page.keyboard.press('Escape');
+  await page.click('#city-curtain');
+  await page.press('#city-seam', 'End');
+  await marker.waitFor();
+  await page.press('#city-seam', 'Home');
+  await marker.waitFor({ state: 'hidden' });
+  assert.deepEqual(errors, []);
+  assert.ok(
+    !requests.some(
+      ({ url }) => url.startsWith('https://archaeolog.ru/') || url.startsWith('https://doi.org/')
+    )
+  );
 });
 
 test('Andropova 25/9 opens the two historic cards, a dated walk and one modern survey', async (t) => {

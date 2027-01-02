@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { type Box, foliage, readScene, type Vec2 } from '../src/contract.ts';
+import { type Box, foliage, readScene, type Scene, type Vec2 } from '../src/contract.ts';
 import { type Ground, groundLevel, radius } from '../src/ground.ts';
 import { chapterFor } from '../src/history.ts';
+import { houseHistory } from '../src/house156/history.ts';
 import { bearing, walls } from '../src/house156/placement.ts';
 import { at, centre, houseName, houseRow, standing, walkLink } from '../src/house156/site.ts';
 import { attachHouse } from '../src/house156/walk.ts';
@@ -26,8 +27,25 @@ test('the find is near the SE cellar wall and the assumed entrance faces SW', ()
   assert(Math.hypot(east - x, north - y) < 0.2);
   assert(walls[1].every(([u, v]) => u < centre[0] && v < centre[1]));
   assert.deepEqual(manifest.years.filter(standing), [1225, 1230, 1235]);
-  assert.equal(visit(1226), undefined);
   assert.equal(houseVisit(manifest, '#year=1225&object=18035'), undefined);
+});
+
+test('only exact house slices offer a visit, while the 1238 chapter still explains the cellar', () => {
+  assert.deepEqual(manifest.years.filter(visit), [1225, 1230, 1235]);
+  for (const year of [1225, 1230, 1235]) {
+    const stop = visit(year);
+    assert.equal(stop?.year, year);
+    assert.equal(stop?.key, String(houseRow));
+    const chapter = chapterFor(manifest, year);
+    assert.ok(chapter.story.includes(houseHistory(year).caption));
+    assert.match(chapter.route, /Подойдите к углу сруба/);
+  }
+  for (const year of [1224, 1226, 1237, 1238, 1240, 2026]) assert.equal(visit(year), undefined);
+  const ruined = chapterFor(manifest, 1238);
+  assert.match(ruined.story, /дом был разрушен.*Позднее.*в его погребе захоронили погибших/);
+  assert.match(ruined.story, /участок.*неизвестно/);
+  assert.doesNotMatch(ruined.route, /дом с погребом|сруб/i);
+  assert.doesNotMatch(chapterFor(manifest, 2026).story, /погреб|захоронени/);
 });
 
 function separation(plan: Layout, layers: Tile[], house: Tile) {
@@ -130,6 +148,7 @@ test('dated walk layers keep the adjacent huts, clear the site in 1238 and retur
   const start = visit(1225);
   assert(start);
   let pose = start.view;
+  let beforeDestruction: Scene | undefined;
   for (const year of [1215, 1224, 1225, 1230, 1235, 1238, 1240, 2026]) {
     const visible = [1225, 1230, 1235].includes(year);
     const entry = manifest.calendar[year];
@@ -173,8 +192,17 @@ test('dated walk layers keep the adjacent huts, clear the site in 1238 and retur
     if (year !== 2026)
       assert.equal(scene.draws.filter((d) => d.pass === 'masonry' && d.offset === 0).length, Number(visible));
     const inside = arrive(scene, { ...pose, x: centre[0], z: -centre[1] });
+    if (year === 1235) beforeDestruction = scene;
     if (!visible) {
       assert.equal(inside.kind, 'kept');
+      if (year === 1238) {
+        assert(beforeDestruction);
+        const back = arrive(beforeDestruction, inside.world.pose);
+        assert.equal(back.kind, 'moved');
+        assert.equal(back.reason, 'wall');
+        assert(back.world.ground.safe(back.foot.x, back.foot.z));
+        assert.equal(back.world.pose.yaw, inside.world.pose.yaw);
+      }
       continue;
     }
     assert.deepEqual(stops[0].view, start.view);

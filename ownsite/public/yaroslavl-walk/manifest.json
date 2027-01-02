@@ -173,7 +173,7 @@
     "grass.webp": "e852d0b3f7dfbcc7a80615161dc4acb89b290c3110109c362c7e2b3c4691768b",
     "grove.webp": "c61cf7dd7fe8893e1636bafc2301eefa3fafdc7b4d33f048556b5f5568459297",
     "herbs.webp": "29c5e9d5ae8253ecc0328a86eb53cef465cb0546f2b1c4d92868493ee5b47041",
-    "index.html": "e7c6e036492cf9f8a76f0e6bc8a8b1a408d8636ef6bd55e83cc4c21698cce181",
+    "index.html": "5189cf3800ba201b5ba8de234607e65ccb14b58f197f0a9aa083129f6dc3ebbb",
     "kazanskaya.json.gz": "3bf312daacbbb4fa1dd3d964a6e255d5a1414aa07f3311e199106ba6b7eb9d80",
     "landlight.webp": "b338bdcc373352ac10db06da82907281f67ccc6ed58da5a34bbb527ecba4026b",
     "mesh.bin.gz": "15791ad6b62d3e5253c280616155be5fed50ddb3d448a11e8771baa47a59ab2f",
@@ -191,7 +191,7 @@
     "ultra-nrm.webp": "2fff41568e3024b76e0ae1cafbf010a760ab042b128aa15315a697ba43fc730b",
     "ultra-sky.webp": "1a4a6394903b736ec2ba3fd20f53ae9eb5ee2e9ee0fb793395e88752f57cfc97",
     "ultra-surface.webp": "75b1e76063816531a434e4c1ca20bfe6c094c740a67afafde760b88147201580",
-    "walk.js": "d93af98b14e26bad13fb59a3629482c1ff18ed17471cd5dbb64be3bdedc629d3",
+    "walk.js": "60a763555d6f63e3bf0acad7d2a275734b271811964a18d2964adf76164d341f",
     "walk.json": "96d74a8fcb367ddbb884a92505d6e2017c2bc0d0a29e9a513d4b02ef786a4c8d",
     "walls.webp": "33dc9728212d74773700f63bdf1b9fbc37273a7fd5a94d7974f1a9e89b7449d6"
   }

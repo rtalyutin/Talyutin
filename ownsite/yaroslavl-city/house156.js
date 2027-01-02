@@ -65,8 +65,8 @@ const house = {
   title: houseName,
   area: 'Рубленый город · условная реконструкция',
   duration: 'Волжская набережная, 1 · начало XIII века',
-  fact: 'На этом участке археологи нашли остатки жилого дома 10 × 12 м. Там, где проседал грунт, под нижний венец положили доски, под углы — камни. В центре устроили погреб со срубом 6 × 6 м и глиняной изоляцией. Дом погиб в 1238 году.',
-  note: 'Дуб определили по четырём образцам нижних венцов сооружения № 156. Породу остальных брёвен, высоту, кровлю и вид проёмов мы не знаем. Положение дома приблизительное, с неопределённостью около 10 м. На плане раскопа отмечено место находки фрагментов амфоры у стены погреба.',
+  fact: 'Археологи нашли остатки дома размером 10 × 12 м. В центре находился погреб со срубом 6 × 6 м. Дом погиб в 1238 году.',
+  note: 'Глина защищала погреб от воды. Под углы сруба для опоры положили камни, а там, где проседал грунт, под нижний венец подложили доски. Дуб определили по четырём образцам нижних венцов сооружения № 156. Порода остальных брёвен неизвестна. На плане раскопа отмечены находки обломков амфоры у стенки погреба. Положение дома приблизительно, с неопределённостью около 10 м. Вход, высота стен, кровля и окна показаны условно.',
   sources: [
     [
       'А. В. Энговатова · дом и погреб, 2020',
@@ -84,6 +84,10 @@ const house = {
     [
       'Карпухин и др. · образцы дуба, с. 92',
       'https://archaeolog.ru/media/series/analitich/Аналитические_2.pdf#page=92',
+    ],
+    [
+      'Карпухин и др. · постройки № 180 и № 156, с. 99–100',
+      'https://archaeolog.ru/media/series/analitich/Аналитические_2.pdf#page=99',
     ],
     ['Энговатова и др. · спорная датировка, с. 621, рис. 8', 'https://doi.org/10.1017/S0033822200047299'],
     [
@@ -118,20 +122,22 @@ export function houseGround(year, district) {
   };
 }
 
+export const lastHouseView = 1235;
+
 export function houseNote(root, year) {
   root.hidden = false;
-  const when = standing(year) ? year : year >= destruction ? 1235 : firstView;
-  const walk = document.createElement('a');
-  walk.className = 'summer-return';
-  walk.href = walkLink(when);
-  walk.textContent = 'Подойти к дому · ' + when + ' год';
+  root.replaceChildren();
+  if (standing(year)) {
+    const walk = document.createElement('a');
+    walk.className = 'summer-return';
+    walk.href = walkLink(year);
+    walk.textContent = 'Подойти к дому · ' + year + ' год';
+    root.append(walk);
+  }
   const compare = document.createElement('a');
   compare.className = 'summer-return';
   compare.href =
     '#compare=1235,1238&view=side&labels=0&camera=' + overviewFor(innerWidth / (2 * innerHeight)).join(',');
   compare.textContent = 'Сравнить 1235 и 1238 годы';
-  const dating = document.createElement('small');
-  dating.textContent =
-    'Год постройки неизвестен. Первый срез, 1225 год, выбран условно. В таблице для № 156 указаны 1223 и 1225 годы, а в тексте статьи стоит № 56. В более раннем исследовании образцы дуба исключили из датировки.';
-  root.append(walk, document.createElement('br'), compare, dating);
+  root.append(compare);
 }

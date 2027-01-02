@@ -440,6 +440,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   <div id="story-body">
     <aside class="locator" aria-label="Положение в городе">
       <span id="visibility" role="status"></span>
+      <div id="house-history" hidden>
+        <p id="house-caption" aria-live="polite"></p>
+        <button type="button" class="pill" id="house-return">К дому в 1235 году</button>
+      </div>
     </aside>
     <div id="notes">
       <div id="viewer">
@@ -477,6 +481,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <h3 id="related-title">Смотрите также</h3>
           <div id="related-links"></div>
         </section>
+        <details id="house-dating" hidden><summary>Как датировали дом</summary></details>
         <details id="accuracy" open><summary>Как построена модель</summary>
           <p id="approximation"></p><p id="dimensions"></p>
         </details>

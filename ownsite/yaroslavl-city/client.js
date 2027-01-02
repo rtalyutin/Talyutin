@@ -2,8 +2,16 @@
 import { marketGLSL, paved as marketPaved } from '../yaroslavl-walk/src/market-material.ts';
 import { marketSet, placeMarket, archiveView } from './kazanskaya.js';
 import { placeSpassky, replacedBuildings, siteAt, squareTitle } from './spassky.js';
-import { placeHouse, houseGround, houseNote, sectionView } from './house156.js';
-import { houseKey, houseRow as strelkaHouse, overviewFor as houseCamera, standing } from '../yaroslavl-walk/src/house156/site.ts';
+import { placeHouse, houseGround, houseNote, lastHouseView, sectionView } from './house156.js';
+import {
+  centre as houseCentre,
+  destruction,
+  houseKey,
+  houseRow as strelkaHouse,
+  overviewFor as houseCamera,
+  standing,
+} from '../yaroslavl-walk/src/house156/site.ts';
+import { aftermath, dating, houseHistory } from '../yaroslavl-walk/src/house156/history.ts';
 import { spasskyPlan } from './spassky-plan.js';
 import { phaseAt, constructions, wallSources, wallsReading } from './wall-history.js';
 import { alignBank, placeWalls, wallLibrary } from './wall-layout.js';
@@ -914,6 +922,10 @@ void main(){
     const [first, last] = mapPeriod(item2);
     return first < 0 ? index : clamp(index, first, last);
   }
+  // The plot is a valid destination even when the building is absent.
+  function storyMapIndex(id, index) {
+    return id === strelkaHouse ? index : mapIndex(place(id), index);
+  }
   function objectURL() {
     const data = bookmark();
     if (essayKey) data.set('object', essayKey);
@@ -964,6 +976,7 @@ void main(){
       shownId = 0;
       storyIndex = -1;
       essayKey = key;
+      houseMode(false);
       story.classList.add('essay');
       element('order-action').hidden = true;
       button('city-focus').hidden = true;
@@ -1009,6 +1022,7 @@ void main(){
     return formPortrait(form, key === 'tikhon-house' ? -67 : angle);
   }
   function localView(id, index) {
+    if (id === strelkaHouse) return localPhase(id, years[index]);
     const local = walls.sites.get(id);
     if (local) return siteAt(local, years[index]);
     const steps = localSteps(id);
@@ -1074,6 +1088,21 @@ void main(){
   function gateStudy(key) {
     return formPortrait(world.shelters.get(key), 43);
   }
+  function houseMode(enabled) {
+    const panel = element('house-history');
+    if (story.classList.contains('house-story') === enabled) return;
+    story.classList.toggle('house-story', enabled);
+    panel.hidden = !enabled;
+    element('house-dating').hidden = !enabled;
+    element('house-dating').open = false;
+    element('viewer').hidden = false;
+    const phases = element('phases');
+    if (enabled) panel.append(phases);
+    else element('fact').after(phases);
+    setLabel(phases, enabled ? 'История места по годам' : 'Годы смены облика');
+    for (const section of story.querySelectorAll('#accuracy, .refs')) section.open = !enabled;
+    for (const id of ['first', 'last']) button(id).removeAttribute('aria-label');
+  }
   function describe(id, index) {
     essayKey = '';
     button('city-focus').hidden = !edition.city;
@@ -1082,7 +1111,11 @@ void main(){
     element('essay-text').replaceChildren();
     const item2 = place(id);
     const model = item2[0];
-    const phase = localView(id, index);
+    const house = id === strelkaHouse ? houseHistory(years[index]) : undefined;
+    houseMode(!!house);
+    // The historical record and its sources survive the loss of the house.
+    // Only studyFor/localView may supply the viewer with a physical model.
+    const phase = house ? localSteps(id)[0] : localView(id, index);
     const info = !phase && edition.models[model];
     const wall = walls.records.get(id);
     const wallPhase = phaseAt(wall, years[index]);
@@ -1155,7 +1188,12 @@ void main(){
       walk.href = '/yaroslavl-walk?district=kazanskaya#year=' + years[index];
       reading.append(walk);
     }
-    if (id === strelkaHouse) houseNote(element('strelka-reading'), years[index]);
+    if (house) {
+      element('house-caption').textContent = house.caption;
+      button('house-return').hidden = house.standing;
+      if (house.state === 'destroyed') element('fact').textContent += ' ' + aftermath;
+      houseNote(element('strelka-reading'), years[index]);
+    }
     const dated = datedBelfry(years[index]);
     if ((summer || dated) && !missing?.has(model) && (study === summerPortrait || (summer && replacements.has(model)) || (dated && ['chambers','house-w1185575013'].includes(model)))) {
       // The catalogue dimensions and floor counts describe a different phase.
@@ -1241,17 +1279,22 @@ void main(){
       link(target2, 'Архитектурное бюро ДК · фотографии и план', 'https://www.dainov-dk.ru/ru/projects/39');
     }
     const phases = element('phases');
-    phases.replaceChildren();
+    const keepYears = house && shownId === id;
+    if (!keepYears) phases.replaceChildren();
     const related = variants(id);
     const site = walls.sites.get(id);
     const steps = site?.early ? [site.early, site] : localSteps(id);
-    phases.hidden = (marketSet.has(id) && !phase) || (steps ?? related).length < 2 && id !== archRow;
-    if (isParcel(id) || id === archRow || id === strelkaHouse) {
+    phases.hidden = !house && ((marketSet.has(id) && !phase) || (steps ?? related).length < 2 && id !== archRow);
+    if (keepYears) {
+      // Reusing the buttons keeps keyboard focus through a year change.
+      for (const btn of phases.children) pressed(btn, Number(btn.dataset.year) === years[index]);
+    } else if (isParcel(id) || id === archRow || id === strelkaHouse) {
       phases.hidden = false;
       const dates = id === strelkaHouse ? [1224, 1225, 1230, 1235, 1238, 1240, 2026]
         : isParcel(id) ? parcelDates : [1941, 1944, 1950, 2026];
       for (const year of dates) {
         const btn = make('button', String(year));
+        if (house) btn.dataset.year = String(year);
         setLabel(btn, (phase?.title ?? label(item2)) + ' · ' + year);
         pressed(btn, years[index] === year);
         btn.onclick = () => void tell(years.indexOf(year), id);
@@ -1293,14 +1336,26 @@ void main(){
     last.hidden = to < 0 || to === from;
     if (!first.hidden) first.textContent = `Первый · ${years[from]}`;
     if (!last.hidden) last.textContent = `Последний · ${years[to]}`;
+    if (house) {
+      first.setAttribute('aria-label', 'Первый показ модели · ' + years[from]);
+      last.setAttribute('aria-label', 'Последний показ модели · ' + years[to]);
+      element('story-body').scrollTop = 0;
+    }
     first.onclick = () => void tell(from);
     last.onclick = () => void tell(to);
     shownId = id;
     shownSummer = summer;
-    element('model-area').hidden = !!wall && !wallPhase;
-    if (wall && !wallPhase) {
+    const noHouse = !!house && !house.standing;
+    element('viewer').hidden = noHouse;
+    element('model-area').hidden = noHouse || (!!wall && !wallPhase);
+    if (element('model-area').hidden) {
       inspector.close();
       inspector.study = undefined;
+      if (noHouse) {
+        button('section').hidden = true;
+        element('place-note').hidden = true;
+        element('viewer').classList.remove('cutaway');
+      }
     } else void inspector.set(model, study, id);
   }
   function scrub(i) {
@@ -1327,9 +1382,10 @@ void main(){
       const hidden = omitted(id, index);
       const retired = walls.records.get(id)?.phases.length === 0;
       button('city-focus').disabled = hidden || retired;
-      const target2 = mapIndex(place(id), index);
+      const target2 = storyMapIndex(id, index);
       element('city-focus-label').textContent =
-        target2 === index ? 'Показать на 3D-карте' : `Показать на 3D-карте · ${years[target2]} год`;
+        id === strelkaHouse && !standing(date) ? `Показать место · ${date}` :
+          target2 === index ? 'Показать на 3D-карте' : `Показать на 3D-карте · ${years[target2]} год`;
       const wall = walls.records.get(id);
       if (shownId !== id || id === archRow || ((isParcel(id) || id === strelkaHouse) && storyIndex !== index) || shownSummer !== activeIn(date) || inspector.study !== studyFor(id, index) ||
           (wall && phaseAt(wall, years[storyIndex]) !== phaseAt(wall, date))) describe(id, index);
@@ -1345,10 +1401,8 @@ void main(){
       else if (hidden) element('visibility').textContent = activeIn(date)
         ? 'В летнем виде 1911 года этот объект не показан.'
         : `В виде ${date} года этот объект не показан.`;
+      else if (id === strelkaHouse) element('visibility').textContent = `${date} год`;
       else if (relative) element('visibility').textContent = `${date} год · объект на 3D-карте`;
-      else if (id === strelkaHouse) element('visibility').textContent = date < place(id)[1]
-        ? `В ${date} году дом не показан. Дата постройки неизвестна.`
-        : 'Дом погиб в 1238 году. В карточке показана реконструкция до его гибели.';
       else {
         const group = variants(id);
         const earlier = date < place(group[0])[1];
@@ -1377,7 +1431,7 @@ void main(){
       let index = i;
       if (index < 0) index = chosen[active];
       if (useBest) {
-        index = mapIndex(obj, index);
+        index = id === strelkaHouse ? years.indexOf(lastHouseView) : mapIndex(obj, index);
       }
       if (picking !== action) return;
       if (!story.open || essayKey) {
@@ -1394,10 +1448,15 @@ void main(){
     }
   }
   function setupStory(focus2) {
+    for (const text of dating) element('house-dating').append(make('p', text));
+    button('house-return').onclick = () => {
+      element('phases').querySelector(`[data-year="${lastHouseView}"]`).focus();
+      void tell(years.indexOf(lastHouseView));
+    };
     button('city-focus').onclick = () => {
       if (!inspecting || storyIndex < 0) return;
       const id = inspecting;
-      const index = mapIndex(place(id), storyIndex);
+      const index = storyMapIndex(id, storyIndex);
       story.addEventListener('close', () => focus2(id, index), { once: true });
       story.close();
     };
@@ -1416,6 +1475,8 @@ void main(){
       inspector.close();
       essayKey = '';
       story.classList.remove('essay');
+      if (inspecting === strelkaHouse && document.activeElement === document.body)
+        canvas.focus({ preventScroll: true });
       inspecting = 0;
       shownId = 0;
       storyIndex = -1;
@@ -1807,12 +1868,13 @@ void main(){
     const title = phase?.title ?? parcel?.title ?? (study === sobinovaPortrait ? sobinovaTitle : study === plazaPortrait ? plazaTitle : label(p));
     // These two rows outlive individual buildings. In particular, the
     // merged house must never inherit the shop's 1905 display date.
-    const period = id === strelkaHouse ? 'Условно в срезах 1225–1235' : isParcel(id)
+    const best = id !== strelkaHouse || filter !== 'frame';
+    const period = id === strelkaHouse ? 'Открыть в ' + (best ? lastHouseView : years[at]) + ' году' : isParcel(id)
       ? phase?.duration ?? 'Участок будущей булочной'
       : wartimePeriod(id) ?? yearsOf(p);
     const row = card(phase || walls.records.has(id) || wartimeRow(id) ? '' : p[0], title, parcel ? `Лето 1911 года · № ${id}` : `${period} · № ${id}`, id);
     row.dataset.row = String(id);
-    row.onclick = () => void openStory(id, at, true);
+    row.onclick = () => void openStory(id, at, best);
     return row;
   }
   async function searchItems(reset = true) {
@@ -3202,7 +3264,9 @@ void main(){
   function pins(display2, world2, renderer2, open) {
     const root = element('city-pins');
     const { layout: layout2, view, active: active2, split: split2 } = display2;
-    if (root.hidden || view.mode !== 'map' || view.tilt < 24 || view.distance < 225) {
+    const landmarksVisible = view.tilt >= 24 && view.distance >= 225;
+    const nearHouse = view.distance < 540 && renderer2.epochs.some(e => years[e.index] === destruction);
+    if (root.hidden || view.mode !== 'map' || (!landmarksVisible && !nearHouse)) {
       root.replaceChildren();
       return;
     }
@@ -3219,6 +3283,25 @@ void main(){
       const cut = layout2 === 'side' ? w / 2 : (w * split2) / 100;
       const left = panel === 1 ? cut : 0,
         right = panel === 0 && layout2 !== 'one' ? cut : w;
+      // In 1238 there is no position buffer entry. Anchor the story at ground
+      // level in this epoch, clipped to its own viewport (including the seam).
+      if (nearHouse && year === destruction && !visible2.some(pin => pin.history)) {
+        const at = project(frame, ...houseCentre, epoch2.surface.level(...houseCentre));
+        const x = layout2 === 'side' ? left + at.x * w / 2 : at.x * w;
+        const y = at.y * h;
+        const half = 48;
+        // The narrow right pane still has room below the zoom controls.
+        const controls = root.parentElement.querySelector('.city-navigation').getBoundingClientRect();
+        const clear = x + half < controls.left || y - 51 > controls.bottom - root.getBoundingClientRect().top;
+        if (clear && at.depth > frame.near && x - half >= left + 6 && x + half <= right - 6 &&
+            y >= (x - half < toolbarRight + 10 ? 128 : 68) && y <= h - (w < 616 ? 157 : 115)) {
+          visible2.push({
+            id: strelkaHouse, history: true, selected: false, index: epoch2.index,
+            side, title: 'Место дома', x, y, half,
+          });
+        }
+      }
+      if (!landmarksVisible) continue;
       const selected = variantAt(display2.selected, epoch2.index);
       const entries = landmarks.map(([key, title]) => [edition.sites[key]?.row, title]);
       if (view.distance < 540) {
@@ -3273,16 +3356,17 @@ void main(){
       }
     }
     const existing = new Map(Array.from(root.querySelectorAll('button'), (b) => [b.dataset.pin, b]));
-    for (const { id, selected, index, side, title, x, y } of visible2) {
-      const key = `${side}-${id}`;
+    for (const { id, selected, index, side, title, x, y, history } of visible2) {
+      const key = history ? 'house-marker' : `${side}-${id}`;
       const node = existing.get(key) ?? make('button', title);
+      if (history) node.id = key;
       if (node.textContent !== title) node.textContent = title;
       node.dataset.pin = key;
       node.dataset.row = String(id);
       node.style.left = `${Math.round(x)}px`;
       node.style.top = `${Math.round(y)}px`;
       node.setAttribute('aria-current', String(selected));
-      setLabel(node, `${title} · ${years[index]}`);
+      setLabel(node, history ? 'Место дома с погребом, 1238 год. Открыть историю' : `${title} · ${years[index]}`);
       node.onclick = () => open(id, index, side);
       if (!node.isConnected) root.append(node);
       existing.delete(key);
@@ -5788,6 +5872,7 @@ void main(){
       };
       if (next.focus && screen.selected) focusModel(screen.selected);
       else if (!same) streets = void 0;
+      if (screen.selected === strelkaHouse && !standing(years[chosen[active]])) screen.selected = 0;
       let airborne = false;
       const before = [screen.view.x, screen.view.y];
       if (onFoot(screen.view) && !streets && !land(screen.view.mode)) {
@@ -5968,6 +6053,7 @@ void main(){
   function focusCity(id, index) {
     if (currentCity) {
       stop();
+      if (id === strelkaHouse) canvas.focus({ preventScroll: true });
       void show({ ...timed(index), selected: id, focus: true });
       return;
     }
@@ -6128,6 +6214,7 @@ void main(){
     let year = Number(state.get('year'));
     if (Number(state.get('object')) === strelkaHouse) {
       if (!state.has('camera')) state.set('camera', houseCamera(innerWidth / innerHeight).join(','));
+      if (!state.has('year')) year = state.has('compare') ? years[chosen[active]] : lastHouseView;
       if (year >= years[0]) year = years.findLast(date => date <= year);
     } else if (isParcel(Number(state.get('object')))) {
       if (!state.has('camera')) state.set('camera','-63,178,85,-119,38,0');

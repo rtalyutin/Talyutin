@@ -3264,6 +3264,64 @@
   padding-block: 15px;
 }
 #strelka-reading h3 { font-size: 17px; }
+.house-story .locator {
+  order: -1;
+  align-items: stretch;
+  gap: 4px;
+  padding: 12px;
+  margin: 0;
+  background: #e7ece3;
+}
+.house-story #visibility {
+  text-align: left;
+  color: var(--green);
+  font-size: 17px;
+  font-weight: 700;
+}
+#house-caption {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.house-story #viewer-choice button {
+  flex: auto;
+  min-height: 36px;
+}
+#house-return {
+  margin-top: 10px;
+  background: var(--page);
+  border-color: var(--green);
+  font-weight: 600;
+}
+#house-history #phases {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(38px, 1fr));
+  gap: 4px;
+  margin-top: 10px;
+}
+#house-history #phases button {
+  min-height: 40px;
+  padding: 4px 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#house-history #phases [aria-pressed="true"] {
+  font-weight: 700;
+  text-decoration: underline 2px;
+  text-underline-offset: 4px;
+}
+.house-story #strelka-reading {
+  margin-block: 10px;
+  padding-block: 4px;
+}
+.house-story #strelka-reading a {
+  display: flex;
+  width: fit-content;
+  margin: 0;
+}
+#city-pins #house-marker {
+  min-height: 36px;
+}
 #strelka-reading small, #strelka-places small {
   display:block;
   line-height:1.45;

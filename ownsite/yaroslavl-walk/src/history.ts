@@ -1,5 +1,6 @@
 import { capePhase, capeReading, parkNote } from './strelka/cape.ts';
-import { houseName, standing } from './house156/site.ts';
+import { aftermath, houseHistory } from './house156/history.ts';
+import { houseName } from './house156/site.ts';
 import { featured, type Highlight, type Manifest, type Place, type Year } from './contract.ts';
 import type { Limit } from './ground.ts';
 import type { World } from './world.ts';
@@ -92,17 +93,17 @@ export function chapterFor(manifest: Manifest, year: Year) {
     const future = next && manifest.calendar[next].landmark;
     if (future) story += ` В ${next} году в реконструкции появится ${sentence(future.name)}.`;
   }
-  if (standing(year))
+  const house = houseHistory(year);
+  if (house.standing)
     return {
       title,
       landmark: houseName,
-      story: `${story} К северо-западу от собора показан дом 10 × 12 м. В центре был погреб со срубом 6 × 6 м. Год постройки неизвестен. Место дома и облик верха условны.`,
+      story: `${story} К северо-западу от собора показан дом 10 × 12 м с погребом в середине. Размер сруба погреба — 6 × 6 м. ${house.caption} Положение дома, высота стен и форма крыши приблизительны.`,
       route:
         'На карте выберите «Дом с погребом на Стрелке». Подойдите к углу сруба и рассмотрите камни под венцами. Смените год на 1238-й, когда дом погиб.',
     };
-  if (year === 1238)
-    story +=
-      ' Дом с погребом на месте современной Волжской набережной, 1, погиб в 1238 году. В этом срезе он уже не показан.';
+  if (house.state === 'destroyed')
+    story += ` К северо-западу от собора, на Волжской набережной, 1, археологи нашли остатки дома с погребом. ${house.caption} ${aftermath}`;
   const route = place.chambers
     ? 'Найдите к северу от площади Митрополичьи палаты. К востоку от них открывается вид на Волгу.'
     : 'Пройдите на восток к высокому берегу Волги. На карте север всегда сверху, стрелка показывает направление взгляда.';
