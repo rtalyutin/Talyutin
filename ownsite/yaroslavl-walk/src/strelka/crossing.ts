@@ -34,6 +34,14 @@ export const arsenal = {
   depth: size['T25.02'],
   base: span.top - 5.8,
 };
+// GAYaO, Belonogov’s view from the river (1846): the passage is north
+// of the tower. In the 1911 survey R05 and R06 fix the arch independently.
+// Fit the tower between the road edge and the first post on Z03-O1.
+export const arsenal1911 = { ...arsenal, v: -13.1 };
+export function arsenalMargin1911(u: number, v: number) {
+  const { u: east, v: north, width, depth } = arsenal1911;
+  return Math.max(Math.abs(u - east) - width / 2, Math.abs(v - north) - depth / 2);
+}
 const inlet = span.top - span.thickness - size['T26.08'];
 export function invert(u: number) {
   return inlet - (u + span.edge) * span.grade;

@@ -24,7 +24,13 @@ import { byNicholas, lodging } from '../yaroslavl-walk/src/strelka/kotorosl.ts';
 import { paving, bankDrive } from '../yaroslavl-walk/src/strelka/paving.ts';
 import { districtDetails, planar } from './studio-strelka-motion.mjs';
 import { bindDistrict, upperChurches } from './studio-strelka-bindings.mjs';
-import { bridgeCoordinates, invert, span, arsenal } from '../yaroslavl-walk/src/strelka/crossing.ts';
+import {
+  bridgeCoordinates,
+  invert,
+  span,
+  arsenal1911,
+  arsenalMargin1911,
+} from '../yaroslavl-walk/src/strelka/crossing.ts';
 import size from '../yaroslavl-walk/src/strelka/dimensions.json' with { type: 'json' };
 
 const mix = (a, b, t) => a + (b - a) * t;
@@ -76,9 +82,8 @@ function ravine(line) {
     const d = Math.abs(u);
     const platform = smooth(span.start - 21, span.start - 6, v) * smooth(span.end + 22, span.end + 8, v);
     z = mix(z, span.top, platform * smooth(20, 8, d));
-    const dx = Math.abs(u - arsenal.u) - arsenal.width / 2;
-    const dy = Math.abs(v - arsenal.v) - arsenal.depth / 2;
-    z = mix(z, arsenal.base, smooth(11, 0, Math.max(dx, dy)));
+    // A wider skirt lowers the surveyed V3 crest beside the southern parapet.
+    z = mix(z, arsenal1911.base, smooth(2, 0, arsenalMargin1911(u, v)));
     if (d <= 8 && Math.abs(v) < 8.05) return invert(u);
     const base = approach(u, v, z);
     const seam = Math.min(v - span.start, span.end - v);

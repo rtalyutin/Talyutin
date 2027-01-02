@@ -71,6 +71,8 @@ export function stepHeight(x: number, y: number) {
   return 0.18 * Math.max(0, Math.min(1, 0.5 + edge / 0.44));
 }
 
+// End of the paving at the near kerb of the transverse road.
+export const forecourtEnd = 42.8;
 export const entrance = [-8.25, 6.35] as const;
 export const crossways = [-31, -70, -100, -129.5];
 export function peacePlan(year: number) {
@@ -97,7 +99,10 @@ export function peacePlan(year: number) {
   } else plots.push(['lawn', [at(-31.5, 48), at(-25, -165), at(36, -165), at(36, 48)]]);
   const tile = year >= 2024 ? 'paving' : 'square';
   plots.push([tile, [at(-16, -1.8), at(16, -1.8), at(16, 19), at(-16, 19)]]);
-  plots.push([tile, [at(entrance[0], 18), at(entrance[1], 18), at(entrance[1], 49), at(entrance[0], 49)]]);
+  plots.push([
+    tile,
+    [at(entrance[0], 18), at(entrance[1], 18), at(entrance[1], forecourtEnd), at(entrance[0], forecourtEnd)],
+  ]);
   for (const s of [-1, 1]) {
     const edge = (v: number) => at(modern ? lane(s, v) : s * 12, v);
     ways.push([tile, modern ? 5 : 4, [edge(0), edge(-165), at(modern ? lane(s, -180) : s * 12, -180)]]);

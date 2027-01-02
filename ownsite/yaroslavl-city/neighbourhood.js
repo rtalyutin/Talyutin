@@ -1,3 +1,7 @@
+import { bridgeKey, descentHeight, descentPlan, onDescent, portal, trafficLane } from './volga-descent.js';
+import { courtHeight, courtYear, inCourt, volgaCourt } from '../yaroslavl-walk/src/strelka/volga-court.ts';
+import { volgaBridge, volgaBridgePhase } from '../yaroslavl-walk/src/strelka/volga-bridge.ts';
+import { powderTower } from '../yaroslavl-walk/src/strelka/arsenal.ts';
 import { eternal } from '../yaroslavl-walk/src/strelka/eternal.ts';
 import { inGarden, peacePlan, peaceTrees, terrace } from '../yaroslavl-walk/src/strelka/peace.ts';
 import { peaceGround } from '../yaroslavl-walk/src/strelka/peace-paths.ts';
@@ -42,17 +46,25 @@ import { stadium } from '../yaroslavl-walk/src/strelka/stadium.ts';
 // arrays for a curtain across the change to a level playing field.
 export function gradeFor(year) {
   const field = fieldAt(year);
-  if (field === 'natural' || activeIn(year)) return;
+  if (activeIn(year)) return;
+  if (field === 'natural') return year >= 1101 ? 'path' : undefined;
   return field === 'hollow' ? 'hollow' : year >= 1968 ? 'terrace' : 'bowl';
 }
 
-export function valleySurface(meta, source, grade) {
+export function reliefKey(year, grade) {
+  return [grade, year >= 1820, year >= courtYear].join('/');
+}
+
+const bounds = { ...valleyBounds, east: 746, north: 95 };
+const pathBounds = { ...bounds, west: 505, south: -120 };
+const limits = (grade) => (grade === 'path' ? pathBounds : bounds);
+export function valleySurface(meta, source, grade, year) {
   const {
     origin: [x0, y0],
     cell,
     grid: [columns, rows],
   } = meta;
-  const { west, east, south, north } = valleyBounds;
+  const { west, east, south, north } = limits(grade);
   const i0 = Math.ceil((west - x0) / cell),
     i1 = Math.floor((east - x0) / cell);
   const j0 = Math.ceil((south - y0) / cell),
@@ -65,7 +77,11 @@ export function valleySurface(meta, source, grade) {
       const index = i + columns * j;
       const x = x0 + i * cell,
         y = y0 + j * cell;
-      values[index] = valleyHeight(grade === 'hollow' ? 'hollow' : 'stadium', x, y, values[index]);
+      let z = values[index];
+      if (grade !== 'path') z = valleyHeight(grade === 'hollow' ? 'hollow' : 'stadium', x, y, z);
+      z = descentHeight(x, y, z, year);
+      if (year >= courtYear && x > 540) z = courtHeight(x, y, z);
+      values[index] = z;
     }
   }
   if (grade === 'terrace') {
@@ -76,16 +92,16 @@ export function valleySurface(meta, source, grade) {
       }
     }
   }
-  const valley = valleyLevel(meta, values, source.level);
+  const valley = valleyLevel(meta, values, source.level, grade);
   const level =
     grade === 'terrace' ? (x, y) => (inGarden(x, y) ? rootHeight(meta, values, x, y) : valley(x, y)) : valley;
-  return { era: source.era, baseGrid: source, grade, values, level };
+  return { era: source.era, baseGrid: source, grade, reliefKey: reliefKey(year, grade), values, level };
 }
 
 // The ravine uses the triangles of the rendered mesh even when another
 // dated overlay changes the ground on the other side of town.
-export function valleyLevel(meta, values, fallback) {
-  const { west, east, south, north } = valleyBounds;
+export function valleyLevel(meta, values, fallback, grade) {
+  const { west, east, south, north } = limits(grade);
   const { cell } = meta;
   return (x, y) =>
     x < west - cell || x > east + cell || y < south - cell || y > north + cell
@@ -95,6 +111,28 @@ export function valleyLevel(meta, values, fallback) {
 
 const replacedPlots = new Set(['green-garden', 'green-fountain', 'green-peace', 'green-restored']);
 export function landUse(year, plan, gardens) {
+  const local = precinctPlan(year, plan, gardens);
+  const road = descentPlan(year);
+  if (!road) return local;
+  // The garden texture is also used in winter and beyond the street shader's range.
+  const ways = road.ways.flatMap(([kind, width, points]) => {
+    const cover = kind === 'square' ? 'setts' : kind === 'asphalt' || kind === 'marked' ? 'roadway' : kind;
+    return width < 4
+      ? [[cover, width, points]]
+      : [
+          ['gravel', width + 0.85, points],
+          [cover, width, points],
+        ];
+  });
+  const next = {
+    ...local.plan,
+    surfaces: { ...plan.surfaces, setts: [134, 118, 98], roadway: [91, 94, 92] },
+    gardens: { ...local.plan.gardens, [road.key]: { ways, plots: [] } },
+  };
+  return { plan: next, plots: [...local.plots, road.key] };
+}
+
+function precinctPlan(year, plan, gardens) {
   if (activeIn(year))
     return { plan, plots: gardens.filter((key) => !replacedPlots.has(key) && key !== 'green-lyceum') };
   if (fieldAt(year) === 'natural') return { plan, plots: gardens };
@@ -107,7 +145,8 @@ export function landUse(year, plan, gardens) {
     ways.push(['trail', 2.4, bottomPath]);
     if (year >= 1830) {
       plots.push(['turf', eastVerge], ['turf', cathedralGrass]);
-      for (const drive of sideDrives) ways.push(['earth', 5.38, drive]);
+      for (const drive of sideDrives.slice(0, 2)) ways.push(['earth', 5.38, drive]);
+      ways.push(['earth', 5.38, [...sideDrives[2].slice(0, 6), sideDrives[0][0]]]);
       for (const path of wornPaths) ways.push(['trail', 1.64, path]);
       ways.push(['trail', 2.58, [gardenAt(0, -2), gardenAt(3, -48), gardenAt(8, -100), gardenAt(3, -182)]]);
     }
@@ -184,16 +223,54 @@ export function setOut(world, year, positions, surface, place) {
     if (!row || place(row)[0] !== house.key) throw Error('Нет привязки ' + house.key);
     install(models, positions, row * 16, house.key, house, 'cape/' + house.key);
   }
+  const bridgeName = bridgeKey(year);
   let lime = 0;
   for (let id = 1; id <= world.meta.count; id++) {
     const i = id * 16,
       x = positions[i],
       y = positions[i + 1];
-    if (x < 240 || x > 722 || y < -332 || y > 192 || year < positions[i + 11] || year >= positions[i + 15])
+    if (
+      x < 240 ||
+      x > bounds.east ||
+      y < -332 ||
+      y > 192 ||
+      year < positions[i + 11] ||
+      year >= positions[i + 15]
+    )
+      continue;
+    if (surface.grade === 'path' && (x < pathBounds.west || y < pathBounds.south || y > pathBounds.north))
       continue;
     const row = place(id),
       name = row[0],
       group = row[6];
+    if (name === 'auto' && year >= 1968 && x > 475 && y > -151) {
+      const lane = trafficLane(x, y, positions[i + 3]);
+      if (lane) {
+        const [east, north, yaw] = lane;
+        positions.set([east, north, surface.level(east, north), yaw], i);
+        continue;
+      }
+    }
+    if (name === bridgeName) {
+      const bridge = volgaBridge(year);
+      install(
+        models,
+        positions,
+        i,
+        name,
+        { ...bridge, centre: portal },
+        'volga-bridge/' + volgaBridgePhase(year)
+      );
+      continue;
+    }
+    if (name === 'volga' && year >= 1857) {
+      install(models, positions, i, name, powderTower(), 'volga/arsenal');
+      continue;
+    }
+    if (year >= 1820 && (name === 'volga-1831' || name === 'volga-gate' || name === 'volga')) {
+      positions[i + 2] = surface.level(x, y) - 0.18;
+      continue;
+    }
     if (name === 'flame') {
       const form = eternal(year, surface.level);
       install(
@@ -241,6 +318,8 @@ export function setOut(world, year, positions, surface, place) {
     if (plant) {
       const [u, v] = stadiumFrame(x, y);
       if (
+        (x > 476 && y > -161 && onDescent(x, y, year)) ||
+        (year >= courtYear && inCourt(x, y)) ||
         (phase.planted && rebuildStand(x, y)) ||
         ((surface.grade === 'bowl' || surface.grade === 'terrace') &&
           (apronDistance(u, v) < 13.4 ||
@@ -252,7 +331,7 @@ export function setOut(world, year, positions, surface, place) {
         continue;
       }
     }
-    const { west, south, east, north } = valleyBounds;
+    const { west, south, east, north } = bounds;
     if (x < west || x > east || y < south || y > north) continue;
     const old = surface.baseGrid.level(x, y),
       z = surface.level(x, y);
@@ -273,6 +352,7 @@ export function sceneryFor(year, level, cape, peace) {
     ...streetScenery(year, level),
     ...gardenFurniture(year, level),
     ...stadium(year, level),
+    ...volgaCourt(year, level),
     ...additions,
   ];
   const barriers = [];

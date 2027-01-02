@@ -7,6 +7,7 @@ import { compounds } from './compounds.ts';
 import { estates } from './estates.ts';
 import { monument, basin } from './monument.ts';
 import { riverRail } from './promenade.ts';
+import { arsenal1911 } from './crossing.ts';
 import { stoneBridge, powderTower } from './arsenal.ts';
 
 export const replacements = new Map<string, (level: Support) => Structure>([
@@ -17,7 +18,7 @@ export const replacements = new Map<string, (level: Support) => Structure>([
   [school.key, realSchool],
   [ringers.key, lodge],
   ['volga-stone', stoneBridge],
-  ['volga', powderTower],
+  ['volga', () => powderTower(arsenal1911.v, true)],
   ['volga-rail', riverRail],
   ['pillar-1829', monument],
   ['garden-basin', basin],

@@ -1,3 +1,4 @@
+import { descentPlan } from './volga-descent.js';
 import { approaches } from './wall-passages.js';
 import portico from '../yaroslavl-walk/src/strelka/portico.json' with { type: 'json' };
 import { northLamp } from '../yaroslavl-walk/src/strelka/alignment.ts';
@@ -15,6 +16,8 @@ export const surfaces = {
   square: 6,
   promenade: 7,
   verge: 8,
+  asphalt: 9,
+  marked: 10,
 };
 
 // Stops are keyed to the same segments as the surface field, so the menu
@@ -46,6 +49,11 @@ export function streetPlan(year, gardens, plan) {
   const routes = [],
     posts = [];
   const result = { routes, posts };
+  const descent = year < 2026 && descentPlan(year);
+  if (descent) {
+    for (const [kind, width, points] of descent.ways) route('volga-descent', kind, width, points);
+    posts.push(...descent.posts);
+  }
   if (year >= 1930) return result;
   function route(key, surface, width, points, taper = 0) {
     routes.push({ key, material: surfaces[surface], width, points, taper });
@@ -236,7 +244,7 @@ function rasterRoutes({ data, pages, segments }) {
           data[k + 1] = Math.round(f * 255);
           data[k + 2] = Math.max(
             0,
-            Math.round((material === surfaces.promenade ? 4 + dy * px - dx * py : distance) * 28)
+            Math.round((material === surfaces.promenade || material === surfaces.marked ? 4 + dy * px - dx * py : distance) * 28)
           );
           data[k + 3] = material;
         }
